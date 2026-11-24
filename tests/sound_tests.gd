@@ -24,6 +24,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_kit_kinds()
 	await test_kit_sounds()
 	await test_climbing()
+	await test_duct_sounds()
 	await test_monster_sounds()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
@@ -442,6 +443,60 @@ func test_climbing() -> void:
 		mate.apply_state(Vector3(0, 9.0 - 4.9 * s * s, 5), 0.0, 0.0, PlayerPuppet.STAND_HEIGHT, false)
 		await t.physics_frame
 	check(not steps.heard.any(func(h): return h.kind in ["climb_rung", "rope_creak"]), "falling isn't climbing (%s)" % [steps.heard])
+	a.queue_free()
+	await t.process_frame
+
+
+## E10's ducts: grilles coming off, dropping into a duct, hauling up through a vent.
+func test_duct_sounds() -> void:
+	var room := Node3D.new()
+	t.root.add_child(room)
+	var kinds := func(): return room.get_meta("sounds_played", []).map(func(x): return x.kind)
+	var screwed := VentGrille.place(room, "S", Vector3(0, 3.0, 0), Vector3.DOWN)
+	var loose := VentGrille.place(room, "L", Vector3(4, 0.0, 0), Vector3.UP, Vector2(1, 1), "", "Lift the grille")
+	await t.process_frame
+	screwed._open(7)
+	check(kinds.call() == ["grille_unscrew"] and room.get_meta("sounds_played")[0].pos == Vector3(0, 3.0, 0),
+		"a screwed grille: its screws backed out and it clangs down on its hinge, where it is")
+	loose._open(7)
+	check(kinds.call() == ["grille_unscrew", "grille_lift"], "a loose one pops out of its frame and rattles open")
+	room.queue_free()
+	await t.process_frame
+	# Dropping onto a duct's floor booms; onto concrete it's the usual landing.
+	var a := Node3D.new()
+	t.root.add_child(a)
+	Greybox.box(a, Vector3(0, -0.1, 0), Vector3(4, 0.2, 4), Color.GRAY, "VentFloor")
+	var p := Player.new()
+	p.local_control = false
+	p.position = Vector3(0, 2.0, 0)
+	a.add_child(p)
+	for i in 90:
+		await t.physics_frame
+	var steps: SfxSteps = p.get_node("Steps")
+	check(not steps.heard.is_empty() and steps.heard.back().kind == "duct_land", "dropping into a duct, the sheet metal booms (%s)" % [steps.heard])
+	a.queue_free()
+	await t.process_frame
+	# Hauled up through a ceiling vent: once, as the chest comes up past the rim.
+	a = Node3D.new()
+	t.root.add_child(a)
+	Greybox.box(a, Vector3(0, -0.1, 0), Vector3(40, 0.2, 40), Color.GRAY, "Floor")
+	var hatch := Traversal.hatch(a, Vector3(0, 3.0, 0), Vector2(1, 1), Vector3(0, 3.02, 0.6))
+	var mate := PlayerPuppet.create(a, 7, "Mate", {}, Transform3D(Basis(), Vector3(0, 1.4, 0)))
+	steps = mate.get_node("Steps")
+	var up := func(x: float):
+		for i in 50:
+			mate.apply_state(Vector3(x, 1.4 + i * 0.03, 0), 0.0, 0.0, PlayerPuppet.STAND_HEIGHT, false)
+			await t.physics_frame
+	await up.call(0.0)
+	var hauls := steps.heard.filter(func(h): return h.kind == "hatch_haul")
+	check(hauls.size() == 1, "a teammate hauled up through a ceiling vent: hands on the rim, once (%d)" % hauls.size())
+	steps.heard.clear()
+	await up.call(3.0)
+	check(not steps.heard.any(func(h): return h.kind == "hatch_haul"), "going up beside it, not through it: no haul")
+	steps.heard.clear()
+	hatch.active = false
+	await up.call(0.0)
+	check(not steps.heard.any(func(h): return h.kind == "hatch_haul"), "with its grille still on, nobody comes up through it")
 	a.queue_free()
 	await t.process_frame
 

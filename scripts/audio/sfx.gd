@@ -91,6 +91,8 @@ const KINDS := {
 	"rope_tie": {"unit": 2.5}, "rope_untie": {"unit": 2.5}, "rope_creak": {"unit": 3.0, "pitch": 0.1},
 	"climb_rung": {"unit": 3.0, "pitch": 0.1}, "effort": {"unit": 2.5, "pitch": 0.12}, "boot_scuff": {"unit": 2.0, "pitch": 0.1},
 	"lift_stall": {"unit": 8.0}, "hatch_lid": {"unit": 5.0}, "landing_release": {"unit": 6.0},
+	"grille_unscrew": {"unit": 3.0, "pitch": 0.05}, "grille_lift": {"unit": 4.0, "pitch": 0.06},
+	"hatch_haul": {"unit": 4.0, "pitch": 0.08}, "duct_land": {"unit": 6.0, "pitch": 0.08},
 	"door_closer": {"unit": 2.5, "pitch": 0.05},
 	"ceiling_tile": {"unit": 3.0, "db": -4.0, "pitch": 0.08},
 	"duct_crawl": {"unit": 3.0, "pitch": 0.12},

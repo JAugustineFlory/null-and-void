@@ -51,6 +51,7 @@ static func place(parent: Node, id: String, center: Vector3, facing: Vector3, in
 	g.need_text = SCREWED if item_id == SCREWDRIVER else ""
 	g.below_text = below
 	g.kind = "lever"
+	g.sound = "grille_unscrew" if item_id == SCREWDRIVER else "grille_lift"  # SfxKit
 	g._shape(size)
 	var hinge := Node3D.new()
 	hinge.name = "Hinge"

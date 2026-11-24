@@ -22,6 +22,12 @@ extends RefCounted
 ##   lift_stall             the car lurching to a stop between floors, motor dying
 ##   hatch_lid              the roof hatch's lid forced up and falling open
 ##   landing_release        a landing door's release: the latch, the doors rolling apart
+##   grille_unscrew         a vent grille's four screws backed out, and it swinging
+##                          down on its hinge with a clang
+##   grille_lift            a loose grille popped out of its frame, rattling open
+##   hatch_haul             hands slapping onto a sheet-metal rim, and a body hauled
+##                          up over it (a ceiling vent, a floor vent, a lift's roof)
+##   duct_land              dropping onto a duct's floor: the sheet metal booms
 
 const RATE := 11025
 ## Kind -> seconds.
@@ -31,6 +37,7 @@ const KINDS := {
 	"crate_lift": 0.5, "crate_down": 0.55, "rope_tie": 0.9, "rope_untie": 0.7, "rope_creak": 0.6,
 	"climb_rung": 0.25, "effort": 0.4, "boot_scuff": 0.35,
 	"lift_stall": 1.8, "hatch_lid": 1.0, "landing_release": 1.4,
+	"grille_unscrew": 1.5, "grille_lift": 0.8, "hatch_haul": 0.7, "duct_land": 0.6,
 }
 ## A climb this fast or slower (m/s, up or down) at a steady speed is climbing, not falling.
 const CLIMB_SPEED := 3.0
@@ -221,6 +228,41 @@ static func make(kind: String) -> AudioStreamWAV:
 					v += lower * 3.5 * sin(PI * minf(1.0, s / 1.1)) * (0.8 + 0.2 * sin(TAU * 18.0 * s))
 					if t > 1.25:
 						v += _knock(t - 1.25, 200.0, 560.0, rng) * 0.5
+			"grille_unscrew":
+				# Four screws, each backed out in a few squeaky turns, then the grille
+				# drops on its hinge and clangs against the duct.
+				if t < 0.95:
+					var into := fmod(t, 0.25)
+					if into < 0.18:
+						var turn := 0.5 + 0.5 * signf(sin(TAU * 22.0 * into))
+						phase += TAU * (1700.0 + 500.0 * into + rng.randf_range(-80, 80)) / RATE
+						v = (sin(phase) * 0.2 + (noise - low) * 0.15) * turn * sin(PI * into / 0.18)
+						v += noise * exp(-into * 400.0) * 0.3  # the bit seating in the head
+				elif t < 1.12:
+					v = (noise - low) * 0.3 * (0.5 + 0.5 * signf(sin(TAU * 31.0 * t)))
+				else:
+					var s := t - 1.12
+					v = _knock(s, 330.0, 870.0, rng) * 0.9 + sin(TAU * 190.0 * s + 2.0 * sin(TAU * 9.0 * s)) * 0.3 * exp(-s * 7.0)
+			"grille_lift":
+				# A loose grille shoved out of its frame: the sheet metal buckles with a
+				# bonk, the slats rattle, and it knocks against its hinge.
+				var bonk := sin(TAU * (210.0 - 60.0 * minf(1.0, t / 0.2)) * t) * 0.5 + sin(TAU * 470.0 * t) * 0.2
+				v = bonk * exp(-t * 9.0) + noise * exp(-t * 200.0) * 0.4
+				if t > 0.08 and t < 0.42:
+					v += (noise - low) * 0.35 * (0.5 + 0.5 * signf(sin(TAU * 37.0 * t))) * sin(PI * (t - 0.08) / 0.34)
+				v += _knock(t - 0.45, 300.0, 790.0, rng) * 0.7
+			"hatch_haul":
+				# Two hands slap onto the sheet-metal rim, then a body scrapes up over it
+				# and the duct booms under the weight.
+				v = _knock(t, 150.0, 420.0, rng) * 0.6 + _knock(t - 0.09, 160.0, 450.0, rng) * 0.55
+				if t > 0.15:
+					var s := t - 0.15
+					v += (low - lower) * 1.4 * sin(PI * minf(1.0, s / 0.5))
+					v += sin(TAU * 95.0 * s + 1.5 * sin(TAU * 5.0 * s)) * 0.3 * exp(-s * 5.0)
+			"duct_land":
+				# Dropping onto a duct's floor: a hollow sheet-metal boom that wobbles out.
+				v = lower * 4.0 * exp(-t * 14.0) + noise * exp(-t * 220.0) * 0.5
+				v += (sin(TAU * 85.0 * t) * 0.6 + sin(TAU * 232.0 * t + 1.5 * sin(TAU * 11.0 * t)) * 0.35) * exp(-t * 6.0)
 		out[i] = v
 	var w := SfxSynth._wav(_fit(out), RATE)
 	return w
