@@ -100,16 +100,46 @@ static func _front_office(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.fax_machine(dress, table + Vector3(0.05, 0.76, 0.4), 90)
 	ArtProps.dot_matrix_printer(dress, table + Vector3(0.05, 0.76, -0.38), 90)
 	ArtProps.boxes(geo, table + Vector3(-0.05, 0, -1.3), 80, 2)  # printer paper
-	# Filing: along the back wall, and down the west partition.
-	for x in [3.4, 3.9, 4.4]:
-		ArtProps.filing_cabinet(geo, Vector3(desk.x + x, 0, office.position.y + 0.4), 180)
+	# Filing: against the sign wall at the back, and down the west partition.
+	var back: float = GroundFloor.SIGN_WALL.end.y
+	for x in GroundFloor.SIGN_WALL_CABINETS:
+		ArtProps.filing_cabinet(geo, Vector3(desk.x + x, 0, back + 0.33), 180)
 	for z in [2.2, 2.7, 3.2]:
 		ArtProps.filing_cabinet(geo, Vector3(office.position.x + 0.42, 0, behind - z), -90)
-	ArtProps.boxes(geo, Vector3(desk.x - 4.3, 0, office.position.y + 0.5), 10, 2)
+	ArtProps.boxes(geo, Vector3(desk.x - 4.3, 0, back + 0.35), 10, 2)
+	_sign_wall(dress)
 	ArtProps.potted_plant(geo, Vector3(office.end.x - 0.6, 0, office.position.y + 0.6))
 	# Lost property, beside the radios' charger.
 	var charger := GroundFloor.CHARGER_TABLE
 	_lost_property(geo, Vector3(charger.x - 1.35, 0, charger.z))
+
+
+## The sign wall's panelling (on GroundFloor's `SignWall`): a dark plinth, the
+## joints between its panels, a cap along its top, and what somebody once landed
+## on top of it and never got back.
+static func _sign_wall(dress: Node3D) -> void:
+	var wall := GroundFloor.SIGN_WALL
+	var h := GroundFloor.SIGN_WALL_H
+	var face := wall.size.y / 2.0 + 0.004
+	var dark := Color(0.2, 0.15, 0.1)
+	var m := ArtMesh.new()
+	m.box(Vector3(0, 0.06, face + 0.004), Vector3(wall.size.x, 0.12, 0.012), dark)  # the plinth
+	m.box(Vector3(0, h - 0.02, 0.02), Vector3(wall.size.x + 0.04, 0.04, wall.size.y + 0.08), dark.lightened(0.1))  # the cap
+	var panels := 8
+	for i in range(1, panels):
+		m.box(Vector3(-wall.size.x / 2.0 + wall.size.x * i / panels, h / 2.0 + 0.05, face), Vector3(0.012, h - 0.16, 0.004), dark)
+	for y in [1.15, 2.25]:
+		m.box(Vector3(0, y, face), Vector3(wall.size.x, 0.012, 0.004), dark)
+	for sx in [-1.0, 1.0]:  # its ends, round the corners
+		m.box(Vector3(sx * (wall.size.x / 2.0 + 0.004), 0.06, 0), Vector3(0.012, 0.12, wall.size.y), dark)
+	m.commit(ArtProps._node(dress, GroundFloor.mid(wall), 0, "SignWallPanels"), "Panels", false, 0.6)
+	# A paper aeroplane, nose down in the dust up there.
+	var plane := ArtMesh.new()
+	var paper := Color(0.93, 0.92, 0.86)
+	plane.box(Vector3(0, 0.012, 0), Vector3(0.012, 0.024, 0.26), paper)  # the keel
+	for sx in [-1.0, 1.0]:
+		plane.box(Vector3(sx * 0.045, 0.026, 0.02), Vector3(0.09, 0.003, 0.22), paper.darkened(0.04 + 0.03 * sx), sx * 8.0)
+	plane.commit(ArtProps._node(dress, Vector3(wall.position.x + 2.3, h + 0.04, wall.get_center().y - 0.1), 205, "PaperPlane"), "Plane", false)
 
 
 ## A desk's in-tray with `sheets` centimetres of paper in it. `pos` is on the desk top.
@@ -207,6 +237,7 @@ static func ground(geo: Node3D, dress: Node3D) -> void:
 		{"names": ["Desk", "Table"], "zone": z.lobby, "mat": ArtPalette.surface("laminate")},
 		{"names": ["LostFound"], "zone": z.lobby, "mat": ArtPalette.surface("laminate", Color(0.8, 0.8, 0.8))},
 		{"names": ["Partition"], "zone": z.lobby, "mat": ArtPalette.surface("partition")},
+		{"names": ["SignWall"], "mat": ArtPalette.flat(Color(0.46, 0.33, 0.22), 0.55)},
 		{"names": ["Chair"], "zone": z.lobby, "mat": ArtPalette.flat(Color(0.36, 0.14, 0.16), 0.95)},  # maroon waiting-room fabric
 		# The staff rooms off the lobby and the hall
 		{"names": ["Floor"], "zone": GroundFloor.box(GroundFloor.VISITOR_BADGES, 3.5, -0.2, 0.5), "mat": ArtPalette.surface("carpet", Color(0.85, 0.9, 1.0))},
@@ -224,6 +255,7 @@ static func ground(geo: Node3D, dress: Node3D) -> void:
 		{"names": ["RollUpDoor"], "mat": ArtPalette.flat(Color(0.6, 0.64, 0.6), 0.5, 0.5)},
 		{"names": ["RackDeck"], "mat": ArtPalette.flat(Color(0.72, 0.6, 0.4), 0.8)},
 		{"names": ["RackPost"], "mat": ArtPalette.flat(Color(0.16, 0.28, 0.5), 0.5, 0.4)},
+		{"names": ["RackBeam"], "mat": ArtPalette.flat(Color(0.85, 0.42, 0.1), 0.5, 0.4)},
 		# Hall to Server Room A
 		{"names": ["Floor"], "zone": z.hall, "mat": ArtPalette.surface("floor_tile")},
 		{"names": ["Ceiling"], "zone": z.hall, "mat": tiles},

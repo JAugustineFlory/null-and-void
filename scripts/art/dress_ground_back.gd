@@ -675,32 +675,41 @@ static func _rollup_door(parent: Node3D) -> void:
 	m.commit(ArtProps._node(parent, GroundFloor.ROLLUP_DOOR, 0, "RollUpDoorSlats"), "Slats", false, 0.5, 0.5)
 
 
-## The racking's beams and braces (on GroundFloor's `RackDeck` and `RackPost`),
-## and what's stored on it: cartons and crates on the floor under it and on its
-## lower deck. The top deck is nearly bare.
+## The racking's back beams and its frames' braces (on GroundFloor's `RackDeck`,
+## `RackBeam`, `RackPost` and `RackFrame`, which is what stops you), and what's
+## stored on it: cartons and crates on the floor under it and on its lower deck.
+## The top deck is nearly bare. A crate left at its south end is a step up.
 static func _racking(geo: Node3D, dress: Node3D) -> void:
+	for body in geo.get_children():
+		if ArtDress._name_matches(body.name, ["RackFrame"]):
+			ArtDress.hide_block(body)
 	var rk := GroundFloor.RACKING
 	var decks: Array = GroundFloor.RACK_DECKS
 	var c := GroundFloor.mid(rk)
 	var m := ArtMesh.new()
 	var orange := Color(0.85, 0.42, 0.1)
 	var blue := Color(0.16, 0.28, 0.5)
-	for top in decks:
-		for sx in [-1.0, 1.0]:
-			m.box(Vector3(sx * (rk.size.x / 2.0 - 0.02), top - 0.13, 0), Vector3(0.05, 0.1, rk.size.y - 0.1), orange)
+	for i in decks.size():
+		var tall: float = GroundFloor.RACK_BEAMS[i]
+		m.box(Vector3(-(rk.size.x / 2.0 - 0.03), decks[i] - tall / 2.0, 0), Vector3(0.06, tall, rk.size.y - 0.1), orange)  # the back beam
 	for k in 3:
 		var z := -rk.size.y / 2.0 + 0.04 + k * (rk.size.y - 0.08) / 2.0
 		var w := rk.size.x / 2.0 - 0.04
-		m.rod(Vector3(-w, 0.15, z), Vector3(w, 0.75, z), 0.012, blue, 4)
-		m.rod(Vector3(w, 0.75, z), Vector3(-w, 1.35, z), 0.012, blue, 4)
-		for y in [0.15, 0.75, 1.35]:
+		var rungs := [0.15, 0.72, 1.29, 1.86]
+		for y in rungs:
 			m.rod(Vector3(-w, y, z), Vector3(w, y, z), 0.012, blue, 4)
+		for j in rungs.size() - 1:
+			var side := 1.0 if j % 2 == 0 else -1.0
+			m.rod(Vector3(-side * w, rungs[j], z), Vector3(side * w, rungs[j + 1], z), 0.012, blue, 4)
 	m.commit(ArtProps._node(dress, c, 0, "RackingBeams"), "Beams", true, 0.5, 0.4)
+	_crate(geo, Vector3(rk.get_center().x, 0, rk.end.y + 0.55), 0.8, 0.6)
 	# Stored: [south of the racking's north end, on which level (0 the floor, 1 the
-	# lower deck, 2 the top), what].
+	# lower deck, 2 the top), what]. Nothing on the lower deck stands more than two
+	# cartons high: the top deck is right over it. Each bay's floor has a gap left
+	# in it, room to crawl in under the deck.
 	var x := rk.get_center().x
 	var north := rk.position.y
-	for s in [[0.6, 0, "crate"], [1.6, 0, "boxes2"], [2.9, 0, "crate"], [4.4, 0, "boxes2"], [5.3, 0, "boxes1"], [6.5, 0, "crate"],
+	for s in [[0.6, 0, "crate"], [1.4, 0, "boxes2"], [3.1, 0, "crate"], [4.3, 0, "boxes2"], [4.85, 0, "boxes1"], [6.5, 0, "crate"],
 			[0.7, 1, "boxes2"], [1.3, 1, "boxes2"], [2.7, 1, "boxes1"], [4.6, 1, "boxes2"], [5.9, 1, "boxes1"], [6.6, 1, "boxes2"],
 			[0.5, 2, "boxes1"]]:
 		var y: float = 0.0 if s[1] == 0 else decks[s[1] - 1]
