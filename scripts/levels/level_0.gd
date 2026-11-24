@@ -48,6 +48,8 @@ var tape: Interactable
 var hum: Hum
 ## Optional trust beats Rourke helps with while the crew works on the memo.
 var vending: Interactable
+## The floor's ventilation: its grilles, the supply fan's fuse, the gate (GroundVents).
+var vents: GroundVents
 var ceiling_hatch: Interactable
 ## Host: Rourke is just waiting at the desk, so he can wander over to help.
 var _rourke_free := false
@@ -378,6 +380,7 @@ func build() -> void:
 	shutter_gears = GroundFloor.shutter_gears(self)
 	doors.merge(GroundFloor.doors(self))
 	GroundFloor.stall_doors(self)
+	vents = GroundVents.fit(self)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
 	# swings shut behind the crew.
 	exit_door = doors["LOBBY-HALL-END"]
@@ -1642,6 +1645,7 @@ func _on_crew_at_elevators() -> void:
 ## The doors are shut: the checkpoint. The server floor loads during the ride, and
 ## everyone (Rourke too) steps out of its arrival car.
 func _on_elevator_closed() -> void:
+	GroundVents.leave_gear(player.inventory)  # what's found on this floor stays on it
 	get_node("/root/Net").earn("achievement:floor_g", hud)  # the ground floor is done: everyone aboard earns it
 	hud.todo("")
 	if world:

@@ -298,6 +298,7 @@ static func ground(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	DressGroundBack.janitors_closet(geo, dress)
 	DressGroundBack.building_services(geo, dress)
 	DressGroundBack.receiving(geo, dress)
+	DressGroundVents.all(dress)
 
 	# Hall: one more notice.
 	ArtProps.poster(dress, Vector3(GroundFloor.PASSAGE_X - 3.0, 1.6, GroundFloor.HALL.position.y + 0.11), 180,

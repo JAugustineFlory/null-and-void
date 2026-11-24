@@ -43,6 +43,8 @@ const CAFETERIA := Rect2(-14, -33, 28, 11)
 const CAFETERIA_H := 3.5
 const IT_CLOSET := Rect2(14, -28, 6, 6)
 const BACK_H := 3.0
+## How thick the rooms' floor slabs are: thin enough to lie on the ducts under them.
+const FLOOR_T := 0.1
 ## The dark east corridor, on from the north corridor's east end, and the passage
 ## from it south to the hall. No working lights.
 const DARK := Rect2(24, -22, 14, 3)
@@ -541,7 +543,8 @@ static func build(geo: Node3D) -> void:
 		var gaps := gaps_of(r[0])
 		for wall in (r[4] if r.size() > 4 else []):
 			gaps.append({"wall": wall, "at": 0.0, "width": maxf(r[0].size.x, r[0].size.y), "height": r[1]})
-		Greybox.room(geo, mid(r[0]), span(r[0], r[1]), {"floor": r[2], "wall": r[3]}, gaps)
+		_room(geo, r[0], r[1], r[2], r[3], gaps)
+	GroundVents.build(geo)
 	for o in windows():
 		_window(geo, o)
 	for o in openings():
@@ -556,6 +559,47 @@ static func build(geo: Node3D) -> void:
 	# The manager's office: two partitions across Facilities' north-east corner.
 	Greybox._wall(geo, mid(MANAGER), span(MANAGER, BACK_H), "w", WALL, [gap(MANAGER, "w", MANAGER_DOOR.y, 1.2, 2.2)], 0.2)
 	Greybox._wall(geo, mid(MANAGER), span(MANAGER, BACK_H), "s", WALL, [gap(MANAGER, "s", MANAGER_WINDOW.x, 3.0, WINDOW_HEAD, WINDOW_SILL)], 0.2)
+
+
+## A room, as Greybox.room builds one, but for its floor: a thin slab (FLOOR_T)
+## that lies on the ducts under it, in pieces round the openings its floor grilles
+## cover (GroundVents.holes_in). The lobby's pieces come first, the biggest named
+## "Floor".
+static func _room(geo: Node3D, room: Rect2, height: float, floor_color: Color, wall_color: Color, gaps: Array) -> void:
+	for piece in floor_pieces(room, GroundVents.holes_in(room), GroundVents.INNER.x):
+		var slab := Greybox.box(geo, Vector3(piece.get_center().x, -FLOOR_T / 2.0, piece.get_center().y), Vector3(piece.size.x, FLOOR_T, piece.size.y), floor_color, "Floor")
+		if room == LOBBY:
+			Sfx.mark_surface(slab, "carpet")
+	var c := mid(room)
+	var size := span(room, height)
+	Greybox.box(geo, c + Vector3(0, height + 0.1, 0), Vector3(size.x, 0.2, size.z), Color(0.6, 0.6, 0.58), "Ceiling")
+	for wall in ["n", "s", "e", "w"]:
+		Greybox._wall(geo, c, size, wall, wall_color, gaps.filter(func(g): return g.wall == wall), 0.2)
+
+
+## `room` cut into rectangles round square `holes` (their middles, each `wide`
+## across): strips west to east, the biggest piece first.
+static func floor_pieces(room: Rect2, holes: Array, wide: float) -> Array[Rect2]:
+	var cuts := [room.position.x, room.end.x]
+	for h: Vector2 in holes:
+		for x in [h.x - wide / 2.0, h.x + wide / 2.0]:
+			if x > room.position.x + 0.01 and x < room.end.x - 0.01:
+				cuts.append(x)
+	cuts.sort()
+	var out: Array[Rect2] = []
+	for i in cuts.size() - 1:
+		var x0: float = cuts[i]
+		var x1: float = cuts[i + 1]
+		if x1 - x0 < 0.01:
+			continue
+		var taken := []
+		for h: Vector2 in holes:
+			if h.x - wide / 2.0 < (x0 + x1) / 2.0 and h.x + wide / 2.0 > (x0 + x1) / 2.0:
+				taken.append(Vector2(h.y - wide / 2.0, h.y + wide / 2.0))
+		for z: Vector2 in Traversal._minus(Vector2(room.position.y, room.end.y), taken):
+			out.append(Rect2(x0, z.x, x1 - x0, z.y - z.x))
+	out.sort_custom(func(a: Rect2, b: Rect2): return a.get_area() > b.get_area())
+	return out
 
 
 ## The pane in a window (an opening with a sill): solid, and seen through.
@@ -599,7 +643,6 @@ static func front_doors(parent: Node3D, id: String) -> Door:
 static func _lobby(geo: Node3D) -> void:
 	var north := LOBBY.position.y
 	var south := LOBBY.end.y
-	Sfx.mark_surface(geo.get_node("Floor"), "carpet")  # the lobby's
 	# The sign wall behind the front office, the company's name on it.
 	Greybox.box(geo, mid(SIGN_WALL, SIGN_WALL_H / 2.0), span(SIGN_WALL, SIGN_WALL_H), Color(0.5, 0.38, 0.26), "SignWall")
 	Greybox.label(geo, Vector3(DESK.x, 3.0, SIGN_WALL.end.y + 0.02), "HALCYON DATA SYSTEMS", 160, Color(0.15, 0.2, 0.35))

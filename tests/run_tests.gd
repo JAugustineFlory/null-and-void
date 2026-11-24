@@ -35,7 +35,7 @@ class ScriptErrors extends Logger:
 
 
 ## Each group is a _group_<name>() function below. CI runs one job per entry here.
-const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay"]
+const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents"]
 
 
 ## Floor G's rooms and named places (GroundFloor), loaded when a test asks: naming
@@ -111,6 +111,7 @@ func _run_group(g: String) -> void:
 		"policy": await _run_file("res://tests/policy_tests.gd")
 		"kit": await _run_file("res://tests/kit_tests.gd")
 		"counterplay": await _run_file("res://tests/counterplay_tests.gd")
+		"floor_g_vents": await _run_file("res://tests/ground_vents_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one
@@ -1524,7 +1525,7 @@ func test_level_0_scene() -> void:
 	check(van_seat is Seat and van_seat.name == "VanSeat" and absf(level.player.global_position.y - van_seat.global_position.y) < 0.1,
 		"sat up on the seat's cushion, as on the garage couch, not down on the van floor (%.2f m above the floor)" % (level.player.global_position.y - level.player._sit_from.origin.y if level.player.get("_sit_from") else 0.0))
 	var lobby_floor: Node3D = level.geo.get_node("Floor")
-	check(lobby_floor.position.is_equal_approx(G.mid(G.LOBBY, -0.1)) and SfxSteps.surface_of(lobby_floor) == "carpet", "the lobby is carpet underfoot")
+	check(G.LOBBY.has_point(Vector2(lobby_floor.position.x, lobby_floor.position.z)) and SfxSteps.surface_of(lobby_floor) == "carpet", "the lobby is carpet underfoot")
 	var flickering := 0
 	for id in ["lobby", "hall"]:
 		for l in level.lights[id]:

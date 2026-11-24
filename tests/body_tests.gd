@@ -336,7 +336,12 @@ func test_floor_fits(scene: String) -> void:
 				for i in int(length / 0.3) + 1:
 					var feet := bottom + along * (-length / 2 + 0.3 * i)
 					if _fits(space, skip, feet, std.radius, std.crawl + 0.05) and not _fits(space, skip, feet, big.radius, big.crawl + 0.05):
-						tight.append("vent %s" % _round(feet))
+						# At a run's capped end or a corner, a wider body just stops a few
+						# centimetres sooner: that's the end wall, not a tight duct. Tight is
+						# when it doesn't fit a step either way along the run, either.
+						var step: Vector3 = along * (big.radius - std.radius + 0.03)
+						if not _fits(space, skip, feet + step, big.radius, big.crawl + 0.05) and not _fits(space, skip, feet - step, big.radius, big.crawl + 0.05):
+							tight.append("vent %s" % _round(feet))
 			MovementVolume.Kind.LEDGE:
 				var out: Vector3 = v.normal
 				for i in 11:

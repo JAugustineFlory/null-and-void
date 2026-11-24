@@ -1571,19 +1571,19 @@ func test_dressed_level_0() -> void:
 	]
 	var blocked := _blocked(level, boxes, keep_clear)
 	check(blocked.is_empty(), "props keep Level 0's routes and puzzles clear %s" % [blocked])
-	var floor_mat: Material = null
-	for b in level.geo.get_children():
-		if b.name.begins_with("Floor") and b.position.distance_to(GroundFloor.mid(GroundFloor.LOBBY, b.position.y)) < 1:
-			floor_mat = b.get_child(0).material_override
-	check(floor_mat == ArtPalette.surface("carpet"), "the lobby floor is carpeted")
-	var corridor_floor: Node = null
+	# A room's floor is one slab, or pieces round its floor grilles' openings: all of them.
+	var lobby_floor: Array = []
+	var corridor_floor: Array = []
 	var bare_tables := 0
 	for b in level.geo.get_children():
-		if b.name.begins_with("Floor") and b.position.distance_to(GroundFloor.mid(GroundFloor.CORRIDOR, b.position.y)) < 0.01:
-			corridor_floor = b
+		if b.name.begins_with("Floor") and GroundFloor.LOBBY.has_point(Vector2(b.position.x, b.position.z)):
+			lobby_floor.append(b)
+		if b.name.begins_with("Floor") and GroundFloor.CORRIDOR.has_point(Vector2(b.position.x, b.position.z)):
+			corridor_floor.append(b)
 		if b.name.begins_with("CafTable") and b.get_node_or_null("TableLook") == null:
 			bare_tables += 1
-	check(corridor_floor != null and corridor_floor.get_child(0).material_override != Greybox.mat(Color(0.3, 0.31, 0.3)), "the north corridor's floor is dressed too, not just the first room's")
+	check(not lobby_floor.is_empty() and lobby_floor.all(func(b): return b.get_child(0).material_override == ArtPalette.surface("carpet")), "the lobby floor is carpeted")
+	check(not corridor_floor.is_empty() and corridor_floor.all(func(b): return b.get_child(0).material_override != Greybox.mat(Color(0.3, 0.31, 0.3))), "the north corridor's floor is dressed too, not just the first room's")
 	check(bare_tables == 0, "every cafeteria table has a top and legs")
 	var look: NpcLook = level.rourke.get_node_or_null("Look")
 	check(look != null and not level.rourke._body.visible, "Rourke wears his character model")
