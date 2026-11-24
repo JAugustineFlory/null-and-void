@@ -1,7 +1,7 @@
 extends RefCounted
 ## Floor G on the way out (Level 4: the walk to the front desk and back with the
-## Custodian loose): where to hide, the extinguishers on the walls, and Rourke's
-## office. And the first night's side of each (Level 0): nothing to hide from yet,
+## Custodian loose): where to hide, the extinguishers on the walls, Rourke's
+## office, and the hall's shutter running by itself. And the first night's side of each (Level 0): nothing to hide from yet,
 ## so nothing offers to hide you and the extinguishers stay on the wall.
 
 var t  # the test runner
@@ -17,6 +17,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_first_night()
 	await test_way_out()
 	await test_rourke_killed()
+	await test_hall_shutter()
 
 
 func check(cond: bool, name: String) -> void:
@@ -223,6 +224,134 @@ func test_rourke_killed() -> void:
 	check(level.g_geo.find_child("ShovedChair", true, false) == null and dressing.find_child("CashBox", true, false) == null and dressing.find_child("KnockedLamp", true, false) == null and dressing.find_child("OpenDrawer", true, false) == null,
 		"and the office is as tidy as he left it that evening")
 	check(level.g_hides.size() == 5 and level.g_extinguishers.size() == 4, "the hiding places and the extinguishers are there either way")
+	level.queue_free()
+	await t.process_frame
+	_game().new_run(8)
+
+
+## Walk `p` (not this machine's player) toward `to` (the ground floor's space) for
+## up to `frames`, crawling if `low`. True once within 0.3 m.
+func _walk(level: Node3D, p: Player, to: Vector3, frames: int, low := false) -> bool:
+	var goal: Vector3 = level.g_geo.global_transform * to
+	for i in frames:
+		var d := goal - p.global_position
+		d.y = 0.0
+		if d.length() < 0.3:
+			break
+		p.rotation.y = atan2(-d.x, -d.z)
+		p.controls.crouch = low
+		p.controls.move = Vector2(0, -1)
+		await _frames(1)
+	p.controls.move = Vector2.ZERO
+	var off := goal - p.global_position
+	off.y = 0.0
+	return off.length() < 0.3
+
+
+func test_hall_shutter() -> void:
+	# The first night: the shutter is Rourke's to open, and its drive is only there to see.
+	_game().new_run(8)
+	var l0 = load("res://scenes/level_0.tscn").instantiate()
+	t.root.add_child(l0)
+	await _frames(10)
+	var idle: GearTrain = l0.shutter_gears
+	var turned: float = idle._gears[0].rotation.z
+	await _frames(20)
+	check(idle != null and not idle.enabled and idle.get_prompt(l0.player) == "" and idle._gears[0].rotation.z == turned and l0.shutter is Door and not l0.shutter.is_open,
+		"the first night the shutter's gears are on the hall's wall, standing still, with nothing to press")
+	G.run_gears(idle, true)
+	await _frames(10)
+	check(idle._gears[0].rotation.z != turned and idle.get_prompt(l0.player) == "", "they turn while the shutter goes up for Rourke, and that's all")
+	l0.queue_free()
+	await t.process_frame
+	# The way out.
+	_game().new_run(8)
+	var level = load("res://scenes/level_4.tscn").instantiate()
+	t.root.add_child(level)
+	await _frames(20)
+	var g: Transform3D = level.g_geo.global_transform
+	var p: Player = level.player
+	var s: Shutter = level.g_shutter
+	var gears: GearTrain = level.g_shutter_gears
+	var at: Vector3 = G.SHUTTER_AT
+	check(s.is_open() and s.cycle == Vector2.ZERO and gears.gate == s and level.g_geo.to_local(s.global_position).distance_to(at + Vector3.UP * s.gap()) < 0.01 and s.size.x >= G.HALL.size.y - 0.01,
+		"on the way out the hall's shutter is up when the crew come down, and fills the hall when it's down")
+	var housing: Vector3 = G.SHUTTER_GEARS
+	check(housing.x < at.x - 0.45 and housing.x > G.HALL.position.x + 0.5 and absf(housing.z - G.HALL.position.y) < 0.3, "its gears are on the hall's wall, on the lobby's side of it")
+	level._on_exit()
+	await _frames(30)
+	check(s.cycle == G.SHUTTER_CYCLE and s.is_open() and s.target == 1.0, "once the crew step onto G it starts to run by itself: up for a while yet")
+	s.cycle = Vector2(1.0, 1.5)  # the same, faster
+	s.set_open(true)
+	var down := await _until(func(): return s.openness == 0.0, 400)
+	var blocked := g * Vector3(at.x, 1.0, G.HALL_Z)
+	check(down and absf(s.global_position.y - blocked.y - 0.5) < 0.01, "then it comes down")
+	check(await _until(func(): return s.is_open(), 400), "and goes up again, over and over")
+	# The gears: nothing in your hands, then the screwdriver from 22.
+	await _stand(level, p, Vector3(housing.x, 0.1, housing.z + 1.0), 0.0)
+	check(gears.get_prompt(p) == KitWords.say("turning"), "at the gears with empty hands: \"%s\"" % KitWords.say("turning"))
+	p.inventory.add("screwdriver")
+	check(gears.get_prompt(p) == "[E] " + KitWords.say("jam", ["screwdriver"]), "with the screwdriver: \"[E] %s\"" % KitWords.say("jam", ["screwdriver"]))
+	# Jam it shut.
+	await _until(func(): return s.openness == 0.0, 400)
+	gears.interact(p)
+	await _frames(5)
+	check(gears.jammed and s.jammed and s.openness == 0.0 and not p.inventory.has("screwdriver"), "jammed while it's down, it stays down, and the screwdriver stays in the teeth")
+	await _frames(240)
+	check(s.openness == 0.0, "for as long as it's left there")
+	# The Custodian on the far side, the crew in the lobby: it can't get through.
+	level.custodian.global_position = g * Vector3(at.x + 6.0, 0.1, G.HALL_Z)
+	level.custodian.set_bay(g * (level.G_STAIR_AT + Vector3(0, 0, -3)))
+	level.custodian.state = "hunting"
+	level.custodian.target = p
+	await _stand(level, p, Vector3(at.x - 2.2, 0.1, G.HALL_Z), 0.0)
+	await _frames(300)
+	var c: Vector3 = level.g_geo.to_local(level.custodian.global_position)
+	check(c.x > at.x + 0.3 and level.custodian.held == null, "the Custodian, coming down the hall for you, is held on the far side (%.1f m short)" % (c.x - at.x))
+	level.custodian.target = null
+	level.custodian.global_position = level.CUSTODIAN_HOME
+	# The way round is still there: the north corridor, the dark corridor, the passage.
+	var map: RID = level.get_world_3d().navigation_map
+	var round := [Vector3(10, 0, -12), G.mid(G.CORRIDOR) + Vector3(20, 0, 0), Vector3(G.DARK.get_center().x, 0, G.DARK.get_center().y), Vector3(G.PASSAGE.get_center().x, 0, G.PASSAGE.get_center().y), Vector3(G.PASSAGE.get_center().x, 0, G.HALL_Z)]
+	var open_way := true
+	for i in round.size() - 1:
+		var leg := NavigationServer3D.map_get_path(map, g * round[i], g * round[i + 1], true)
+		var straight: float = round[i].distance_to(round[i + 1])
+		var walked := 0.0
+		for k in leg.size() - 1:
+			walked += leg[k].distance_to(leg[k + 1])
+		open_way = open_way and not leg.is_empty() and leg[leg.size() - 1].distance_to(g * round[i + 1]) < 0.8 and walked < straight * 1.6 + 2.0
+	check(open_way, "and with the shutter down the crew still have the way round by the north corridor and the dark corridor")
+	# Pull it out again: it runs on, and you have your screwdriver back.
+	await _stand(level, p, Vector3(housing.x, 0.1, housing.z + 1.0), 0.0)
+	check(gears.get_prompt(p) == "[E] " + KitWords.say("unjam", ["screwdriver"]), "\"[E] %s\"" % KitWords.say("unjam", ["screwdriver"]))
+	gears.interact(p)
+	await _frames(5)
+	check(not gears.jammed and not s.jammed and p.inventory.has("screwdriver") and await _until(func(): return s.is_open(), 400), "pulled out, the gears turn and the shutter runs on")
+	# Jam it part-way: a gap the crew crawl under, and the Custodian can't.
+	var low := await _until(func(): return s.target == 0.0 and s.gap() <= 1.3 and s.gap() >= 1.05, 600)
+	gears.interact(p)
+	await _frames(5)
+	check(low and s.jammed and s.gap() >= 1.0 and s.gap() < Custodian.BODY_HEIGHT - 0.5, "jammed on its way down, it hangs with a gap under it (%.2f m): too low for the Custodian" % s.gap())
+	var big := Player.new()
+	big.local_control = false
+	big.body = CrewBody.largest()
+	big.position = level.to_local(g * Vector3(at.x - 1.6, 0.1, G.HALL_Z))
+	level.add_child(big)
+	await _frames(20)
+	check(await _walk(level, big, Vector3(at.x + 1.6, 0, G.HALL_Z), 600, true), "and the biggest of the crew crawls under it")
+	big.controls.crouch = false
+	# Left to run, it never shuts anyone in it: stand under it as it comes down.
+	gears.interact(p)
+	await _frames(5)
+	await _until(func(): return s.is_open(), 400)
+	big.global_position = g * Vector3(at.x, 0.1, G.HALL_Z)
+	big.velocity = Vector3.ZERO
+	await _until(func(): return s.openness == 0.0, 600)
+	await _frames(30)
+	var b: Vector3 = level.g_geo.to_local(big.global_position)
+	check(absf(b.x - at.x) > big.body.radius and b.y > -0.05 and b.y < 0.3 and G.HALL.grow(0.1).has_point(Vector2(b.x, b.z)), "stood under it as it comes down, you're pushed clear to one side, on your feet in the hall (%s)" % b)
+	big.queue_free()
 	level.queue_free()
 	await t.process_frame
 	_game().new_run(8)

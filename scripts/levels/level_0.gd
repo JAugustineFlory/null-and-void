@@ -8,6 +8,8 @@ signal all_ready
 var rourke: Rourke
 var desk_terminal: Terminal
 var shutter: Door
+## The shutter's drive, on the hall's wall: it turns while the shutter does.
+var shutter_gears: GearTrain
 var walkies: ItemDock
 var front_doors: Door
 var visitor_log: ItemDock
@@ -370,6 +372,7 @@ func build() -> void:
 	# vaults you over (Player.VAULT_MAX), from either side.
 
 	shutter = add_door("LOBBY-SHUTTER", GroundFloor.SHUTTER_AT, GroundFloor.SHUTTER_SIZE)
+	shutter_gears = GroundFloor.shutter_gears(self)
 	doors.merge(GroundFloor.doors(self))
 	GroundFloor.stall_doors(self)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
@@ -1510,6 +1513,11 @@ func _walk_to_server_room() -> void:
 	await sync.gate("rourke_at_shutter", rourke.arrived)
 	_watch_nearest()
 	shutter.set_open(true)  # he badges it, and it opens like any other door
+	# Its drive runs for as long as it takes to go up, there on the wall beside him.
+	GroundFloor.run_gears(shutter_gears, true)
+	get_tree().create_timer(2.5, false).timeout.connect(func():
+		if is_instance_valid(shutter_gears):
+			GroundFloor.run_gears(shutter_gears, false))
 	hud.todo("Time to look like IT", "Follow Rourke down the hall")
 	var hall := Trigger.create(self, Vector3(GroundFloor.HALL.position.x + 0.2, 1, GroundFloor.HALL_Z), Vector3(1.2, 2, GroundFloor.HALL.size.y - 0.4))
 	await sync.gate("hall", hall.entered)
