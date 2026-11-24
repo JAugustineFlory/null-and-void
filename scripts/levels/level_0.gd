@@ -371,6 +371,7 @@ func build() -> void:
 
 	shutter = add_door("LOBBY-SHUTTER", GroundFloor.SHUTTER_AT, GroundFloor.SHUTTER_SIZE)
 	doors.merge(GroundFloor.doors(self))
+	GroundFloor.stall_doors(self)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
 	# swings shut behind the crew.
 	exit_door = doors["LOBBY-HALL-END"]

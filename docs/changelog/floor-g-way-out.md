@@ -1,0 +1,1 @@
+- **Added:** on the way back through the ground floor there are places to hide, and the fire extinguishers come off the wall.

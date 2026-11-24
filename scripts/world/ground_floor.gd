@@ -125,6 +125,20 @@ const PASSAGE_X := 36.5
 ## east wall. The other two lifts' doors (shut) are along from it, at these z.
 const STAIR_AT := Vector3(53, 0, 1)
 const LIFT_AT := Vector3(58, 0, HALL_Z)
+## The wall extinguishers: [where one hangs (ArtProps.fire_extinguisher's own
+## point, on the wall's face), which way it faces]. Two on the north corridor, one
+## in the lobby by the hall, one in the lift hall by the stair door.
+const EXTINGUISHERS := [
+	[Vector3(LOBBY.position.x - 6.0, 1.1, CORRIDOR.position.y + CORRIDOR.size.y - 0.11), 0.0],
+	[Vector3(LOBBY.position.x + LOBBY.size.x, 1.1, CORRIDOR.position.y + CORRIDOR.size.y - 0.11), 0.0],
+	[Vector3(LOBBY.position.x + LOBBY.size.x - 0.11, 1.1, HALL_Z - 2.7), 90.0],
+	[Vector3(STAIR_AT.x + 2.0, 1.1, LIFT_HALL.position.y + LIFT_HALL.size.y - 0.11), 0.0],
+]
+## Where the can hangs from that point (the prop's own space), to its foot.
+const EXTINGUISHER_FOOT := Vector3(0, -0.25, -0.09)
+## The security post's locker, in the corner past its door (the floor under it;
+## its door is to the south).
+const SECURITY_LOCKER := Vector3(SECURITY.position.x + SECURITY.size.x - 0.5, 0, SECURITY.position.y + 0.4)
 const SPARE_LIFTS_Z := [-5.0, -8.5]
 ## The doorways off the north corridor's north side, by their middle's x.
 const MAILROOM_DOOR_X := -34.0
@@ -442,6 +456,48 @@ static func stalls(room: Rect2) -> Array:
 	var out := []
 	for k in 2:
 		out.append(Vector3(room.end.x - STALL.x / 2.0, 0, room.position.y + 0.1 + STALL.y * (k + 0.5)))
+	return out
+
+
+## Each restroom stall's door, standing open, under `parent` (they move, so not
+## under the geometry): the men's two, then the women's, north one first.
+static func stall_doors(parent: Node3D) -> Array[StallDoor]:
+	var out: Array[StallDoor] = []
+	for room in [MENS, WOMENS]:
+		for stall in stalls(room):
+			var d := StallDoor.make(parent, Vector3(room.end.x - STALL.x, 0, stall.z - STALL_DOORWAY / 2.0), STALL_DOORWAY)
+			d.name = "StallDoor_%d" % out.size()
+			out.append(d)
+	return out
+
+
+## Somewhere to hide, for a floor with something to hide from (the way out; the
+## first night there is nothing, so Level 0 makes none and no prompt shows): on
+## the seat in each stall, whose door (`leaves`, from stall_doors) is pushed to
+## while someone's in there, and in the security post's locker.
+static func hides(parent: Node3D, leaves: Array[StallDoor]) -> Array[HidingSpot]:
+	var out: Array[HidingSpot] = []
+	for room in [MENS, WOMENS]:
+		for stall in stalls(room):
+			var h := HidingSpot.make(parent, Vector3(room.end.x - 0.57, 0.46, stall.z), PI / 2.0, "cabinet", Vector3(0.7, 1.1, 0.8))
+			h.name = "Hide_stall_%d" % out.size()
+			if out.size() < leaves.size():
+				leaves[out.size()].spot = h
+			out.append(h)
+	var locker := HidingSpot.make(parent, SECURITY_LOCKER, PI, "locker", Vector3(0.5, 1.8, 0.56))
+	locker.name = "Hide_locker"
+	out.append(locker)
+	return out
+
+
+## Real extinguishers on the wall brackets (EXTINGUISHERS), to take down and use.
+## Where these hang, the dressing leaves its own cans off.
+static func extinguishers(parent: Node3D) -> Array[GearPickup]:
+	var out: Array[GearPickup] = []
+	for e in EXTINGUISHERS:
+		var g := GearPickup.make(parent, Counterplay.EXTINGUISHER, e[0] + Basis(Vector3.UP, deg_to_rad(e[1])) * EXTINGUISHER_FOOT, e[1])
+		g.name = "Extinguisher_%d" % out.size()
+		out.append(g)
 	return out
 
 

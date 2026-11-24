@@ -392,6 +392,12 @@ var _gantry_tween: Tween
 ## navigation bakes from it), and whether play has moved down there.
 var g_root: Node3D
 var g_geo: Node3D
+## The way out's counterplay on G: where to hide, and the wall extinguishers.
+var g_hides: Array[HidingSpot] = []
+var g_extinguishers: Array[GearPickup] = []
+## Rourke was left alive on 22, and has been through Facilities to his office since
+## (Augustine 2026-11-22): both doors stand open. Killed, they're locked as before.
+var rourke_was_here := false
 var on_ground := false
 var g_stair: Door
 var front_doors: Door
@@ -1517,6 +1523,15 @@ func _build_ground() -> void:
 	# The ordinary doors, as on Level 0; the one into the lift hall stands open.
 	var g_doors := GroundFloor.doors(g_root, "G-")
 	g_doors["LOBBY-HALL-END"].set_open.call_deferred(true, true)
+	rourke_was_here = get_node("/root/Game").rourke_fate != "killed"
+	if rourke_was_here:
+		for id in ["FACILITIES", "FACILITIES-MANAGER"]:
+			g_doors[id].locked = false
+			g_doors[id].set_open.call_deferred(true, true)
+	# Something hunts on this floor now: the stalls and the guard's locker are places
+	# to hide, and the extinguishers come off the wall.
+	g_hides = GroundFloor.hides(g_root, GroundFloor.stall_doors(g_root))
+	g_extinguishers = GroundFloor.extinguishers(g_root)
 	# The front doors, and the night grille down behind the glass.
 	front_doors = GroundFloor.front_doors(g_root, "G-FRONT")
 	Greybox.box(g_geo, G_FRONT_AT + Vector3(0, 0, 0.25), Vector3(3.4, 2.7, 0.05), Color(0.2, 0.2, 0.22), "NightGrille")

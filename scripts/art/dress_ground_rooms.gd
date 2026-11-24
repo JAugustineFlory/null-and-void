@@ -106,7 +106,7 @@ static func security_post(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.coffee_maker(dress, brew + Vector3(-0.25, 0.76, -0.05), 180)
 	_mug(dress, brew + Vector3(0.25, 0.76, 0.1), Color(0.85, 0.85, 0.8))
 	# His locker, in the corner past the door.
-	_locker(geo, GroundFloor.at(room, room.size.x - 0.5, 0, 0.4))
+	_locker(geo, GroundFloor.SECURITY_LOCKER)
 	ArtDress.skirting(dress, GroundFloor.mid(room), GroundFloor.span(room, GroundFloor.BACK_H), GroundFloor.gaps_of(room))
 
 
@@ -375,14 +375,28 @@ static func facilities(geo: Node3D, dress: Node3D) -> void:
 
 ## The facilities manager's office, in the corner of Facilities: a tidy desk that
 ## faces the glass, the lamp left on, two chairs for visitors, shelves behind.
-static func managers_office(geo: Node3D, dress: Node3D) -> void:
+##
+## `hurried` is the same office later, after its owner has been back for a minute
+## (Augustine 2026-11-22: "he quickly rushed into his office to grab something"):
+## his chair shoved back against the shelves, the lamp knocked over and still on,
+## a filing drawer left hanging open, and a cash box open and empty on the blotter.
+## Nothing is written anywhere.
+static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> void:
 	var room := GroundFloor.MANAGER
 	var desk := GroundFloor.MANAGER_DESK
 	ArtProps.desk(geo, desk, 0, 1.8)
 	ArtProps.crt_monitor(dress, desk + Vector3(-0.55, 0.76, 0.08), -14, "off")
-	_desk_lamp(dress, desk + Vector3(0.62, 0.76, 0.12), true)
 	_blotter(dress, desk + Vector3(0.05, 0.76, -0.08))
-	ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(0.05, 0, -0.85), 180), ArtProps.OFFICE_SEAT)
+	if hurried:
+		var lamp := _desk_lamp(dress, desk + Vector3(0.52, 0.76 + 0.08, 0.16), true)
+		lamp.rotation_degrees = Vector3(0, 35, 90)  # on its side, the shade toward the door
+		lamp.name = "KnockedLamp"
+		_cash_box(dress, desk + Vector3(0.0, 0.762, -0.1))
+		ArtProps.office_chair(geo, desk + Vector3(-0.45, 0, -1.55), 131).name = "ShovedChair"
+		_open_drawer(dress, GroundFloor.at(room, room.size.x - 0.42, 0, 1.6))
+	else:
+		_desk_lamp(dress, desk + Vector3(0.62, 0.76, 0.12), true)
+		ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(0.05, 0, -0.85), 180), ArtProps.OFFICE_SEAT)
 	for sx in [-0.55, 0.55]:
 		ArtProps.sittable(ArtProps.cafe_chair(geo, desk + Vector3(sx, 0, 0.95), sx * 10.0, Color(0.3, 0.3, 0.34)), ArtProps.CAFE_SEAT)
 	# Behind him, along the north wall: shelves of binders, and filing.
@@ -391,6 +405,50 @@ static func managers_office(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 2.1), 90)
 	ArtProps.potted_plant(geo, GroundFloor.at(room, room.size.x - 0.6, 0, room.size.y - 0.6))
 	_coat_stand(dress, GroundFloor.at(room, 0.5, 0, 0.5))
+
+
+## A steel cash box, its lid thrown back, its tray out beside it: empty. `pos` is
+## on the desk top, under its middle.
+static func _cash_box(parent: Node3D, pos: Vector3) -> void:
+	var root := ArtProps._node(parent, pos, -12, "CashBox")
+	var m := ArtMesh.new()
+	var paint := Color(0.22, 0.3, 0.26)
+	var w := 0.3
+	var d := 0.22
+	var h := 0.09
+	m.box(Vector3(0, 0.004, 0), Vector3(w, 0.008, d), paint)  # the bottom
+	for sx in [-1.0, 1.0]:
+		m.box(Vector3(sx * (w / 2.0 - 0.004), h / 2.0, 0), Vector3(0.008, h, d), paint)
+	for sz in [-1.0, 1.0]:
+		m.box(Vector3(0, h / 2.0, sz * (d / 2.0 - 0.004)), Vector3(w, h, 0.008), paint)
+	m.box(Vector3(0, 0.012, 0), Vector3(w - 0.02, 0.004, d - 0.02), BLACK.lightened(0.05))  # nothing in it
+	m.box(Vector3(0, h + d / 2.0, d / 2.0 + 0.004), Vector3(w, d, 0.008), paint)  # the lid, thrown right back
+	m.box(Vector3(0, h - 0.02, -d / 2.0 - 0.006), Vector3(0.03, 0.03, 0.006), STEEL)  # the lock
+	m.box(Vector3(w / 2.0 + 0.2, 0.012, 0.03), Vector3(w - 0.03, 0.024, d - 0.03), Color(0.3, 0.3, 0.32), 14.0)  # the coin tray, tipped out
+	m.commit(root, "CashBox", true, 0.5, 0.5)
+	# Its key, still in the lock, on a ring.
+	ArtProps._piece(root, Vector3(0.012, 0.012, 0.03), Vector3(0, h - 0.02, -d / 2.0 - 0.022), ArtPalette.flat(Color(0.75, 0.65, 0.3), 0.3, 0.8))
+
+
+## A filing cabinet's second drawer, pulled right out, a few folders shoved aside
+## in it. `pos` is the floor under the cabinet (ArtProps.filing_cabinet, facing 90:
+## its front to the west).
+static func _open_drawer(parent: Node3D, pos: Vector3) -> void:
+	var root := ArtProps._node(parent, pos, 90, "OpenDrawer")
+	var m := ArtMesh.new()
+	var metal := Color(0.55, 0.56, 0.52)
+	var y := 0.33 * 2 + 0.165
+	var out := 0.5
+	var z := -0.31 - out / 2.0
+	m.box(Vector3(0, y - 0.13, z), Vector3(0.41, 0.01, out), metal.darkened(0.15))  # its bottom
+	for sx in [-1.0, 1.0]:
+		m.box(Vector3(sx * 0.205, y - 0.02, z), Vector3(0.008, 0.22, out), metal.darkened(0.1))
+	m.box(Vector3(0, y, -0.31 - out), Vector3(0.43, 0.3, 0.012), metal)  # its front
+	m.box(Vector3(0, y + 0.07, -0.31 - out - 0.012), Vector3(0.12, 0.025, 0.02), Color(0.2, 0.2, 0.2))  # the handle
+	m.box(Vector3(0, y - 0.02, -0.31 - 0.002), Vector3(0.4, 0.26, 0.004), BLACK)  # the hole it came out of
+	for i in 5:  # folders, leaning where a hand pushed them apart
+		m.box(Vector3(-0.02 + i * 0.004, y - 0.02, -0.38 - i * 0.03 - (0.16 if i > 2 else 0.0)), Vector3(0.36, 0.2, 0.006), [Color(0.82, 0.74, 0.5), Color(0.78, 0.7, 0.48)][i % 2])
+	m.commit(root, "OpenDrawer", true, 0.6, 0.3)
 
 
 ## The conference room, south of the hall: a long table and ten chairs, a

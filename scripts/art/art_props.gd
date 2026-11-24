@@ -397,20 +397,22 @@ static func vending_front(parent: Node, pos: Vector3, facing_deg: float, size: V
 
 
 ## A wall-hung red fire extinguisher on its bracket, with a small sign above.
-static func fire_extinguisher(parent: Node, pos: Vector3, facing_deg: float) -> Node3D:
+## `can` false leaves the bracket and sign for a real one to hang on (a GearPickup).
+static func fire_extinguisher(parent: Node, pos: Vector3, facing_deg: float, can := true) -> Node3D:
 	var root := _node(parent, pos, facing_deg, "Extinguisher")
-	var red := ArtPalette.flat(Color(0.72, 0.08, 0.06), 0.35)
-	var can := MeshInstance3D.new()
-	var cy := CylinderMesh.new()
-	cy.top_radius = 0.075
-	cy.bottom_radius = 0.075
-	cy.height = 0.5
-	cy.radial_segments = 12
-	can.mesh = cy
-	can.position = Vector3(0, 0, -0.09)
-	can.material_override = red
-	root.add_child(can)
-	_piece(root, Vector3(0.05, 0.07, 0.05), Vector3(0, 0.28, -0.09), ArtPalette.flat(Color(0.15, 0.15, 0.15), 0.4))  # valve
+	if can:
+		var red := ArtPalette.flat(Color(0.72, 0.08, 0.06), 0.35)
+		var body := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.075
+		cy.bottom_radius = 0.075
+		cy.height = 0.5
+		cy.radial_segments = 12
+		body.mesh = cy
+		body.position = Vector3(0, 0, -0.09)
+		body.material_override = red
+		root.add_child(body)
+		_piece(root, Vector3(0.05, 0.07, 0.05), Vector3(0, 0.28, -0.09), ArtPalette.flat(Color(0.15, 0.15, 0.15), 0.4))  # valve
 	_piece(root, Vector3(0.1, 0.04, 0.02), Vector3(0, 0.1, -0.01), ArtPalette.flat(Color(0.2, 0.2, 0.2), 0.4, 0.6))  # bracket
 	_piece(root, Vector3(0.2, 0.2, 0.004), Vector3(0, 0.5, -0.002), ArtPalette.flat(Color(0.75, 0.1, 0.08), 0.6))
 	var l := _print(root, "FIRE\nEXTINGUISHER", Vector3(0, 0.5, -0.005), 0.18, NotebookArt.type_font(), 40, Color(0.97, 0.95, 0.9))

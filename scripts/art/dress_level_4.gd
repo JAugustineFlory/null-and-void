@@ -458,7 +458,7 @@ static func _ground(level: LevelBase) -> void:
 	dress.name = "GroundDressing"
 	dress.transform = g.transform
 	ArtDress.dressing_root(level).add_child(dress)
-	DressLevel0.ground(g, dress)
+	DressLevel0.ground(g, dress, {"cans": false, "hurried": level.get("rourke_was_here") == true})
 	ArtDress.visual_only(dress)  # its odds and ends are for looking at, as the rest of this wing's dressing
 	ArtDress.reskin(g, [
 		{"names": ["NightGrille"], "mat": ArtPalette.flat(Color(0.14, 0.14, 0.15), 0.4, 0.7)},
