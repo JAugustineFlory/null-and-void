@@ -16,7 +16,9 @@ extends RefCounted
 
 const RATE := 11025
 ## Sound kind -> seconds. Made in code at half rate: nothing high in a hinge's groan.
-const KINDS := {"door_creak": 0.75, "door_closer": 0.7}
+## stall_latch: a toilet stall's door pulled to and its little bolt slid across
+## (the floor plays it as a StallDoor shuts on someone hiding).
+const KINDS := {"door_creak": 0.75, "door_closer": 0.7, "stall_latch": 0.3}
 ## Each phase's sound (and how much quieter, dB): hinged, then sliding.
 const HINGED := {
 	&"unlatch": ["handle", 0.0], &"swing": ["door_creak", -6.0], &"stop": ["tap", -14.0],
@@ -89,5 +91,13 @@ static func make(kind: String) -> AudioStreamWAV:
 				if t > secs * 0.86:
 					var d := t - secs * 0.86
 					v += sin(TAU * 1400.0 * d) * exp(-d * 120.0) * 0.4
+			"stall_latch":
+				# A light door meeting its frame (a hollow tap), then the bolt slid home.
+				v = sin(TAU * 260.0 * t) * exp(-t * 40.0) * 0.5 + rng.randf_range(-1, 1) * exp(-t * 300.0) * 0.3
+				var s := t - 0.14
+				if s > 0.0 and s < 0.08:
+					v += rng.randf_range(-1, 1) * 0.15 * (1.0 - s / 0.08)
+				elif s >= 0.08:
+					v += sin(TAU * 2400.0 * (s - 0.08)) * exp(-(s - 0.08) * 150.0) * 0.4
 		out[i] = v
 	return SfxSynth._wav(out, RATE)

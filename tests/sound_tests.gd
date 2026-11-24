@@ -26,6 +26,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_climbing()
 	await test_duct_sounds()
 	await test_supply_fan()
+	await test_dread_sounds()
 	await test_monster_sounds()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
@@ -538,6 +539,47 @@ func test_supply_fan() -> void:
 	var s2 := SfxFan.attach(still, dead, "FAN")
 	await t.process_frame
 	check(not s2.running and not s2.hum.playing, "a fan whose fuse is blown from the start is silent")
+	room.queue_free()
+	await t.process_frame
+
+
+## Floor G's dread pass: hall lights striking ahead of the crew, the lift's counter
+## ticking down, and the car arriving. (A stand-in with GroundDread's signals.)
+func test_dread_sounds() -> void:
+	for k in SfxDread.KINDS:
+		var w := SfxDread.make(k)
+		check(w != null and _peak(w) > 0.2 and _clipped(w) < 0.001 and Sfx.KINDS.has(k) and Sfx.stream(k) != null,
+			"dread sound %s is made, heard, not clipped, and has its loudness (peak %.2f)" % [k, _peak(w)])
+	check(SfxDread.make("organ") == null, "there's no dread sound that isn't listed")
+	var room := Node3D.new()
+	room.position = Vector3(100, 0, 0)
+	t.root.add_child(room)
+	var lift := Node3D.new()
+	lift.position = Vector3(10, 0, 0)
+	room.add_child(lift)
+	var d := FakeDread.new()
+	d.floor_space = room
+	d.elevator = lift
+	room.add_child(d)
+	var s := SfxDread.attach(d)
+	var played := func(): return room.get_meta("sounds_played", [])
+	d.hall_light_on.emit(0, Vector3(104, 2.8, 0))
+	check(played.call().size() == 1 and played.call()[0].kind == "tube_strike" and played.call()[0].pos.distance_to(Vector3(4, 2.8, 0)) < 0.01,
+		"a hall light comes on ahead: a clunk in the wall and the tube striking, at the fitting")
+	d.lift_floor_changed.emit("22")
+	check(played.call().back().kind == "floor_tick" and played.call().back().pos.distance_to(Vector3(10, 0, 0) + SfxDread.INDICATOR) < 0.01,
+		"the lift's counter drops a floor: its relay ticks, over the doors")
+	var n: int = played.call().size()
+	for label in ["21", "20", "19"]:
+		d.lift_floor_changed.emit(label)
+	check(played.call().size() == n, "three floors in one frame: the relay can't tick that fast")
+	s._process(SfxDread.TICK_GAP + 0.01)
+	d.lift_floor_changed.emit("18")
+	check(played.call().size() == n + 1, "but it chatters as fast as it can")
+	d.lift_arrived.emit()
+	check(played.call().back().kind == "lift_thunk", "it reads G: the car's brake catches behind the doors")
+	var latch := SfxDoor.make("stall_latch")
+	check(latch != null and _peak(latch) > 0.2 and _clipped(latch) < 0.001 and Sfx.stream("stall_latch") != null, "a stall door has its latch")
 	room.queue_free()
 	await t.process_frame
 
@@ -1124,6 +1166,15 @@ class FakeWorld extends Node:
 	var current: Node
 	var home: Node
 	var player: Node3D
+
+
+## Stands in for GroundDread (floor G): its signals and what it points at.
+class FakeDread extends Node:
+	signal hall_light_on(index: int, at: Vector3)
+	signal lift_floor_changed(label: String)
+	signal lift_arrived
+	var floor_space: Node3D
+	var elevator: Node3D
 
 
 ## Stands in for ElevatorStall: stuck, or not.
