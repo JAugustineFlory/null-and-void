@@ -1,2 +1,3 @@
 - **Added:** vent grilles sound the way they come off: screws squeaking out and the grille clanging down on its hinge, or a loose one popping out of its frame.
 - **Added:** drop into a duct and the sheet metal booms; haul yourself up through a vent and your hands bang onto its rim.
+- **Added:** the ducts' supply fans hum, and wind down to silence when their power's cut.

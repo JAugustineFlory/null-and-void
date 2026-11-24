@@ -25,6 +25,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_kit_sounds()
 	await test_climbing()
 	await test_duct_sounds()
+	await test_supply_fan()
 	await test_monster_sounds()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
@@ -498,6 +499,46 @@ func test_duct_sounds() -> void:
 	await up.call(0.0)
 	check(not steps.heard.any(func(h): return h.kind == "hatch_haul"), "with its grille still on, nobody comes up through it")
 	a.queue_free()
+	await t.process_frame
+
+
+## A duct's supply fan hums while its circuit is live, winds down when its fuse is
+## pulled, and spins back up when one's fitted.
+func test_supply_fan() -> void:
+	var w := SfxFan.make("supply_fan")
+	check(w != null and w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.data.size() < 60_000 and _peak(w) > 0.3 and _clipped(w) == 0.0,
+		"the supply fan's hum loops, is small and doesn't clip (%d KB, peak %.2f)" % [w.data.size() / 1024, _peak(w)])
+	var n := w.loop_end
+	var seam := absf(w.data.decode_s16(0) - w.data.decode_s16((n - 1) * 2)) / 26000.0
+	check(seam < 0.08 and Sfx.KINDS.has("supply_fan") and Sfx.stream("supply_fan") != null, "it loops without a click (seam %.3f)" % seam)
+	var room := Node3D.new()
+	t.root.add_child(room)
+	var box := FuseBox.make(room, "FAN", Vector3(0, 1.4, -3), 0.0, ["FAN", "LIGHTS"])
+	var fan := Node3D.new()
+	fan.position = Vector3(4, 2.6, 0)
+	room.add_child(fan)
+	var s := SfxFan.attach(fan, box, "FAN")
+	await t.process_frame
+	check(s.hum.playing and is_equal_approx(s.hum.pitch_scale, 1.0), "with its fuse in, the fan hums at full speed")
+	box.circuit_changed.emit("FAN", false, 7)
+	s._process(1.0)
+	check(not s.running and s.hum.pitch_scale < 1.0 and s.hum.pitch_scale > SfxFan.SLOWEST and s.hum.playing, "its fuse pulled, it winds down, lower and lower")
+	s._process(SfxFan.SPIN_DOWN)
+	check(not s.hum.playing, "and then it's still")
+	box.circuit_changed.emit("LIGHTS", false, 7)
+	check(not s.running, "another circuit going dead is nothing to it")
+	box.circuit_changed.emit("FAN", true, 7)
+	s._process(0.5)
+	check(s.running and s.hum.playing and s.spin > 0.0, "a fuse fitted, it spins back up")
+	s._process(SfxFan.SPIN_UP)
+	check(is_equal_approx(s.hum.pitch_scale, 1.0), "back to full speed")
+	var dead := FuseBox.make(room, "DEAD", Vector3(2, 1.4, -3), 0.0, ["FAN"], [0])
+	var still := Node3D.new()
+	room.add_child(still)
+	var s2 := SfxFan.attach(still, dead, "FAN")
+	await t.process_frame
+	check(not s2.running and not s2.hum.playing, "a fan whose fuse is blown from the start is silent")
+	room.queue_free()
 	await t.process_frame
 
 
