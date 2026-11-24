@@ -181,6 +181,8 @@ func _group_floor_g() -> void:
 	test_first_hints_show_working_queries()
 	await test_level_0_scene()
 	await test_ground_floor()
+	# The hall's lights and the lift's counter, working by themselves.
+	await _run_file("res://tests/ground_dread_tests.gd")
 	await test_rourke_leads_in()
 	await test_rourke_never_stuck()
 	await test_caller_answer()
