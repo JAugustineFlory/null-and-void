@@ -405,6 +405,7 @@ var g_shutter: Shutter
 var g_shutter_gears: GearTrain
 var g_vents: GroundVents
 var g_dock: GroundDock
+var g_cameras: GroundCameras
 var g_cable_run: CableAnchor
 var on_ground := false
 var g_stair: Door
@@ -1531,6 +1532,7 @@ func _build_ground() -> void:
 	var g_doors := GroundFloor.doors(g_root, "G-")
 	g_vents = GroundVents.fit(g_root, "G-", {"LOBBY LIGHTS": "G-LOBBY", "HALL LIGHTS": "G-HALL"})
 	g_dock = GroundDock.fit(g_root, "G-")
+	g_cameras = GroundCameras.fit(g_root, "G-")
 	g_cable_run = GroundFloor.cable_anchor(g_geo)
 	g_doors["LOBBY-HALL-END"].set_open.call_deferred(true, true)
 	rourke_was_here = get_node("/root/Game").rourke_fate != "killed"

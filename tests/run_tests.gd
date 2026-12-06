@@ -116,6 +116,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_cable_run_tests.gd")
 			await _run_file("res://tests/ground_spare_terminal_tests.gd")
 			await _run_file("res://tests/ground_dock_tests.gd")
+			await _run_file("res://tests/ground_cameras_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one

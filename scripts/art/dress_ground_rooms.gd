@@ -90,7 +90,7 @@ static func security_post(geo: Node3D, dress: Node3D) -> void:
 	# The monitors' desk, along the south wall: four screens, two on a riser.
 	var bank := GroundFloor.at(room, 2.7, 0, room.size.y - 0.5)
 	ArtProps.desk(geo, bank, 0, 2.4)
-	_monitor_bank(dress, bank + Vector3(0, 0.76, 0.08))
+	_monitor_bank(dress, GroundCameras.BANK)
 	# His chair, pushed back from the screens and turned, his jacket over its back.
 	var chair := ArtProps.office_chair(geo, bank + Vector3(0.35, 0, -1.35), 158)
 	ArtProps.sittable(chair, ArtProps.OFFICE_SEAT)
@@ -246,16 +246,16 @@ static func _monitor_bank(parent: Node3D, pos: Vector3) -> void:
 	var root := ArtProps._node(parent, pos, 0, "CameraMonitors")
 	var m := ArtMesh.new()
 	var shell := Color(0.2, 0.2, 0.22)
-	var wide := 0.46
-	var tall := 0.38
+	var wide: float = GroundCameras.SHELL.x
+	var tall: float = GroundCameras.SHELL.y
 	m.box(Vector3(0, tall + 0.02, 0.02), Vector3(wide * 2.0 + 0.2, 0.03, 0.42), STEEL.darkened(0.3))  # the riser's shelf
 	for sx in [-1.0, 1.0]:
 		m.box(Vector3(sx * (wide + 0.085), (tall + 0.02) / 2.0, 0.02), Vector3(0.03, tall + 0.02, 0.42), STEEL.darkened(0.3))
 	var views := [Color(0.42, 0.46, 0.46), Color(0.36, 0.4, 0.42), Color(0.44, 0.47, 0.45), Color(0.33, 0.37, 0.4)]
 	var n := 0
 	for row in 2:
-		for sx in [-0.5, 0.5]:
-			var at := Vector3(sx * (wide + 0.02), row * (tall + 0.04) + tall / 2.0, 0.02)
+		for _side in 2:
+			var at: Vector3 = GroundCameras.screen(n) - pos  # where its live picture comes up (GroundCameras)
 			m.box(at, Vector3(wide, tall, 0.4), shell)
 			# The picture: a floor, a far wall, a doorway. No two alike.
 			var glass := at + Vector3(0, 0.01, -0.201)
