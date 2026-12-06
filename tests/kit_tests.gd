@@ -335,10 +335,15 @@ func test_elevator_stall() -> void:
 	p.global_position = lift.to_global(Vector3(-1.0, stall.roof_y() + ElevatorStall.TO_LANDING - 0.4, 0.45))
 	check(stall.door_release.get_prompt(p) == "[E] Pull the door release", "at the top of the ladder: the landing door's release")
 	await _press(level, stall.door_release)
+	await _frames(12)
+	var foot := stall.door_release.to_local(stall.release_handle.to_global(Vector3(0, -0.22, 0)))
+	check(stall.release_handle.rotation_degrees.x < -30.0 and foot.z > 0.1, "the release is a pull: its handle swings out toward you")
 	await _until(func(): return level.rides == 2, 300)
 	check(level.rides == 2 and not stall.stalled and lift_contains(level.lift_to, p), "pulling it ends the ride: everyone, even up in the shaft, steps out at the floor")
 	# Once only: the next ride runs.
 	check(not stall.should_stall(), "it stalls once, then rides normally")
+	await _until(func(): return is_zero_approx(stall.release_handle.rotation_degrees.x), 120)
+	check(is_zero_approx(stall.release_handle.rotation_degrees.x), "let go, the handle springs back")
 	# The pry: Movement's PryDoors, stood in by a stub with its signal and `enabled`.
 	var pry := PryStub.new()
 	var climb := ClimbStub.new()
