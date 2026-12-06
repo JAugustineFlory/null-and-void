@@ -249,6 +249,13 @@ const VENDING_SIZE := Vector3(0.8, 1.8, 0.9)
 ## and deep), and the plan table, in view of the hall's glass.
 const FACILITIES_COUNTER := Vector3(FACILITIES_DOOR.x, 0, FACILITIES.end.y - 4.2)
 const FACILITIES_COUNTER_LONG := 5.0
+const FACILITIES_COUNTER_DEEP := 0.8
+const FACILITIES_COUNTER_TOP := 1.05
+## S4, the spare terminal: the clerk's screen on Facilities' counter (SPARE_TERMINAL
+## is on the counter's top; it faces the staff side, north). The first night it has
+## no keyboard and no power cord. Each lies in one of a few places, picked by the
+## run's seed: [where it rests, which way it's turned].
+const SPARE_TERMINAL := Vector3(FACILITIES_COUNTER.x - 1.5, FACILITIES_COUNTER_TOP, FACILITIES_COUNTER.z)
 const CUBICLES := Vector3(FACILITIES.position.x + 1.2, 0, FACILITIES.position.y + 5.0)
 const CUBICLE := Vector2(2.6, 2.4)
 const PLAN_TABLE := Vector3(FACILITIES_WINDOW.x + 2.0, 0, FACILITIES.end.y - 6.0)
@@ -302,6 +309,21 @@ const PARCEL_CAGE := Rect2(RECEIVING.end.x - 3.0, RECEIVING.position.y, 3.0, 4.0
 const CAGE_GATE := Vector3(PARCEL_CAGE.position.x, 1.05, PARCEL_CAGE.end.y - 1.0)
 const CAGE_GATE_SIZE := Vector3(0.04, 2.1, 1.1)
 const IT_CRATE := Vector3(IT_CLOSET.position.x + 4.8, 0.3, IT_CLOSET.position.y + 0.6)
+## The spare terminal's keyboard: on the IT closet's crate (along its back edge,
+## clear of what drops onto its middle), or on the engineer's bench, between the
+## pump he's stripped down and his toolbox.
+const SPARE_KEYBOARDS := [
+	[Vector3(IT_CRATE.x, IT_CRATE.y + 0.3, IT_CRATE.z - 0.18), 4.0],
+	[Vector3(ENGINEERS_BENCH.x - 0.05, ENGINEERS_BENCH.y, ENGINEERS_BENCH.z - 0.2), 97.0],
+]
+## Its power cord, somewhere in receiving: on the parcel cage's floor, on the
+## racking's top deck behind the carton at its north end, or on the floor under
+## the lower deck, in the first bay's gap.
+const SPARE_CORDS := [
+	[Vector3(PARCEL_CAGE.position.x + 1.3, 0.0, PARCEL_CAGE.position.y + 2.0), 30.0],
+	[Vector3(RACKING.position.x + 0.55, 1.9, RACKING.position.y + 1.3), -20.0],
+	[Vector3(RACKING.position.x + 0.55, 0.0, RACKING.position.y + 2.2), 65.0],
+]
 ## S1, the ceiling cable run (a way over the top for a crew: a leg-up at the IT
 ## closet's east wall, a cable tied off for the rest, a crawl across the ceiling
 ## void and a drop onto Building Services' air handler). The closet's ceiling is
@@ -352,6 +374,16 @@ static func at(room: Rect2, east: float, y: float, south: float) -> Vector3:
 ## toward the front doors from its centre line (minus is behind it), at height `y`.
 static func by_desk(along: float, toward: float, y: float = 0.0) -> Vector3:
 	return Vector3(DESK.x + along, y, DESK.z + toward)
+
+
+## The spare terminal's keyboard and cord stay on this floor: whoever still
+## carries one when the crew goes up leaves it behind (run it on every machine).
+static func leave_spare_parts(inventory: Inventory) -> void:
+	if inventory == null:
+		return
+	for item in ["keyboard", "power_cord"]:
+		if inventory.has(item):
+			inventory.remove(item)
 
 
 ## A point on the front desk's top: the same, `lift` above the top.

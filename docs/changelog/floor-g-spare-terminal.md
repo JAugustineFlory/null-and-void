@@ -1,0 +1,1 @@
+- **Added:** the ground floor has a second terminal, for a crew that finds its missing keyboard and power cord.

@@ -114,8 +114,7 @@ static func security_post(geo: Node3D, dress: Node3D) -> void:
 ## top on a panelled front, open underneath on the staff side. Unturned it runs
 ## north-south with its public face to the east; at -90 it runs east-west with its
 ## public face to the south.
-static func _counter(geo: Node3D, pos: Vector3, long: float, top: float, facing_deg := 0.0, node_name := "BadgeCounter", panel := Color(0.42, 0.44, 0.5)) -> void:
-	var deep := 0.6
+static func _counter(geo: Node3D, pos: Vector3, long: float, top: float, facing_deg := 0.0, node_name := "BadgeCounter", panel := Color(0.42, 0.44, 0.5), deep := 0.6) -> void:
 	var body := ArtProps._body(geo, pos, facing_deg, node_name, Vector3(deep, top, long), Vector3(0, top / 2.0, 0))
 	var m := ArtMesh.new()
 	m.box(Vector3(0, top - 0.02, 0), Vector3(deep + 0.06, 0.04, long), Color(0.8, 0.78, 0.7))  # the top
@@ -326,14 +325,18 @@ static func _locker(geo: Node3D, pos: Vector3) -> void:
 ## hall's glass, plan drawers, the key cabinet, and hard hats by the door.
 static func facilities(geo: Node3D, dress: Node3D) -> void:
 	var room := GroundFloor.FACILITIES
-	# The counter: a screen (off) and a tray of work orders, a chair on the staff side.
+	# The counter: the clerk's screen (off) and a tray of work orders, a chair on
+	# the staff side, pushed along from the screen. Deep enough for a screen and its
+	# keyboard. The first night that screen is the spare terminal (the level's own,
+	# GroundFloor.SPARE_TERMINAL); otherwise it's a dead one.
 	var counter := GroundFloor.FACILITIES_COUNTER
-	var top := 1.05
-	_counter(geo, counter, GroundFloor.FACILITIES_COUNTER_LONG, top, -90, "FacilitiesCounter", Color(0.36, 0.42, 0.4))
-	ArtProps.crt_monitor(dress, counter + Vector3(-1.5, top, -0.08), 0, "off")
+	var top := GroundFloor.FACILITIES_COUNTER_TOP
+	_counter(geo, counter, GroundFloor.FACILITIES_COUNTER_LONG, top, -90, "FacilitiesCounter", Color(0.36, 0.42, 0.4), GroundFloor.FACILITIES_COUNTER_DEEP)
+	if not geo.get_children().any(func(n): return n is Terminal and n.position.distance_to(GroundFloor.SPARE_TERMINAL) < 0.1):
+		ArtProps.crt_monitor(dress, GroundFloor.SPARE_TERMINAL, 0, "off")
 	DressLevel0._in_tray(dress, counter + Vector3(0.9, top, -0.05), 3)
-	_desk_bell(dress, counter + Vector3(0.1, top, 0.14))
-	ArtProps.sittable(ArtProps.office_chair(geo, counter + Vector3(-1.4, 0, -1.05), 172), ArtProps.OFFICE_SEAT)
+	_desk_bell(dress, counter + Vector3(0.1, top, 0.2))
+	ArtProps.sittable(ArtProps.office_chair(geo, counter + Vector3(0.45, 0, -1.15), 172), ArtProps.OFFICE_SEAT)
 	# The cubicles: shoulder-high partitions round a desk, a screen and a chair.
 	var cell := GroundFloor.CUBICLE
 	var spine := GroundFloor.CUBICLES
