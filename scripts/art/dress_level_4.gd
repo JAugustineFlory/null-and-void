@@ -360,7 +360,7 @@ static func _control_room(level: LevelBase, dress: Node3D) -> void:
 	cab.commit(dress, "LiftCabinets", true, 0.5, 0.4)
 	_hide(geo, "Corkboard", Vector3(7.9, 1.6, -17.92))
 	ArtProps.corkboard(dress, Vector3(7.9, 1.6, -17.92), 0, Vector2(1.8, 1.0))
-	ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(6.2, 0, -15.6), 180))
+	ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(6.2, 0, -15.6), 0))  # pulled up to the controller's desk
 
 
 # --- Charging bay -----------------------------------------------------------------------

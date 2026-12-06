@@ -123,7 +123,7 @@ static func _noc(geo: Node3D, dress: Node3D) -> void:
 		for x in [-18.0, -15.0, -12.0]:
 			if row == 4.5 and x == -15.0:
 				continue  # the shift log lies here: room to stand and read it
-			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x, 0, row + 0.8), (x + row) * 7.0), ArtProps.OFFICE_SEAT)
+			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x, 0, row + 0.8), fmod(x + row, 3.0) * 7.0 - 10.0), ArtProps.OFFICE_SEAT)  # pushed back a little askew
 			ArtProps.keyboard(dress, Vector3(x, 0.76, row + 0.15), 0)
 	ArtProps.binder(dress, Vector3(-17.0, 0.76, 1.2), 15, "NOC RUNBOOK", false)
 	ArtProps.poster(dress, Vector3(-11.0, 1.6, 8.89), 0,
