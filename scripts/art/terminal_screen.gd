@@ -37,6 +37,8 @@ var viewport: SubViewport
 var display: TerminalDisplay
 var glass: MeshInstance3D
 var keyboard: Node3D
+## The green power LED by the switch (a TerminalRig puts it out when there's no power).
+var led: MeshInstance3D
 var hosted: Node  # what's on the glass instead of `display`, while someone types
 
 var _terminal: Node3D
@@ -216,7 +218,7 @@ func _make() -> void:
 	_box(body, Vector3(0.26, 0.05, 0.24), Vector3(0, 0.025, 0.05), shell)  # swivel stand
 	_box(body, Vector3(0.42, 0.33, 0.02), Vector3(0, 0.255, 0.235), dark)  # bezel shadow round the glass
 	_box(body, Vector3(0.05, 0.012, 0.01), Vector3(0.17, 0.065, 0.236), dark)  # power switch
-	_box(body, Vector3(0.008, 0.008, 0.004), Vector3(0.12, 0.066, 0.24), ArtPalette.glow(Color(0.3, 1.0, 0.4), 2.0))  # power LED
+	led = _box(body, Vector3(0.008, 0.008, 0.004), Vector3(0.12, 0.066, 0.24), ArtPalette.glow(Color(0.3, 1.0, 0.4), 2.0))  # power LED
 	_box(body, Vector3(0.1, 0.016, 0.004), Vector3(-0.13, 0.066, 0.24), ArtPalette.flat(ArtPalette.HALCYON_GOLD, 0.4))  # badge
 	glass = MeshInstance3D.new()
 	glass.name = "GlassFace"
