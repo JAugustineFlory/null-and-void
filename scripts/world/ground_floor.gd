@@ -302,6 +302,10 @@ const ENGINEERS_BENCH_LONG := 4.0
 ## west side.
 const ROLLUP_DOOR := Vector3(RECEIVING_DOOR.x, 1.3, RECEIVING.position.y + 0.14)
 const ROLLUP_DOOR_SIZE := Vector3(3.0, 2.6, 0.08)
+## The hole it shuts, in receiving's north wall (wide, tall): the door laps it by
+## 0.1 m at each side and over its head. Beyond it, the dock bay (GroundDock).
+const ROLLUP_OPENING := Vector2(2.8, 2.5)
+const DOCK_BAY := Rect2(RECEIVING_DOOR.x - 3.0, RECEIVING.position.y - 4.0, 6.0, 4.0)
 const RACKING := Rect2(RECEIVING.position.x + 0.1, RECEIVING.position.y + 0.6, 1.1, 7.2)
 const RACK_DECKS := [1.2, 1.9]
 const RACK_BEAMS := [0.16, 0.24]
@@ -310,20 +314,24 @@ const CAGE_GATE := Vector3(PARCEL_CAGE.position.x, 1.05, PARCEL_CAGE.end.y - 1.0
 const CAGE_GATE_SIZE := Vector3(0.04, 2.1, 1.1)
 const IT_CRATE := Vector3(IT_CLOSET.position.x + 4.8, 0.3, IT_CLOSET.position.y + 0.6)
 ## The spare terminal's keyboard: on the IT closet's crate (along its back edge,
-## clear of what drops onto its middle), or on the engineer's bench, between the
-## pump he's stripped down and his toolbox.
+## clear of what drops onto its middle), on the engineer's bench, between the
+## pump he's stripped down and his toolbox, or on the east end of the mailroom's
+## sorting table. Three places to the cord's four: the kit picks each from the
+## low end of a hash, so two even counts would always pair off the same way.
 const SPARE_KEYBOARDS := [
 	[Vector3(IT_CRATE.x, IT_CRATE.y + 0.3, IT_CRATE.z - 0.18), 4.0],
 	[Vector3(ENGINEERS_BENCH.x - 0.05, ENGINEERS_BENCH.y, ENGINEERS_BENCH.z - 0.2), 97.0],
+	[Vector3(SORTING_TABLE.x + 0.95, SORTING_TABLE.y + 0.45, SORTING_TABLE.z - 0.32), -8.0],
 ]
 ## Its power cord, somewhere in receiving: on the parcel cage's floor, at the back
 ## of the racking's top deck past the carton at its north end (back from the
-## edge: hands catch that edge anywhere along it), or on the floor under the
-## lower deck, in the first bay's gap.
+## edge: hands catch that edge anywhere along it), on the floor under the lower
+## deck, in the first bay's gap, or out in the dock bay, beyond its bin.
 const SPARE_CORDS := [
 	[Vector3(PARCEL_CAGE.position.x + 1.3, 0.0, PARCEL_CAGE.position.y + 2.0), 30.0],
 	[Vector3(RACKING.position.x + 0.22, 1.9, RACKING.position.y + 1.3), -20.0],
 	[Vector3(RACKING.position.x + 0.55, 0.0, RACKING.position.y + 2.2), 65.0],
+	[Vector3(DOCK_BAY.position.x + 0.5, 0.0, DOCK_BAY.position.y + 1.75), 50.0],
 ]
 ## S1, the ceiling cable run (a way over the top for a crew: a leg-up at the IT
 ## closet's east wall, a cable tied off for the rest, a crawl across the ceiling
@@ -435,6 +443,7 @@ static func openings() -> Array:
 		["x", MAILROOM_DOOR_X, north, 1.4, 2.2], ["x", MENS_DOOR_X, north, 1.4, 2.2], ["x", JANITOR_DOOR_X, north, 1.1, 2.2],
 		["x", WOMENS_DOOR_X, north, 1.4, 2.2], ["x", CAFETERIA_DOOR_X, north, 2.4, 2.6], ["x", IT_DOOR_X, north, 1.4, 2.2],
 		["x", KITCHEN_DOOR.x, KITCHEN_DOOR.y, 1.4, 2.2], ["x", RECEIVING_DOOR.x, RECEIVING_DOOR.y, 1.4, 2.2],
+		["x", ROLLUP_DOOR.x, RECEIVING.position.y, ROLLUP_OPENING.x, ROLLUP_OPENING.y],  # receiving's roll-up door, out to the dock bay
 		["x", SERVING_HATCH.x, SERVING_HATCH.y, SERVING_HATCH_WIDE, SERVING_HATCH_HEAD, SERVING_COUNTER_SIZE.y, "grille"],
 		["z", HALL.end.x, HALL_Z, 1.8, 2.4],  # into the lift hall
 		["z", LIFT_AT.x, LIFT_AT.z, Elevator.DOORWAY, Elevator.DOOR_H],
@@ -489,14 +498,17 @@ static func rooms() -> Array:
 		[VISITOR_BADGES, BACK_H, LINO, WALL], [SECURITY, BACK_H, LINO, WALL], [CONFERENCE, BACK_H, LINO, WALL],
 		[FACILITIES, BACK_H, LINO, WALL, ["n"]], [BUILDING_SERVICES, BACK_H, LINO, WALL], [JANITOR, BACK_H, TILE, WALL],
 		[KITCHEN, BACK_H, TILE, WALL], [RECEIVING, BACK_H, LINO, WALL],
+		[DOCK_BAY, BACK_H, Color(0.42, 0.42, 0.4), Color(0.5, 0.5, 0.47)],
 	]
 
 
 ## The rooms nobody can get into, behind LOCKED doors, as boxes (a level's
-## `shut_rooms`). The manager's office is inside Facilities.
+## `shut_rooms`). The manager's office is inside Facilities. The dock bay counts
+## as one: its door is down until a crew works out how to lift it, so nothing a
+## floor shares out by its area (first-aid cabinets) hangs out there.
 static func shut_rooms() -> Array[AABB]:
 	var out: Array[AABB] = []
-	for room in [VISITOR_BADGES, SECURITY, CONFERENCE, FACILITIES, BUILDING_SERVICES, JANITOR, KITCHEN]:
+	for room in [VISITOR_BADGES, SECURITY, CONFERENCE, FACILITIES, BUILDING_SERVICES, JANITOR, KITCHEN, DOCK_BAY]:
 		out.append(box(room, BACK_H, 0.0, 0.5, 0.5))  # its roof too
 	return out
 
@@ -597,6 +609,7 @@ static func build(geo: Node3D) -> void:
 			gaps.append({"wall": wall, "at": 0.0, "width": maxf(r[0].size.x, r[0].size.y), "height": r[1]})
 		_room(geo, r[0], r[1], r[2], r[3], gaps)
 	GroundVents.build(geo)
+	GroundDock.build(geo)
 	_cable_run(geo)
 	for o in windows():
 		_window(geo, o)
@@ -859,9 +872,8 @@ static func _back_of_house(geo: Node3D) -> void:
 	Greybox.box(geo, PLENUM, PLENUM_SIZE, unit, "Plenum")
 	Greybox.box(geo, Vector3(ah.get_center().x, (AIR_HANDLER_H + BACK_H) / 2.0, ah.position.y + 0.8), Vector3(1.2, BACK_H - AIR_HANDLER_H, 1.2), unit, "ReturnDuct")
 
-	# Receiving: the roll-up door, down; the racking; the parcel cage, its gate
-	# swung right back against it.
-	Greybox.box(geo, ROLLUP_DOOR, ROLLUP_DOOR_SIZE, Color(0.6, 0.62, 0.6), "RollUpDoor")
+	# Receiving: the racking; the parcel cage, its gate swung right back against
+	# it. Its roll-up door moves, so it isn't here: GroundDock.fit hangs it.
 	var rk := RACKING
 	var top_deck: float = RACK_DECKS[1]
 	for i in RACK_DECKS.size():

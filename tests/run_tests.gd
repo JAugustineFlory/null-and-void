@@ -115,6 +115,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_vents_tests.gd")
 			await _run_file("res://tests/ground_cable_run_tests.gd")
 			await _run_file("res://tests/ground_spare_terminal_tests.gd")
+			await _run_file("res://tests/ground_dock_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one
@@ -1894,7 +1895,7 @@ func test_ground_floor() -> void:
 	check(G.LOCKED.all(func(id): return level.doors[id].is_hinged() and level.doors[id].locked and level.doors[id].get_prompt(p) == "Locked"), "the staff rooms' doors are locked for the night (%d)" % G.LOCKED.size())
 	var shut: Array = level.shut_rooms
 	var kits: Array = level.find_children("KitCabinet*", "FirstAidCabinet", false, false)
-	check(shut.size() == 7 and not kits.is_empty() and kits.all(func(k): return not shut.any(func(room): return room.has_point(k.position))), "and no first-aid cabinet hangs in a room nobody can get into")
+	check(shut.size() == 8 and not kits.is_empty() and kits.all(func(k): return not shut.any(func(room): return room.has_point(k.position))), "and no first-aid cabinet hangs in a room nobody can get into")
 	check(not level.lights.values().any(func(ls): return ls.any(func(l): return shut.any(func(room): return room.has_point(l.position)))), "and no light burns in one")
 	# Every opening is one hole in the wall: the rooms either side of it agree.
 	var outside := 0
@@ -2027,7 +2028,7 @@ func test_ground_floor() -> void:
 	var dock_seats: int = all_seats.filter(func(s): return dock.has_point(level.to_local(s.global_position))).size()
 	var decks: Array = level.geo.find_children("RackDeck*", "StaticBody3D", false, false)
 	var rack: Rect2 = G.RACKING
-	check(dock_seats == 1 and decks.size() == 2 and level.geo.has_node("RollUpDoor") and level.geo.has_node("ParcelScale")
+	check(dock_seats == 1 and decks.size() == 2 and level.dock.door.gap() == 0.0 and level.geo.has_node("ParcelScale")
 			and room_for.call(Vector3(rack.get_center().x, G.RACK_DECKS[1] + 0.53, rack.get_center().y), Vector3(0.9, 1.0, 0.9)),
 		"receiving has its roll-up door (down), the receiving desk, the scale, and racking with a top deck clear to crawl along")
 	var dock_lit: int = level.lights["mailroom"].filter(func(l): return dock.has_point(level.to_local(l.global_position) - Vector3(0, 1.0, 0))).size()

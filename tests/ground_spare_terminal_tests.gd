@@ -78,7 +78,7 @@ func test_seeds() -> void:
 		keys[k] = true
 		cords[c] = true
 		pairs[[k, c]] = true
-	check(keys.size() == GroundFloor.SPARE_KEYBOARDS.size() and cords.size() == GroundFloor.SPARE_CORDS.size() and pairs.size() >= 5,
+	check(keys.size() == GroundFloor.SPARE_KEYBOARDS.size() and cords.size() == GroundFloor.SPARE_CORDS.size() and pairs.size() >= 9,
 		"over 60 runs the keyboard turns up in each of its %d places and the cord in each of its %d (%d different pairs)" % [keys.size(), cords.size(), pairs.size()])
 
 
@@ -119,7 +119,7 @@ func test_first_night() -> void:
 
 	# Every place a part can lie: on something, clear of everything else, in a room
 	# the crew can get into the first night.
-	var open_rooms := [GroundFloor.IT_CLOSET, GroundFloor.BUILDING_SERVICES, GroundFloor.RECEIVING]
+	var open_rooms := [GroundFloor.IT_CLOSET, GroundFloor.BUILDING_SERVICES, GroundFloor.RECEIVING, GroundFloor.DOCK_BAY, GroundFloor.MAILROOM]
 	var bad: Array = []
 	for pair in [["keyboard", GroundFloor.SPARE_KEYBOARDS], ["power_cord", GroundFloor.SPARE_CORDS]]:
 		var size: Vector3 = GearPickup.SIZES[pair[0]]

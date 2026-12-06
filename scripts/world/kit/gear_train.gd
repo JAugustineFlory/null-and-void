@@ -13,6 +13,10 @@ signal jam_changed(jammed: bool, peer_id: int)
 ## What jams it, and what you get back.
 var jam_item := "screwdriver"
 var jammed := false
+## Someone who already carries one can pull it out too (nobody carries two: they
+## come away with the one). For a floor that hands the same thing out elsewhere,
+## where a player alone could otherwise never free the gears.
+var anyone_frees := false
 ## What the gears drive: it stops while they're jammed. A Shutter, or anything with
 ## `openness` (0..1) and `set_jammed(on, at)`.
 var gate: Node
@@ -91,13 +95,15 @@ func _process(delta: float) -> void:
 func prompt_for(hand: Dictionary) -> String:
 	var it := KitWords.item(jam_item)
 	if jammed:
-		return KitWords.say("jammed_already", [it]) if KitPiece.carries(hand, jam_item) else KitWords.say("unjam", [it])
+		return KitWords.say("jammed_already", [it]) if KitPiece.carries(hand, jam_item) and not anyone_frees else KitWords.say("unjam", [it])
 	return KitWords.say("jam", [it]) if KitPiece.carries(hand, jam_item) else KitWords.say("turning")
 
 
 ## Jam it with one you carry, or pull it out if you've a free hand for one.
 func can_use(hand: Dictionary) -> bool:
-	return KitPiece.has_room(hand, jam_item) if jammed else KitPiece.carries(hand, jam_item)
+	if jammed:
+		return KitPiece.has_room(hand, jam_item) or (anyone_frees and KitPiece.carries(hand, jam_item))
+	return KitPiece.carries(hand, jam_item)
 
 
 func decide(peer: int, _hand: Dictionary) -> void:
