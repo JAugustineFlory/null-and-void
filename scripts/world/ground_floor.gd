@@ -316,12 +316,13 @@ const SPARE_KEYBOARDS := [
 	[Vector3(IT_CRATE.x, IT_CRATE.y + 0.3, IT_CRATE.z - 0.18), 4.0],
 	[Vector3(ENGINEERS_BENCH.x - 0.05, ENGINEERS_BENCH.y, ENGINEERS_BENCH.z - 0.2), 97.0],
 ]
-## Its power cord, somewhere in receiving: on the parcel cage's floor, on the
-## racking's top deck behind the carton at its north end, or on the floor under
-## the lower deck, in the first bay's gap.
+## Its power cord, somewhere in receiving: on the parcel cage's floor, at the back
+## of the racking's top deck past the carton at its north end (back from the
+## edge: hands catch that edge anywhere along it), or on the floor under the
+## lower deck, in the first bay's gap.
 const SPARE_CORDS := [
 	[Vector3(PARCEL_CAGE.position.x + 1.3, 0.0, PARCEL_CAGE.position.y + 2.0), 30.0],
-	[Vector3(RACKING.position.x + 0.55, 1.9, RACKING.position.y + 1.3), -20.0],
+	[Vector3(RACKING.position.x + 0.22, 1.9, RACKING.position.y + 1.3), -20.0],
 	[Vector3(RACKING.position.x + 0.55, 0.0, RACKING.position.y + 2.2), 65.0],
 ]
 ## S1, the ceiling cable run (a way over the top for a crew: a leg-up at the IT

@@ -138,6 +138,21 @@ func test_first_night() -> void:
 			if not (rests and clear and inside):
 				bad.append("%s at %s (rests %s, clear %s, in an open room %s)" % [pair[0], where, rests, clear, inside])
 	check(bad.is_empty(), "every place the keyboard or the cord can lie is on something, clear, and in a room the crew can reach (%s)" % [bad])
+	# A cord on the racking's top deck lies back from its edge: hands still catch
+	# the edge right where it is.
+	var deck_spot: Array = GroundFloor.SPARE_CORDS[1]
+	var extra: GearPickup = null
+	if level.to_local(level.spare_cord.global_position).distance_to(deck_spot[0]) > 0.01:
+		extra = GearPickup.make(level, "power_cord", deck_spot[0], deck_spot[1])
+	p.global_position = level.to_global(Vector3(GroundFloor.RACKING.end.x + p.body.radius + 0.12, 0.02, deck_spot[0].z))
+	p.velocity = Vector3.ZERO
+	await _frames(4)
+	var catch: Dictionary = p._ledge_probe(level.global_basis * Vector3.LEFT)
+	check(not catch.is_empty() and absf(level.to_local(Vector3(0, catch.top, 0)).y - GroundFloor.RACK_DECKS[1]) < 0.03,
+		"with the cord on the racking's top deck, the largest of the crew still catches the deck's edge right in front of it")
+	if extra:
+		extra.queue_free()
+		await _frames(2)
 	check(not GroundFloor.LOCKED.has("IT-CLOSET") and not GroundFloor.LOCKED.has("RECEIVING") and GroundFloor.LOCKED.has("BUILDING-SERVICES"),
 		"the IT closet and receiving open by their doors; Building Services is the ducts' or the cable run's")
 
@@ -250,6 +265,8 @@ func test_second_desk() -> void:
 	ui.terminal = desk
 	ui.run("SELECT * FROM memo_fragments ORDER BY piece_no;")
 	check(level.memo_puzzle.solved and game.case_info("memo_order").get("solved", false), "and the memo is put straight from the front desk: the two take turns on one case")
+	check(game.case_info("memo").get("terminal", "x") == "" and game.case_info("memo_order").get("terminal", "x") == "" and NotebookPages.QUERY_READY % "terminal" == "That's the whole query. Type it at the terminal exactly as it reads here.",
+		"the memo's two case pages end \"Type it at the terminal exactly as it reads here.\": no page names one screen")
 	# He asks who called: SYSOP's opening lines for it come up on both screens.
 	level._ask_caller()
 	await _frames(3)

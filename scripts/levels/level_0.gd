@@ -139,8 +139,6 @@ const CALLER_OTHER := "Not that one: the blank wants whoever has ext. %d."
 const VISITOR_SLOT := "Signed in before us, never signed out:"
 const VISITOR_OURS := "That's our own sign-in. The blank wants whoever came before us."
 const VISITOR_LEFT := "They signed out. The blank wants whoever never did."
-## This floor's queries are all typed at the front desk.
-const DESK_TERMINAL := "front desk terminal"
 const CALLER_STEPS := [{"id": "row", "text": "Point at the caller's name and add it to your notebook"}]
 const CALLER_QUERY := "SELECT name, {column} FROM {table};"
 const CALLER_ROUTES := [{"id": "printout", "name": "The mailroom's printout"}]
@@ -930,7 +928,7 @@ func start() -> void:
 	# The crew's first case, so the page says how a case works and the room says
 	# which things are worth reading. A crew that did the garage lab's practice
 	# has read how a case works there (GarageTutorial.INTRO_CASE).
-	game.set_case_note("memo", "" if game.practiced else INTRO_CASE, INTRO_HUNT, DESK_TERMINAL)
+	game.set_case_note("memo", "" if game.practiced else INTRO_CASE, INTRO_HUNT)
 	_shine_clue_papers()
 	_turn_monitor()
 
@@ -1230,7 +1228,7 @@ func _file_memo_case() -> void:
 	game.collect_piece("memo_order", "table", "your first query")  # already in hand
 	game.open_case("memo_order", "Which scrap comes first?", ["memo_fragments"], OBJ_ORDER)
 	game.set_pieces("memo_order", ORDER_PIECES, ORDER_QUERY, ORDER_STEPS)
-	game.set_case_note("memo_order", "", "", DESK_TERMINAL)
+	game.set_case_note("memo_order", "")
 	game.collect_piece("memo_order", "order", "Easy SQL")  # the chapter the crew is about to read
 	_shine_clue_papers()
 
