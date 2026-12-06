@@ -177,6 +177,8 @@ func test_first_night() -> void:
 		"once he has, \"%s\" brings it on: the tube warms up, then it boots" % power_says)
 	check(shown == _plain(spare.boot_lines) and shown[0].ends_with("FACILITIES") and shown[1].contains("FRONT DESK") and shown.size() == _plain(level.desk_terminal.boot_lines).size(),
 		"its boot screen is the front desk's, under its own name (%s)" % [shown.slice(0, 2)])
+	check(shown.has("Scans go in the table named on the ScanRight card, on the front desk."),
+		"its ScanRight line reads as Augustine settled it, sending the crew to the front desk's card")
 	check(spare.get_prompt(p).contains("Use terminal") and spare.puzzles == level.desk_terminal.puzzles and spare.blanks == level.desk_terminal.blanks,
 		"and then it's a terminal like the front desk's, with the same cases behind it")
 	level.queue_free()

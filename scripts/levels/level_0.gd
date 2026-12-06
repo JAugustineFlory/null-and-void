@@ -460,7 +460,7 @@ func _build_spare_terminal() -> void:
 		"Visitor session 23:04, opened at FRONT DESK.",
 		"",
 		"ScanRight: 1 shredded document saved, one row per scrap.",
-		"Scans go in the table named on the ScanRight card (on the front desk).",
+		"Scans go in the table named on the ScanRight card, on the front desk.",
 		"To see every row of a table, type this and press Enter:",
 		"",
 		"    [color=#ffffff]SELECT * FROM [i]table_name[/i];[/color]",
