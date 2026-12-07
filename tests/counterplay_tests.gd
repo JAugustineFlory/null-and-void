@@ -16,6 +16,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_strobe()
 	await test_throw()
 	await test_hide()
+	await test_stall()
 	await test_dark()
 	await test_cage()
 	await test_shredder()
@@ -272,6 +273,56 @@ func test_hide() -> void:
 	check(Counterplay.hidden_in(p) == spot and c._search == spot, "seen getting in, it heads for the locker")
 	check(await until(func(): return c.held == p, 240), "and pulls you out")
 	check(not p.is_sitting() and Counterplay.hidden_in(p) == null, "(out of the locker)")
+	await done(a)
+
+
+## A restroom stall (floor G's size): the Custodian is too big to step through its
+## doorway, so it reaches in from there.
+func test_stall() -> void:
+	var r := arena(Vector3(1.6, 0.1, 0))
+	var a: Node3D = r[0]
+	var p: Player = r[1]
+	var geo := NavigationRegion3D.new()
+	a.add_child(geo)
+	Greybox.box(geo, Vector3(0, -0.1, 0), Vector3(30, 0.2, 30), Color.GRAY, "NavFloor")
+	# Stall: back wall at x 4, front at x 2.4 with a 1.0 m doorway, 1.7 m across.
+	Greybox.box(geo, Vector3(4.05, 1.0, 0), Vector3(0.1, 2.0, 1.8), Color.GRAY, "Back")
+	Greybox.box(geo, Vector3(3.2, 1.0, 0.9), Vector3(1.7, 2.0, 0.1), Color.GRAY, "SideN")
+	Greybox.box(geo, Vector3(3.2, 1.0, -0.9), Vector3(1.7, 2.0, 0.1), Color.GRAY, "SideS")
+	Greybox.box(geo, Vector3(2.4, 1.0, 0.7), Vector3(0.05, 2.0, 0.4), Color.GRAY, "FrontN")
+	Greybox.box(geo, Vector3(2.4, 1.0, -0.7), Vector3(0.05, 2.0, 0.4), Color.GRAY, "FrontS")
+	var nm := NavigationMesh.new()
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.agent_radius = 0.5
+	nm.cell_size = 0.1
+	nm.cell_height = 0.1
+	geo.navigation_mesh = nm
+	geo.bake_navigation_mesh(false)
+	var spot := HidingSpot.make(a, Vector3(4.0 - 0.57, 0.46, 0), PI / 2.0, "cabinet", Vector3(0.7, 1.1, 0.8))
+	var c := custodian(a, Vector3(-4, 0.1, 0), Vector3(-4, 0.1, 0))
+	c.activate()
+	await frames(30)
+	c.state = "hunting"
+	c.target = null
+	spot.interact(p)
+	await frames(2)
+	check(Counterplay.hidden_in(p) == spot and c._search == spot, "seen getting into a stall, it heads for it")
+	var deepest := [-INF]  # how far in it got, while it looked (x)
+	var got := await until(func():
+		deepest[0] = maxf(deepest[0], c.global_position.x)
+		return c.held == p, 600)
+	check(got, "and reaches in from the doorway and pulls you out")
+	check(deepest[0] < 2.4, "without stepping into the stall (got to x %.2f)" % deepest[0])
+	c._let_go("struck")
+	c._stun(30.0)
+	p.global_position = Vector3(-6, 0.1, 6)  # out of the way
+	await frames(2)
+	c.global_position = Vector3(3.2, 0.1, 1.6)
+	await frames(2)
+	check(not c._can_reach_into(spot), "beside the stall, its wall is in the way")
+	c.global_position = Vector3(1.9, 0.1, 0)
+	await frames(2)
+	check(c._can_reach_into(spot), "at its doorway, it can reach in")
 	await done(a)
 
 
