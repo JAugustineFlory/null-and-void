@@ -132,6 +132,7 @@ static func fit(parent: Node3D, prefix: String = "", lights: Dictionary = {"LOBB
 	var bench: Vector3 = GroundFloor.ENGINEERS_BENCH
 	v.crowbar = GearPickup.make(v, "crowbar", bench + Vector3(-0.05, 0.02, 1.2), 80.0)
 	v.crowbar.name = "Gear_" + prefix + "g_crowbar"
+	SfxFan.attach(v.fan, v.fuse_box, FAN_CIRCUIT)  # it hums while its circuit's live
 	return v
 
 

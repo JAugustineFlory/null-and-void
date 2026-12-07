@@ -120,6 +120,8 @@ func test_chain() -> void:
 	check(v.grilles.size() == 10 and holds.size() == 10 and roomy == 10, "ten floor grilles over the trunk: shut, each is floor underfoot, with room over it and beside it (%d, %d)" % [holds.size(), roomy])
 	var ribbons: Array = level.find_children("*", "VentRibbon", true, false)
 	check(v.fan_runs() and ribbons.size() == GroundVents.REGISTERS.size() + 10 and ribbons.all(func(r): return r.blowing), "the supply fan runs, and a ribbon stands in the air over every floor vent (%d)" % ribbons.size())
+	var hum: SfxFan = v.fan.get_node_or_null("FanSound")
+	check(hum != null and hum.running and hum.hum.playing, "and it's heard humming in its duct")
 	var labels: Array = level.find_children("*", "Label3D", true, false).map(func(l): return l.text.to_upper())
 	check(not labels.any(func(text): return text.contains("VENT") or text.contains("DUCT") or text.contains("GRILLE")), "nothing says where the ducts are")
 
@@ -190,6 +192,7 @@ func test_chain() -> void:
 	var fan_shape: CollisionShape3D = v.fan.get_child(0)
 	check(fuse_says.contains(GroundVents.FAN_CIRCUIT) and not v.fan_runs() and p.inventory.has("fuse") and fan_shape.disabled and ribbons.all(func(r): return not r.blowing),
 		"on Facilities' panel, pulling the supply fan's fuse stops it, and every ribbon drops (\"%s\")" % fuse_says)
+	check(not hum.running, "and its hum winds down")
 	# Past the stopped fan into Building Services, for the crowbar.
 	p.global_position = level.to_global(Vector3(spot["facilities"][3].x, 0.05, spot["facilities"][3].y))
 	await _frames(5)
