@@ -36,15 +36,6 @@ const BODY := Vector2(0.25, 1.6)
 ## "<floor>: <what>" exactly as the sweep words it. Each floor's builder clears
 ## its lines; a line here that no longer offends is reported, so it gets removed.
 const WAITING: Array[String] = [
-	# Floor 14's network operations room: the chairs' turn was meant as a few
-	# degrees of disorder (dress_level_1.gd, `(x + row) * 7.0`).
-	"level_1: the chair at (-18.0, 0.5, 1.8) is turned 119° away from the NocDesk it's at",
-	"level_1: the chair at (-15.0, 0.5, 1.8) is turned 98° away from the NocDesk it's at",
-	"level_1: the chair at (-12.0, 0.5, 1.8) is turned 77° away from the NocDesk it's at",
-	"level_1: the chair at (-18.0, 0.5, 5.3) is turned 94° away from the NocDesk2 it's at",
-	# Floor 10's control room: the chair has its back to the controller's desk
-	# (dress_level_4.gd, office_chair at 180).
-	"level_4: the chair at (6.2, 0.0, -15.6) is turned 180° away from the ControlDesk it's at",
 ]
 
 var _tree: SceneTree

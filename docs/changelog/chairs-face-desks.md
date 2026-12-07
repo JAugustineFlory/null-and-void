@@ -1,0 +1,1 @@
+- **Fixed:** chairs face their desks in the network operations room and the door and lift control room.
