@@ -1,0 +1,2 @@
+- **Changed:** the receiving room behind the mailroom is no longer locked at night. Its lights come on with the mailroom's, and there is pallet racking along its wall.
+- **Added:** more of the ground floor can be climbed, alone or with a friend's help. The wall behind the front desk that carries the company's name now stands out from the lobby's back wall.

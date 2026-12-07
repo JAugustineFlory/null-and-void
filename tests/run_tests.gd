@@ -1862,14 +1862,14 @@ func test_ground_floor() -> void:
 		check(path.size() > 1 and path[path.size() - 1].distance_to(room[1]) < 1.0, "the %s can be reached from the lobby" % room[0])
 	var loop := NavigationServer3D.map_get_path(map, by_passage, east_aisle, true)
 	check(loop.size() > 1 and loop[loop.size() - 1].distance_to(east_aisle) < 1.0 and Array(loop).all(func(q): return q.x < G.HALL.end.x - 1.0), "from the hall, the dark corridor leads back round to the lobby without the elevator bank")
-	for id in ["MAILROOM", "MENS", "WOMENS", "IT-CLOSET"]:
+	for id in ["MAILROOM", "RECEIVING", "MENS", "WOMENS", "IT-CLOSET"]:
 		var d: Door = level.doors[id]
 		check(d.is_hinged() and not d.locked and d.get_prompt(p).contains("Open"), "the %s door is an ordinary door you can open" % id)
 	# The staff's rooms are shut for the night: locked doors, with nobody's kit behind them.
 	check(G.LOCKED.all(func(id): return level.doors[id].is_hinged() and level.doors[id].locked and level.doors[id].get_prompt(p) == "Locked"), "the staff rooms' doors are locked for the night (%d)" % G.LOCKED.size())
 	var shut: Array = level.shut_rooms
 	var kits: Array = level.find_children("KitCabinet*", "FirstAidCabinet", false, false)
-	check(shut.size() == 8 and not kits.is_empty() and kits.all(func(k): return not shut.any(func(room): return room.has_point(k.position))), "and no first-aid cabinet hangs in a room nobody can get into")
+	check(shut.size() == 7 and not kits.is_empty() and kits.all(func(k): return not shut.any(func(room): return room.has_point(k.position))), "and no first-aid cabinet hangs in a room nobody can get into")
 	check(not level.lights.values().any(func(ls): return ls.any(func(l): return shut.any(func(room): return room.has_point(l.position)))), "and no light burns in one")
 	# Every opening is one hole in the wall: the rooms either side of it agree.
 	var outside := 0
@@ -2005,6 +2005,8 @@ func test_ground_floor() -> void:
 	check(dock_seats == 1 and decks.size() == 2 and level.geo.has_node("RollUpDoor") and level.geo.has_node("ParcelScale")
 			and room_for.call(Vector3(rack.get_center().x, G.RACK_DECKS[1] + 0.53, rack.get_center().y), Vector3(0.9, 1.0, 0.9)),
 		"receiving has its roll-up door (down), the receiving desk, the scale, and racking with a top deck clear to crawl along")
+	var dock_lit: int = level.lights["mailroom"].filter(func(l): return dock.has_point(level.to_local(l.global_position) - Vector3(0, 1.0, 0))).size()
+	check(dock_lit == 2 and not shut.any(func(room): return room.has_point(G.mid(G.RECEIVING, 1.0))), "it's open like the mailroom in front of it, and lit off the mailroom's switch (%d lights)" % dock_lit)
 	var cage: Rect2 = G.PARCEL_CAGE
 	check(first_hit.call(Vector3(cage.position.x - 1.0, 1.0, G.CAGE_GATE.z), Vector3(cage.position.x + 1.0, 1.0, G.CAGE_GATE.z)) == ""
 			and first_hit.call(Vector3(cage.position.x - 1.0, 1.0, cage.position.y + 0.3), Vector3(cage.position.x + 1.0, 1.0, cage.position.y + 0.3)).begins_with("CagePanel")
@@ -2070,8 +2072,123 @@ func test_ground_floor() -> void:
 			break
 		await physics_frame
 	check(level.rourke.global_position.distance_to(level.DESK_SPOT) < 0.5, "then goes back to the front desk")
+	await _ground_floor_climbs(level, G)
 	level.queue_free()
 	await process_frame
+
+
+## The ground floor's two climbs that need no key and no code, tried by the
+## smallest and the largest of the crew: receiving's racking, and the ledge on top
+## of the sign wall behind the front office.
+func _ground_floor_climbs(level: Node3D, G) -> void:
+	var crew: Array[Player] = []
+	for body in [CrewBody.smallest(), CrewBody.largest()]:
+		var c := Player.new()
+		c.local_control = false
+		c.body = body
+		c.position = G.mid(G.RECEIVING, 0.05)
+		level.add_child(c)
+		crew.append(c)
+	var settle := func(n: int) -> void:
+		for i in n:
+			await physics_frame
+	await settle.call(10)
+	var small: Player = crew[0]
+	var big: Player = crew[1]
+	var apart := func() -> void:  # each out of the other's way: a body is something to bump into and to climb, too
+		for c in crew:
+			c.global_position = level.to_global(G.mid(G.MAILROOM, 0.05) + Vector3(c.body.size * 2.0, 0, 0))
+		for i in 3:
+			await physics_frame
+	# Receiving's racking. From the floor in front of it anyone catches the top deck's
+	# beam and pulls up; from the crate at its south end it's a mantle.
+	var rack: Rect2 = G.RACKING
+	var top: float = G.RACK_DECKS[1]
+	var crate := level.to_global(Vector3(rack.get_center().x, 0.62, rack.end.y + 0.55))
+	var caught := 0
+	var stepped := 0
+	var between := 0
+	var under := 0
+	for c in crew:
+		await apart.call()
+		for south in [1.2, 2.2, 3.6, 5.6, 6.9]:  # along its front: at loads, at empty bays, at a frame
+			c.global_position = level.to_global(Vector3(rack.end.x + c.body.radius + 0.12, 0.02, rack.position.y + south))
+			await settle.call(2)
+			var up: Dictionary = c._ledge_probe(Vector3.LEFT)
+			if not up.is_empty() and absf(up.top - top) < 0.03 and up.height > Player.MANTLE_MAX and up.height <= Player.HANG_REACH:
+				caught += 1
+		var step: Dictionary = c._ledge_probe(Vector3.FORWARD, crate)
+		if not step.is_empty() and absf(step.top - top) < 0.03 and step.height <= Player.MANTLE_MAX:
+			stepped += 1
+		for south in [2.0, 3.4, 5.2]:
+			if c._fits(level.to_global(Vector3(rack.get_center().x, G.RACK_DECKS[0] + 0.02, rack.position.y + south)), c.body.crawl):
+				between += 1
+		for south in [2.2, 5.6]:
+			if c._fits(level.to_global(Vector3(rack.get_center().x, 0.02, rack.position.y + south)), c.body.crawl):
+				under += 1
+	check(caught == 10 and stepped == 2, "receiving's racking is a climb: anywhere along its front the smallest and the largest catch the top deck from the floor, and mantle it from the crate at its end (%d of 10, %d of 2)" % [caught, stepped])
+	check(between == 0 and under == 4, "nobody gets in between its decks, and everybody can crawl under them (%d, %d of 4)" % [between, under])
+	await apart.call()
+	big.global_position = level.to_global(Vector3(rack.end.x + big.body.radius + 0.12, 0.02, rack.position.y + 2.2))
+	await settle.call(2)
+	var hung: bool = big._try_ledge(true, Vector3.LEFT) and big.state == Player.Move.HANG
+	big.controls.jump = true
+	for i in 120:
+		await physics_frame
+		if big.state == Player.Move.WALK and big.is_on_floor():
+			break
+	big.controls.jump = false
+	var on_deck: Vector3 = level.to_local(big.global_position)
+	check(hung and absf(on_deck.y - top) < 0.1 and rack.grow(0.05).has_point(Vector2(on_deck.x, on_deck.z)), "the largest of the crew hangs from the top deck and pulls up onto it (at %s)" % on_deck)
+
+	# The sign wall. Its top is out of reach alone from the floor, in reach from a
+	# teammate's leg-up (the smallest lifting the largest, and the other way round).
+	var wall: Rect2 = G.SIGN_WALL
+	var ledge: float = G.SIGN_WALL_H
+	var lane := -1.0  # between the back desks
+	check(ledge > Player.SOLO_REACH + 0.1 and ledge < Player.LEG_UP_REACH - 0.1 and G.LOBBY_H - ledge >= 1.4,
+		"the sign wall's top is a ledge too high to catch alone and in reach of a leg-up, with room to crouch on it (%.1f m)" % ledge)
+	var lifted := 0
+	for pair in [[small, big], [big, small]]:
+		var base: Player = pair[0]
+		var climber: Player = pair[1]
+		await apart.call()
+		climber.global_position = level.to_global(Vector3(G.DESK.x + lane, 0.02, wall.end.y + climber.body.radius + 0.12))
+		await settle.call(5)
+		var alone: bool = climber._ledge_probe(Vector3.FORWARD).is_empty()
+		climber.global_position = level.to_global(Vector3(G.DESK.x + lane, 0.02, wall.end.y + base.body.radius + 1.3))
+		await settle.call(3)
+		base.global_position = level.to_global(Vector3(G.DESK.x + lane, 0.02, wall.end.y + base.body.radius + 0.25))
+		base.rotation.y = 0.0
+		await settle.call(10)
+		base.controls.crouch = true
+		await settle.call(15)
+		if alone and climber.can_leg_up(base):
+			base.interact(climber)
+			for i in 150:
+				await physics_frame
+				if climber.state == Player.Move.WALK and climber.is_on_floor() and climber.global_position.y > ledge - 0.1:
+					lifted += 1
+					break
+		base.controls.crouch = false
+		await settle.call(10)
+	check(lifted == 2, "off a braced teammate's hands you go up and over its edge, whoever lifts whom (%d of 2)" % lifted)
+	# Alone: onto the filing cabinets against it, then a catch and a pull-up.
+	var cabinet := Vector3(G.DESK.x + G.SIGN_WALL_CABINETS[1], 0.0, wall.end.y + 0.33)
+	var solo := 0
+	for c in crew:
+		await apart.call()
+		c.global_position = level.to_global(cabinet + Vector3(0, 0.02, 0.31 + c.body.radius + 0.12))
+		await settle.call(3)
+		var onto: Dictionary = c._ledge_probe(Vector3.FORWARD)
+		var from_top: Dictionary = c._ledge_probe(Vector3.FORWARD, level.to_global(cabinet + Vector3(0, 1.34, 0)))
+		if not onto.is_empty() and onto.height <= Player.MANTLE_MAX and not from_top.is_empty() and absf(from_top.top - ledge) < 0.03 and from_top.height <= Player.HANG_REACH:
+			solo += 1
+	var along := 0
+	for x in [-4.4, -2.0, 0.0, 2.0, 4.4]:
+		if big._fits(level.to_global(Vector3(G.DESK.x + x, ledge + 0.02, wall.get_center().y)), big.body.crouch):
+			along += 1
+	check(solo == 2 and along == 5, "alone, the filing cabinets against it are the step: up onto them, then a catch and a pull-up; and the ledge is clear from end to end (%d of 2, %d of 5)" % [solo, along])
 
 
 func test_level_1_scene() -> void:

@@ -97,6 +97,15 @@ const PHONE_ALONG := 3.4
 ## The front office: behind the desk, between its partitions, back to the lobby's
 ## north wall. No door and no gate: the only way in is over the desk.
 const FRONT_OFFICE := Rect2(DESK.x - PARTITION_X, LOBBY.position.y, PARTITION_X * 2.0, DESK.z - DESK_SIZE.z / 2.0 - LOBBY.position.y)
+## The sign wall: the panelled wall behind the front office that carries the
+## company's name, built out from the lobby's north wall and stopping well short
+## of the ceiling. Its top (SIGN_WALL_H) is a ledge: too high to catch from the
+## floor alone (Player.SOLO_REACH), in reach from a teammate's leg-up or off the
+## top of the filing cabinets that stand against it (SIGN_WALL_CABINETS, along
+## the desk from its middle).
+const SIGN_WALL := Rect2(DESK.x - 5.0, LOBBY.position.y + 0.1, 10.0, 0.8)
+const SIGN_WALL_H := 3.4
+const SIGN_WALL_CABINETS := [3.4, 3.9, 4.4]
 ## The side table behind the desk (Level 0 keeps the walkie-talkies' dock on it).
 const CHARGER_TABLE := Vector3(-2.5, 0.68, -13.5)
 ## The front office's two back desks (whoever sits at one faces the counter), and
@@ -170,9 +179,9 @@ const DOORS := [
 	["KITCHEN", Vector3(KITCHEN_DOOR.x, 1.1, KITCHEN_DOOR.y), DOOR_X, HINGE_X, 90.0],
 	["RECEIVING", Vector3(RECEIVING_DOOR.x, 1.1, RECEIVING_DOOR.y), DOOR_X, HINGE_X, 90.0],
 ]
-## The doors that are locked for the night: the staff's rooms, furnished or not
-## yet, and the manager's office.
-const LOCKED := ["JANITOR", "VISITOR-BADGES", "SECURITY", "CONFERENCE", "FACILITIES", "FACILITIES-MANAGER", "BUILDING-SERVICES", "KITCHEN", "RECEIVING"]
+## The doors that are locked for the night: the staff's rooms and the manager's
+## office. Receiving, behind the mailroom, is left open like the mailroom is.
+const LOCKED := ["JANITOR", "VISITOR-BADGES", "SECURITY", "CONFERENCE", "FACILITIES", "FACILITIES-MANAGER", "BUILDING-SERVICES", "KITCHEN"]
 ## Its ceiling lights: [room, position, range, energy] (Level 0's lights table names the rooms).
 const LIGHTS := [
 	["lobby", Vector3(-10.5, 5, -15), 11.0, 1.5], ["lobby", Vector3(0, 5, -15), 11.0, 1.5], ["lobby", Vector3(10.5, 5, -15), 11.0, 1.5],
@@ -185,6 +194,7 @@ const LIGHTS := [
 	["corridor", Vector3(-4, 3, CORRIDOR_Z), 6.0, 1.0], ["corridor", Vector3(4, 3, CORRIDOR_Z), 6.0, 1.0],
 	["corridor", Vector3(12, 3, CORRIDOR_Z), 6.0, 1.0], ["corridor", Vector3(20, 3, CORRIDOR_Z), 6.0, 1.0],
 	["mailroom", Vector3(-36.75, 3, -26.5), 6.5, 1.0], ["mailroom", Vector3(-30.75, 3, -26.5), 6.5, 1.0],
+	["mailroom", Vector3(-36.75, 3, -35.5), 6.5, 1.0], ["mailroom", Vector3(-30.75, 3, -35.5), 6.5, 1.0],  # receiving, on the mailroom's switch
 	["restrooms", Vector3(-24.75, 3, -26), 5.5, 0.8], ["restrooms", Vector3(-16.75, 3, -26), 5.5, 0.8],
 	["cafeteria", Vector3(-9, 3.5, -25), 8.0, 1.1], ["cafeteria", Vector3(0, 3.5, -25), 8.0, 1.1], ["cafeteria", Vector3(9, 3.5, -25), 8.0, 1.1],
 	["cafeteria", Vector3(-9, 3.5, -30), 8.0, 1.1], ["cafeteria", Vector3(0, 3.5, -30), 8.0, 1.1], ["cafeteria", Vector3(9, 3.5, -30), 8.0, 1.1],
@@ -252,13 +262,20 @@ const PLENUM_SIZE := Vector3(1.2, 1.2, 0.9)
 const ENGINEERS_BENCH := Vector3(BUILDING_SERVICES.end.x - 0.5, 0.9, BUILDING_SERVICES.end.y - 3.2)
 const ENGINEERS_BENCH_LONG := 4.0
 ## Receiving. The roll-up door to the dock is in the north wall, shut. Pallet
-## racking runs along the west wall: two decks (RACK_DECKS are their tops), the top
-## one clear of the ceiling by more than a crawl. The parcel cage fills the
-## north-east corner, mesh to the ceiling, its gate in its west side.
+## racking runs along the west wall, three upright frames and two decks
+## (RACK_DECKS are their tops), a beam under each deck's front edge (RACK_BEAMS
+## tall). It's there to be climbed: the beams are what your hands find, the top
+## deck is a catch and a pull-up from the floor (or a mantle from a crate at the
+## racking's south end), and it's clear of the ceiling by more than a crawl.
+## Pallets go on the floor under the lower deck, where everyone can crawl; the
+## lower deck is stacked too close under the top one for anybody to get in. The
+## parcel cage fills the north-east corner, mesh to the ceiling, its gate in its
+## west side.
 const ROLLUP_DOOR := Vector3(RECEIVING_DOOR.x, 1.3, RECEIVING.position.y + 0.14)
 const ROLLUP_DOOR_SIZE := Vector3(3.0, 2.6, 0.08)
 const RACKING := Rect2(RECEIVING.position.x + 0.1, RECEIVING.position.y + 0.6, 1.1, 7.2)
-const RACK_DECKS := [0.95, 1.9]
+const RACK_DECKS := [1.2, 1.9]
+const RACK_BEAMS := [0.16, 0.24]
 const PARCEL_CAGE := Rect2(RECEIVING.end.x - 3.0, RECEIVING.position.y, 3.0, 4.0)
 const CAGE_GATE := Vector3(PARCEL_CAGE.position.x, 1.05, PARCEL_CAGE.end.y - 1.0)
 const CAGE_GATE_SIZE := Vector3(0.04, 2.1, 1.1)
@@ -405,7 +422,7 @@ static func rooms() -> Array:
 ## `shut_rooms`). The manager's office is inside Facilities.
 static func shut_rooms() -> Array[AABB]:
 	var out: Array[AABB] = []
-	for room in [VISITOR_BADGES, SECURITY, CONFERENCE, FACILITIES, BUILDING_SERVICES, JANITOR, KITCHEN, RECEIVING]:
+	for room in [VISITOR_BADGES, SECURITY, CONFERENCE, FACILITIES, BUILDING_SERVICES, JANITOR, KITCHEN]:
 		out.append(box(room, BACK_H, 0.0, 0.5, 0.5))  # its roof too
 	return out
 
@@ -493,8 +510,10 @@ static func _lobby(geo: Node3D) -> void:
 	var north := LOBBY.position.y
 	var south := LOBBY.end.y
 	Sfx.mark_surface(geo.get_node("Floor"), "carpet")  # the lobby's
-	Greybox.label(geo, Vector3(DESK.x, 3.0, north + 0.12), "HALCYON DATA SYSTEMS", 160, Color(0.15, 0.2, 0.35))
-	Greybox.label(geo, Vector3(DESK.x, 2.55, north + 0.12), "Data you can trust.", 64, Color(0.25, 0.25, 0.3))
+	# The sign wall behind the front office, the company's name on it.
+	Greybox.box(geo, mid(SIGN_WALL, SIGN_WALL_H / 2.0), span(SIGN_WALL, SIGN_WALL_H), Color(0.5, 0.38, 0.26), "SignWall")
+	Greybox.label(geo, Vector3(DESK.x, 3.0, SIGN_WALL.end.y + 0.02), "HALCYON DATA SYSTEMS", 160, Color(0.15, 0.2, 0.35))
+	Greybox.label(geo, Vector3(DESK.x, 2.55, SIGN_WALL.end.y + 0.02), "Data you can trust.", 64, Color(0.25, 0.25, 0.3))
 	Greybox.label(geo, Vector3(FRONT_AT.x, 2.8, south - 0.15), "EXIT", 72, Color(0.8, 0.15, 0.1), 180)
 	# Reception desk with side partitions: the only way behind it is over the desk.
 	Greybox.box(geo, DESK, DESK_SIZE, Color(0.42, 0.3, 0.22), "Desk")
@@ -600,11 +619,18 @@ static func _back_of_house(geo: Node3D) -> void:
 	# swung right back against it.
 	Greybox.box(geo, ROLLUP_DOOR, ROLLUP_DOOR_SIZE, Color(0.6, 0.62, 0.6), "RollUpDoor")
 	var rk := RACKING
-	for top in RACK_DECKS:
+	var top_deck: float = RACK_DECKS[1]
+	for i in RACK_DECKS.size():
+		var top: float = RACK_DECKS[i]
+		var beam: float = RACK_BEAMS[i]
 		Greybox.box(geo, Vector3(rk.get_center().x, top - 0.04, rk.get_center().y), Vector3(rk.size.x, 0.08, rk.size.y), Color(0.7, 0.55, 0.35), "RackDeck")
+		Greybox.box(geo, Vector3(rk.end.x - 0.03, top - beam / 2.0, rk.get_center().y), Vector3(0.06, beam, rk.size.y), Color(0.85, 0.42, 0.1), "RackBeam")
 	for k in 3:
+		var z: float = rk.position.y + 0.04 + k * (rk.size.y - 0.08) / 2.0
 		for x in [rk.position.x + 0.04, rk.end.x - 0.04]:
-			Greybox.box(geo, Vector3(x, RACK_DECKS[1] / 2.0, rk.position.y + 0.04 + k * (rk.size.y - 0.08) / 2.0), Vector3(0.08, RACK_DECKS[1], 0.08), Color(0.2, 0.3, 0.55), "RackPost")
+			Greybox.box(geo, Vector3(x, top_deck / 2.0, z), Vector3(0.08, top_deck, 0.08), Color(0.2, 0.3, 0.55), "RackPost")
+		# An upright frame is braced corner to corner: nobody gets through one.
+		Greybox.box(geo, Vector3(rk.get_center().x, top_deck / 2.0, z), Vector3(rk.size.x - 0.16, top_deck, 0.04), Color(0.2, 0.3, 0.55), "RackFrame")
 	var mesh := Color(0.45, 0.47, 0.5)
 	var cg := PARCEL_CAGE
 	_see_through(Greybox.box(geo, Vector3(cg.get_center().x, BACK_H / 2.0, cg.end.y), Vector3(cg.size.x, BACK_H, 0.06), mesh, "CagePanel"), 0.4)  # its south side
