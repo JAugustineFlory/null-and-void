@@ -91,6 +91,11 @@ const KINDS := {
 	"rope_tie": {"unit": 2.5}, "rope_untie": {"unit": 2.5}, "rope_creak": {"unit": 3.0, "pitch": 0.1},
 	"climb_rung": {"unit": 3.0, "pitch": 0.1}, "effort": {"unit": 2.5, "pitch": 0.12}, "boot_scuff": {"unit": 2.0, "pitch": 0.1},
 	"lift_stall": {"unit": 8.0}, "hatch_lid": {"unit": 5.0}, "landing_release": {"unit": 6.0},
+	"grille_unscrew": {"unit": 3.0, "pitch": 0.05}, "grille_lift": {"unit": 4.0, "pitch": 0.06},
+	"hatch_haul": {"unit": 4.0, "pitch": 0.08}, "duct_land": {"unit": 6.0, "pitch": 0.08},
+	"supply_fan": {"unit": 4.0, "db": -6.0},
+	"tube_strike": {"unit": 4.0, "db": -4.0, "pitch": 0.06}, "floor_tick": {"unit": 3.0, "pitch": 0.03},
+	"stall_latch": {"unit": 2.0, "db": -6.0, "pitch": 0.08},
 	"door_closer": {"unit": 2.5, "pitch": 0.05},
 	"ceiling_tile": {"unit": 3.0, "db": -4.0, "pitch": 0.08},
 	"duct_crawl": {"unit": 3.0, "pitch": 0.12},
@@ -167,6 +172,10 @@ static func stream(kind: String) -> AudioStream:
 				_streams[kind] = SfxDoor.make(kind)
 			elif SfxKit.KINDS.has(kind):
 				_streams[kind] = SfxKit.make(kind)
+			elif kind == "supply_fan":
+				_streams[kind] = SfxFan.make(kind)
+			elif SfxDread.KINDS.has(kind):
+				_streams[kind] = SfxDread.make(kind)
 			else:
 				_streams[kind] = SfxSynth.make(kind)
 	return _streams[kind]

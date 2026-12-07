@@ -42,6 +42,8 @@ var _step_t := 0.0
 var _fall := 0.0
 var _was_on_floor := true
 var _move := ""
+## How far above the feet the chest is: what comes up through a hatch's rim first.
+const CHEST := 1.0
 ## Climbing: last frame's rise, how long it's been a climb, and how far since a rung.
 var _vy := 0.0
 var _climbing := 0.0
@@ -66,6 +68,7 @@ func _physics_process(delta: float) -> void:
 	if delta <= 0.0 or not is_instance_valid(body):
 		return
 	var pos := body.global_position
+	var was := _last
 	var v := (pos - _last) / delta
 	_last = pos
 	var flat := Vector2(v.x, v.z).length()
@@ -76,13 +79,15 @@ func _physics_process(delta: float) -> void:
 	var on_floor := not floor_hit.is_empty()
 	_moves()
 	_climb(delta, v, flat, on_floor)
+	_hatch(was, pos)
 	if not on_floor:
 		_fall = maxf(_fall, -v.y)
 		_step_t = 0.0
 	elif not _was_on_floor:
 		if _fall > LAND_SPEED and _upright():
 			var hard := _fall > HARD_LANDING
-			_play("land_hard" if hard else "land", 0.0 if hard else lerpf(-8.0, 0.0, inverse_lerp(LAND_SPEED, HARD_LANDING, _fall)))
+			var into_duct := surface_of(floor_hit.collider) == "vent"  # the sheet metal booms
+			_play("duct_land" if into_duct else "land_hard" if hard else "land", 0.0 if hard else lerpf(-8.0, 0.0, inverse_lerp(LAND_SPEED, HARD_LANDING, _fall)))
 		_fall = 0.0
 		_step_t = 0.0
 	_was_on_floor = on_floor
@@ -167,6 +172,22 @@ func _climb(delta: float, v: Vector3, flat: float, on_floor: bool) -> void:
 	if _climbed >= SfxKit.RUNG:
 		_climbed = 0.0
 		_play(SfxKit.climb_sound(body.get_tree(), body.global_position), -8.0)
+
+
+## Hauled up through a hatch (a ceiling vent, a floor vent from the duct below, a
+## lift car's roof): as the chest comes up past its rim, hands bang onto the sheet
+## metal and the body scrapes over. From how the body moves, so a teammate's is heard.
+func _hatch(was: Vector3, pos: Vector3) -> void:
+	if pos.y <= was.y:
+		return
+	for m in body.get_tree().get_nodes_in_group("movement_volume"):
+		var v := m as MovementVolume
+		if v == null or v.kind != MovementVolume.Kind.HATCH or not v.active:
+			continue
+		var rim := v.a.y
+		if was.y + CHEST <= rim and pos.y + CHEST > rim and v.has_point(Vector3(pos.x, rim - 0.1, pos.z)):
+			_play("hatch_haul", -2.0)
+			return
 
 
 ## Your own player's vaults, mantles and ledge grabs, as they start.

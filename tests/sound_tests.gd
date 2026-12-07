@@ -24,6 +24,9 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_kit_kinds()
 	await test_kit_sounds()
 	await test_climbing()
+	await test_duct_sounds()
+	await test_supply_fan()
+	await test_dread_sounds()
 	await test_monster_sounds()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
@@ -443,6 +446,141 @@ func test_climbing() -> void:
 		await t.physics_frame
 	check(not steps.heard.any(func(h): return h.kind in ["climb_rung", "rope_creak"]), "falling isn't climbing (%s)" % [steps.heard])
 	a.queue_free()
+	await t.process_frame
+
+
+## E10's ducts: grilles coming off, dropping into a duct, hauling up through a vent.
+func test_duct_sounds() -> void:
+	var room := Node3D.new()
+	t.root.add_child(room)
+	var kinds := func(): return room.get_meta("sounds_played", []).map(func(x): return x.kind)
+	var screwed := VentGrille.place(room, "S", Vector3(0, 3.0, 0), Vector3.DOWN)
+	var loose := VentGrille.place(room, "L", Vector3(4, 0.0, 0), Vector3.UP, Vector2(1, 1), "", "Lift the grille")
+	await t.process_frame
+	screwed._open(7)
+	check(kinds.call() == ["grille_unscrew"] and room.get_meta("sounds_played")[0].pos == Vector3(0, 3.0, 0),
+		"a screwed grille: its screws backed out and it clangs down on its hinge, where it is")
+	loose._open(7)
+	check(kinds.call() == ["grille_unscrew", "grille_lift"], "a loose one pops out of its frame and rattles open")
+	room.queue_free()
+	await t.process_frame
+	# Dropping onto a duct's floor booms; onto concrete it's the usual landing.
+	var a := Node3D.new()
+	t.root.add_child(a)
+	Greybox.box(a, Vector3(0, -0.1, 0), Vector3(4, 0.2, 4), Color.GRAY, "VentFloor")
+	var p := Player.new()
+	p.local_control = false
+	p.position = Vector3(0, 2.0, 0)
+	a.add_child(p)
+	for i in 90:
+		await t.physics_frame
+	var steps: SfxSteps = p.get_node("Steps")
+	check(not steps.heard.is_empty() and steps.heard.back().kind == "duct_land", "dropping into a duct, the sheet metal booms (%s)" % [steps.heard])
+	a.queue_free()
+	await t.process_frame
+	# Hauled up through a ceiling vent: once, as the chest comes up past the rim.
+	a = Node3D.new()
+	t.root.add_child(a)
+	Greybox.box(a, Vector3(0, -0.1, 0), Vector3(40, 0.2, 40), Color.GRAY, "Floor")
+	var hatch := Traversal.hatch(a, Vector3(0, 3.0, 0), Vector2(1, 1), Vector3(0, 3.02, 0.6))
+	var mate := PlayerPuppet.create(a, 7, "Mate", {}, Transform3D(Basis(), Vector3(0, 1.4, 0)))
+	steps = mate.get_node("Steps")
+	var up := func(x: float):
+		for i in 50:
+			mate.apply_state(Vector3(x, 1.4 + i * 0.03, 0), 0.0, 0.0, PlayerPuppet.STAND_HEIGHT, false)
+			await t.physics_frame
+	await up.call(0.0)
+	var hauls := steps.heard.filter(func(h): return h.kind == "hatch_haul")
+	check(hauls.size() == 1, "a teammate hauled up through a ceiling vent: hands on the rim, once (%d)" % hauls.size())
+	steps.heard.clear()
+	await up.call(3.0)
+	check(not steps.heard.any(func(h): return h.kind == "hatch_haul"), "going up beside it, not through it: no haul")
+	steps.heard.clear()
+	hatch.active = false
+	await up.call(0.0)
+	check(not steps.heard.any(func(h): return h.kind == "hatch_haul"), "with its grille still on, nobody comes up through it")
+	a.queue_free()
+	await t.process_frame
+
+
+## A duct's supply fan hums while its circuit is live, winds down when its fuse is
+## pulled, and spins back up when one's fitted.
+func test_supply_fan() -> void:
+	var w := SfxFan.make("supply_fan")
+	check(w != null and w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.data.size() < 60_000 and _peak(w) > 0.3 and _clipped(w) == 0.0,
+		"the supply fan's hum loops, is small and doesn't clip (%d KB, peak %.2f)" % [w.data.size() / 1024, _peak(w)])
+	var n := w.loop_end
+	var seam := absf(w.data.decode_s16(0) - w.data.decode_s16((n - 1) * 2)) / 26000.0
+	check(seam < 0.08 and Sfx.KINDS.has("supply_fan") and Sfx.stream("supply_fan") != null, "it loops without a click (seam %.3f)" % seam)
+	var room := Node3D.new()
+	t.root.add_child(room)
+	var box := FuseBox.make(room, "FAN", Vector3(0, 1.4, -3), 0.0, ["FAN", "LIGHTS"])
+	var fan := Node3D.new()
+	fan.position = Vector3(4, 2.6, 0)
+	room.add_child(fan)
+	var s := SfxFan.attach(fan, box, "FAN")
+	await t.process_frame
+	check(s.hum.playing and is_equal_approx(s.hum.pitch_scale, 1.0), "with its fuse in, the fan hums at full speed")
+	box.circuit_changed.emit("FAN", false, 7)
+	s._process(1.0)
+	check(not s.running and s.hum.pitch_scale < 1.0 and s.hum.pitch_scale > SfxFan.SLOWEST and s.hum.playing, "its fuse pulled, it winds down, lower and lower")
+	s._process(SfxFan.SPIN_DOWN)
+	check(not s.hum.playing, "and then it's still")
+	box.circuit_changed.emit("LIGHTS", false, 7)
+	check(not s.running, "another circuit going dead is nothing to it")
+	box.circuit_changed.emit("FAN", true, 7)
+	s._process(0.5)
+	check(s.running and s.hum.playing and s.spin > 0.0, "a fuse fitted, it spins back up")
+	s._process(SfxFan.SPIN_UP)
+	check(is_equal_approx(s.hum.pitch_scale, 1.0), "back to full speed")
+	var dead := FuseBox.make(room, "DEAD", Vector3(2, 1.4, -3), 0.0, ["FAN"], [0])
+	var still := Node3D.new()
+	room.add_child(still)
+	var s2 := SfxFan.attach(still, dead, "FAN")
+	await t.process_frame
+	check(not s2.running and not s2.hum.playing, "a fan whose fuse is blown from the start is silent")
+	room.queue_free()
+	await t.process_frame
+
+
+## Floor G's dread pass: hall lights striking ahead of the crew, the lift's counter
+## ticking down, and the car arriving. (A stand-in with GroundDread's signals.)
+func test_dread_sounds() -> void:
+	for k in SfxDread.KINDS:
+		var w := SfxDread.make(k)
+		check(w != null and _peak(w) > 0.2 and _clipped(w) < 0.001 and Sfx.KINDS.has(k) and Sfx.stream(k) != null,
+			"dread sound %s is made, heard, not clipped, and has its loudness (peak %.2f)" % [k, _peak(w)])
+	check(SfxDread.make("organ") == null, "there's no dread sound that isn't listed")
+	var room := Node3D.new()
+	room.position = Vector3(100, 0, 0)
+	t.root.add_child(room)
+	var lift := Node3D.new()
+	lift.position = Vector3(10, 0, 0)
+	room.add_child(lift)
+	var d := FakeDread.new()
+	d.floor_space = room
+	d.elevator = lift
+	room.add_child(d)
+	var s := SfxDread.attach(d)
+	var played := func(): return room.get_meta("sounds_played", [])
+	d.hall_light_on.emit(0, Vector3(104, 2.8, 0))
+	check(played.call().size() == 1 and played.call()[0].kind == "tube_strike" and played.call()[0].pos.distance_to(Vector3(4, 2.8, 0)) < 0.01,
+		"a hall light comes on ahead: a clunk in the wall and the tube striking, at the fitting")
+	d.lift_floor_changed.emit("22")
+	check(played.call().back().kind == "floor_tick" and played.call().back().pos.distance_to(Vector3(10, 0, 0) + SfxDread.INDICATOR) < 0.01,
+		"the lift's counter drops a floor: its relay ticks, over the doors")
+	var n: int = played.call().size()
+	for label in ["21", "20", "19"]:
+		d.lift_floor_changed.emit(label)
+	check(played.call().size() == n, "three floors in one frame: the relay can't tick that fast")
+	s._process(SfxDread.TICK_GAP + 0.01)
+	d.lift_floor_changed.emit("18")
+	check(played.call().size() == n + 1, "but it chatters as fast as it can")
+	d.lift_arrived.emit()
+	check(played.call().back().kind == "lift_thunk", "it reads G: the car's brake catches behind the doors")
+	var latch := SfxDoor.make("stall_latch")
+	check(latch != null and _peak(latch) > 0.2 and _clipped(latch) < 0.001 and Sfx.stream("stall_latch") != null, "a stall door has its latch")
+	room.queue_free()
 	await t.process_frame
 
 
@@ -1028,6 +1166,15 @@ class FakeWorld extends Node:
 	var current: Node
 	var home: Node
 	var player: Node3D
+
+
+## Stands in for GroundDread (floor G): its signals and what it points at.
+class FakeDread extends Node:
+	signal hall_light_on(index: int, at: Vector3)
+	signal lift_floor_changed(label: String)
+	signal lift_arrived
+	var floor_space: Node3D
+	var elevator: Node3D
 
 
 ## Stands in for ElevatorStall: stuck, or not.
