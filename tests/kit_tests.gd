@@ -233,6 +233,7 @@ func test_terminal_rig() -> void:
 	var opens := []
 	term.used.connect(func(_p): opens.append(true))
 	check(rig.blocks() and not term.screen.glass.visible and term.get_prompt(level.player) == "[E] Press the power button", "a terminal off for the night is dark, and offers its power button")
+	check(not term.screen.led.visible, "off for the night, its power light is out")
 	await _press(level, term)
 	check(rig.missing.has("power") and opens.is_empty(), "with no power behind it, the button only clicks")
 	# Power: a cord at the back, and the TERMINALS fuse.
@@ -244,9 +245,11 @@ func test_terminal_rig() -> void:
 	await _press(level, level.fuses.slot("VENDING"))
 	await _press(level, level.fuses.slot("TERMINALS"))
 	check(rig.has_power(), "a fuse from VENDING brings it power")
+	check(not term.screen.led.visible, "power at the socket, but it's still switched off: no power light")
 	await _press(level, term)
 	check(not rig.missing.has("power") and not term.screen.glass.visible and term.get_prompt(level.player) == "The power light's on, but there's no picture.",
 		"switched on, it's still dark: the monitor cable")
+	check(term.screen.led.visible, "switched on with power, its power light comes on (no picture yet)")
 	await _press(level, rig.parts["monitor_cable"])
 	check(rig.booting and term.get_prompt(level.player) == "" and term.transcript.is_empty(), "a picture at last: it warms up first, the screen still blank")
 	check(term.get_meta("sounds_played", []).any(func(s): return s.kind == "crt_on"), "it comes on with the relay's click and the tube's thrum")
@@ -263,6 +266,7 @@ func test_terminal_rig() -> void:
 		"keyboard plugged in: it's a terminal again (its query is still the gate)")
 	await _press(level, level.fuses.slot("TERMINALS"))
 	check(rig.blocks() and not term.screen.glass.visible and term.get_prompt(level.player) == "Nothing. It isn't getting any power.", "pull its fuse and it goes dark again")
+	check(not term.screen.led.visible, "a dead circuit puts its power light out too")
 	await _free(level)
 
 
@@ -335,10 +339,15 @@ func test_elevator_stall() -> void:
 	p.global_position = lift.to_global(Vector3(-1.0, stall.roof_y() + ElevatorStall.TO_LANDING - 0.4, 0.45))
 	check(stall.door_release.get_prompt(p) == "[E] Pull the door release", "at the top of the ladder: the landing door's release")
 	await _press(level, stall.door_release)
+	await _frames(12)
+	var foot := stall.door_release.to_local(stall.release_handle.to_global(Vector3(0, -0.22, 0)))
+	check(stall.release_handle.rotation_degrees.x < -30.0 and foot.z > 0.1, "the release is a pull: its handle swings out toward you")
 	await _until(func(): return level.rides == 2, 300)
 	check(level.rides == 2 and not stall.stalled and lift_contains(level.lift_to, p), "pulling it ends the ride: everyone, even up in the shaft, steps out at the floor")
 	# Once only: the next ride runs.
 	check(not stall.should_stall(), "it stalls once, then rides normally")
+	await _until(func(): return is_zero_approx(stall.release_handle.rotation_degrees.x), 120)
+	check(is_zero_approx(stall.release_handle.rotation_degrees.x), "let go, the handle springs back")
 	# The pry: Movement's PryDoors, stood in by a stub with its signal and `enabled`.
 	var pry := PryStub.new()
 	var climb := ClimbStub.new()

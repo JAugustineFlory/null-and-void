@@ -80,9 +80,14 @@ func has_power() -> bool:
 	return not missing.has("power_cord") and (fuse_box == null or fuse_box.is_live(circuit))
 
 
+## It's switched on and getting power (its power light is on).
+func powered_on() -> bool:
+	return has_power() and not missing.has("power")
+
+
 ## The screen shows a picture.
 func lit() -> bool:
-	return has_power() and not missing.has("power") and not missing.has("monitor_cable")
+	return powered_on() and not missing.has("monitor_cable")
 
 
 ## It stands in front of the terminal: something's missing, or there's no power.
@@ -132,6 +137,9 @@ func _refresh() -> void:
 			screen.glass.visible = on
 		if screen.keyboard:
 			screen.keyboard.visible = not missing.has("keyboard")
+		if screen.led:
+			# The power light: on whenever it's switched on with power, picture or not.
+			screen.led.visible = powered_on()
 	for c in terminal.get_children():
 		if c is OmniLight3D:
 			c.visible = on

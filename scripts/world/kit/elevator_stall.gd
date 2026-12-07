@@ -34,6 +34,9 @@ var once := true
 var stalled := false
 var hatch: ItemLock
 var door_release: ItemLock
+## The release's handle, and how far a pull swings it out (degrees).
+var release_handle: Node3D
+const PULL_DEG := 60.0
 ## Of the way from one floor to the next where it sticks (0..1).
 var stop_at := 0.5
 var _hatch_frame: Node3D
@@ -225,9 +228,20 @@ func _build(geo: Node3D) -> void:
 		KitWords.say("door_release"), "")
 	door_release.sound = "landing_release"
 	door_release.enabled = false
-	KitPiece._box(door_release, Vector3.ZERO, Vector3(0.05, 0.22, 0.04), Color(0.75, 0.6, 0.1))
+	# A pull handle: it hangs from a pivot on its mounting plate, and pulling it swings
+	# its foot out toward you (the shaft side), then it springs back.
+	KitPiece._box(door_release, Vector3(0, 0.1, -0.03), Vector3(0.1, 0.06, 0.02), steel.darkened(0.2))
+	release_handle = Node3D.new()
+	release_handle.name = "Handle"
+	release_handle.position = Vector3(0, 0.1, 0)
+	door_release.add_child(release_handle)
+	KitPiece._box(release_handle, Vector3(0, -0.11, 0), Vector3(0.05, 0.22, 0.04), Color(0.75, 0.6, 0.1))
 	door_release.opened.connect(func(_peer):
 		door_release.is_open = false  # it springs back: a later stall can use it again
+		var pull := release_handle.create_tween()
+		pull.tween_property(release_handle, "rotation_degrees:x", -PULL_DEG, 0.15)
+		pull.tween_interval(0.35)
+		pull.tween_property(release_handle, "rotation_degrees:x", 0.0, 0.3).set_trans(Tween.TRANS_BACK)
 		release("hatch"))
 
 
