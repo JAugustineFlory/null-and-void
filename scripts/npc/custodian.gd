@@ -43,6 +43,13 @@ const DRAG_SPEED := 1.5
 ## It sees this far, if nothing is in the way.
 const SIGHT_RANGE := 12.0
 const CATCH_RANGE := 1.4
+## How far it reaches into a hiding place it saw someone get into: from the
+## doorway of a restroom stall it can't fit through, to the seat (as the Shredder
+## and the Watcher do).
+const SEARCH_REACH := CATCH_RANGE + 0.5
+## A hiding place's own shell (a locker's door, the prop around it) is no more than
+## this from its middle; a wall further off is in the way.
+const SHELL := 0.6
 ## The grab itself: it can't be blocked.
 const GRAB_DAMAGE := 10.0
 ## Strikes by a teammate, while it drags someone, that make it let go.
@@ -301,8 +308,13 @@ func _hunt() -> void:
 	if target == null or not _can_chase(target):
 		target = _nearest_visible()
 	if target == null and is_instance_valid(_search):
-		# Someone got into hiding in front of it: it goes and looks in there.
-		if _walk_to(_search.global_position, SPEED * _limp(), CATCH_RANGE):
+		# Someone got into hiding in front of it: it goes round to the front and looks
+		# in there. It reaches in from the doorway of a stall it's too big to step into
+		# (and never through a stall's side wall).
+		var front := _search.global_position - _search.global_basis.z * 1.0
+		var flat := Vector3(_search.global_position.x - global_position.x, 0, _search.global_position.z - global_position.z)
+		if (_walk_to(front, SPEED * _limp(), 0.3) or flat.length() < SEARCH_REACH) and _can_reach_into(_search):
+			_stand()
 			var c := Counterplay.of(self)
 			if c:
 				c.pull_out(_search)
@@ -469,6 +481,22 @@ func _can_see(p: Node3D) -> bool:
 	var at := p.global_position + Vector3.UP * 1.0
 	var q := PhysicsRayQueryParameters3D.create(eye, at, 0xFFFFFFFF, [get_rid(), p.get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty() and not SightCloud.blocks(self, eye, at)
+
+
+## Nothing solid between its hands and the hiding place `spot` (a stall's side
+## wall, say) but the hiding place's own shell (a locker's door): it reaches in
+## through the way in.
+func _can_reach_into(spot: Node3D) -> bool:
+	var skip: Array[RID] = [get_rid()]
+	if spot is CollisionObject3D:
+		skip.append(spot.get_rid())
+	var p := Counterplay.hiding_in(spot)
+	if p is CollisionObject3D:
+		skip.append(p.get_rid())
+	var into := spot.global_position + Vector3.UP * 0.5
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.0, into, 0xFFFFFFFF, skip)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or (hit["position"] as Vector3).distance_to(into) < SHELL
 
 
 ## Walk toward `to`; true once within `reach`.
