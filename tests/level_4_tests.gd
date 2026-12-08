@@ -503,7 +503,10 @@ func test_deck_cart() -> void:
 	var slot := p.inventory.hotbar.find("deck")
 	check(slot >= 0 and p.hand_item == null, "the deck goes on the hotbar, not yet in your hands")
 	p.inventory.use_slot(slot)
-	await _frames(3)
+	# The player shows what's in hand in _process, so wait for it rather than a set
+	# number of physics frames (a slow first frame can run fewer process frames).
+	await _until(func(): return p.hand_item != null and p.hand_item.visible, 120)
+	await t.process_frame
 	var held: Node3D = p.hand_item
 	check(held != null and held.get_parent() == p.camera and held.is_in_group("carried") and held.visible, "taken out, it's in your hands in first person")
 	var in_view: bool = p.camera.is_position_in_frustum(held.global_position) if held else false
