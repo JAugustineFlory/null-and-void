@@ -976,9 +976,12 @@ func test_same_ground_floor() -> void:
 	t.root.add_child(level)
 	await _frames(10)
 	var plan4 := _floor_plan(level.g_geo)
-	var missing := plan0.filter(func(x): return x not in plan4)
+	# One piece has moved since that night: Rourke lived (this run never met him), and
+	# has shoved his chair back from his desk (ground_way_out_tests).
+	var his_chair := "Chair %s %s" % [(GroundFloor.MANAGER_DESK + Vector3(0.05, 0, -0.85)).snapped(Vector3.ONE * 0.01), Vector3(0.5, 1.0, 0.5)]
+	var missing := plan0.filter(func(x): return x not in plan4 and x != his_chair)
 	var extra := plan4.filter(func(x): return x not in plan0)
-	check(plan0.size() > 60 and missing.is_empty() and extra.is_empty(), "G has Level 0's floor plan: every floor, wall (so every opening), ceiling, desk, partition and table where Level 0 has it (%d pieces%s%s)" % [plan0.size(), "" if missing.is_empty() else "; missing %s" % [missing], "" if extra.is_empty() else "; extra %s" % [extra]])
+	check(plan0.size() > 60 and his_chair in plan0 and his_chair not in plan4 and missing.is_empty() and extra.is_empty(), "G has Level 0's floor plan: every floor, wall (so every opening), ceiling, desk, partition and table where Level 0 has it (%d pieces%s%s)" % [plan0.size(), "" if missing.is_empty() else "; missing %s" % [missing], "" if extra.is_empty() else "; extra %s" % [extra]])
 	check(level.front_desk.transform.is_equal_approx(desk0) and level.front_desk.get_parent() == level.g_geo, "the front desk terminal stands where Level 0's does, facing the lobby")
 	var same_doors := true
 	for id in doors0:

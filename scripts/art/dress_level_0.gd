@@ -200,7 +200,10 @@ static func _lost_property(geo: Node3D, pos: Vector3) -> void:
 ## The ground floor indoors (GroundFloor's rooms, under `geo`, in Level 0's
 ## coordinates): Level 0's, and Level 4's when the crew come back down to it.
 ## Solid props go in `geo`, the rest in `dress`, which stands where `geo` does.
-static func ground(geo: Node3D, dress: Node3D) -> void:
+## `opts` is for a later night (the way out): "cans" false leaves the extinguishers'
+## brackets empty for real ones, "hurried" true leaves the manager's office as
+## someone left it in a hurry.
+static func ground(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	var drywall := ArtPalette.surface("drywall")
 	var tiles := ArtPalette.surface("ceiling_tile")
 	var concrete := ArtPalette.surface("concrete")
@@ -288,7 +291,7 @@ static func ground(geo: Node3D, dress: Node3D) -> void:
 	DressGroundRooms.visitor_badges(geo, dress)
 	DressGroundRooms.security_post(geo, dress)
 	DressGroundRooms.facilities(geo, dress)
-	DressGroundRooms.managers_office(geo, dress)
+	DressGroundRooms.managers_office(geo, dress, opts.get("hurried", false))
 	DressGroundRooms.conference_room(geo, dress)
 	DressGroundBack.serving_hatch(geo, dress)
 	DressGroundBack.kitchen(geo, dress)
@@ -309,7 +312,7 @@ static func ground(geo: Node3D, dress: Node3D) -> void:
 	for b in geo.get_children():
 		if b is StaticBody3D and ArtDress._name_matches(b.name, ["CafTable", "SortingTable"]):
 			ArtDress.table_look(b, ArtPalette.surface("laminate"), legs)
-	_ground_floor(geo, dress)
+	_ground_floor(geo, dress, opts)
 
 
 ## Halcyon Tower over the lobby: from the car park it rises out of sight, thirty
@@ -345,14 +348,13 @@ static func _tower(level: LevelBase, dress: Node3D) -> void:
 
 ## The rest of the ground floor: the north corridor and the rooms off it, the dark
 ## east corridor and the elevator bank. Ordinary office life, nothing wrong yet.
-static func _ground_floor(geo: Node3D, dress: Node3D) -> void:
+static func _ground_floor(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	# North corridor: skirting, an extinguisher, notices between the doors.
 	var corridor := GroundFloor.CORRIDOR
-	var lobby := GroundFloor.LOBBY
 	var south_wall := corridor.end.y - 0.11
 	ArtDress.skirting(dress, GroundFloor.mid(corridor), GroundFloor.span(corridor, GroundFloor.BACK_H), GroundFloor.gaps_of(corridor))
-	ArtProps.fire_extinguisher(dress, Vector3(lobby.position.x - 6.0, 1.1, south_wall), 0)
-	ArtProps.fire_extinguisher(dress, Vector3(lobby.end.x, 1.1, south_wall), 0)
+	for e in GroundFloor.EXTINGUISHERS:
+		ArtProps.fire_extinguisher(dress, e[0], e[1], opts.get("cans", true))
 	ArtProps.poster(dress, Vector3(corridor.position.x + 0.11, 1.6, GroundFloor.CORRIDOR_Z), -90,
 		"IN CASE OF FIRE\n\nLeave by the nearest exit.\nDo not use the elevators.\nMeet in the car park.", Vector2(0.5, 0.65))
 	ArtProps.poster(dress, Vector3(GroundFloor.DESK.x - 3.0, 1.6, south_wall), 0,
