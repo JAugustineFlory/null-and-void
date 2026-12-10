@@ -139,12 +139,17 @@ func _ready_as_wing(host: LevelBase) -> void:
 	add_child(geo)
 	db.door_changed.connect(_on_door_changed)
 	db.light_changed.connect(_on_light_changed)
+	var t0 := Time.get_ticks_usec()
 	build()
+	var t1 := Time.get_ticks_usec()
 	_bake_navigation()
+	var t2 := Time.get_ticks_usec()
 	_place_kits()
 	db.sync_world()
 	LevelSync.name_nodes(self)
 	net_setup()
+	var t3 := Time.get_ticks_usec()
+	set_meta("spike_ms", {"build": (t1 - t0) / 1000.0, "navmesh": (t2 - t1) / 1000.0, "rest": (t3 - t2) / 1000.0})
 
 
 ## The World calls this when players reach the wing.

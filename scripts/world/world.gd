@@ -38,6 +38,27 @@ const ROUTE := [
 ]
 const FIELD_NOTES := "res://scenes/field_notes.tscn"
 
+## SPIKE (whole building): every wing at its real storey, stacked over the ground floor.
+static var stacked := false
+static var wing_paused_on_load := true
+const STOREY_OF := {"level_0": 0, "level_1": 14, "level_2": 22, "level_3": 18, "level_4": 10, "level_5": 9, "level_6": -1, "level_7": -2}
+
+
+static func stacked_at(index: int) -> Transform3D:
+	var key: String = ROUTE[index].key
+	var s: int = STOREY_OF[key]
+	var y := ArtSkyline.floor_height(s) if s >= 0 else s * 4.5
+	return Transform3D(ROUTE[index].at.basis, Vector3(0, y, 0))
+
+
+## SPIKE: only the wing with key `key` is drawn and runs; every other is hidden and paused.
+func focus(key: String) -> void:
+	for k in wings:
+		var w: LevelBase = wings[k]
+		w.visible = k == key
+		w.process_mode = Node.PROCESS_MODE_INHERIT if k == key else Node.PROCESS_MODE_DISABLED
+
+
 ## Wings that stay loaded once found, like the safe-room hub.
 var keep_loaded: Array[String] = []
 ## Loaded wings by key.
@@ -94,7 +115,10 @@ func load_wing(index: int) -> LevelBase:
 		return wings[entry.key]
 	var wing: LevelBase = load(entry.scene).instantiate()
 	wing.wing_id = entry.key
-	wing.transform = entry.at
+	wing.transform = stacked_at(index) if stacked else entry.at
+	if stacked and wing_paused_on_load:
+		wing.visible = false
+		wing.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(wing)  # builds its geometry and adds its seed data to the shared database
 	wings[entry.key] = wing
 	wing_loaded.emit(wing)
