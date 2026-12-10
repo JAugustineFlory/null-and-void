@@ -119,6 +119,12 @@ const FRONT_COLOR := Color(0.25, 0.35, 0.4)
 ## The hall's roller shutter, just in from the lobby.
 const SHUTTER_AT := Vector3(19, 1.5, HALL_Z)
 const SHUTTER_SIZE := Vector3(0.15, 3.0, 3.0)
+## The shutter's drive: a gear train in an open housing on the hall's north wall,
+## on the lobby's side of the shutter, facing south (the housing's middle).
+const SHUTTER_GEARS := Vector3(SHUTTER_AT.x - 0.8, 1.3, HALL.position.y + 0.18)
+## How the shutter runs once the building works it by itself (the way out):
+## seconds open, seconds shut.
+const SHUTTER_CYCLE := Vector2(9.0, 5.0)
 ## Where the dark passage meets the hall and the dark corridor (its centre line).
 const PASSAGE_X := 36.5
 ## STAIR 1's door, in the lift hall's south wall, and the working lift's, in its
@@ -488,6 +494,34 @@ static func hides(parent: Node3D, leaves: Array[StallDoor]) -> Array[HidingSpot]
 	locker.name = "Hide_locker"
 	out.append(locker)
 	return out
+
+
+## The hall shutter's gear train (SHUTTER_GEARS), under `parent`. It drives `gate`
+## (a Shutter): jammed, the shutter stops where it is. With no gate it's the drive
+## on a night nobody has a reason to touch it: standing still (run_gears), and not
+## something to press.
+static func shutter_gears(parent: Node3D, gate: Node = null) -> GearTrain:
+	var g := GearTrain.make(parent, "hall_shutter", SHUTTER_GEARS, 0.0, gate)
+	if gate == null:
+		g.enabled = false
+		run_gears(g, false)
+	return g
+
+
+## Start or stop a gear train that drives nothing: its gears and its hum.
+static func run_gears(g: GearTrain, on: bool) -> void:
+	g.set_process(on)
+	for c in g.get_children():
+		if c is AudioStreamPlayer3D and str(c.name).begins_with("Loop_"):
+			c.stream_paused = not on
+
+
+## The hall's shutter as the motor-driven roller it is (the kit's Shutter) with
+## its gear train, under `parent`: up, and still until it's given a cycle.
+## Returns [the Shutter, its GearTrain].
+static func hall_shutter(parent: Node3D) -> Array:
+	var s := Shutter.make(parent, "hall", SHUTTER_AT, Vector3(SHUTTER_SIZE.z, SHUTTER_SIZE.y, SHUTTER_SIZE.x), 90.0, true)
+	return [s, shutter_gears(parent, s)]
 
 
 ## Real extinguishers on the wall brackets (EXTINGUISHERS), to take down and use.

@@ -398,6 +398,11 @@ var g_extinguishers: Array[GearPickup] = []
 ## Rourke was left alive on 22, and has been through Facilities to his office since
 ## (Augustine 2026-11-22): both doors stand open. Killed, they're locked as before.
 var rourke_was_here := false
+## The hall's shutter and its gear train. Up when the crew come down; once they're
+## on G it runs by itself (GroundFloor.SHUTTER_CYCLE), and nobody says why. Gears
+## jammed, it stops where it is: shut, or part-way with a gap to slide under.
+var g_shutter: Shutter
+var g_shutter_gears: GearTrain
 var on_ground := false
 var g_stair: Door
 var front_doors: Door
@@ -1532,6 +1537,9 @@ func _build_ground() -> void:
 	# to hide, and the extinguishers come off the wall.
 	g_hides = GroundFloor.hides(g_root, GroundFloor.stall_doors(g_root))
 	g_extinguishers = GroundFloor.extinguishers(g_root)
+	var hall_shutter := GroundFloor.hall_shutter(g_root)
+	g_shutter = hall_shutter[0]
+	g_shutter_gears = hall_shutter[1]
 	# The front doors, and the night grille down behind the glass.
 	front_doors = GroundFloor.front_doors(g_root, "G-FRONT")
 	Greybox.box(g_geo, G_FRONT_AT + Vector3(0, 0, 0.25), Vector3(3.4, 2.7, 0.05), Color(0.2, 0.2, 0.22), "NightGrille")
@@ -1912,6 +1920,9 @@ func _on_exit() -> void:
 	db.run_silent(data.gates_sql)
 	spawn = g_geo.transform * _stair_landing(G_STAIR_AT, 180.0)
 	g_stair.locked = false
+	# The hall's shutter starts to run by itself: up for a while yet, then down.
+	g_shutter.cycle = GroundFloor.SHUTTER_CYCLE
+	g_shutter.set_open(true)
 	_todo("todo_front")
 	if sync.is_host() and not sealed and custodian.is_active():
 		_custodian_follows()

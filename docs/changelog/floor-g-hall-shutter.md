@@ -1,0 +1,1 @@
+- **Added:** the ground floor's hall shutter has a real drive: gears on the wall beside it that the right tool can jam.
