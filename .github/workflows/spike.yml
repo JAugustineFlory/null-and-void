@@ -1,0 +1,108 @@
+name: whole-building spike
+
+# SPIKE (not for merge): builds the whole-building measurement (spike/bench.tscn is the
+# main scene on this branch) for Windows, Linux and macOS, as workflow artifacts only.
+# No tag, no release.
+
+on:
+  push:
+    branches: [claude/whole-building-spike]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          sudo mv Godot_v$GODOT_VERSION-stable_linux.x86_64 /usr/local/bin/godot
+          rm godot.zip
+      - name: Cache export templates
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-export-templates-${{ env.GODOT_VERSION }}-desktop
+      - name: Install export templates
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          dir=~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          mkdir -p "$dir"
+          curl -sSL -o templates.tpz https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_export_templates.tpz
+          unzip -q -j -o templates.tpz templates/version.txt \
+            templates/linux_debug.x86_64 templates/linux_release.x86_64 \
+            templates/windows_debug_x86_64.exe templates/windows_release_x86_64.exe \
+            templates/windows_debug_x86_64_console.exe templates/windows_release_x86_64_console.exe \
+            templates/macos.zip -d "$dir"
+          rm templates.tpz
+      - name: Import project
+        run: |
+          godot --headless --import || true
+          godot --headless --import
+      - name: Export
+        run: |
+          mkdir -p builds/windows builds/linux builds/mac
+          godot --headless --export-release "Windows" builds/windows/NullAndVoid.exe
+          godot --headless --export-release "Linux" builds/linux/NullAndVoid.x86_64
+          godot --headless --export-release "macOS" builds/mac/NullAndVoid.zip
+          test -s builds/windows/NullAndVoid.exe
+          test -s builds/linux/NullAndVoid.x86_64
+          test -s builds/mac/NullAndVoid.zip
+      - name: Check one quick run (Linux, headless)
+        run: |
+          timeout 200 builds/linux/NullAndVoid.x86_64 --headless -- --spike-child --mode=stacked --floor=5 --frames=30 --out="$PWD/one.json" > one.log 2>&1 || true
+          grep -E "SCRIPT ERROR" one.log && exit 1 || true
+          test -s one.json && head -c 600 one.json
+      - name: Package
+        run: |
+          for os in windows linux; do
+            mv builds/$os builds/NullAndVoid-whole-building
+            (cd builds && zip -qry "../NullAndVoid-whole-building-$os.zip" NullAndVoid-whole-building)
+            mv builds/NullAndVoid-whole-building builds/$os
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NullAndVoid-whole-building-windows
+          path: NullAndVoid-whole-building-windows.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NullAndVoid-whole-building-linux
+          path: NullAndVoid-whole-building-linux.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-export
+          path: builds/mac/NullAndVoid.zip
+          retention-days: 1
+
+  mac:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-export
+      - name: Fix and sign the Mac app
+        # Same fix as release.yml: escape the "&" Godot leaves in Info.plist, then sign ad hoc.
+        run: |
+          ditto -x -k NullAndVoid.zip game
+          app="game/Null & Void.app"
+          perl -pi -e 's/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/&amp;/g' "$app/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
+          for fw in "$app"/Contents/Frameworks/*; do codesign --force --sign - "$fw"; done
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          mkdir dist
+          ditto -c -k --sequesterRsrc --keepParent "$app" dist/NullAndVoid-whole-building-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NullAndVoid-whole-building-mac
+          path: dist/NullAndVoid-whole-building-mac.zip
+          retention-days: 30
