@@ -95,6 +95,8 @@ func run(tree: SceneTree, check: Callable, part := "main") -> void:
 	if part == "lab":
 		await walk_level_1(7)
 		await walk_lab(42)
+		await walk_second_desk(9, true)
+		await walk_second_desk(30, false)
 		return
 	for s in [7, 23]:
 		await walk_level_1(s)
@@ -963,6 +965,209 @@ func walk_level_0() -> void:
 	board_verdict("lobby")
 	level.queue_free()
 	await t.process_frame
+
+
+## What a case page says once every word of its query is in, on floor G, whichever
+## screen takes it (Augustine 2026-12-06 16:54Z, approvals/floor-g-second-desk-case-page.md).
+const WHOLE_AT_ANY_SCREEN := "That's the whole query. Type it at the terminal exactly as it reads here."
+
+
+## Floor G's spare terminal (S4), a second front desk, played by a lost crew that
+## takes turns at the two screens: `.hint` at one, then the other; each answer typed
+## at the screen that didn't give the last rung, then typed again at the other.
+## Nothing they get may depend on the screen: `.hint` answers the open case at
+## either, a spot sends them out from either without using a rung, a rung used at
+## one is used at both, everything found counts once, and no case page names one
+## screen. `spare_first`: the spare asks first.
+func walk_second_desk(seed_value: int, spare_first: bool) -> void:
+	var game := _game()
+	game.new_run(seed_value)
+	var level = load("res://scenes/level_0.tscn").instantiate()
+	t.root.add_child(level)
+	skip_chapters(level)
+	for i in 20:
+		await t.physics_frame
+	var ui: TerminalUI = level.terminal_ui
+	var desk: Terminal = level.desk_terminal
+	var spare: Terminal = level.spare_terminal
+	var where := "second desk (seed %d, %s asks first)" % [seed_value, "the spare" if spare_first else "the front desk"]
+	var opened: bool = await _to_the_desk(level)
+	for part in ["keyboard", "power_cord", "power"]:  # finding them is the floor's own test
+		level.spare_rig._fix(part, 1)
+	check(opened and await _until(func(): return level.spare_rig.is_assembled, 6.0), "%s: with the memo's case open, the spare comes on" % where)
+	# Every find, counted: a case's piece, and the answer in a case's blank.
+	var found := {}
+	var on_piece := func(c: String, p: String): found[c + "/" + p] = found.get(c + "/" + p, 0) + 1
+	var on_answer := func(c: String): found[c] = found.get(c, 0) + 1
+	game.piece_found.connect(on_piece)
+	game.answer_found.connect(on_answer)
+	var pages := {}  # case id -> its page said WHOLE_AT_ANY_SCREEN once every word was in
+	var a: Terminal = spare if spare_first else desk
+	var b: Terminal = desk if spare_first else spare
+
+	# The memo, peeked at; then the same query at the other screen.
+	var at: Terminal = await _hints_in_turns(level, ui, level.peek_puzzle, a, b, pages, where)
+	var nudge := "the scraps are out of order."
+	check(level.peek_puzzle.solved and await _until(func(): return _lines_with(at, nudge) == 1, 8.0), "%s: the memo, peeked at from one screen, gets SYSOP's nudge there" % where)
+	_again_at(level, ui, _other(level, at), "SELECT * FROM memo_fragments;")
+	await _frames_of(4)
+	check(_lines_with(desk, nudge) + _lines_with(spare, nudge) == 1 and game.case_info("memo").get("solved", false) and game.current_case() == "memo_order",
+		"%s: peeked at again from the other screen, the case isn't filed twice and SYSOP doesn't nudge again" % where)
+
+	# Its scraps, sorted (the other screen asks first this time).
+	at = await _hints_in_turns(level, ui, level.memo_puzzle, b, a, pages, where)
+	check(level.memo_puzzle.solved and game.case_info("memo_order").get("solved", false), "%s: the memo is sorted, typed at the screen that didn't give the last rung" % where)
+	_again_at(level, ui, _other(level, at), _answer_query(level.memo_puzzle))
+	await _frames_of(4)
+
+	# Who called: once nobody is at either screen, Rourke asks.
+	ui.close()
+	var speed := Engine.time_scale
+	Engine.time_scale = 8.0
+	var asked: bool = await _until(func(): return level.caller_asked, 60.0)
+	Engine.time_scale = speed
+	check(asked, "%s: with the crew stepped back from both screens, Rourke asks who called" % where)
+	at = await _hints_in_turns(level, ui, level.caller_puzzle, a, b, pages, where)
+	var listed := "there it is."
+	check(level.caller_listed and _lines_with(at, listed) == 1, "%s: the caller's row, listed at one screen, gets SYSOP's \"there it is\" there" % where)
+	var then: Terminal = _other(level, at)
+	_again_at(level, ui, then, _answer_query(level.caller_puzzle))
+	await _frames_of(4)
+	check(_lines_with(desk, listed) + _lines_with(spare, listed) == 1, "%s: listed again at the other screen, it isn't said twice" % where)
+	var step_a := _hint_at(level, ui, a)
+	var step_b := _hint_at(level, ui, b)
+	check(step_a != "" and step_a == step_b and step_a.contains("add to notebook"), "%s: with the row on screen, .hint gives the same step at either screen (%s)" % [where, step_a])
+	ui.open(then, level.player)
+	check(point_cell(ui, "name", "Harold Mercer", str(level.data.extension)) and await _until(func(): return level.caller_puzzle.solved, 1.0),
+		"%s: Mercer's name, pointed at on the other screen, answers who called" % where)
+	ui.open(at, level.player)
+	point_cell(ui, "name", "Harold Mercer", str(level.data.extension))
+	await _frames_of(4)
+
+	# Who signed in before the crew: the visitor book, read now, opens the case (M3).
+	for d in level.find_children("*", "Document", true, false):
+		if d.title == "Visitor book":
+			d.report_open(level.player)
+	check(game.case_info("last_visitor").get("open", false), "%s: the visitor book, read after the caller, opens its case" % where)
+	at = await _hints_in_turns(level, ui, level.visitor_puzzle, b, a, pages, where)
+	check(level.visitor_listed, "%s: the visitor log, typed at the screen that didn't give the last rung, lists Vale" % where)
+	then = _other(level, at)
+	_again_at(level, ui, then, _answer_query(level.visitor_puzzle))
+	await _frames_of(4)
+	check(point_cell(ui, "name", "VALE, I.") and await _until(func(): return level.visitor_puzzle.solved, 1.0), "%s: Vale's name, pointed at on the other screen, answers it" % where)
+	ui.open(at, level.player)
+	point_cell(ui, "name", "VALE, I.")
+	await _frames_of(4)
+	ui.close()
+
+	game.piece_found.disconnect(on_piece)
+	game.answer_found.disconnect(on_answer)
+	var twice: Array = found.keys().filter(func(k): return found[k] != 1)
+	check(twice.is_empty() and found.has("caller") and found.has("last_visitor"),
+		"%s: with every query typed at both screens and every answer pointed at on both, each piece and each answer is found once (%d finds%s)" % [where, found.size(), "" if twice.is_empty() else ", more than once: %s" % ", ".join(twice)])
+	var unsaid: Array = pages.keys().filter(func(k): return not pages[k])
+	check(pages.has("memo") and unsaid.is_empty(),
+		"%s: every case page with its query whole (%s) says \"%s\", naming no one screen%s" % [where, ", ".join(pages.keys()), WHOLE_AT_ANY_SCREEN, "" if unsaid.is_empty() else " (not: %s)" % ", ".join(unsaid)])
+	level.queue_free()
+	await t.process_frame
+
+
+## Level 0 from the van to the front desk as a crew of one gets there: unbuckled,
+## in behind Rourke, the log signed and a badge taken. Sped up; true once the
+## memo's case is open (start() is where its page is written).
+func _to_the_desk(level: Node) -> bool:
+	var p: Player = level.player
+	var speed := Engine.time_scale
+	Engine.time_scale = 8.0
+	level.van_seats[level.seat_for(0)].buckle.interact(p)
+	var out: bool = await _until(func(): return level._intro_started and not p.input_locked, 60.0)
+	for at in [Vector3(0, 0.1, 11.5), Vector3(0, 0.1, 4.5), Vector3(0, 0.1, 1.8)]:
+		p.global_position = level.to_global(at)
+		p.velocity = Vector3.ZERO
+		await _frames_of(20)
+	var inside: bool = await _until(func(): return level.sync._gates.has("crew_in_lobby"), 90.0)
+	level.visitor_log.interact(p)
+	level.badges.interact(p)
+	var memo: bool = await _until(func(): return _game().case_info("memo").get("open", false) and level.desk_terminal.enabled, 60.0)
+	Engine.time_scale = speed
+	return out and inside and memo
+
+
+## One case's `.hint`, asked in turns at `first` and `second`: while the case has
+## somewhere in the building to look, both send the crew there and neither uses a
+## rung; then each rung comes once, in order, wherever it's asked. The answer the
+## last rung shows is typed at the screen that didn't give it. Returns that screen.
+func _hints_in_turns(level: Node, ui: TerminalUI, p: Puzzle, first: Terminal, second: Terminal, pages: Dictionary, where: String) -> Terminal:
+	var game := _game()
+	var open: String = game.current_case()
+	check(open == p.case_id and first.hint_case() == open and second.hint_case() == open,
+		"%s: %s: .hint answers the open case (%s) at either screen (%s, %s)" % [where, p.id, open, first.hint_case(), second.hint_case()])
+	var rung := p.hint_index
+	var same := true
+	var spots := 0
+	while p.spot_hint(game) != "" and spots < p.spots.size():
+		spots += 1
+		var spot := TerminalUI._plain(TerminalUI.sysop(p.spot_hint(game)))
+		same = same and _hint_at(level, ui, second) == spot and p.hint_index == rung
+		ui.open(first, level.player)
+		await follow_spot(level, ui, p)  # asked again at this screen, and gone to
+		same = same and p.hint_index == rung
+	check(same, "%s: %s: while there's somewhere to look (%d spot%s), both screens send the crew there and neither uses a rung" % [where, p.id, spots, "" if spots == 1 else "s"])
+	_page_line(p.case_id, pages)
+	var ladder: Array = p.hints.map(func(h): return TerminalUI._plain(TerminalUI.sysop(h)))
+	var asked: Array = []
+	var turns := [first, second]
+	for i in ladder.size():
+		asked.append(_hint_at(level, ui, turns[i % 2]))
+	check(asked == ladder, "%s: %s: asked in turns at the two screens, each of its %d rungs comes once, in order" % [where, p.id, ladder.size()])
+	_page_line(p.case_id, pages)
+	var typed: Terminal = turns[ladder.size() % 2]
+	ui.open(typed, level.player)
+	ui.run(_answer_query(p))
+	await _frames_of(3)
+	return typed
+
+
+## `.hint` at `term`: SYSOP's answer there, as plain text ("" if none came).
+func _hint_at(level: Node, ui: TerminalUI, term: Terminal) -> String:
+	ui.open(term, level.player)
+	ui.run(".hint")
+	return TerminalUI._plain(term.transcript[-1]) if term.transcript_kinds[-1] == "hint" else ""
+
+
+## Type `sql` at `term`, as a crewmate at that screen does.
+func _again_at(level: Node, ui: TerminalUI, term: Terminal, sql: String) -> void:
+	ui.open(term, level.player)
+	ui.run(sql)
+
+
+func _other(level: Node, term: Terminal) -> Terminal:
+	return level.desk_terminal if term == level.spare_terminal else level.spare_terminal
+
+
+## How many lines on `term`'s screen hold `text`.
+func _lines_with(term: Terminal, text: String) -> int:
+	return Array(term.transcript).filter(func(l): return TerminalUI._plain(str(l)).contains(text)).size()
+
+
+func _frames_of(n: int) -> void:
+	for i in n:
+		await t.physics_frame
+
+
+## Case `id`'s page, once every word of its query is in: what it says (`pages`).
+func _page_line(id: String, pages: Dictionary) -> void:
+	var game := _game()
+	var c: Dictionary = game.case_info(id)
+	if c.get("solved", false) or not c.get("assemble", true) or game.pieces_total(id) == 0 or game.pieces_found(id) < game.pieces_total(id):
+		return
+	var notebook := NotebookPages.new()
+	var items := notebook._case_items(game)
+	var text := NotebookPages.text_of(items)
+	for i in items:
+		i.free()
+	notebook.free()
+	pages[id] = text.contains(WHOLE_AT_ANY_SCREEN) and not text.contains("front desk terminal")
 
 
 ## The garage lab's two practice cases (GarageTutorial), solo, as a player who has
