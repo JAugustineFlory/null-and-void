@@ -347,6 +347,12 @@ func test_elevator_sounds() -> void:
 	await t.process_frame
 	await t.process_frame
 	check(other.get_meta("sounds_played", []).is_empty() and kinds.call().size() == n, "a car already open when a floor loads makes no sound")
+	other.close()
+	await t.create_timer(Elevator.CLOSE_TIME + 0.2).timeout
+	var shut: int = other.get_meta("sounds_played", []).size()
+	other.close()
+	await t.create_timer(0.3).timeout
+	check(other.get_meta("sounds_played", []).size() == shut, "closing a car that's already shut makes no sound")
 	room.queue_free()
 	await t.process_frame
 
