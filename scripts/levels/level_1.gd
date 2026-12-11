@@ -669,7 +669,8 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	Greybox.label(geo, Vector3(12.0, 2.45, -9.12), "BREAK ROOM", 36, sign_c, 180)
 	Greybox.box(geo, Vector3(17.5, 0.38, -5.5), Vector3(3.0, 0.76, 1.4), desk_c, "BreakTable")
 	Greybox.box(geo, Vector3(21.4, 0.45, -6), Vector3(0.8, 0.9, 4.0), Color(0.55, 0.55, 0.5), "Counter")
-	Greybox.box(geo, Vector3(21.3, 0.95, -4.0), Vector3(0.6, 1.9, 0.8), Color(0.85, 0.85, 0.82), "Fridge")
+	var fridge := Greybox.box(geo, Vector3(21.3, 0.95, -4.0), Vector3(0.6, 1.9, 0.8), Color(0.85, 0.85, 0.82), "Fridge")
+	ArtProps.door_fronts(fridge, Vector3(-0.3, 0, 0), Vector2(0.8, 1.9), 90.0, 1, Color(0.85, 0.85, 0.82), "cabinet")  # it opens
 	Greybox.box(geo, Vector3(21.5, 1.15, -7.0), Vector3(0.4, 0.5, 0.4), Color(0.15, 0.15, 0.15), "CoffeeMachine")
 	Document.place(geo, Vector3(21.0, 0.902, -6.0), -90.0, "Coffee fund", [
 		{"text": "Coffee fund is EMPTY. You know who you are.", "hand": true},

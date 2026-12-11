@@ -145,12 +145,66 @@ static func filing_cabinet(parent: Node, pos: Vector3, facing_deg: float = 0.0) 
 	return body
 
 
+## Drawers on one face of a solid block (a Greybox filing bank, a cabinet): `rows`
+## by `cols` of them, each opening on its own (Openable). `face_center` is the middle
+## of that face in `block`'s space, `face` its width and height; `facing_deg` turns it
+## like any prop (0: the face looks along -Z). The block keeps its collision; a
+## drawer's box slides out of the face, `depth` deep. Returns the drawers.
+static func drawer_fronts(block: Node3D, face_center: Vector3, face: Vector2, facing_deg: float, rows: int, cols := 1, depth := 0.4) -> Array[Openable]:
+	var frame := _node(block, face_center, facing_deg, "DrawerFronts")
+	var metal := ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)
+	var inner := ArtPalette.flat(Color(0.42, 0.43, 0.4), 0.7, 0.4)
+	var handle := ArtPalette.flat(Color(0.2, 0.2, 0.2), 0.4, 0.8)
+	var w := face.x / cols
+	var h := face.y / rows
+	var out: Array[Openable] = []
+	for r in rows:
+		for c in cols:
+			var at := Vector3(-face.x / 2.0 + w * (c + 0.5), face.y / 2.0 - h * (r + 0.5), 0)
+			var d := Openable.make(frame, "d%d_%d" % [r, c], "drawer", at + Vector3(0, 0, -0.01), Vector3(w - 0.02, h - 0.02, 0.04), at)
+			d.travel = -depth
+			_piece(d.part, Vector3(w - 0.02, h - 0.02, 0.012), Vector3(0, 0, -0.008), metal)
+			_piece(d.part, Vector3(minf(0.12, w * 0.3), 0.025, 0.02), Vector3(0, h * 0.25, -0.022), handle)
+			_piece(d.part, Vector3(w - 0.06, 0.01, depth), Vector3(0, -h / 2.0 + 0.04, depth / 2.0), inner)
+			for sx in [-1.0, 1.0]:
+				_piece(d.part, Vector3(0.008, h * 0.6, depth), Vector3(sx * (w / 2.0 - 0.03), -h * 0.15, depth / 2.0), inner)
+			out.append(d)
+	return out
+
+
+## Doors on one face of a solid block (a Greybox locker row, a fridge): `cols` of
+## them side by side, each hinged on its left as you face it, swinging out
+## (Openable). Arguments as drawer_fronts. Returns the doors.
+static func door_fronts(block: Node3D, face_center: Vector3, face: Vector2, facing_deg: float, cols := 1, paint := Color(0.36, 0.42, 0.44), sound := "locker") -> Array[Openable]:
+	var frame := _node(block, face_center, facing_deg, "DoorFronts")
+	var leaf := ArtPalette.flat(paint.lightened(0.06), 0.55, 0.4)
+	var dark := ArtPalette.flat(paint.darkened(0.45), 0.8)
+	var steel := ArtPalette.flat(Color(0.7, 0.71, 0.72), 0.3, 0.8)
+	var w := face.x / cols
+	var out: Array[Openable] = []
+	for c in cols:
+		var mid := Vector3(-face.x / 2.0 + w * (c + 0.5), 0, 0)
+		_piece(frame, Vector3(w - 0.04, face.y - 0.04, 0.002), mid + Vector3(0, 0, -0.002), dark)  # the inside, behind the door
+		# Facing the door (looking along +Z here), your left is +X: the hinge.
+		var hinge := mid + Vector3(w / 2.0 - 0.01, 0, -0.006)
+		var d := Openable.make(frame, "door%d" % c, "door", mid + Vector3(0, 0, -0.01), Vector3(w - 0.02, face.y - 0.02, 0.04), hinge)
+		d.swing = -100.0
+		d.kind = sound
+		_piece(d.part, Vector3(w - 0.02, face.y - 0.02, 0.006), Vector3(-(w - 0.02) / 2.0, 0, 0), leaf)
+		_piece(d.part, Vector3(0.025, minf(0.1, face.y * 0.2), 0.014), Vector3(-(w - 0.02) + 0.06, 0, -0.01), steel)  # its handle
+		out.append(d)
+	return out
+
+
 ## The Openable drawers (or doors) of a cabinet these helpers built, top to bottom.
 static func drawers_of(cabinet: Node) -> Array[Openable]:
 	var out: Array[Openable] = []
 	for c in cabinet.get_children():
 		if c is Openable:
 			out.push_front(c)
+	if out.is_empty():  # fronts on a block (drawer_fronts, door_fronts): already top to bottom
+		for c in cabinet.find_children("*", "Openable", true, false):
+			out.append(c)
 	return out
 
 
