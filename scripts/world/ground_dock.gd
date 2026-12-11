@@ -76,6 +76,23 @@ static func fit(parent: Node3D, prefix: String = "") -> GroundDock:
 	return d
 
 
+## What stands changed here, for the way back (GroundCarry).
+func carried() -> Dictionary:
+	return {"freed": not gears.jammed, "lifted": chain.is_open}
+
+
+## Starts as `was` (carried()) says, with no sound and nothing moving.
+func start_as(was: Dictionary) -> void:
+	if was.get("freed", false) and gears.jammed:
+		gears._set_state(false)
+		gears.jam_changed.emit(false, 0)
+	if was.get("lifted", false) and not chain.is_open:
+		chain.is_open = true
+		door.open_to(LIFT)
+		door.openness = door.target
+		door._pose()
+
+
 ## Is the way under the door open (lifted, and done moving)?
 func is_lifted() -> bool:
 	return chain.is_open and door.openness == door.target

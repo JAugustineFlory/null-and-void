@@ -1731,11 +1731,18 @@ func _on_crew_at_elevators() -> void:
 		hud.line("l0_lift_button")
 
 
+## Every machine: the crew is off floor G. The floor is remembered as they leave
+## it, for the way back (GroundCarry), and what they found on it stays on it.
+func _leave_ground() -> void:
+	get_node("/root/Game").ground = GroundCarry.read(self)
+	GroundVents.leave_gear(player.inventory)
+	GroundFloor.leave_spare_parts(player.inventory)  # the spare terminal's too, if they never fitted them
+
+
 ## The doors are shut: the checkpoint. The server floor loads during the ride, and
 ## everyone (Rourke too) steps out of its arrival car.
 func _on_elevator_closed() -> void:
-	GroundVents.leave_gear(player.inventory)  # what's found on this floor stays on it
-	GroundFloor.leave_spare_parts(player.inventory)  # the spare terminal's too, if they never reached it
+	_leave_ground()
 	get_node("/root/Net").earn("achievement:floor_g", hud)  # the ground floor is done: everyone aboard earns it
 	hud.todo("")
 	if world:

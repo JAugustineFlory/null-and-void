@@ -1,0 +1,2 @@
+- **Changed:** the ground floor remembers. What the crew opened, pulled, pried, lifted, patched or tied there early in the night is still that way when they come back through, and gear they walked off with is waiting by the lift.
+- **Added:** the ground floor's second terminal works on the way back too, with whatever parts the crew gave it the first time.

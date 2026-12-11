@@ -407,6 +407,14 @@ var g_vents: GroundVents
 var g_dock: GroundDock
 var g_cameras: GroundCameras
 var g_cable_run: CableAnchor
+## The spare terminal on Facilities' counter, with the parts the crew fitted the
+## first night; where its keyboard and cord lie, if they never took them; and
+## the gear they left at the lift (GroundCarry).
+var g_spare: Terminal
+var g_spare_rig: TerminalRig
+var g_spare_keyboard: GearPickup
+var g_spare_cord: GearPickup
+var g_left: Array[GearPickup] = []
 var on_ground := false
 var g_stair: Door
 var front_doors: Door
@@ -507,7 +515,7 @@ func build() -> void:
 	custodian.set_bay(to_global(CUSTODIAN_HOME))
 	# Every terminal on 10 sees the building's database through the floor's rules.
 	var guarded := GuardedDB.over(db, _guard, _write_check)
-	for term in [maint, controller, bay_terminal, front_desk]:
+	for term in [maint, controller, bay_terminal, front_desk, g_spare]:
 		term.db = guarded
 	# Read-only (from the lie on): the host's database refuses, and WARDEN answers on
 	# every machine.
@@ -521,6 +529,9 @@ func build() -> void:
 	Game.cell_missed.connect(_on_cell_missed)
 	Game.cell_rule = _cell_counts
 	DressLevel4.apply(self)  # furniture and materials (Graphics thread)
+	# What the crew did on G the first night is still done (its lights and ribbons
+	# are there now, and they follow the fuses).
+	g_left = GroundCarry.apply(self, g_root, get_node("/root/Game").ground)
 
 
 func _make_puzzles() -> void:
@@ -997,7 +1008,8 @@ func _on_query(sql: String, result: Dictionary, _ui: TerminalUI, which: String) 
 	# bay's panel), only says so here.
 	_note_listed(result, which, changed)
 	_find_pieces(result)
-	if which == "desk":
+	var at_desk := which == "desk" or which == "spare"  # Facilities' spare is a second front desk (S4)
+	if at_desk:
 		if not entrance_puzzle.solved and changed > 0 and entrance_puzzle.state_ok(db):
 			sync.event("_on_solved", ["entrance"])
 	# Any terminal: a breaker write lights the lamps (and, loose, cuts the Custodian's
@@ -1029,7 +1041,7 @@ func _on_query(sql: String, result: Dictionary, _ui: TerminalUI, which: String) 
 	# A lockout under the circuit's name in place of its box's id (U46).
 	_tip_if(is_insert and lower.contains("lockouts") and changed > 0 and not sealed and _lockout_by_circuit(), "circuit", which)
 	# The lockup card's own example copied at the desk: another gate changed, not the front.
-	_tip_if(which == "desk" and is_update and lower.contains("gates") and changed > 0 and not entrance_puzzle.state_ok(db), "dock", which)
+	_tip_if(at_desk and is_update and lower.contains("gates") and changed > 0 and not entrance_puzzle.state_ok(db), "dock", which)
 	if is_update and changed > 0 and lower.contains(TerminalPolicy.TABLE):
 		_policy_changed(changed, which)
 
@@ -1182,7 +1194,7 @@ func _tip(id: String, which: String, n := -1) -> void:
 
 
 func _terminal(which: String) -> Terminal:
-	return {"maint": maint, "controller": controller, "bay": bay_terminal, "desk": front_desk}.get(which, controller)
+	return {"maint": maint, "controller": controller, "bay": bay_terminal, "desk": front_desk, "spare": g_spare}.get(which, controller)
 
 
 ## Every machine: a station's check passed.
@@ -1505,6 +1517,34 @@ func _book_huddle(id: String) -> void:
 
 # --- The ground floor ------------------------------------------------------------------
 
+## The spare terminal on Facilities' counter, where Level 0's stood, with the parts
+## the crew fitted then (none, on a floor nobody has been through). It's off for
+## the night like every terminal nobody is using: plugged in and switched on, it's
+## a second front desk under the same policy (no row in terminal_policy: the
+## default cap), with the desk's own two puzzles. Its keyboard and cord lie where
+## this run put them until GroundCarry says they were taken.
+func _build_g_spare() -> void:
+	var was: Dictionary = get_node("/root/Game").ground
+	g_spare = Terminal.spawn(g_geo, GroundFloor.SPARE_TERMINAL, 180, "FACILITIES", db, terminal_ui)
+	g_spare.name = "SpareTerminal"
+	g_spare.boot_lines = [
+		"HALCYON DATA SYSTEMS  -  WARDEN v3.1  -  FACILITIES",
+		"Night lockup: gates.",
+	]
+	# The same puzzles, not copies: one hint ladder each, whichever screen asks.
+	g_spare.puzzles = front_desk.puzzles
+	_policy_terminal(g_spare, "spare")
+	var wants: Array = ["power"]
+	for part in was.get("spare", ["power_cord", "keyboard"]):
+		if not wants.has(part):
+			wants.append(part)
+	g_spare_rig = TerminalRig.attach(g_spare, wants)
+	g_spare_keyboard = GearPickup.place(g_root, "keyboard", GroundFloor.SPARE_KEYBOARDS, "g_keyboard")
+	g_spare_keyboard.name = "Gear_G-g_keyboard"
+	g_spare_cord = GearPickup.place(g_root, "power_cord", GroundFloor.SPARE_CORDS, "g_power_cord")
+	g_spare_cord.name = "Gear_G-g_power_cord"
+
+
 ## The ground floor as Level 0 built it, where Level 0 stands: the lift hall by STAIR 1,
 ## the corridor and the lobby with its front doors (and, after hours, the night grille).
 func _build_ground() -> void:
@@ -1560,6 +1600,7 @@ func _build_ground() -> void:
 	]
 	# On the way in Rourke was the crew's escort; on the way back it's under the policy.
 	_policy_terminal(front_desk, "desk")
+	_build_g_spare()
 	var card := Document.place(g_geo, G_DESK_AT + Vector3(0.6, 1.102, 0.15), 0, "Night lockup card", GATES_CARD, true, "laminated", Vector2(0.24, 0.3))
 	card.clues = [{"case": "entrance", "opens": TEXT.case_entrance, "tables": ["gates"], "text": "The night lockup card: the front doors are main_entrance in gates. 1 = open."}]
 	card.pieces = [{"case": "entrance", "piece": "table", "text": "gates", "kind": "table"}, {"case": "entrance", "piece": "gate", "text": "main_entrance", "kind": "value"}]

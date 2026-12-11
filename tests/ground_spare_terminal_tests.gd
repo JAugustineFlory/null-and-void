@@ -356,7 +356,9 @@ func test_coop() -> void:
 	await t._coop_close(worlds)
 
 
-## Level 4's ground floor: the same counter, a dead screen on it, nothing to press.
+## Level 4's ground floor: the same counter and the same terminal on it, off for the
+## night, its parts where this run hid them (what it is once it's on, and what the
+## first night leaves of it, is tests/ground_carry_tests.gd's).
 func test_way_out() -> void:
 	print("Floor G: the spare terminal on the way out")
 	_game().new_run(6)
@@ -366,7 +368,11 @@ func test_way_out() -> void:
 	var at: Vector3 = level.g_root.to_global(GroundFloor.SPARE_TERMINAL)
 	var screens: Array = level.find_children("CRT*", "Node3D", true, false).filter(func(n: Node3D): return n.global_position.distance_to(at) < 0.1)
 	var terminals: Array = level.find_children("*", "", true, false).filter(func(n): return n is Terminal and n.global_position.distance_to(at) < 1.0)
-	var gear: Array = level.find_children("Gear_g_keyboard*", "", true, false) + level.find_children("Gear_g_power_cord*", "", true, false)
-	check(screens.size() == 1 and terminals.is_empty() and gear.is_empty(), "on the way out the counter's screen is a dead one: no terminal, no parts lying about (%d screen)" % screens.size())
+	check(screens.size() <= 1 and terminals == [level.g_spare] and not level.g_spare_rig.lit() and level.g_spare.get_prompt(level.player) != "[E] Use terminal",
+		"on the way out the spare terminal stands on the counter, dark, and no dead screen stands in it (%d)" % screens.size())
+	var key_at: Vector3 = level.g_root.to_local(level.g_spare_keyboard.global_position)
+	var cord_at: Vector3 = level.g_root.to_local(level.g_spare_cord.global_position)
+	check(GroundFloor.SPARE_KEYBOARDS.any(func(s): return s[0].distance_to(key_at) < 0.01) and GroundFloor.SPARE_CORDS.any(func(s): return s[0].distance_to(cord_at) < 0.01),
+		"its keyboard and cord lie in one of their places each, as on the first night (%s, %s)" % [key_at, cord_at])
 	level.queue_free()
 	await t.process_frame
