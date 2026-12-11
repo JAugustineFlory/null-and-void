@@ -659,7 +659,7 @@ func _build_reading_room(colors: Dictionary) -> void:
 	for pos in [Vector3(-4.5, 0, -3), Vector3(4.5, 0, -3)]:
 		_table(pos, Vector3(2.4, 0.75, 1.1))
 	# The card catalogue along the west wall: drawers labelled by range.
-	Greybox.box(geo, Vector3(-7.5, 0.7, 1.0), Vector3(0.9, 1.4, 3.6), Color(0.45, 0.32, 0.2), "CardCatalogue")
+	Greybox.box(geo, Vector3(-7.45, 0.7, 1.0), Vector3(0.8, 1.4, 3.6), Color(0.45, 0.32, 0.2), "CardCatalogue")  # its back clear of the wall's face (-7.9)
 	Greybox.label(geo, Vector3(-7.03, 1.5, 1.0), "CATALOGUE  A - Z", 30, Color(0.95, 0.92, 0.85), 90)
 	# The clerk's memo pinned on the drawers: DISTINCT, found here.
 	var memo := Document.place(geo, Vector3(-7.02, 1.15, 2.3), -90, "Retention review memo", MEMO_LINES, false, "memo")
@@ -1094,9 +1094,10 @@ func _build_safe_room() -> void:
 	# The floppy, one copy, in his PC's drive with its light on (M6): it comes out
 	# once his question on the PC is answered. Whoever takes it carries it.
 	var drive := Vector3(c.x + 0.32, 0.8, c.z - 1.05)
-	floppy = ItemDock.make(geo, drive, Vector3(0.2, 0.08, 0.2), "Take the floppy disk", "floppy_disk")
+	# The disk sticks half out of the drive's slot, on its front (+z) face.
+	floppy = ItemDock.make(geo, drive + Vector3(0, 0, 0.06), Vector3(0.2, 0.08, 0.2), "Take the floppy disk", "floppy_disk")
 	floppy.name = "FloppyDock"
-	floppy.add_boxes(1, 0.1, Vector3(0.09, 0.01, 0.09), Color(0.1, 0.1, 0.12))
+	floppy.add_boxes(1, 0.1, Vector3(0.09, 0.004, 0.09), Color(0.1, 0.1, 0.12), -0.012)
 	floppy.enabled = false
 	Greybox.box(geo, drive + Vector3(0, -0.02, -0.02), Vector3(0.18, 0.06, 0.16), Color(0.7, 0.68, 0.62), "FloppyDrive")
 	drive_light = Greybox.panel(geo, drive + Vector3(0.06, 0.0, 0.065), Vector3(0.015, 0.01, 0.005), Color(0.2, 1.0, 0.3), 3.0)
