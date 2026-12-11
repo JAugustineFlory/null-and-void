@@ -4,6 +4,7 @@ extends RefCounted
 ## and easy to change. Every solid is a StaticBody3D so navigation can bake from it.
 
 static var _materials := {}
+static var _box_meshes := {}
 
 
 static func mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> StandardMaterial3D:
@@ -21,6 +22,22 @@ static func mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> 
 	return m
 
 
+## The box mesh `size` big, one shared by every Greybox box and panel that size.
+## A building of separate box meshes is thousands of tiny GPU buffers (about 11,500
+## meshes in 2,100 sizes across the floors); on built-in graphics with little video
+## memory each can end up as its own allocation, and AMD on Windows stops at 4,096.
+## Dressing reads `size` off these, so it stays the real size. Never change a shared
+## mesh: give the instance a mesh of its own instead.
+static func box_mesh(size: Vector3) -> BoxMesh:
+	var ref: WeakRef = _box_meshes.get(size)
+	var bm: BoxMesh = ref.get_ref() if ref else null
+	if bm == null:
+		bm = BoxMesh.new()
+		bm.size = size
+		_box_meshes[size] = weakref(bm)  # freed with the last floor that uses it
+	return bm
+
+
 ## A solid box. `center` is the box center, `size` its full size.
 static func box(parent: Node, center: Vector3, size: Vector3, color: Color, name: String = "") -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -28,9 +45,7 @@ static func box(parent: Node, center: Vector3, size: Vector3, color: Color, name
 		body.name = name
 	body.position = center
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh.mesh = bm
+	mesh.mesh = box_mesh(size)
 	mesh.material_override = mat(color)
 	body.add_child(mesh)
 	var shape := CollisionShape3D.new()
@@ -45,9 +60,7 @@ static func box(parent: Node, center: Vector3, size: Vector3, color: Color, name
 ## A visual-only box (no collision), e.g. a glowing light panel.
 static func panel(parent: Node, center: Vector3, size: Vector3, color: Color, emission: float = 0.0) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh.mesh = bm
+	mesh.mesh = box_mesh(size)
 	mesh.material_override = mat(color, emission)
 	mesh.position = center
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

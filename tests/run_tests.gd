@@ -137,7 +137,23 @@ func _group_garage() -> void:
 
 
 ## Shared systems: database, voice, notebook, world streaming, UI, combat, art, garage huddles.
+## Greybox boxes and panels the same size draw from one mesh, at their real size.
+func test_greybox_shares_meshes() -> void:
+	print("Greybox shares one mesh per size")
+	var holder := Node3D.new()
+	var a := Greybox.box(holder, Vector3.ZERO, Vector3(2, 3, 0.2), Color.GRAY, "Wall_a")
+	var b := Greybox.box(holder, Vector3(5, 0, 0), Vector3(2, 3, 0.2), Color.RED, "Wall_b")
+	var c := Greybox.box(holder, Vector3(9, 0, 0), Vector3(2, 3.5, 0.2), Color.GRAY, "Wall_c")
+	var p := Greybox.panel(holder, Vector3.ZERO, Vector3(2, 3, 0.2), Color.WHITE, 2.0)
+	var mesh_of := func(body: Node) -> Mesh: return (body.get_child(0) as MeshInstance3D).mesh
+	check(mesh_of.call(a) == mesh_of.call(b) and p.mesh == mesh_of.call(a), "boxes and panels the same size share one mesh")
+	check(mesh_of.call(c) != mesh_of.call(a) and (mesh_of.call(c) as BoxMesh).size == Vector3(2, 3.5, 0.2), "a different size gets its own mesh, at its size")
+	check((a.get_child(0) as MeshInstance3D).material_override != (b.get_child(0) as MeshInstance3D).material_override, "each keeps its own colour")
+	holder.free()
+
+
 func _group_core() -> void:
+	test_greybox_shares_meshes()
 	test_facility_db()
 	test_facility_db_read_only()
 	test_facility_api()
