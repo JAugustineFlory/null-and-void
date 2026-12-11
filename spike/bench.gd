@@ -6,12 +6,15 @@ extends Control
 ## --spike-child it is one measurement (see spike/whole_building.gd for the modes).
 
 const RUNS := [
-	{"mode": "today", "floor": 0}, {"mode": "stacked", "floor": 0},
-	{"mode": "today", "floor": 5}, {"mode": "stacked", "floor": 5},
-	{"mode": "today", "floor": 7}, {"mode": "stacked", "floor": 7},
+	{"mode": "today", "floor": 0}, {"mode": "zones", "floor": 0},
+	{"mode": "today", "floor": 0, "at": "lobby"}, {"mode": "zones", "floor": 0, "at": "lobby"},
+	{"mode": "today", "floor": 5}, {"mode": "zones", "floor": 5},
+	{"mode": "today", "floor": 7}, {"mode": "zones", "floor": 7},
 	{"mode": "background", "floor": 0},
-	{"mode": "ab", "floor": 5}, {"mode": "ab", "floor": 7},
 ]
+## Zone runs measure four steps in a row, each on top of the last.
+const ZONE_STEPS := ["out", "rooms", "occluders", "ranges"]
+const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "rooms": "+ room zones", "occluders": "+ wall occluders", "ranges": "+ small props drawn within 12 m"}
 const SIZES := ["1280x800", "1920x1080"]
 const FLOOR_NAMES := {0: "G (ground floor)", 5: "floor 9", 7: "B2"}
 const RUN_TIMEOUT_S := 300.0
@@ -62,7 +65,7 @@ func _runner() -> void:
 		for r in RUNS:
 			if r.mode in ["background", "ab"] and size != SIZES[0]:
 				continue
-			plan.append({"mode": r.mode, "floor": r.floor, "size": size})
+			plan.append({"mode": r.mode, "floor": r.floor, "size": size, "at": r.get("at", "")})
 	var exe := OS.get_executable_path()
 	var pre: Array = [] if OS.has_feature("template") else ["--path", ProjectSettings.globalize_path("res://")]
 	var cmd := OS.get_cmdline_args()
@@ -75,7 +78,7 @@ func _runner() -> void:
 		frames = 30
 	for i in plan.size():
 		var r: Dictionary = plan[i]
-		_say("Run %d of %d: %s, %s, %s.\n\nA game window opens for each run and closes by itself. Please leave the computer alone until this says it's done (a few minutes)." % [i + 1, plan.size(), r.mode, FLOOR_NAMES[r.floor], r.size])
+		_say("Run %d of %d: %s, %s%s, %s.\n\nA game window opens for each run and closes by itself. Please leave the computer alone until this says it's done (a few minutes)." % [i + 1, plan.size(), r.mode, FLOOR_NAMES[r.floor], " " + r.at if r.at != "" else "", r.size])
 		await get_tree().create_timer(0.5).timeout
 		var file := ProjectSettings.globalize_path("user://spike_run_%d.json" % i)
 		if FileAccess.file_exists(file):
@@ -83,7 +86,7 @@ func _runner() -> void:
 		for extra in [".stage", ".log"]:
 			if FileAccess.file_exists(file + extra):
 				DirAccess.remove_absolute(file + extra)
-		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--out=" + file])
+		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--out=" + file])
 		var waited := 0.0
 		while pid > 0 and OS.is_process_running(pid) and waited < RUN_TIMEOUT_S:
 			await get_tree().create_timer(0.5).timeout
@@ -95,6 +98,7 @@ func _runner() -> void:
 			got = JSON.parse_string(FileAccess.get_file_as_string(file))
 		if got is Dictionary:
 			got["size"] = r.size
+			got["at"] = r.at
 			_results.append(got)
 		else:
 			var stage := FileAccess.get_file_as_string(file + ".stage") if FileAccess.file_exists(file + ".stage") else "never started"
@@ -102,7 +106,7 @@ func _runner() -> void:
 			if FileAccess.file_exists(file + ".log"):
 				var log_lines := FileAccess.get_file_as_string(file + ".log").split("\n")
 				log_tail = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 40)))
-			_results.append({"mode": r.mode, "floor_i": r.floor, "size": r.size, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail})
+			_results.append({"mode": r.mode, "floor_i": r.floor, "at": r.at, "size": r.size, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail})
 	var path := _results_path()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -111,6 +115,11 @@ func _runner() -> void:
 	f.store_string(_report())
 	f.close()
 	_say("Done. The results are saved here:\n\n%s\n\nPlease send that file back. You can close this window now." % path)
+
+
+func _where(r: Dictionary) -> String:
+	var name: String = FLOOR_NAMES.get(int(r.get("floor_i", 0)), "?")
+	return name + (" " + str(r.at) if str(r.get("at", "")) != "" else "")
 
 
 func _report() -> String:
@@ -125,12 +134,12 @@ func _report() -> String:
 		for k in first.system:
 			lines.append("%s: %s" % [k, first.system[k]])
 	lines.append("")
-	lines.append("FRAME TIME on the current floor, standing at its spawn (ms: median / 95th percentile / worst; draw calls median)")
+	lines.append("FRAME TIME on the current floor, at its spawn, turning once all the way round (ms: median / 95th percentile / worst; draw calls median)")
 	for r in _results:
 		if r.has("error"):
-			lines.append("  %-9s %-10s %-17s ERROR: %s" % [r.size, r.mode, FLOOR_NAMES.get(int(r.get("floor_i", 0)), "?"), r.error])
+			lines.append("  %-9s %-10s %-23s ERROR: %s" % [r.size, r.mode, _where(r), r.error])
 			continue
-		lines.append("  %-9s %-10s %-17s %7.2f / %7.2f / %7.2f   draws %5d   process %.2f   physics %.2f" % [r.size, r.mode, FLOOR_NAMES.get(int(r.floor_i), "?"),
+		lines.append("  %-9s %-10s %-23s %7.2f / %7.2f / %7.2f   draws %5d   process %.2f   physics %.2f" % [r.size, r.mode, _where(r),
 			r.frame_ms.p50, r.frame_ms.p95, r.frame_ms.max, int(r.draw_calls.p50), r.process_ms.p50, r.physics_ms.p50])
 	lines.append("")
 	lines.append("MEMORY at the end of each run (MB: process peak / process now / engine static / video)")
@@ -138,14 +147,14 @@ func _report() -> String:
 		if r.has("error"):
 			continue
 		var m: Dictionary = r.mem_end
-		lines.append("  %-9s %-10s %-17s %s / %s / %.0f / %.0f   (%d wings loaded, %d nodes)" % [r.size, r.mode, FLOOR_NAMES.get(int(r.floor_i), "?"),
+		lines.append("  %-9s %-10s %-23s %s / %s / %.0f / %.0f   (%d wings loaded, %d nodes)" % [r.size, r.mode, _where(r),
 			str(m.get("peak_mb", "?")), str(m.get("now_mb", "?")), m.static_mb, m.video_mb, r.wings_loaded.size(), int(m.nodes)])
 	lines.append("")
 	lines.append("BUILD TIME of every wing, all built at once (ms: total / build / navmesh / the rest)")
 	for r in _results:
 		if r.get("mode", "") != "stacked" or not r.has("wing_ms"):
 			continue
-		lines.append("  %s, %s: world %.0f, the other wings %.0f in all" % [r.size, FLOOR_NAMES.get(int(r.floor_i), "?"), r.world_ms, r.all_wings_ms])
+		lines.append("  %s, %s: world %.0f, the other wings %.0f in all" % [r.size, _where(r), r.world_ms, r.all_wings_ms])
 		for k in r.wing_ms:
 			var w: Dictionary = r.wing_ms[k]
 			var p: Dictionary = w.get("parts", {})
@@ -156,12 +165,32 @@ func _report() -> String:
 			lines.append("BACKGROUND BUILD, one wing per frame while G is played: the frame each wing freezes (ms)")
 			for k in r.background_hitch_ms:
 				lines.append("    %-8s %7.0f" % [k, r.background_hitch_ms[k]])
+	var zone_rows: Array[String] = []
+	for r in _results:
+		if r.get("mode", "") != "zones" or not r.has("zones"):
+			continue
+		var today: Dictionary = {}
+		for o in _results:
+			if o.get("mode", "") == "today" and o.get("size", "") == r.size and int(o.get("floor_i", -1)) == int(r.floor_i) and o.get("at", "") == r.get("at", "") and o.has("frame_ms"):
+				today = o
+		zone_rows.append("  %s, %s (%d rooms; %d of %d meshes and lights are in a room)" % [r.size, _where(r), int(r.zone_info.get("rooms", 0)), int(r.zone_info.get("in_rooms", 0)), int(r.zone_info.get("things", 0))])
+		if not today.is_empty():
+			zone_rows.append("    %-44s %7.2f ms   draws %5d   objects %5d" % ["today (one floor loaded)", today.frame_ms.p50, int(today.draw_calls.p50), int(today.get("objects", {}).get("p50", 0))])
+		for step in ZONE_STEPS:
+			var z: Dictionary = r.zones.get(step, {})
+			if z.is_empty():
+				continue
+			zone_rows.append("    %-44s %7.2f ms   draws %5d   objects %5d" % [ZONE_STEP_NAMES[step], z.frame_ms.p50, int(z.draw_calls.p50), int(z.get("objects", {}).get("p50", 0))])
+	if not zone_rows.is_empty():
+		lines.append("")
+		lines.append("ZONES: every floor loaded, each step on top of the last (ms median; draws; objects drawn)")
+		lines.append_array(zone_rows)
 	for r in _results:
 		if r.get("mode", "") == "ab" and r.has("ab"):
 			if not lines.has("SAME VIEW, other floors hidden and paused vs taken out (ms median; draws)"):
 				lines.append("")
 				lines.append("SAME VIEW, other floors hidden and paused vs taken out (ms median; draws)")
-			lines.append("    %-17s hidden %7.2f (%d draws)   taken out %7.2f (%d draws)" % [FLOOR_NAMES.get(int(r.floor_i), "?"), r.ab.hidden.frame_ms.p50, int(r.ab.hidden.draw_calls.p50), r.ab.out.frame_ms.p50, int(r.ab.out.draw_calls.p50)])
+			lines.append("    %-23s hidden %7.2f (%d draws)   taken out %7.2f (%d draws)" % [_where(r), r.ab.hidden.frame_ms.p50, int(r.ab.hidden.draw_calls.p50), r.ab.out.frame_ms.p50, int(r.ab.out.draw_calls.p50)])
 	for r in _results:
 		if r.has("log_tail"):
 			lines.append("")
@@ -181,6 +210,9 @@ func _child(args: PackedStringArray) -> void:
 	var floor_i := 0
 	var frames := FRAMES
 	var out_path := ""
+	var at := ""
+	var hops := 2
+	var shots := ""
 	for a in args:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		match kv[0]:
@@ -188,6 +220,9 @@ func _child(args: PackedStringArray) -> void:
 			"floor": floor_i = int(kv[1])
 			"frames": frames = int(kv[1])
 			"out": out_path = kv[1]
+			"at": at = kv[1]
+			"hops": hops = int(kv[1])
+			"shots": shots = kv[1]
 	_stage_path = out_path + ".stage" if out_path != "" else ""
 	_stage("starting")
 	var World = load("res://scripts/world/world.gd")
@@ -197,8 +232,12 @@ func _child(args: PackedStringArray) -> void:
 	var game := get_node("/root/Game")
 	game.new_run(4242)
 	game.open_at_home = false
-	game.open_at_wing = floor_i if mode == "today" else 0
+	game.open_at_wing = floor_i if mode in ["today", "zones"] else 0
 	World.stacked = mode != "today"
+	if mode == "zones":
+		World.wing_paused_on_load = false  # they leave the tree once built instead
+		Greybox.spike_rooms = true
+		Greybox.spike_occluders = true
 	_out["system"] = {"os": OS.get_name() + " " + OS.get_version(), "cpu": OS.get_processor_name(), "cores": OS.get_processor_count(),
 		"gpu": RenderingServer.get_video_adapter_vendor() + " " + RenderingServer.get_video_adapter_name(),
 		"renderer": str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) + " on " + RenderingServer.get_current_rendering_driver_name(),
@@ -228,6 +267,18 @@ func _child(args: PackedStringArray) -> void:
 			world.enter_wing(floor_i)
 			world.players.place_all(world.current)
 		world.focus(key)
+	elif mode == "zones":
+		world.keep_loaded.assign(World.ROUTE.map(func(e): return e.key))
+		var t1 := Time.get_ticks_usec()
+		for i in World.ROUTE.size():
+			world.load_wing(i)
+		_out["all_wings_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
+		await tree.process_frame
+		for k in world.wings.keys():  # nobody is on them: out of the tree, state kept
+			if k != key:
+				world.remove_child(world.wings[k])
+		world.current.visible = true
+		world.current.process_mode = Node.PROCESS_MODE_INHERIT
 	elif mode == "background":
 		world.keep_loaded.assign(World.ROUTE.map(func(e): return e.key))
 		world.focus(World.ROUTE[0].key)
@@ -243,12 +294,58 @@ func _child(args: PackedStringArray) -> void:
 			hitches[World.ROUTE[i].key] = (Time.get_ticks_usec() - w0) / 1000.0
 			await _frames(5)
 		_out["background_hitch_ms"] = hitches
+	if at == "lobby":  # out of the van, in the middle of the lobby
+		var p: Node3D = world.player
+		world.current._release_camera(p)
+		p.global_position = world.current.global_transform * GroundFloor.mid(GroundFloor.LOBBY, 0.1)
+		p.rotation.y = 0.0
 	_stage("settling")
 	await _frames(90)
+	# Our own camera where the player's is, so turning it isn't undone by the player's code.
+	var pcam := get_viewport().get_camera_3d()
+	if pcam:
+		_cam = Camera3D.new()
+		_cam.fov = pcam.fov
+		_cam.near = pcam.near
+		_cam.far = pcam.far
+		_cam.cull_mask = pcam.cull_mask
+		_cam.environment = pcam.environment
+		_cam.attributes = pcam.attributes
+		world.add_child(_cam)
+		_cam.global_transform = pcam.global_transform
+		_cam.make_current()
+		await _frames(5)
 	_mem("loaded")
 	_out["wings_loaded"] = world.wings.keys()
 	_stage("measuring")
-	_out.merge(await _frame_stats(frames))
+	if mode == "zones":
+		var zones = load("res://spike/zones.gd").new()
+		zones.world = world
+		zones.hops = hops
+		zones.enabled = false
+		world.add_child(zones)
+		_out["zones"] = {}
+		if shots != "":
+			await _shots(shots, "%s_%d%s_before" % [mode, floor_i, at])
+		for step in ZONE_STEPS:
+			_stage("zones: " + step)
+			match step:
+				"rooms":
+					zones.enabled = true
+				"occluders":
+					get_viewport().use_occlusion_culling = true
+				"ranges":
+					_out["ranged_props"] = _range_small_props(world.current)
+			await _frames(30)
+			if shots != "":
+				await _shots(shots, "%s_%d%s_%s" % [mode, floor_i, at, step])
+			if step == "rooms" and OS.get_cmdline_user_args().has("--debug-zones"):
+				zones.debug_hidden()
+			_out.zones[step] = await _frame_stats(frames)
+		_out["zone_info"] = zones.stats
+		_out.merge(_out.zones.ranges)
+	else:
+		_out.merge(await _frame_stats(frames))
 	if mode == "ab":
 		# The same view, the same story state: the other floors taken out of the tree.
 		_out["ab"] = {"hidden": await _frame_stats(frames)}
@@ -258,6 +355,8 @@ func _child(args: PackedStringArray) -> void:
 				world.remove_child(world.wings[k])
 		await _frames(30)
 		_out["ab"]["out"] = await _frame_stats(frames)
+	if shots != "":
+		await _shots(shots, "%s_%d%s_end" % [mode, floor_i, at])
 	_mem("end")
 	_stage("writing")
 	_out["mode"] = mode
@@ -274,6 +373,17 @@ func _child(args: PackedStringArray) -> void:
 
 
 var _stage_path := ""
+var _cam: Camera3D
+
+
+## Four pictures a quarter turn apart, to check nothing that should show is missing.
+func _shots(dir: String, tag: String) -> void:
+	var yaw0 := _cam.rotation.y
+	for q in 4:
+		_cam.rotation.y = yaw0 + q * PI / 2
+		await _frames(4)
+		get_viewport().get_texture().get_image().save_png(dir.path_join("%s_%d.png" % [tag, q]))
+	_cam.rotation.y = yaw0
 
 
 ## Where the run has got to, for a run that never finishes.
@@ -291,8 +401,13 @@ func _frame_stats(frames: int) -> Dictionary:
 	var proc: Array[float] = []
 	var phys: Array[float] = []
 	var draws: Array[float] = []
+	var objects: Array[float] = []
+	var cam := _cam
+	var yaw0 := cam.rotation.y if cam else 0.0
 	var last := Time.get_ticks_usec()
 	for i in frames:
+		if cam and is_instance_valid(cam):  # turn once all the way round, the same for every run
+			cam.rotation.y = yaw0 + TAU * float(i) / frames
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		deltas.append((now - last) / 1000.0)
@@ -300,7 +415,24 @@ func _frame_stats(frames: int) -> Dictionary:
 		proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 		phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-	return {"frame_ms": _stats(deltas), "process_ms": _stats(proc), "physics_ms": _stats(phys), "draw_calls": _stats(draws)}
+		objects.append(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	if cam and is_instance_valid(cam):
+		cam.rotation.y = yaw0
+	return {"frame_ms": _stats(deltas), "process_ms": _stats(proc), "physics_ms": _stats(phys), "draw_calls": _stats(draws), "objects": _stats(objects)}
+
+
+## Small props (under 0.6 m across) stop drawing past 12 m and stop casting shadows.
+func _range_small_props(wing: Node) -> int:
+	var n := 0
+	for g in wing.find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		var size := (gi.global_transform * gi.get_aabb()).size
+		if maxf(size.x, maxf(size.y, size.z)) < 0.6:
+			gi.visibility_range_end = 12.0
+			gi.visibility_range_end_margin = 1.0
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n += 1
+	return n
 
 
 func _frames(n: int) -> void:

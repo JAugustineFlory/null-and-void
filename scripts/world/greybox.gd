@@ -4,6 +4,10 @@ extends RefCounted
 ## and easy to change. Every solid is a StaticBody3D so navigation can bake from it.
 
 static var _materials := {}
+## SPIKE (zones): record each room's box and doorways on its wing, and give walls,
+## floors and ceilings a box occluder.
+static var spike_rooms := false
+static var spike_occluders := false
 
 
 static func mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> StandardMaterial3D:
@@ -39,6 +43,13 @@ static func box(parent: Node, center: Vector3, size: Vector3, color: Color, name
 	shape.shape = bs
 	body.add_child(shape)
 	parent.add_child(body, true)  # a second "Floor" becomes "Floor2", not "@StaticBody3D@42", so dressing can find it by name
+	if spike_occluders and (name.begins_with("Wall_") or name == "Floor" or name == "Ceiling"):
+		var occ := OccluderInstance3D.new()
+		var bo := BoxOccluder3D.new()
+		bo.size = size
+		occ.occluder = bo
+		occ.name = "SpikeOccluder"
+		body.add_child(occ)
 	return body
 
 
@@ -62,6 +73,8 @@ static func room(parent: Node, center: Vector3, size: Vector3, colors: Dictionar
 	var floor_c: Color = colors.get("floor", Color(0.25, 0.24, 0.22))
 	var wall_c: Color = colors.get("wall", Color(0.55, 0.52, 0.45))
 	var ceil_c: Color = colors.get("ceiling", Color(0.6, 0.6, 0.58))
+	if spike_rooms and parent is Node3D and parent.is_inside_tree():
+		_spike_record_room(parent, center, size, gaps, t)
 	box(parent, center + Vector3(0, -t / 2, 0), Vector3(size.x, t, size.z), floor_c, "Floor")
 	box(parent, center + Vector3(0, size.y + t / 2, 0), Vector3(size.x, t, size.z), ceil_c, "Ceiling")
 	for wall in ["n", "s", "e", "w"]:
@@ -140,3 +153,33 @@ static func label(parent: Node, pos: Vector3, text: String, size: int = 48, colo
 	l.double_sided = false
 	parent.add_child(l)
 	return l
+
+
+## SPIKE: the room's box (its walls' thickness included) and the middle of each
+## opening in its walls, in global space, kept on its wing as meta "spike_rooms".
+static func _spike_record_room(parent: Node3D, center: Vector3, size: Vector3, gaps: Array, t: float) -> void:
+	var wing: Node = parent
+	while wing != null and not wing is LevelBase:
+		wing = wing.get_parent()
+	if wing == null:
+		return
+	var xf := parent.global_transform
+	var local := AABB(center + Vector3(-size.x / 2, -t, -size.z / 2), Vector3(size.x, size.y + 2 * t, size.z))
+	var openings: Array[Vector3] = []
+	for g in gaps:
+		var along_x: bool = g.wall == "n" or g.wall == "s"
+		var bottom: float = g.get("bottom", 0.0)
+		var p := center + Vector3(0, (bottom + float(g.height)) / 2.0, 0)
+		match g.wall:
+			"n": p.z -= size.z / 2
+			"s": p.z += size.z / 2
+			"e": p.x += size.x / 2
+			"w": p.x -= size.x / 2
+		if along_x:
+			p.x += float(g.at)
+		else:
+			p.z += float(g.at)
+		openings.append(xf * p)
+	var list: Array = wing.get_meta("spike_rooms", [])
+	list.append({"box": xf * local, "openings": openings})
+	wing.set_meta("spike_rooms", list)

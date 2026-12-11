@@ -56,7 +56,7 @@ jobs:
           test -s builds/mac/NullAndVoid.zip
       - name: Check one quick run (Linux, headless)
         run: |
-          timeout 200 builds/linux/NullAndVoid.x86_64 --headless -- --spike-child --mode=stacked --floor=5 --frames=30 --out="$PWD/one.json" > one.log 2>&1 || true
+          timeout 200 builds/linux/NullAndVoid.x86_64 --headless -- --spike-child --mode=zones --floor=5 --frames=30 --out="$PWD/one.json" > one.log 2>&1 || true
           grep -E "SCRIPT ERROR" one.log && exit 1 || true
           test -s one.json && head -c 600 one.json
       - name: Package
