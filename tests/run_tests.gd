@@ -157,6 +157,7 @@ func _group_core() -> void:
 	test_wing_seeds_in_order()
 	test_reset_keeps_earlier_wings()
 	await test_world()
+	await test_floor_polish()
 	test_sticky_notes_never_give_answers()
 	test_visitor_badge()
 	await test_elevator()
@@ -6148,6 +6149,35 @@ func test_reset_keeps_earlier_wings() -> void:
 	check(db.run_silent("SELECT * FROM memo_fragments").size() == 7, "reset restores earlier wings' tables too")
 	check(int(db.run_silent("SELECT locked FROM doors WHERE id = 'LOBBY-FRONT'")[0]["locked"]) == 0,
 		"reset keeps what earlier wings changed before the checkpoint")
+
+
+## A dressed floor's polish (ambient occlusion, bounce light, reflections) is on
+## while players are on it, and only then: every floor shares the World's
+## Environment, and building the ground floor used to switch it on for good.
+func test_floor_polish() -> void:
+	print("Each floor's own polish")
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 10:
+		await physics_frame
+	var env: Environment = world.environment
+	var ground = world.current
+	check(ground.wing_id == "level_0" and ground.get("polished") == true and env.ssao_enabled and env.ssil_enabled and env.ssr_enabled, "the ground floor is dressed and polished while the crew is on it")
+	var nine_at := -1
+	var route: Array = load("res://scripts/world/world.gd").ROUTE
+	for i in route.size():
+		if route[i].key == "level_5":
+			nine_at = i
+	var nine = world.load_wing(nine_at)
+	check(nine.get("polished") != true and env.ssao_enabled and env.ssr_enabled, "building floor 9 ahead leaves the ground floor's look alone")
+	world.enter_wing(nine_at)
+	for i in 3:
+		await physics_frame
+	check(world.current == nine and not env.ssao_enabled and not env.ssil_enabled and not env.ssr_enabled, "on floor 9 the ground floor's ambient occlusion, bounce light and reflections are off")
+	world.queue_free()
+	await process_frame
 
 
 func test_world() -> void:

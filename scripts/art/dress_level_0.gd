@@ -63,7 +63,7 @@ static func apply(level: LevelBase) -> void:
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
-	ArtMood.polish(level.environment)
+	ArtMood.polish_floor(level)
 	ArtDress.explain_dark(level, dark_check(), 3.6, [Vector3(GroundFloor.IT_HATCH.x, 0, GroundFloor.IT_HATCH.z)])  # the IT closet's ceiling panel stays bare
 	var rourke: Node3D = level.get("rourke")
 	if rourke:

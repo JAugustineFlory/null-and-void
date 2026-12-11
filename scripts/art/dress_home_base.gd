@@ -272,7 +272,7 @@ static func _bulbs(level: LevelBase) -> void:
 			bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			hang.add_child(bulb)
 			ArtDress.trim(hang, Vector3(0, 0.22, 0), Vector3(0.012, 0.36, 0.012), cord)
-	ArtMood.polish(level.environment)
+	ArtMood.polish_floor(level)
 
 
 ## A clip-on work lamp on the tech table.

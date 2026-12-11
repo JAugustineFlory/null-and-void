@@ -1,0 +1,1 @@
+- **Fixed:** floors past the ground floor no longer keep its ambient occlusion, bounce light and reflections switched on, so they look as designed and run smoother on built-in graphics.
