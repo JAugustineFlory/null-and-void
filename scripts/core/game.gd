@@ -184,6 +184,7 @@ const _KEPT_ON_RESTART := ["run_seed", "open_at_home", "open_at_wing", "diegetic
 
 func _ready() -> void:
 	_setup_input()
+	ArtQuality.apply(get_tree())  # this machine's graphics quality
 	new_run()
 
 

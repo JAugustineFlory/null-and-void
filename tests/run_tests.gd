@@ -1456,7 +1456,7 @@ func test_pause_menu() -> void:
 	var names := []
 	for b in main.get_children():
 		names.append((b as Button).text)
-	check(names == ["Resume", "Restart", "Audio", "Controls", "Exit"], "the pause menu is resume, restart, audio, controls, exit (%s)" % [names])
+	check(names == ["Resume", "Restart", "Audio", "Controls", "Graphics", "Exit"], "the pause menu is resume, restart, audio, controls, graphics, exit (%s)" % [names])
 	check(main.get_combined_minimum_size().y < 400.0 and level._pause.find_children("*", "ScrollContainer", true, false).size() == 1,
 		"its first page is short enough for a small window, and scrolls if it isn't (%s px)" % main.get_combined_minimum_size().y)
 	level._toggle_pause()
@@ -1480,6 +1480,11 @@ func test_pause_menu() -> void:
 	await process_frame
 	var keys: Label = level._pause_pages["controls"].find_child("ControlSettings", true, false).get_child(2)
 	check(keys.text == SettingsPanel.CONTROLS and not level._pause_pages["audio"].visible, "Controls opens the key list instead")
+	level._show_pause_page("graphics")
+	await process_frame
+	var levels: Node = level._pause_pages["graphics"].find_child("Levels", true, false)
+	check(levels != null and levels.is_visible_in_tree() and levels.get_child_count() == 3 and level._pause_pages["graphics"].find_child("Back", true, false) != null,
+		"Graphics opens the quality setting (Low, Medium, High), with a way back")
 	level._show_pause_page("main")
 	level._toggle_pause()
 	paused = false

@@ -499,6 +499,10 @@ func _build_pause_menu() -> void:
 	var controls := SettingsPanel.button("Controls")
 	controls.pressed.connect(func(): _show_pause_page("controls"))
 	main.add_child(controls)
+	var graphics := SettingsPanel.button(SettingsPanel.GRAPHICS_TITLE)
+	graphics.name = "Graphics"
+	graphics.pressed.connect(func(): _show_pause_page("graphics"))
+	main.add_child(graphics)
 	var exit := SettingsPanel.button("Exit")
 	exit.pressed.connect(func(): _show_pause_page("exit"))
 	main.add_child(exit)
@@ -512,6 +516,10 @@ func _build_pause_menu() -> void:
 		if notebook:
 			notebook.rebuild()))
 	controls_page.add_child(_pause_back())
+
+	var graphics_page := _pause_page("graphics", box)
+	graphics_page.add_child(SettingsPanel.graphics())
+	graphics_page.add_child(_pause_back())
 
 	var restart_page := _pause_page("restart", box)
 	restart_page.add_child(SettingsPanel.heading("Start again?"))

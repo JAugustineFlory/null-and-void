@@ -51,6 +51,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_door_motion()
 	await test_door_hardware()
 	await test_elevator_motion()
+	test_graphics_quality()
 	await test_perf_limits()
 
 
@@ -2503,6 +2504,53 @@ class _FakeTerminal extends Node:
 ## Doors move in steps others can follow (`Door.moved`): a hand on the handle,
 ## the swing, the stop, the latch; a motor's lurch, run and thud. Quick enough
 ## that nobody waits on a door.
+func test_graphics_quality() -> void:
+	var had := FileAccess.file_exists(ArtQuality.SETTINGS)
+	var kept := FileAccess.get_file_as_string(ArtQuality.SETTINGS) if had else ""
+	check(ArtQuality.LEVELS.has(ArtQuality.current()), "the graphics quality is always one of Low, Medium and High")
+	var env := ArtMood.environment("office")
+	ArtMood.polish(env)
+	var plain := ArtMood.environment("office")
+	plain.ssao_enabled = true  # a scene's own choice, not ArtMood's polish
+	ArtQuality.set_level("low", t)
+	ArtQuality.tune(env)
+	ArtQuality.tune(plain)
+	check(not env.ssao_enabled and not env.ssil_enabled and not env.ssr_enabled and not env.glow_enabled, "Low turns off a polished floor's ambient occlusion, bounce light, reflections and glow")
+	check(t.root.scaling_3d_scale < 1.0 and t.root.msaa_3d == Viewport.MSAA_DISABLED, "and draws the game smaller and sharpens it, without anti-aliasing")
+	check(plain.ssao_enabled, "an Environment ArtMood didn't polish is left alone")
+	ArtQuality.set_level("medium", t)
+	ArtQuality.tune(env)
+	check(env.ssao_enabled and env.glow_enabled and not env.ssil_enabled and not env.ssr_enabled and t.root.scaling_3d_scale > 0.7 and t.root.scaling_3d_scale < 1.0, "Medium brings back the shading in corners and the glow, drawn a little smaller")
+	ArtQuality.set_level("high", t)
+	ArtQuality.tune(env)
+	check(env.ssao_enabled and env.ssil_enabled and env.ssr_enabled and t.root.msaa_3d == Viewport.MSAA_2X and t.root.scaling_3d_scale == 1.0, "High has everything on, at full size")
+	var stage := _stage()
+	var we := WorldEnvironment.new()
+	we.environment = ArtMood.environment("office")
+	ArtMood.polish(we.environment)
+	stage.add_child(we)
+	ArtQuality.set_level("low", t)
+	check(not we.environment.ssao_enabled, "changing the setting in the menu changes the floor in play straight away")
+	stage.free()
+	ArtQuality.set_level("high", t)
+	ArtQuality.set_level("ultra", t)
+	check(ArtQuality.current() == "high", "a level that doesn't exist changes nothing")
+	var cfg := ConfigFile.new()
+	check(cfg.load(ArtQuality.SETTINGS) == OK and cfg.get_value("graphics", "quality") == "high", "the choice is saved on this computer")
+	ArtMood.unpolish(env)
+	ArtQuality.set_level("low", t)
+	check(not env.ssao_enabled and env.glow_enabled, "an unpolished floor stays as plain floors are, whatever the setting")
+	# Put this machine's own choice back.
+	if had:
+		var f := FileAccess.open(ArtQuality.SETTINGS, FileAccess.WRITE)
+		f.store_string(kept)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ArtQuality.SETTINGS))
+	ArtQuality.forget()
+	ArtQuality.apply(t)
+
+
 func test_elevator_motion() -> void:
 	var stage := _stage()
 	var lift := Elevator.create(stage, stage, Vector3.ZERO, 0.0, "1", ["2", "1", "B1"], "B1")
