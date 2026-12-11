@@ -10,11 +10,14 @@ const RUNS := [
 	{"mode": "today", "floor": 0, "at": "lobby"}, {"mode": "zones", "floor": 0, "at": "lobby"},
 	{"mode": "today", "floor": 5}, {"mode": "zones", "floor": 5},
 	{"mode": "today", "floor": 7}, {"mode": "zones", "floor": 7},
+	# Does the cost follow how many floors are loaded, or how much video memory?
+	{"mode": "zones", "floor": 5, "floors": 2}, {"mode": "zones", "floor": 5, "floors": 4},
+	{"mode": "zones", "floor": 5, "shared": true},
 	{"mode": "background", "floor": 0},
 ]
 ## Zone runs measure four steps in a row, each on top of the last.
-const ZONE_STEPS := ["out", "rooms", "occluders", "ranges"]
-const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "rooms": "+ room zones", "occluders": "+ wall occluders", "ranges": "+ small props drawn within 12 m"}
+const ZONE_STEPS := ["out", "mood", "rooms", "occluders", "ranges"]
+const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "mood": "+ this floor's own lighting effects only", "rooms": "+ room zones", "occluders": "+ wall occluders", "ranges": "+ small props drawn within 12 m"}
 const SIZES := ["1280x800", "1920x1080"]
 const FLOOR_NAMES := {0: "G (ground floor)", 5: "floor 9", 7: "B2"}
 const RUN_TIMEOUT_S := 600.0  # a zone run measures four steps
@@ -63,9 +66,9 @@ func _runner() -> void:
 	var plan: Array = []
 	for size in SIZES:
 		for r in RUNS:
-			if r.mode in ["background", "ab"] and size != SIZES[0]:
+			if (r.mode in ["background", "ab"] or r.has("floors") or r.has("shared")) and size != SIZES[1]:
 				continue
-			plan.append({"mode": r.mode, "floor": r.floor, "size": size, "at": r.get("at", "")})
+			plan.append({"mode": r.mode, "floor": r.floor, "size": size, "at": r.get("at", ""), "floors": r.get("floors", 8), "shared": r.get("shared", false)})
 	var exe := OS.get_executable_path()
 	var pre: Array = [] if OS.has_feature("template") else ["--path", ProjectSettings.globalize_path("res://")]
 	var cmd := OS.get_cmdline_args()
@@ -74,8 +77,10 @@ func _runner() -> void:
 		pre += ["--rendering-driver", cmd[at + 1]]
 	var frames := FRAMES
 	if "--spike-quick" in OS.get_cmdline_user_args():  # a quick check of the runner itself
-		plan = [plan[2], plan[3]]
-		frames = 30
+		plan = [{"mode": "today", "floor": 5, "size": "640x400", "at": "", "floors": 8, "shared": false},
+			{"mode": "zones", "floor": 5, "size": "640x400", "at": "", "floors": 2, "shared": false},
+			{"mode": "zones", "floor": 5, "size": "640x400", "at": "", "floors": 8, "shared": true}]
+		frames = 20
 	for i in plan.size():
 		var r: Dictionary = plan[i]
 		_say("Run %d of %d: %s, %s%s, %s.\n\nA game window opens for each run and closes by itself. Please leave the computer alone until this says it's done (a few minutes)." % [i + 1, plan.size(), r.mode, FLOOR_NAMES[r.floor], " " + r.at if r.at != "" else "", r.size])
@@ -86,7 +91,7 @@ func _runner() -> void:
 		for extra in [".stage", ".log"]:
 			if FileAccess.file_exists(file + extra):
 				DirAccess.remove_absolute(file + extra)
-		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--out=" + file])
+		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--floors=%d" % r.floors] + (["--shared"] if r.shared else []) + ["--out=" + file])
 		var waited := 0.0
 		while pid > 0 and OS.is_process_running(pid) and waited < RUN_TIMEOUT_S:
 			await get_tree().create_timer(0.5).timeout
@@ -99,6 +104,8 @@ func _runner() -> void:
 		if got is Dictionary:
 			got["size"] = r.size
 			got["at"] = r.at
+			got["floors"] = r.floors
+			got["shared"] = r.shared
 			_results.append(got)
 		else:
 			var stage := FileAccess.get_file_as_string(file + ".stage") if FileAccess.file_exists(file + ".stage") else "never started"
@@ -106,7 +113,7 @@ func _runner() -> void:
 			if FileAccess.file_exists(file + ".log"):
 				var log_lines := FileAccess.get_file_as_string(file + ".log").split("\n")
 				log_tail = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 40)))
-			_results.append({"mode": r.mode, "floor_i": r.floor, "at": r.at, "size": r.size, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail})
+			_results.append({"mode": r.mode, "floor_i": r.floor, "at": r.at, "floors": r.floors, "shared": r.shared, "size": r.size, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail})
 	var path := _results_path()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -119,7 +126,12 @@ func _runner() -> void:
 
 func _where(r: Dictionary) -> String:
 	var name: String = FLOOR_NAMES.get(int(r.get("floor_i", 0)), "?")
-	return name + (" " + str(r.at) if str(r.get("at", "")) != "" else "")
+	name += " " + str(r.at) if str(r.get("at", "")) != "" else ""
+	if r.get("mode", "") == "zones" and int(r.get("floors", 8)) != 8:
+		name += " (%d floors)" % int(r.floors)
+	if r.get("shared", false):
+		name += " slimmed"
+	return name
 
 
 func _report() -> String:
@@ -185,6 +197,26 @@ func _report() -> String:
 		lines.append("")
 		lines.append("ZONES: every floor loaded, each step on top of the last (ms median; draws; objects drawn)")
 		lines.append_array(zone_rows)
+	var mem_rows: Array[String] = []
+	for r in _results:
+		if r.get("mode", "") != "zones" or not r.has("mem_all_built"):
+			continue
+		var m: Dictionary = r.mem_all_built
+		var c: Dictionary = r.get("census", {})
+		mem_rows.append("  %-9s %-30s video %4.0f MB (buffers %4.0f, textures %4.0f)   allocations: device %s, driver %s" % [r.size, _where(r), m.video_mb, m.get("buffer_mb", 0.0), m.get("texture_mb", 0.0), str(m.get("rd_device_allocs", "?")), str(m.get("rd_driver_allocs", "?"))])
+		var h: Dictionary = r.get("holders", {})
+		mem_rows.append("      viewports %d (%.1f megapixels, %d with 3D on), Label3D %d in %d font sizes, other %s" % [int(h.get("viewports", 0)), float(h.get("viewport_mpx", 0.0)), int(h.get("viewports_with_3d", 0)), int(h.get("label3d", 0)), int(h.get("label_font_sizes", 0)), JSON.stringify(h.get("other", {}))])
+		mem_rows.append("      textures in materials: %d (%.1f megapixels, %d from files), %s" % [int(c.get("textures", 0)), float(c.get("texture_mpx", 0.0)), int(c.get("texture_files", 0)), JSON.stringify(c.get("texture_classes", {}))])
+		mem_rows.append("      meshes: %d instances, %d distinct mesh resources (%d surfaces), %d distinct shapes; %d materials; %s" % [int(c.get("instances", 0)), int(c.get("meshes", 0)), int(c.get("surfaces", 0)), int(c.get("distinct_shapes", 0)), int(c.get("materials", 0)), JSON.stringify(c.get("mesh_classes", {}))])
+		if r.has("mem_shared"):
+			var ms: Dictionary = r.mem_shared
+			var cs: Dictionary = r.get("census_shared", {})
+			mem_rows.append("      slimmed (same-size boxes share one mesh: %d swapped; terminal screens on other floors freed: %d)" % [int(r.get("shared", 0)), int(r.get("screens_freed", 0))])
+			mem_rows.append("      slimmed: video %4.0f MB (buffers %4.0f), allocations: device %s, driver %s, %d mesh resources" % [ms.video_mb, ms.get("buffer_mb", 0.0), str(ms.get("rd_device_allocs", "?")), str(ms.get("rd_driver_allocs", "?")), int(cs.get("meshes", 0))])
+	if not mem_rows.is_empty():
+		lines.append("")
+		lines.append("VIDEO MEMORY once the floors are built, and what they're made of")
+		lines.append_array(mem_rows)
 	for r in _results:
 		if r.get("mode", "") == "ab" and r.has("ab"):
 			if not lines.has("SAME VIEW, other floors hidden and paused vs taken out (ms median; draws)"):
@@ -212,6 +244,8 @@ func _child(args: PackedStringArray) -> void:
 	var out_path := ""
 	var at := ""
 	var hops := 2
+	var floors := 8
+	var shared := "--shared" in args
 	var shots := ""
 	for a in args:
 		var kv := a.trim_prefix("--").split("=", true, 1)
@@ -222,6 +256,7 @@ func _child(args: PackedStringArray) -> void:
 			"out": out_path = kv[1]
 			"at": at = kv[1]
 			"hops": hops = int(kv[1])
+			"floors": floors = int(kv[1])
 			"shots": shots = kv[1]
 	_stage_path = out_path + ".stage" if out_path != "" else ""
 	_stage("starting")
@@ -268,12 +303,27 @@ func _child(args: PackedStringArray) -> void:
 			world.players.place_all(world.current)
 		world.focus(key)
 	elif mode == "zones":
+		# The shared Environment as this floor left it, before other floors' dressing
+		# switches on their effects (SSAO, SSIL, SSR) for everyone.
+		_env_own = world.environment.duplicate()
 		world.keep_loaded.assign(World.ROUTE.map(func(e): return e.key))
 		var t1 := Time.get_ticks_usec()
+		var loaded := 1
 		for i in World.ROUTE.size():
-			world.load_wing(i)
+			if i != floor_i and loaded < floors:
+				world.load_wing(i)
+				loaded += 1
 		_out["all_wings_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 		await tree.process_frame
+		_mem("all_built")
+		_out["census"] = _census(world)
+		_out["holders"] = _texture_holders(world)
+		if shared:
+			await _frames(12)  # papers finish drawing first
+			_out["shared"] = _share_meshes(world)
+			await _frames(3)
+			_mem("shared")
+			_out["census_shared"] = _census(world)
 		for k in world.wings.keys():  # nobody is on them: out of the tree, state kept
 			if k != key:
 				world.remove_child(world.wings[k])
@@ -318,6 +368,8 @@ func _child(args: PackedStringArray) -> void:
 	_mem("loaded")
 	_out["wings_loaded"] = world.wings.keys()
 	_stage("measuring")
+	if OS.get_cmdline_user_args().has("--debug-scene"):
+		_debug_scene(world)
 	if mode == "zones":
 		var zones = load("res://spike/zones.gd").new()
 		zones.world = world
@@ -330,6 +382,8 @@ func _child(args: PackedStringArray) -> void:
 		for step in ZONE_STEPS:
 			_stage("zones: " + step)
 			match step:
+				"mood":
+					_out["mood_restored"] = _restore_env(world.environment, _env_own)
 				"rooms":
 					zones.enabled = true
 				"occluders":
@@ -374,6 +428,17 @@ func _child(args: PackedStringArray) -> void:
 
 var _stage_path := ""
 var _cam: Camera3D
+var _env_own: Environment
+
+
+## Put back every setting of `env` that differs from `own`; returns what changed.
+func _restore_env(env: Environment, own: Environment) -> Array:
+	var changed := []
+	for p in env.get_property_list():
+		if p.usage & PROPERTY_USAGE_STORAGE and env.get(p.name) != own.get(p.name):
+			changed.append(p.name)
+			env.set(p.name, own.get(p.name))
+	return changed
 
 
 ## Four pictures a quarter turn apart, to check nothing that should show is missing.
@@ -474,6 +539,16 @@ func _mem(tag: String) -> void:
 	m["static_peak_mb"] = OS.get_static_memory_peak_usage() / 1048576.0
 	m["video_mb"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
 	m["nodes"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	m["buffer_mb"] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0
+	m["texture_mb"] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0
+	var rd := RenderingServer.get_rendering_device()
+	if rd:
+		m["rd_device_allocs"] = rd.get_device_allocation_count()
+		m["rd_device_mb"] = rd.get_device_total_memory() / 1048576.0
+		m["rd_driver_allocs"] = rd.get_driver_allocation_count()
+		m["rd_buffers_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_BUFFERS) / 1048576.0
+		m["rd_textures_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_TEXTURES) / 1048576.0
+		m["rd_total_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_TOTAL) / 1048576.0
 	_out["mem_" + tag] = m
 
 
@@ -484,3 +559,196 @@ func _stats(a: Array[float]) -> Dictionary:
 	for v in s:
 		total += v
 	return {"mean": snappedf(total / s.size(), 0.01), "p50": snappedf(s[s.size() / 2], 0.01), "p95": snappedf(s[int(s.size() * 0.95)], 0.01), "max": snappedf(s[-1], 0.01)}
+
+
+## SPIKE debug: what the frame is made of, to compare today with every floor loaded.
+func _debug_scene(world: Node) -> void:
+	var w3d := get_viewport().world_3d
+	var env := w3d.environment
+	var cam := get_viewport().get_camera_3d()
+	print("DBG cam ", cam.get_path() if cam else "none", " cam_env ", cam.environment if cam else null, " attrs ", cam.attributes if cam else null)
+	print("DBG world env ", env, " fallback ", w3d.fallback_environment)
+	if env:
+		print("DBG env glow ", env.glow_enabled, " fog ", env.fog_enabled, " vfog ", env.volumetric_fog_enabled, " ssao ", env.ssao_enabled, " ssil ", env.ssil_enabled, " ssr ", env.ssr_enabled, " sdfgi ", env.sdfgi_enabled, " bg ", env.background_mode, " tonemap ", env.tonemap_mode)
+	var counts := {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		var c := n.get_class()
+		if c in ["WorldEnvironment", "DirectionalLight3D", "OmniLight3D", "SpotLight3D", "SubViewport", "ReflectionProbe", "VoxelGI", "LightmapGI", "GPUParticles3D", "FogVolume", "Camera3D", "Decal"]:
+			var vis: bool = not (n is Node3D) or (n as Node3D).is_visible_in_tree()
+			var key := c + (" (shown)" if vis else " (hidden)")
+			counts[key] = counts.get(key, 0) + 1
+	print("DBG counts ", counts)
+	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		print("DBG worldenv ", we.get_path())
+	for c in world.get_children():
+		print("DBG world child ", c.name, " ", c.get_class())
+	for sv in get_tree().root.find_children("*", "SubViewport", true, false):
+		print("DBG subviewport ", sv.get_path(), " mode ", sv.render_target_update_mode, " size ", sv.size)
+	print("DBG root children ", get_tree().root.get_children().map(func(c): return c.name))
+
+
+## Meshes and materials across every loaded floor (in the tree or not): how many
+## instances, how many distinct resources, and how many of those are the same
+## box or primitive made again (same class and size).
+func _census(world: Node) -> Dictionary:
+	var instances := 0
+	var meshes := {}
+	var shapes := {}
+	var surfaces := 0
+	var materials := {}
+	var by_class := {}
+	for k in world.wings:
+		var wing: Node = world.wings[k]
+		for n in wing.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			instances += 1
+			var id := mi.mesh.get_instance_id()
+			if not meshes.has(id):
+				meshes[id] = true
+				surfaces += mi.mesh.get_surface_count()
+				var c := mi.mesh.get_class()
+				by_class[c] = by_class.get(c, 0) + 1
+				shapes[_shape_key(mi.mesh)] = true
+				for i in mi.mesh.get_surface_count():
+					var sm := mi.mesh.surface_get_material(i)
+					if sm:
+						materials[sm.get_instance_id()] = true
+			if mi.material_override:
+				materials[mi.material_override.get_instance_id()] = true
+			for i in mi.get_surface_override_material_count():
+				var om := mi.get_surface_override_material(i)
+				if om:
+					materials[om.get_instance_id()] = true
+	# Textures the materials use: how many, what kind, and how many pixels.
+	var textures := {}
+	var tex_classes := {}
+	var tex_paths := {}
+	var mpx := 0.0
+	for mid in materials:
+		var mat: Object = instance_from_id(mid)
+		if mat == null:
+			continue
+		for p in mat.get_property_list():
+			var v: Variant = mat.get(p.name) if p.type == TYPE_OBJECT else null
+			if v is Texture2D and not textures.has(v.get_instance_id()):
+				textures[v.get_instance_id()] = true
+				tex_classes[v.get_class()] = tex_classes.get(v.get_class(), 0) + 1
+				mpx += v.get_width() * v.get_height() / 1000000.0
+				if v.resource_path != "":
+					tex_paths[v.resource_path] = tex_paths.get(v.resource_path, 0) + 1
+	return {"instances": instances, "meshes": meshes.size(), "distinct_shapes": shapes.size(), "surfaces": surfaces, "materials": materials.size(), "mesh_classes": by_class,
+		"textures": textures.size(), "texture_mpx": snappedf(mpx, 0.1), "texture_classes": tex_classes, "texture_files": tex_paths.size()}
+
+
+func _shape_key(m: Mesh) -> String:
+	if m is BoxMesh:
+		return "Box%s%d%d%d" % [str((m as BoxMesh).size), (m as BoxMesh).subdivide_width, (m as BoxMesh).subdivide_height, (m as BoxMesh).subdivide_depth]
+	if m is PrimitiveMesh:
+		var parts := [m.get_class()]
+		for p in m.get_property_list():
+			if p.usage & PROPERTY_USAGE_STORAGE and p.name != "resource_name" and p.name != "material":
+				parts.append(str(m.get(p.name)))
+		return "|".join(parts)
+	return "id%d" % m.get_instance_id()  # an ArrayMesh: counted as its own shape
+
+
+## SPIKE: every box or primitive mesh made again with the same class and size uses
+## one shared copy instead. Returns how many instances changed.
+func _share_meshes(world: Node) -> int:
+	var first := {}
+	var changed := 0
+	for k in world.wings:
+		for n in world.wings[k].find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if not (mi.mesh is PrimitiveMesh):
+				continue
+			var key := _shape_key(mi.mesh) + "|" + str((mi.mesh as PrimitiveMesh).material.get_instance_id() if (mi.mesh as PrimitiveMesh).material else 0)
+			if not first.has(key):
+				first[key] = mi.mesh
+			elif first[key] != mi.mesh:
+				mi.mesh = first[key]
+				changed += 1
+	# A paper that has finished drawing keeps its picture as a plain texture, and its
+	# viewport (a render target per paper) goes.
+	var pics := {}
+	for k in world.wings:
+		for n in world.wings[k].find_children("PaperTexture*", "SubViewport", true, false):
+			var vp := n as SubViewport
+			if vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+				continue
+			var img := vp.get_texture().get_image()
+			if img == null:
+				continue
+			img.generate_mipmaps()
+			pics[vp.get_texture().get_instance_id()] = {"tex": ImageTexture.create_from_image(img), "vp": vp}
+	var swapped := 0
+	for k in world.wings:
+		for n in world.wings[k].find_children("*", "GeometryInstance3D", true, false):
+			var mats: Array = []
+			if n.material_override:
+				mats.append(n.material_override)
+			if n is MeshInstance3D:
+				for i in n.get_surface_override_material_count():
+					if n.get_surface_override_material(i):
+						mats.append(n.get_surface_override_material(i))
+				if n.mesh:
+					for i in n.mesh.get_surface_count():
+						if n.mesh.surface_get_material(i):
+							mats.append(n.mesh.surface_get_material(i))
+			for m in mats:
+				for p in m.get_property_list():
+					if p.type != TYPE_OBJECT:
+						continue
+					var v: Variant = m.get(p.name)
+					if v is ViewportTexture and pics.has(v.get_instance_id()):
+						m.set(p.name, pics[v.get_instance_id()].tex)
+						swapped += 1
+	# Terminal screens on floors nobody is on: their 1280x960 render targets go
+	# (the real version would make them again when someone comes back).
+	var screens := 0
+	for k in world.wings:
+		if world.wings[k] == world.current:
+			continue
+		for n in world.wings[k].find_children("Glass*", "SubViewport", true, false):
+			n.get_parent().remove_child(n)
+			n.queue_free()
+			screens += 1
+	_out["screens_freed"] = screens
+	var freed := 0
+	for id in pics:
+		var vp: SubViewport = pics[id].vp
+		vp.get_parent().remove_child(vp)
+		vp.queue_free()
+		freed += 1
+	_out["papers_freed"] = freed
+	_out["paper_refs_swapped"] = swapped
+	return changed
+
+
+## What else holds textures, across every loaded floor: viewports (papers, screens)
+## and their pixels, Label3D text and the font sizes it uses (each size has its own
+## glyph pages), and sprites, decals and probes.
+func _texture_holders(world: Node) -> Dictionary:
+	var vps := 0
+	var vp_mpx := 0.0
+	var vp_3d := 0
+	var labels := 0
+	var label_sizes := {}
+	var other := {}
+	for k in world.wings:
+		for n in world.wings[k].find_children("*", "", true, false):
+			if n is SubViewport:
+				if OS.get_cmdline_user_args().has("--debug-scene"):
+					print("DBG vp ", k, " ", n.name, " ", n.size, " mode ", n.render_target_update_mode, " parent ", n.get_parent().name, " ", n.get_parent().get_class())
+				vps += 1
+				vp_mpx += n.size.x * n.size.y / 1000000.0
+				if not n.disable_3d:
+					vp_3d += 1
+			elif n is Label3D:
+				labels += 1
+				label_sizes["%s|%d|%d" % [n.font.get_instance_id() if n.font else 0, n.font_size, n.outline_size]] = true
+			elif n is Sprite3D or n is Decal or n is ReflectionProbe or n is GPUParticles3D:
+				other[n.get_class()] = other.get(n.get_class(), 0) + 1
+	return {"viewports": vps, "viewport_mpx": snappedf(vp_mpx, 0.1), "viewports_with_3d": vp_3d, "label3d": labels, "label_font_sizes": label_sizes.size(), "other": other}
