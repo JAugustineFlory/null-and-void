@@ -1,0 +1,1 @@
+- **Fixed:** in the lobby, Hard's "whole run starts over" option now shows a tickbox you can see, and the line above it changes to match when it's ticked.

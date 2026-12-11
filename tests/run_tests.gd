@@ -3773,6 +3773,16 @@ func test_lobby_rules() -> void:
 	wipe.button_pressed = true
 	await process_frame
 	check(net.rules == {"mode": "hard", "dead_muted": false, "wipe_new_seed": true}, "ticking it sets the rule")
+	check(note.text == "If you die, you watch. If everyone dies, the whole run starts over.", "and the note says so, so the two never disagree")
+	var icons := ["unchecked", "checked", "unchecked_disabled", "checked_disabled"]
+	check(icons.all(func(i): return wipe.has_theme_icon_override(i) and muted.has_theme_icon_override(i)), "both options are boxes you can see, ticked or not")
+	var box_off: Image = wipe.get_theme_icon("unchecked").get_image()
+	var box_on: Image = wipe.get_theme_icon("checked").get_image()
+	check(box_off.get_pixel(0, 0).v > 0.8 and box_on.get_pixel(box_on.get_width() / 2, 5).g > 0.8 and box_off.get_pixel(box_off.get_width() / 2, 5).g < 0.3,
+		"a bright outline, filled green when ticked")
+	wipe.button_pressed = false
+	await process_frame
+	check(note.text == "If you die, you watch. If everyone dies, the floor starts over.", "unticked, the note's back to the floor")
 	# In co-op: the host can change it all; a client sees the host's pick and can't.
 	net.rules = {"mode": "hard", "dead_muted": true, "wipe_new_seed": false}
 	lobby._refresh_rules(true, false)
