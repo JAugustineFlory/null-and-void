@@ -28,6 +28,11 @@ const FIXTURE_THIN := 0.12
 const PLANE := 0.002
 ## And overlapping by at least this much area (square meters) to show.
 const PLANE_AREA := 0.0004
+## Walls, floors and ceilings meeting share only a strip as wide as a wall is
+## thick, which is how they're built. Two of them sharing a face wider than
+## this both ways are one surface built twice (two rooms each building the wall
+## between them, a shut door laid flush in a wall), and that flickers.
+const STRUCTURE_STRIP := 0.3
 ## Things built into each other on purpose, by name: [smaller, larger, why].
 const FITS := [
 	["Rail", "RollingUnit", "rolling shelves ride on their rails"],
@@ -87,6 +92,9 @@ const WAITING: Array[String] = [
 	"level_0: the Dressing and the RackPost are drawn on the same side face at (-39.9, 0.5, -33.9) (they flicker)",
 	"level_0: the Dressing and the RackPost are drawn on the same side face at (-39.9, 0.5, -35.7) (they flicker)",
 	"level_0: the Dressing and the RackPost are drawn on the same side face at (-39.9, 0.5, -37.4) (they flicker)",
+	"level_0: the Dressing and the SignWall are drawn on the same side face at (0.0, 0.9, -18.7) (they flicker)",
+	"level_0: the Dressing and the Wall_n are drawn on the same side face at (22.4, 0.8, -22.0) (they flicker)",
+	"level_0: the Dressing and the Wall_s are drawn on the same side face at (20.9, 0.8, -19.0) (they flicker)",
 	"level_0: the Dressing and the Window are drawn on the same top face at (-16.0, 1.5, -5.4) (they flicker)",
 	"level_0: the Dressing and the Window are drawn on the same top face at (16.0, 1.5, 2.1) (they flicker)",
 	"level_0: the Dressing and the Window are drawn on the same top face at (26.0, 1.5, -3.0) (they flicker)",
@@ -95,6 +103,9 @@ const WAITING: Array[String] = [
 	"level_0: the Dressing at (0.0, 0.0, 0.0) runs into the Sinks at (-19.2, 0.4, -25.0)",
 	"level_0: the Dressing at (0.0, 0.0, 0.0) runs into the Sinks at (-27.2, 0.4, -25.0)",
 	"level_0: the Dressing at (0.0, 0.0, 0.0) runs into the Window at (-16.0, 1.5, -6.1)",
+	"level_0: the Gear_g_crowbar has two pieces drawn on the same side face at (37.4, 0.9, -23.9) (they flicker)",
+	"level_0: the LiftDoorsShut and the Wall_e are drawn on the same side face at (58.0, 1.3, -5.8) (they flicker)",
+	"level_0: the LiftDoorsShut and the Wall_e are drawn on the same side face at (58.0, 1.3, -7.5) (they flicker)",
 	"level_0: the Model has two pieces drawn on the same side face at (-31.5, 1.5, -39.8) (they flicker)",
 	"level_0: the Pigeonholes has two pieces drawn on the same side face at (-29.0, 1.1, -30.3) (they flicker)",
 	"level_0: the Pigeonholes has two pieces drawn on the same top face at (-29.3, 0.7, -30.3) (they flicker)",
@@ -108,19 +119,20 @@ const WAITING: Array[String] = [
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.1, 1.1, -35.8) (they flicker)",
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.1, 1.1, -37.6) (they flicker)",
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.1, 1.4, -34.0) (they flicker)",
-	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.1, 1.4, -35.8) (they flicker)",
-	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.1, 1.4, -37.6) (they flicker)",
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.6, 1.1, -34.0) (they flicker)",
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.6, 1.1, -35.8) (they flicker)",
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.6, 1.1, -37.6) (they flicker)",
 	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.6, 1.4, -34.0) (they flicker)",
-	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.6, 1.4, -35.8) (they flicker)",
-	"level_0: the RackDeck and the RackPost are drawn on the same side face at (-39.6, 1.4, -37.6) (they flicker)",
+	"level_0: the RackDeck and the RackPost are drawn on the same top face at (-39.1, 1.4, -35.8) (they flicker)",
+	"level_0: the RackDeck and the RackPost are drawn on the same top face at (-39.1, 1.4, -37.6) (they flicker)",
+	"level_0: the RackDeck and the RackPost are drawn on the same top face at (-39.6, 1.4, -35.8) (they flicker)",
+	"level_0: the RackDeck and the RackPost are drawn on the same top face at (-39.6, 1.4, -37.6) (they flicker)",
 	"level_0: the Seat_ at (2.0, 0.5, 17.3) runs into the Wall_e at (3.3, 1.5, 18.1)",
 	"level_0: the Seat_ at (2.0, 0.5, 17.3) runs into the Wall_w at (0.7, 1.5, 17.2)",
 	"level_0: the Seat_ has two pieces drawn on the same side face at (1.5, 0.8, 15.3) (they flicker)",
 	"level_0: the Seat_ has two pieces drawn on the same side face at (2.0, 0.8, 17.3) (they flicker)",
 	"level_0: the Seat_ has two pieces drawn on the same side face at (2.5, 0.8, 15.3) (they flicker)",
+	"level_0: the Sinks and the Wall_e are drawn on the same side face at (-19.4, 1.0, -24.5) (they flicker)",
 	"level_0: the Van and the Wall_e are drawn on the same side face at (3.3, 1.4, 15.8) (they flicker)",
 	"level_0: the Van and the Wall_e are drawn on the same side face at (3.3, 1.4, 18.1) (they flicker)",
 	"level_0: the Van at (2.0, 0.0, 16.6) runs into the Wall_n at (2.0, 0.9, 14.4)",
@@ -138,9 +150,10 @@ const WAITING: Array[String] = [
 	"level_1: the n879_StaticBody3D at (-13.5, 0.8, 1.2) runs into the ChargingDock at (-13.5, 0.8, 1.2)",
 	"level_2: the MonitorDesk at (-5.6, 0.4, -3.0) runs into the Wall_w at (-6.0, 1.6, -3.0)",
 	"level_2: the Geometry and the VentWall are drawn on the same side face at (-6.9, 2.8, -3.0) (they flicker)",
-	"level_2: the OfficeGlass and the Wall_n are drawn on the same side face at (-3.0, 2.4, 2.0) (they flicker)",
-	"level_2: the OfficeGlass and the Wall_s are drawn on the same side face at (-3.0, 2.4, 2.0) (they flicker)",
+	"level_2: the OfficeGlass and the Wall_n are drawn on the same top face at (-3.0, 2.4, 2.0) (they flicker)",
+	"level_2: the OfficeGlass and the Wall_s are drawn on the same top face at (-3.0, 2.4, 2.0) (they flicker)",
 	"level_3: the CardCatalogue at (-7.5, 0.7, 1.0) runs into the Wall_w at (-8.0, 1.6, 0.2)",
+	"level_3: the Dressing and the Geometry are drawn on the same side face at (-0.7, 0.6, 7.9) (they flicker)",
 	"level_3: the Dressing and the Wall_e are drawn on the same side face at (-8.0, 1.3, -7.1) (they flicker)",
 	"level_3: the Dressing and the Wall_e are drawn on the same side face at (8.0, 1.3, -5.3) (they flicker)",
 	"level_3: the Dressing and the Wall_e are drawn on the same side face at (8.0, 1.9, -7.5) (they flicker)",
@@ -163,12 +176,17 @@ const WAITING: Array[String] = [
 	"level_4: the CRT at (34.0, -39.2, -22.4) runs into the Wall_s at (34.8, -38.5, -22.0)",
 	"level_4: the CableRunAnchor and the VentSide are drawn on the same top face at (21.5, -35.9, -24.2) (they flicker)",
 	"level_4: the CameraMonitors has two pieces drawn on the same side face at (18.4, -39.0, 6.4) (they flicker)",
+	"level_4: the Dressing and the Geometry are drawn on the same side face at (-0.7, 0.6, 7.9) (they flicker)",
 	"level_4: the Dressing and the WorkshopBench are drawn on the same side face at (9.7, 0.3, -4.7) (they flicker)",
+	"level_4: the Gear_G-g_crowbar has two pieces drawn on the same side face at (37.4, -39.1, -23.9) (they flicker)",
 	"level_4: the GroundDressing and the Mirror are drawn on the same side face at (-19.4, -38.9, -25.5) (they flicker)",
 	"level_4: the GroundDressing and the Mirror are drawn on the same side face at (-27.4, -38.9, -25.5) (they flicker)",
 	"level_4: the GroundDressing and the RackPost are drawn on the same side face at (-39.9, -39.5, -33.9) (they flicker)",
 	"level_4: the GroundDressing and the RackPost are drawn on the same side face at (-39.9, -39.5, -35.7) (they flicker)",
 	"level_4: the GroundDressing and the RackPost are drawn on the same side face at (-39.9, -39.5, -37.4) (they flicker)",
+	"level_4: the GroundDressing and the SignWall are drawn on the same side face at (0.0, -39.1, -18.7) (they flicker)",
+	"level_4: the GroundDressing and the Wall_n are drawn on the same side face at (22.4, -39.2, -22.0) (they flicker)",
+	"level_4: the GroundDressing and the Wall_s are drawn on the same side face at (20.9, -39.2, -19.0) (they flicker)",
 	"level_4: the GroundDressing and the Window are drawn on the same top face at (-16.0, -38.5, -5.4) (they flicker)",
 	"level_4: the GroundDressing and the Window are drawn on the same top face at (16.0, -38.5, 2.1) (they flicker)",
 	"level_4: the GroundDressing and the Window are drawn on the same top face at (26.0, -38.5, -3.0) (they flicker)",
@@ -178,6 +196,8 @@ const WAITING: Array[String] = [
 	"level_4: the GroundDressing at (0.0, -40.0, 0.0) runs into the Sinks at (-27.2, -39.5, -25.0)",
 	"level_4: the GroundDressing at (0.0, -40.0, 0.0) runs into the Window at (-16.0, -38.5, -6.1)",
 	"level_4: the KnockedLamp at (32.8, -39.2, -16.4) runs into the Desk at (32.3, -40.0, -16.6)",
+	"level_4: the LiftDoorsShut and the Wall_e are drawn on the same side face at (58.0, -38.7, -5.8) (they flicker)",
+	"level_4: the LiftDoorsShut and the Wall_e are drawn on the same side face at (58.0, -38.7, -7.5) (they flicker)",
 	"level_4: the Model has two pieces drawn on the same side face at (-31.5, -38.5, -39.8) (they flicker)",
 	"level_4: the Pigeonholes has two pieces drawn on the same side face at (-29.0, -38.9, -30.3) (they flicker)",
 	"level_4: the Pigeonholes has two pieces drawn on the same top face at (-29.3, -39.3, -30.3) (they flicker)",
@@ -203,6 +223,7 @@ const WAITING: Array[String] = [
 	"level_4: the RackDeck and the RackPost are drawn on the same side face at (-39.6, -38.9, -34.0) (they flicker)",
 	"level_4: the RackDeck and the RackPost are drawn on the same side face at (-39.6, -38.9, -35.8) (they flicker)",
 	"level_4: the RackDeck and the RackPost are drawn on the same side face at (-39.6, -38.9, -37.6) (they flicker)",
+	"level_4: the Sinks and the Wall_e are drawn on the same side face at (-19.4, -39.0, -24.5) (they flicker)",
 	"level_4: the VendingFront has two pieces drawn on the same side face at (2.0, -38.7, -23.1) (they flicker)",
 	"level_4: the VendingFront has two pieces drawn on the same side face at (3.2, -38.7, -23.1) (they flicker)",
 	"level_5: the Binder at (-9.3, 1.0, 0.3) runs into the TrainingShelf at (-9.3, 0.9, 0.5)",
@@ -211,8 +232,72 @@ const WAITING: Array[String] = [
 	"level_5: the Binder at (-9.3, 1.0, 0.6) runs into the TrainingShelf at (-9.3, 0.9, 0.5)",
 	"level_5: the Binder at (-9.3, 1.0, 0.7) runs into the TrainingShelf at (-9.3, 0.9, 0.5)",
 	"level_5: the Book at (-9.3, 1.1, 0.7) runs into the TrainingShelf at (-9.3, 0.9, 0.5)",
+	"level_5: the DockLanding and the Floor are drawn on the same top face at (6.0, -0.1, -30.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-2.1, 1.5, -28.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-3.2, 1.5, -8.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-5.6, 1.5, -16.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-6.0, 2.7, -28.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-6.0, 2.7, -8.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-8.1, 1.5, -28.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (-8.400001, 1.5, -8.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (2.0, 1.6, -28.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (6.0, 2.8, -28.0) (they flicker)",
+	"level_5: the Wall_n and the Wall_s are drawn on the same side face at (8.1, 1.6, -28.0) (they flicker)",
 	"level_6: the Heater at (-6.8, 0.2, 1.6) runs into the OfficeDesk at (-8.0, 0.5, 1.5)",
 	"level_6: the Mug at (8.400001, 1.1, -7.2) runs into the Book at (8.400001, 1.0, -7.2)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (-14.0, 1.5, -12.1) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (-14.0, 1.5, -15.9) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (-14.0, 2.7, -14.0) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (10.0, 1.6, -3.4) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (10.0, 1.6, -5.4) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (10.0, 2.2, 0.0) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (10.0, 2.2, 1.4) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (10.0, 2.8, 0.7) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (20.0, 1.5, -11.6) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (20.0, 1.5, -16.4) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (20.0, 1.7, -10.1) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (20.0, 2.8, -14.0) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (3.0, 1.5, -4.4) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (3.0, 1.5, -6.1) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (3.0, 2.1, -5.6) (they flicker)",
+	"level_6: the Wall_e and the Wall_w are drawn on the same side face at (3.0, 2.2, -3.1) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (-1.6, 1.5, -8.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (-4.4, 1.5, -12.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (0.0, 2.7, -12.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (0.0, 2.7, -8.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (1.6, 1.5, -8.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (10.0, 2.7, -16.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (13.3, 1.5, -16.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (15.0, 2.2, -12.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (17.8, 1.6, -12.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (4.5, 1.5, -12.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (6.5, 1.5, -1.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (7.4, 1.5, -16.0) (they flicker)",
+	"level_6: the Wall_n and the Wall_s are drawn on the same side face at (9.900001, 1.6, -12.0) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-11.0, 1.4, -15.0) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-4.0, 1.4, -2.6) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-4.0, 1.4, -5.4) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-4.0, 1.5, -0.8) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-4.0, 1.5, 3.0) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-4.0, 2.5, -4.5) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-4.0, 2.6, 1.5) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-6.4, 1.4, -3.6) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-6.4, 1.4, -5.4) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (-6.4, 2.5, -4.5) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (11.0, 0.5, -18.0) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (11.0, 1.4, -13.0) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (11.0, 1.4, -23.0) (they flicker)",
+	"level_7: the Wall_e and the Wall_w are drawn on the same side face at (11.0, 2.6, -18.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (-2.2, 1.4, -9.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (-5.0, 1.5, -6.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (-8.0, 2.5, -9.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (-9.8, 1.4, -9.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (0.0, 2.7, -6.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (11.5, 2.5, 0.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (13.0, 1.5, 0.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (5.0, 1.5, -6.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (8.2, 1.5, -6.0) (they flicker)",
+	"level_7: the Wall_n and the Wall_s are drawn on the same side face at (8.7, 1.5, 0.0) (they flicker)",
 ]
 
 var _tree: SceneTree
@@ -240,6 +325,7 @@ func test_sweep_catches_clipping() -> void:
 		["through", "Upright", "a crate standing through an upright"],
 		["wall", "Cabinet", "a cabinet pushed into the wall"],
 		["fight", "flicker", "a beam built flush with its shelf's top and front"],
+		["flush", "DoorShut", "a shut door laid in the wall with its face on the wall's face"],
 	]
 	for c in cases:
 		var room := _room(c[0])
@@ -259,7 +345,8 @@ func test_sweep_catches_clipping() -> void:
 
 ## A 6 x 6 m room, far from everything: a shelf with a carton on it, an upright
 ## with a crate beside it, a cabinet against the north wall, a desk and its
-## chair. `mistake` pushes one of them into another.
+## chair. `mistake` pushes one of them into another, or lays a shut door flush
+## in the north wall.
 func _room(mistake: String) -> Node3D:
 	var room := Node3D.new()
 	room.position = Vector3(-500, 0, 500)  # before add_child: nothing of it at the origin
@@ -269,6 +356,8 @@ func _room(mistake: String) -> Node3D:
 	Greybox.box(room, Vector3(-2, 0.93 + 0.2 - (0.1 if mistake == "sunk" else 0.0), 0), Vector3(0.4, 0.4, 0.3), Color.BURLYWOOD, "Carton")
 	if mistake == "fight":
 		Greybox.box(room, Vector3(-2, 0.88, 0.225), Vector3(1.2, 0.1, 0.05), Color.ORANGE_RED, "ShelfBeam")
+	if mistake == "flush":
+		Greybox.box(room, Vector3(-1.5, 1.05, -2.93), Vector3(1.0, 2.1, 0.06), Color.SLATE_GRAY, "DoorShut")
 	Greybox.box(room, Vector3(1, 1, 1.5), Vector3(0.08, 2, 0.08), Color.BLUE, "Upright")
 	Greybox.box(room, Vector3(1.0 if mistake == "through" else 1.44, 0.3, 1.5), Vector3(0.8, 0.6, 0.6), Color.SADDLE_BROWN, "Crate")
 	Greybox.box(room, Vector3(0, 0.9, -2.65 + (-0.15 if mistake == "wall" else 0.0)), Vector3(1, 1.8, 0.5), Color.GRAY, "Cabinet")
@@ -472,9 +561,10 @@ static func visual_sweep(level: Node3D) -> Array[String]:
 				break
 			if not (a[6] as AABB).grow(PLANE).intersects(b[6]):
 				continue
-			var fight := _shared_face(a, b)
+			var shared := _shared_face(a, b)
+			var fight: String = shared[0]
 			if fight in ["", "underside"] or _color(a[7]).is_equal_approx(_color(b[7])) \
-					or (_structure_thing(a[0], a[3]) and _structure_thing(b[0], b[3])):
+					or (_structure_thing(a[0], a[3]) and _structure_thing(b[0], b[3]) and shared[1] <= STRUCTURE_STRIP):
 				fight = ""  # never seen from below, one colour either way, or where walls meet
 			if fight != "":
 				# One line per pair of things (or per thing, for its own pieces); of
@@ -583,9 +673,11 @@ static func _obb_overlap(a: Array, b: Array, tol: float) -> bool:
 	return true
 
 
-## The side ("top", "front", ...) two boxes both draw a face on, in the same
-## place and pointing the same way, or "". Only boxes square to each other.
-static func _shared_face(a: Array, b: Array) -> String:
+## The side ("top" or "side") two boxes both draw a face on, in the same place
+## and pointing the same way, and how wide the shared patch is at its narrowest:
+## ["", 0.0] when none. Of several, the largest; "underside" only when that's
+## all they share. Only boxes square to each other.
+static func _shared_face(a: Array, b: Array) -> Array:
 	var aa: Array = a[2]
 	var ba: Array = b[2]
 	# Each of a's axes must lie along one of b's.
@@ -595,10 +687,12 @@ static func _shared_face(a: Array, b: Array) -> String:
 			if absf((aa[i] as Vector3).dot(ba[j])) > 0.9999:
 				match_k[i] = j
 	if -1 in match_k:
-		return ""
+		return ["", 0.0]
 	var ha: Vector3 = a[3]
 	var hb: Vector3 = b[3]
 	var d: Vector3 = (b[1] as Vector3) - (a[1] as Vector3)
+	var best := ["", 0.0]
+	var best_area := 0.0
 	for i in 3:
 		var n: Vector3 = aa[i]
 		var j: int = match_k[i]
@@ -610,22 +704,26 @@ static func _shared_face(a: Array, b: Array) -> String:
 				continue
 			# Overlap of the two faces across the other two axes.
 			var area := 1.0
+			var narrow := INF
 			for k in 3:
 				if k == i:
 					continue
 				var m: int = match_k[k]
 				var c := d.dot(aa[k])
-				var lo := maxf(-ha[k], c - hb[m])
-				var hi := minf(ha[k], c + hb[m])
-				area *= maxf(hi - lo, 0.0)
-			if area >= PLANE_AREA:
-				var up: Vector3 = n * side
-				if up.y > 0.7:
-					return "top"
-				if up.y < -0.7:
-					return "underside"
-				return "side"
-	return ""
+				var across := maxf(minf(ha[k], c + hb[m]) - maxf(-ha[k], c - hb[m]), 0.0)
+				area *= across
+				narrow = minf(narrow, across)
+			if area < PLANE_AREA:
+				continue
+			var up: Vector3 = n * side
+			if up.y < -0.7:
+				if best[0] == "":
+					best = ["underside", narrow]
+				continue
+			if area > best_area:
+				best_area = area
+				best = ["top" if up.y > 0.7 else "side", narrow]
+	return best
 
 
 ## The colour a piece is drawn in (its override's, else its mesh's).
