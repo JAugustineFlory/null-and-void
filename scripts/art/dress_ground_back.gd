@@ -650,7 +650,7 @@ static func receiving(geo: Node3D, dress: Node3D) -> void:
 	DressLevel0._in_tray(dress, desk + Vector3(0.45, 0.76, 0.05), 3)
 	_tape_gun(dress, desk + Vector3(0.08, 0.76, 0.14))
 	ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(-0.1, 0, -0.85), 174), ArtProps.OFFICE_SEAT)
-	_scale(geo, GroundFloor.at(room, 3.3, 0, room.size.y - 1.4))
+	_scale(geo)
 	_hand_truck(geo, GroundFloor.at(room, 4.7, 0, room.size.y - 0.3))
 	_pallet(geo, GroundFloor.at(room, 7.9, 0, 5.4), 6.0, 3)
 	_pallet(geo, GroundFloor.at(room, 10.7, 0, 5.3), -4.0, 0)
@@ -824,17 +824,28 @@ static func _tape_gun(parent: Node3D, pos: Vector3) -> void:
 
 
 ## A platform scale: a low steel deck you wheel a parcel onto, and its dial on a
-## column, read from the north.
-static func _scale(geo: Node3D, pos: Vector3) -> void:
-	var body := ArtProps._body(geo, pos, 0, "ParcelScale", Vector3(0.7, 0.1, 0.9), Vector3(0, 0.05, 0))
+## column, read from the north. It works: GroundScale puts the face, the numbers
+## and the needle on the dial, and weighs whoever stands on the deck.
+static func _scale(geo: Node3D) -> void:
+	var deck: Vector3 = GroundScale.DECK
+	var dial: Vector3 = GroundScale.DIAL
+	var head: float = GroundScale.HOUSING
+	var body := ArtProps._body(geo, GroundScale.AT, 0, "ParcelScale", deck, Vector3(0, deck.y / 2.0, 0))
+	# The column and the dial's head are solid too: nobody stands inside the dial.
+	for box in [[Vector3(0.1, dial.y - head, 0.08), Vector3(0, (dial.y - head) / 2.0, dial.z + 0.046)],
+			[Vector3(head * 2.0, head * 2.0, 0.08), Vector3(0, dial.y, dial.z + 0.046)]]:
+		var shape := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = box[0]
+		shape.shape = bs
+		shape.position = box[1]
+		body.add_child(shape)
 	var m := ArtMesh.new()
 	var green := Color(0.25, 0.38, 0.32)
-	m.box(Vector3(0, 0.04, 0), Vector3(0.7, 0.08, 0.9), green)
-	m.box(Vector3(0, 0.09, -0.05), Vector3(0.62, 0.02, 0.72), STEEL)
-	m.box(Vector3(0, 0.6, 0.4), Vector3(0.08, 1.1, 0.06), green)
-	m.rod(Vector3(0, 1.25, 0.43), Vector3(0, 1.25, 0.36), 0.17, green.darkened(0.2), 12, true)
-	m.rod(Vector3(0, 1.25, 0.36), Vector3(0, 1.25, 0.355), 0.15, Color(0.93, 0.93, 0.88), 12, true)
-	m.box(Vector3(0.03, 1.3, 0.352), Vector3(0.006, 0.12, 0.002), Color(0.7, 0.1, 0.1), 0.0)
+	m.box(Vector3(0, deck.y * 0.4, 0), Vector3(deck.x, deck.y * 0.8, deck.z), green)
+	m.box(Vector3(0, deck.y * 0.9, -0.05), Vector3(deck.x - 0.08, deck.y * 0.2, deck.z - 0.18), STEEL)
+	m.box(Vector3(0, (dial.y - head) / 2.0 + 0.05, dial.z + 0.046), Vector3(0.08, dial.y - head + 0.1, 0.06), green)
+	m.rod(Vector3(0, dial.y, dial.z + 0.076), Vector3(0, dial.y, dial.z + 0.006), head, green.darkened(0.2), 24, true)
 	m.commit(body, "Scale", true, 0.5, 0.3)
 
 
