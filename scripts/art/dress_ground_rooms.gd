@@ -49,9 +49,9 @@ static func visitor_badges(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.sittable(ArtProps.office_chair(geo, GroundFloor.at(room, counter_e - 0.85, 0, 3.3), -100), ArtProps.OFFICE_SEAT)
 	var desk := GroundFloor.at(room, 1.7, 0, 0.5)
 	ArtProps.desk(geo, desk, 180, 1.6)
-	ArtProps.crt_monitor(dress, desk + Vector3(0.25, 0.76, -0.12), 172, "off")
+	ArtProps.crt_monitor(dress, desk + Vector3(0.25, 0.76, 0.0), 176, "off")  # its back over the desk, off the wall
 	DressLevel0._in_tray(dress, desk + Vector3(-0.5, 0.76, -0.05), 2)
-	ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(0.2, 0, 0.85), 12), ArtProps.OFFICE_SEAT)
+	ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(0.2, 0, 0.95), 12), ArtProps.OFFICE_SEAT)
 	DressLevel0._bin(dress, desk + Vector3(-0.95, 0, 0.3))
 	# Along the west wall: the lanyards' pegboard, and filing.
 	_lanyard_board(dress, GroundFloor.at(room, 0.11, 1.55, 4.6))
@@ -347,10 +347,12 @@ static func facilities(geo: Node3D, dress: Node3D) -> void:
 	for c in GroundFloor.cubicles():
 		var mid: Vector3 = c[0]
 		var open: float = c[1]  # -1 opens north, +1 south
-		var desk := mid + Vector3(0, 0, -open * (cell.y / 2.0 - 0.42))
+		var desk := mid + Vector3(0, 0, -open * (cell.y / 2.0 - 0.46))
 		var turn := 0.0 if open < 0.0 else 180.0
 		ArtProps.desk(geo, desk, turn, 1.6)
-		ArtProps.crt_monitor(dress, desk + Vector3(0.3 - (n % 2) * 0.6, 0.76, -open * 0.1), turn + (n % 3 - 1) * 7.0, "off")
+		# The screen sits square on the desk: a tube is as deep as the desk, and the
+		# cubicle behind the partition has one too.
+		ArtProps.crt_monitor(dress, desk + Vector3(0.3 - (n % 2) * 0.6, 0.76, 0.0), turn + (n % 3 - 1) * 4.0, "off")
 		if n % 3 != 1:
 			DressLevel0._in_tray(dress, desk + Vector3(-0.45 + (n % 2) * 0.9, 0.76, 0.0), 1 + n % 3)
 		if n % 2 == 0:
@@ -388,7 +390,7 @@ static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> voi
 	var room := GroundFloor.MANAGER
 	var desk := GroundFloor.MANAGER_DESK
 	ArtProps.desk(geo, desk, 0, 1.8)
-	ArtProps.crt_monitor(dress, desk + Vector3(-0.55, 0.76, 0.08), -14, "off")
+	ArtProps.crt_monitor(dress, desk + Vector3(-0.55, 0.76, 0.0), -8, "off")
 	_blotter(dress, desk + Vector3(0.05, 0.76, -0.08))
 	if hurried:
 		var lamp := _desk_lamp(dress, desk + Vector3(0.52, 0.76 + 0.08, 0.16), true)
