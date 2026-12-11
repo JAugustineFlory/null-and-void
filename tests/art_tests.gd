@@ -2640,4 +2640,15 @@ func test_perf_limits() -> void:
 		"solid walls hide what's behind them; glass doesn't")
 	check(ArtPerf.apply(stage).small == 0 and ArtPerf.apply(stage).occluders == 0, "running it twice changes nothing")
 	check(ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling"), "occlusion culling is on")
+	# A big hall keeps its props across the room; the range follows the floor they stand on.
+	Greybox.room(stage, Vector3(40, 0, 0), Vector3(32, 4, 26), {}, [])
+	var far_mug := MeshInstance3D.new()
+	far_mug.mesh = BoxMesh.new()
+	(far_mug.mesh as BoxMesh).size = Vector3(0.1, 0.12, 0.1)
+	far_mug.position = Vector3(50, 0.8, 8)
+	stage.add_child(far_mug)
+	ArtPerf.apply(stage)
+	check(far_mug.visibility_range_end > 40.0 and far_mug.visibility_range_end <= ArtPerf.ROOM_RANGE_MAX,
+		"in a 32 x 26 m lobby a mug draws right across the room (%.0f m)" % far_mug.visibility_range_end)
+	check(ArtPerf.range_in(Vector3(0, 0.8, 0), ArtPerf._floors(stage)) == ArtPerf.SMALL_RANGE and ArtPerf.range_in(Vector3(0, 9, 0), ArtPerf._floors(stage)) == ArtPerf.SMALL_RANGE, "in a small room, or off any floor, the short range")
 	stage.free()
