@@ -403,6 +403,7 @@ var rourke_was_here := false
 ## jammed, it stops where it is: shut, or part-way with a gap to slide under.
 var g_shutter: Shutter
 var g_shutter_gears: GearTrain
+var g_vents: GroundVents
 var on_ground := false
 var g_stair: Door
 var front_doors: Door
@@ -1527,6 +1528,7 @@ func _build_ground() -> void:
 	Greybox.box(g_geo, GroundFloor.LIFT_AT + Vector3(0, Elevator.DOOR_H / 2.0, 0), Vector3(0.12, Elevator.DOOR_H, Elevator.DOORWAY), Color(0.55, 0.56, 0.58), "LiftDoors")
 	# The ordinary doors, as on Level 0; the one into the lift hall stands open.
 	var g_doors := GroundFloor.doors(g_root, "G-")
+	g_vents = GroundVents.fit(g_root, "G-", {"LOBBY LIGHTS": "G-LOBBY", "HALL LIGHTS": "G-HALL"})
 	g_doors["LOBBY-HALL-END"].set_open.call_deferred(true, true)
 	rourke_was_here = get_node("/root/Game").rourke_fate != "killed"
 	if rourke_was_here:

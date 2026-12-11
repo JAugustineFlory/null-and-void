@@ -23,7 +23,10 @@ static func make(parent: Node, id: String, pos: Vector3, facing_deg: float, circ
 	parent.add_child(box)
 	var w := circuits.size() * SLOT_GAP + 0.12
 	KitPiece._box(box, Vector3(0, 0, -0.05), Vector3(w, 0.42, 0.1), Color(0.55, 0.57, 0.55))  # the case
-	KitPiece._box(box, Vector3(-w / 2.0 - 0.01, 0, 0.06), Vector3(0.015, 0.42, w * 0.6), Color(0.5, 0.52, 0.5)).rotation_degrees.y = -70  # door, swung open
+	# The door, swung open on the case's left edge (hinged there, so it never hangs over the first fuse).
+	var door := KitPiece._box(box, Vector3.ZERO, Vector3(0.015, 0.42, w * 0.6), Color(0.5, 0.52, 0.5))
+	door.rotation_degrees.y = -70
+	door.position = Vector3(-w / 2.0 - 0.01, 0, 0) + door.basis.z * (w * 0.3)
 	for i in circuits.size():
 		var x := (i - (circuits.size() - 1) / 2.0) * SLOT_GAP
 		var state := "blown" if blown.has(i) else ("empty" if empty.has(i) else "good")
