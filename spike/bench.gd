@@ -5,22 +5,20 @@ extends Control
 ## and writes every result to a text file it names on screen. Started with
 ## --spike-child it is one measurement (see spike/whole_building.gd for the modes).
 
+## Round 5 (after #390): only the allocation census and the background build, so it
+## runs short. The background build is run twice: as the game is today, and with
+## each built floor's terminal screens freed (are their render targets the limit?).
 const RUNS := [
-	{"mode": "today", "floor": 0}, {"mode": "zones", "floor": 0},
-	{"mode": "today", "floor": 0, "at": "lobby"}, {"mode": "zones", "floor": 0, "at": "lobby"},
-	{"mode": "today", "floor": 5}, {"mode": "zones", "floor": 5},
-	{"mode": "today", "floor": 7}, {"mode": "zones", "floor": 7},
-	# Does the cost follow how many floors are loaded, or how much video memory?
-	{"mode": "zones", "floor": 5, "floors": 2}, {"mode": "zones", "floor": 5, "floors": 4},
-	{"mode": "zones", "floor": 5, "shared": true},
+	{"mode": "census", "floor": 5},
 	{"mode": "background", "floor": 0},
+	{"mode": "background", "floor": 0, "screens": "off"},
 ]
 ## Zone runs measure three steps in a row, each on top of the last. Wall occluders and
 ## small props drawn near only are in the game now (ArtPerf), and each floor sets its
 ## own lighting effects (#383), so "mood" should change nothing.
 const ZONE_STEPS := ["out", "mood", "rooms"]
 const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "mood": "+ this floor's own lighting (no change now)", "rooms": "+ room zones"}
-const SIZES := ["1280x800", "1920x1080"]
+const SIZES := ["1920x1080"]
 const FLOOR_NAMES := {0: "G (ground floor)", 5: "floor 9", 7: "B2"}
 const RUN_TIMEOUT_S := 600.0  # a zone run measures three steps
 const FRAMES := 300
@@ -68,9 +66,9 @@ func _runner() -> void:
 	var plan: Array = []
 	for size in SIZES:
 		for r in RUNS:
-			if (r.mode in ["background", "ab"] or r.has("floors") or r.has("shared")) and size != SIZES[1]:
+			if (r.mode in ["background", "ab"] or r.has("floors") or r.has("shared")) and size != SIZES[-1]:
 				continue
-			plan.append({"mode": r.mode, "floor": r.floor, "size": size, "at": r.get("at", ""), "floors": r.get("floors", 8), "shared": r.get("shared", false)})
+			plan.append({"mode": r.mode, "floor": r.floor, "size": size, "at": r.get("at", ""), "floors": r.get("floors", 8), "shared": r.get("shared", false), "screens": r.get("screens", "")})
 	var exe := OS.get_executable_path()
 	var pre: Array = [] if OS.has_feature("template") else ["--path", ProjectSettings.globalize_path("res://")]
 	var cmd := OS.get_cmdline_args()
@@ -79,9 +77,8 @@ func _runner() -> void:
 		pre += ["--rendering-driver", cmd[at + 1]]
 	var frames := FRAMES
 	if "--spike-quick" in OS.get_cmdline_user_args():  # a quick check of the runner itself
-		plan = [{"mode": "today", "floor": 5, "size": "640x400", "at": "", "floors": 8, "shared": false},
-			{"mode": "zones", "floor": 5, "size": "640x400", "at": "", "floors": 2, "shared": false},
-			{"mode": "zones", "floor": 5, "size": "640x400", "at": "", "floors": 8, "shared": true}]
+		plan = [{"mode": "census", "floor": 5, "size": "640x400", "at": "", "floors": 8, "shared": false, "screens": ""},
+			{"mode": "background", "floor": 0, "size": "640x400", "at": "", "floors": 8, "shared": false, "screens": "off"}]
 		frames = 20
 	for i in plan.size():
 		var r: Dictionary = plan[i]
@@ -93,7 +90,7 @@ func _runner() -> void:
 		for extra in [".stage", ".log"]:
 			if FileAccess.file_exists(file + extra):
 				DirAccess.remove_absolute(file + extra)
-		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--floors=%d" % r.floors] + (["--shared"] if r.shared else []) + ["--out=" + file])
+		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--floors=%d" % r.floors] + (["--shared"] if r.shared else []) + (["--screens-off"] if r.screens == "off" else []) + ["--out=" + file])
 		var waited := 0.0
 		while pid > 0 and OS.is_process_running(pid) and waited < RUN_TIMEOUT_S:
 			await get_tree().create_timer(0.5).timeout
@@ -104,7 +101,14 @@ func _runner() -> void:
 		if FileAccess.file_exists(file):
 			got = JSON.parse_string(FileAccess.get_file_as_string(file))
 		if got is Dictionary:
+			if got.get("partial", false):  # it stopped partway: what it wrote before then
+				var stage := FileAccess.get_file_as_string(file + ".stage") if FileAccess.file_exists(file + ".stage") else "?"
+				got["error"] = "stopped partway (pid %d, %.0f s; last step: %s)" % [pid, waited, stage]
+				if FileAccess.file_exists(file + ".log"):
+					var log_lines := FileAccess.get_file_as_string(file + ".log").split("\n")
+					got["log_tail"] = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 40)))
 			got["size"] = r.size
+			got["screens"] = r.screens
 			got["at"] = r.at
 			got["floors"] = r.floors
 			if not got.has("shared"):  # a slimmed run already says how many meshes it shared
@@ -125,6 +129,16 @@ func _runner() -> void:
 	f.store_string(_report())
 	f.close()
 	_say("Done. The results are saved here:\n\n%s\n\nPlease send that file back. You can close this window now." % path)
+
+
+## Video memory in MB: the renderer's own count, or the RenderingDevice's when that's 0.
+func _video(m: Dictionary) -> String:
+	if m.is_empty():
+		return "?"
+	var v: float = m.get("video_mb", 0.0)
+	if v <= 0.0:
+		v = m.get("rd_total_mb", 0.0)
+	return "%.0f" % v
 
 
 func _where(r: Dictionary) -> String:
@@ -154,12 +168,14 @@ func _report() -> String:
 		if r.has("error"):
 			lines.append("  %-9s %-10s %-23s ERROR: %s" % [r.size, r.mode, _where(r), r.error])
 			continue
+		if not r.has("frame_ms"):
+			continue
 		lines.append("  %-9s %-10s %-23s %7.2f / %7.2f / %7.2f   draws %5d   process %.2f   physics %.2f" % [r.size, r.mode, _where(r),
 			r.frame_ms.p50, r.frame_ms.p95, r.frame_ms.max, int(r.draw_calls.p50), r.process_ms.p50, r.physics_ms.p50])
 	lines.append("")
 	lines.append("MEMORY at the end of each run (MB: process peak / process now / engine static / video)")
 	for r in _results:
-		if r.has("error"):
+		if r.has("error") or not r.has("mem_end"):
 			continue
 		var m: Dictionary = r.mem_end
 		lines.append("  %-9s %-10s %-23s %s / %s / %.0f / %.0f   (%d wings loaded, %d nodes)" % [r.size, r.mode, _where(r),
@@ -177,9 +193,11 @@ func _report() -> String:
 	for r in _results:
 		if r.get("mode", "") == "background" and r.has("background_hitch_ms"):
 			lines.append("")
-			lines.append("BACKGROUND BUILD, one wing per frame while G is played: the frame each wing freezes (ms)")
+			lines.append("BACKGROUND BUILD%s, one wing per frame while G is played (%s)" % [", terminal screens freed as each floor is built" if r.get("screens", "") == "off" else "", "stopped partway" if r.has("error") else "finished"])
+			lines.append("    the frame each wing freezes (ms), then video memory once it's drawn (MB: engine / Windows dedicated / Windows shared)")
 			for k in r.background_hitch_ms:
-				lines.append("    %-8s %7.0f" % [k, r.background_hitch_ms[k]])
+				var m: Dictionary = r.get("mem_bg_" + k, {})
+				lines.append("    %-8s %7.0f   %s / %s / %s" % [k, r.background_hitch_ms[k], _video(m), str(m.get("gpu_dedicated_mb", "?")), str(m.get("gpu_shared_mb", "?"))])
 	var zone_rows: Array[String] = []
 	for r in _results:
 		if r.get("mode", "") != "zones" or not r.has("zones"):
@@ -204,11 +222,11 @@ func _report() -> String:
 		lines.append_array(zone_rows)
 	var mem_rows: Array[String] = []
 	for r in _results:
-		if r.get("mode", "") != "zones" or not r.has("mem_all_built"):
+		if not r.get("mode", "") in ["zones", "census"] or not r.has("mem_all_built"):
 			continue
 		var m: Dictionary = r.mem_all_built
 		var c: Dictionary = r.get("census", {})
-		mem_rows.append("  %-9s %-30s video %4.0f MB (buffers %4.0f, textures %4.0f)   allocations: device %s, driver %s" % [r.size, _where(r), m.video_mb, m.get("buffer_mb", 0.0), m.get("texture_mb", 0.0), str(m.get("rd_device_allocs", "?")), str(m.get("rd_driver_allocs", "?"))])
+		mem_rows.append("  %-9s %-30s video %s MB (buffers %4.0f, textures %4.0f); Windows says dedicated %s MB, shared %s MB (adapter's own memory: %s)" % [r.size, _where(r), _video(m), m.get("rd_buffers_mb", m.get("buffer_mb", 0.0)), m.get("rd_textures_mb", m.get("texture_mb", 0.0)), str(m.get("gpu_dedicated_mb", "?")), str(m.get("gpu_shared_mb", "?")), JSON.stringify(r.get("gpu_ram_mb", {}))])
 		var h: Dictionary = r.get("holders", {})
 		mem_rows.append("      viewports %d (%.1f megapixels, %d with 3D on), Label3D %d in %d font sizes, other %s" % [int(h.get("viewports", 0)), float(h.get("viewport_mpx", 0.0)), int(h.get("viewports_with_3d", 0)), int(h.get("label3d", 0)), int(h.get("label_font_sizes", 0)), JSON.stringify(h.get("other", {}))])
 		mem_rows.append("      textures in materials: %d (%.1f megapixels, %d from files), %s" % [int(c.get("textures", 0)), float(c.get("texture_mpx", 0.0)), int(c.get("texture_files", 0)), JSON.stringify(c.get("texture_classes", {}))])
@@ -251,6 +269,7 @@ func _child(args: PackedStringArray) -> void:
 	var hops := 2
 	var floors := 8
 	var shared := "--shared" in args
+	var screens_off := "--screens-off" in args
 	var shots := ""
 	for a in args:
 		var kv := a.trim_prefix("--").split("=", true, 1)
@@ -272,7 +291,7 @@ func _child(args: PackedStringArray) -> void:
 	var game := get_node("/root/Game")
 	game.new_run(4242)
 	game.open_at_home = false
-	game.open_at_wing = floor_i if mode in ["today", "zones"] else 0
+	game.open_at_wing = floor_i if mode in ["today", "zones", "census"] else 0
 	World.stacked = mode != "today"
 	if mode == "zones":
 		World.wing_paused_on_load = false  # they leave the tree once built instead
@@ -281,6 +300,9 @@ func _child(args: PackedStringArray) -> void:
 		"gpu": RenderingServer.get_video_adapter_vendor() + " " + RenderingServer.get_video_adapter_name(),
 		"renderer": str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) + " on " + RenderingServer.get_current_rendering_driver_name(),
 		"godot": Engine.get_version_info().string}
+	_out["mode"] = mode
+	_out["floor_i"] = floor_i
+	_out["gpu_ram_mb"] = _adapter_ram_mb()
 	_mem("before")
 	var t0 := Time.get_ticks_usec()
 	var world = load("res://scenes/world.tscn").instantiate()
@@ -306,7 +328,7 @@ func _child(args: PackedStringArray) -> void:
 			world.enter_wing(floor_i)
 			world.players.place_all(world.current)
 		world.focus(key)
-	elif mode == "zones":
+	elif mode in ["zones", "census"]:
 		# The shared Environment as this floor left it, before other floors' dressing
 		# switches on their effects (SSAO, SSIL, SSR) for everyone.
 		_env_own = world.environment.duplicate()
@@ -318,12 +340,18 @@ func _child(args: PackedStringArray) -> void:
 				world.load_wing(i)
 				loaded += 1
 		_out["all_wings_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
-		await tree.process_frame
+		await _drawn()  # video memory reads 0 until a frame has been drawn
 		_mem("all_built")
 		_out["census"] = _census(world)
 		if OS.get_cmdline_user_args().has("--box-owners"):
 			_box_owners(world)
 		_out["holders"] = _texture_holders(world)
+		if mode == "census":
+			_out["floor"] = key
+			_out["wings_loaded"] = world.wings.keys()
+			_write(out_path)
+			tree.quit(0)
+			return
 		if shared:
 			await _frames(12)  # papers finish drawing first
 			_out["shared"] = _share_meshes(world)
@@ -348,8 +376,23 @@ func _child(args: PackedStringArray) -> void:
 			world.load_wing(i)
 			await tree.process_frame
 			hitches[World.ROUTE[i].key] = (Time.get_ticks_usec() - w0) / 1000.0
+			if screens_off:  # its terminal screens' render targets go, as a hub build might
+				var freed := 0
+				for n in world.wings[World.ROUTE[i].key].find_children("Glass*", "SubViewport", true, false):
+					n.get_parent().remove_child(n)
+					n.queue_free()
+					freed += 1
+				_out["screens_freed"] = int(_out.get("screens_freed", 0)) + freed
 			await _frames(5)
+			await _drawn()
+			_mem("bg_" + World.ROUTE[i].key)
+			_out["background_hitch_ms"] = hitches
+			# Written after every floor, so a run the driver stops still says how far
+			# it got and how much video memory it had by then.
+			_out["partial"] = true
+			_write(out_path)
 		_out["background_hitch_ms"] = hitches
+		_out.erase("partial")
 	if at == "lobby":  # out of the van, in the middle of the lobby
 		var p: Node3D = world.player
 		world.current._release_camera(p)
@@ -415,17 +458,46 @@ func _child(args: PackedStringArray) -> void:
 		await _shots(shots, "%s_%d%s_end" % [mode, floor_i, at])
 	_mem("end")
 	_stage("writing")
-	_out["mode"] = mode
-	_out["floor_i"] = floor_i
 	_out["floor"] = key
 	_out["window"] = str(DisplayServer.window_get_size())
-	if out_path != "":
-		var f := FileAccess.open(out_path, FileAccess.WRITE)
-		if f:
-			f.store_string(JSON.stringify(_out))
-			f.close()
+	_write(out_path)
 	print("SPIKE_RESULT ", JSON.stringify(_out))
 	tree.quit(0)
+
+
+func _write(out_path: String) -> void:
+	if out_path == "":
+		return
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(_out))
+		f.close()
+
+
+## Runs a PowerShell script and returns what it printed. The script goes in base64
+## (-EncodedCommand), so no quote in it is mangled on its way to PowerShell.
+func _ps(script: String) -> String:
+	var o: Array = []
+	OS.execute("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Marshalls.raw_to_base64(script.to_utf16_buffer())], o)
+	return str(o[0] if o.size() else "").strip_edges()
+
+
+## Two frames drawn: the renderer's memory numbers are only filled in once it draws.
+func _drawn() -> void:
+	for i in 2:
+		await RenderingServer.frame_post_draw
+
+
+## How much memory each graphics adapter has of its own (Windows), in MB.
+func _adapter_ram_mb() -> Dictionary:
+	if OS.get_name() != "Windows":
+		return {}
+	var r := {}
+	for line in _ps("Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + '=' + [math]::Round($_.AdapterRAM / 1MB) }").split("\n"):
+		var kv := line.strip_edges().split("=")
+		if kv.size() == 2:
+			r[kv[0]] = int(kv[1])
+	return r
 
 
 var _stage_path := ""
@@ -521,9 +593,7 @@ func _process_mem() -> Dictionary:
 					elif line.begins_with("VmHWM:"):
 						r["peak_mb"] = int(line.get_slice(":", 1).strip_edges().get_slice(" ", 0)) / 1024
 		"Windows":
-			var o: Array = []
-			OS.execute("powershell", ["-NoProfile", "-Command", "$p = Get-Process -Id %d; \"$($p.WorkingSet64) $($p.PeakWorkingSet64)\"" % OS.get_process_id()], o)
-			var parts := str(o[0] if o.size() else "").strip_edges().split(" ")
+			var parts := _ps("$p = Get-Process -Id %d; '' + $p.WorkingSet64 + ' ' + $p.PeakWorkingSet64" % OS.get_process_id()).split(" ")
 			if parts.size() == 2:
 				r["now_mb"] = int(parts[0]) / 1048576
 				r["peak_mb"] = int(parts[1]) / 1048576
@@ -551,6 +621,15 @@ func _mem(tag: String) -> void:
 		m["rd_buffers_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_BUFFERS) / 1048576.0
 		m["rd_textures_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_TEXTURES) / 1048576.0
 		m["rd_total_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_TOTAL) / 1048576.0
+	if OS.get_name() == "Windows":
+		# What Windows says this process holds on the GPU: dedicated (the adapter's own,
+		# a laptop's carve-out) and shared (system memory the GPU maps). Works on any
+		# driver, unlike the engine's allocation counts (0 in a stock build).
+		var ps := "$c = (Get-Counter -Counter '\\GPU Process Memory(pid_%d_*)\\Dedicated Usage','\\GPU Process Memory(pid_%d_*)\\Shared Usage' -ErrorAction SilentlyContinue).CounterSamples; '' + ($c | Where-Object Path -like '*dedicated*' | Measure-Object CookedValue -Sum).Sum + ' ' + ($c | Where-Object Path -like '*shared*' | Measure-Object CookedValue -Sum).Sum" % [OS.get_process_id(), OS.get_process_id()]
+		var parts := _ps(ps).split(" ")
+		if parts.size() == 2 and parts[0] != "":
+			m["gpu_dedicated_mb"] = int(float(parts[0]) / 1048576.0)
+			m["gpu_shared_mb"] = int(float(parts[1]) / 1048576.0)
 	_out["mem_" + tag] = m
 
 
