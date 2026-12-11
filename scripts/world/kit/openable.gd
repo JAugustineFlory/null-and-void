@@ -16,7 +16,8 @@ signal toggled(open: bool, peer_id: int)
 ## "lid" swings up on its back edge.
 var style := "door"
 var is_open := false
-## A floor keeps it shut: pressing it only says so.
+## A floor keeps it shut: it offers nothing (no words saying you can't), and
+## pressing it only rattles.
 var locked := false
 ## Degrees a door or lid swings (a door's sign picks its hinge side), metres a drawer slides.
 var swing := 100.0
@@ -80,13 +81,23 @@ static func retire_near(node: Node, at: Vector3, radius := 0.6) -> void:
 
 func prompt_for(_hand: Dictionary) -> String:
 	if locked:
-		return KitWords.say("locked")
+		return ""
 	var what := "drawer" if style == "drawer" else ("lid" if style == "lid" else "door")
 	return KitWords.say(("%s_close" if is_open else "%s_open") % what)
 
 
 func can_use(_hand: Dictionary) -> bool:
 	return not locked
+
+
+## A locked one rattles in its frame, for whoever tried it.
+func interact(player: Node) -> void:
+	if locked and enabled:
+		var parent := get_parent()
+		if parent is Node3D and is_inside_tree():
+			Sfx.play(parent, "rattle", position)
+		return
+	super.interact(player)
 
 
 func decide(peer: int, _hand: Dictionary) -> void:

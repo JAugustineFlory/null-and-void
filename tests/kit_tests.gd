@@ -401,7 +401,7 @@ func _until(cond: Callable, frames: int) -> bool:
 
 
 func test_openable() -> void:
-	print("Cabinets: every drawer opens and shuts, a locked one says so, what's in it is reached only while it's open")
+	print("Cabinets: every drawer opens and shuts, a locked one stays quiet, what's in it is reached only while it's open")
 	var level = await _bench()
 	var p: Node = level.player
 	var drawers := ArtProps.drawers_of(level.filing)
@@ -422,9 +422,10 @@ func test_openable() -> void:
 		and top.part.find_children("*", "CollisionShape3D", true, false).is_empty(), "nothing that moves collides: an open drawer blocks no one")
 	var low: Openable = drawers[3]
 	low.locked = true
-	check(low.get_prompt(p) == "It's locked.", "a locked drawer says so, with no [E]")
+	check(low.get_prompt(p) == "", "a locked drawer offers nothing (no words saying you can't)")
+	level.filing.set_meta("sounds_played", [])
 	await _press(level, low)
-	check(not low.is_open, "and stays shut")
+	check(not low.is_open and level.filing.get_meta("sounds_played", []).any(func(s): return s.kind == "rattle"), "pressed anyway, it only rattles, and stays shut")
 	var mid: Openable = drawers[1]
 	var paper := Interactable.new()
 	paper.prompt = "Read"

@@ -50,7 +50,6 @@ const W := {
 	"drawer_close": "Close the drawer",
 	"lid_open": "Open the lid",
 	"lid_close": "Close the lid",
-	"locked": "It's locked.",
 }
 
 
