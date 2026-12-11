@@ -182,6 +182,8 @@ func _group_core() -> void:
 	test_reset_keeps_earlier_wings()
 	await test_world()
 	await test_floor_polish()
+	await test_world_prefetch()
+	await test_world_staged_build()
 	test_sticky_notes_never_give_answers()
 	test_visitor_badge()
 	await test_elevator()
@@ -6211,6 +6213,94 @@ func test_floor_polish() -> void:
 	for i in 3:
 		await physics_frame
 	check(world.current == nine and not env.ssao_enabled and not env.ssil_enabled and not env.ssr_enabled, "on floor 9 the ground floor's ambient occlusion, bounce light and reflections are off")
+	world.queue_free()
+	await process_frame
+
+
+## The next floor's scene is read on another thread once players reach a floor, so
+## building it mid-play (prepare_next) doesn't also wait on the disk and the script
+## compiler; the request is taken up when the floor is built, not left behind.
+func test_world_prefetch() -> void:
+	print("The next floor's scene is read ahead")
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	var route: Array = load("res://scripts/world/world.gd").ROUTE
+	var last: int = route.size() - 1
+	var path: String = route[last].scene
+	world.prefetch(last)
+	var asked := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	check(asked or ResourceLoader.has_cached(path), "reading a floor ahead starts it on another thread (or it's already read)")
+	var wing = world.load_wing(last)
+	check(wing != null and wing.wing_id == route[last].key and wing.scene_file_path == path, "the floor read ahead builds as usual")
+	check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "and the read-ahead is taken up, not left waiting")
+	world.prefetch(last)
+	check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "a floor already built isn't read again")
+	world.queue_free()
+	await process_frame
+
+
+## Building the next floor mid-play (prepare_next -> load_next) spreads it over
+## frames: the geometry in the first, then one step a frame (occluders, navigation,
+## first-aid cabinets). It ends with the same floor as one built at once, the
+## cabinets in the same places, and a floor players walk into is finished first.
+## (Godot's own "@Node@12" names are left out of the comparison: they never match.)
+func test_world_staged_build() -> void:
+	print("The next floor builds a step a frame")
+	var plain := RegEx.create_from_string("(n\\d+_|@)([A-Za-z0-9]+)(@\\d+)?")
+	var snapshot := func(wing: Node) -> Array:
+		var out := []
+		for n in wing.find_children("*", "", true, false):
+			out.append(plain.sub(str(wing.get_path_to(n)), "$2", true))
+		for c in wing.find_children("KitCabinet*", "FirstAidCabinet", false, false):
+			out.append("%s@%s" % [c.name, c.position.snapped(Vector3.ONE * 0.01)])
+		out.sort()
+		return out
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	world.load_next(world.current)
+	var wing = world.wings.get("level_1")
+	check(wing != null and not wing.is_built() and wing.geo.navigation_mesh == null and wing.find_children("KitCabinet*", "FirstAidCabinet", false, false).is_empty(),
+		"the frame that starts the next floor builds only its geometry (and fixes its names)")
+	var left: Array[int] = [wing._build_steps.size()]
+	while not wing.is_built() and left.size() < 20:
+		await process_frame
+		left.append(wing._build_steps.size())
+	var one_a_frame := true
+	for i in range(1, left.size()):
+		one_a_frame = one_a_frame and left[i - 1] - left[i] <= 1
+	check(wing.is_built() and one_a_frame and left.size() - 1 == left[0], "then one step a frame, %d in all (%s)" % [left[0], left])
+	check(wing.geo.navigation_mesh != null and not wing.find_children("KitCabinet*", "FirstAidCabinet", false, false).is_empty(), "with its navigation and first-aid cabinets in place")
+	await process_frame
+	var staged: Array = snapshot.call(wing)
+	world.queue_free()
+	await process_frame
+	# The same floor, the same run, built all at once.
+	_game().new_run(5)
+	world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	wing = world.load_wing(1)
+	check(wing.is_built(), "a floor built at once is finished there and then")
+	for i in left.size() + 1:
+		await process_frame
+	var whole: Array = snapshot.call(wing)
+	if staged != whole:
+		print("    only spread: %s" % str(staged.filter(func(x): return not whole.has(x)).slice(0, 8)))
+		print("    only at once: %s" % str(whole.filter(func(x): return not staged.has(x)).slice(0, 8)))
+	check(staged == whole, "and it ends with the same floor: every node and every cabinet's place (%d nodes)" % whole.size())
+	world.load_next(wing)
+	world.enter_wing(2)
+	check(world.current.wing_id == "level_2" and world.current.is_built(), "walking into a floor still building finishes it first")
 	world.queue_free()
 	await process_frame
 

@@ -29,6 +29,13 @@ var world: LevelBase
 var wing_id := ""
 ## True once players have reached this level and its story has started.
 var active := false
+## Set by the World before it adds the wing: build only the geometry now and the
+## rest (occluders, navigation, first-aid cabinets, names) over the next frames, so
+## building the next floor mid-play doesn't freeze one frame for all of it.
+var staged_build := false
+## What's left of the build when it's staged (finish_build runs it all now).
+var _build_steps: Array[Callable] = []
+var _kit_survey := {}
 ## Dressed with ArtMood's rendering polish (SSAO, SSIL, SSR). Every floor shares the
 ## World's Environment, so the polish goes on when players reach this floor
 ## (activate) and comes off on floors without it.
@@ -145,12 +152,46 @@ func _ready_as_wing(host: LevelBase) -> void:
 	db.door_changed.connect(_on_door_changed)
 	db.light_changed.connect(_on_light_changed)
 	build()
-	ArtPerf.apply(self)  # small props near only, walls occlude (scripts/art/art_perf.gd)
-	_bake_navigation()
-	_place_kits()
+	# Everything a co-op machine must agree on is settled now, in the frame the floor
+	# is built: what the cabinets keep clear of, doors and lights, node names. The
+	# steps after it add only what's the same however frames fall (occluders,
+	# navigation from the floor's own geometry, the cabinets, each named in itself).
+	_kit_survey = KitCabinets.survey(self)
 	db.sync_world()
 	LevelSync.name_nodes(self)
 	net_setup()
+	_build_steps = [_apply_perf, _bake_navigation, _place_kits]
+	if staged_build:
+		_build_over_frames()
+	else:
+		finish_build()
+
+
+func _apply_perf() -> void:
+	ArtPerf.apply(self)  # small props near only, walls occlude (scripts/art/art_perf.gd)
+
+
+## Run what's left of the build now (the World does before anyone plays the wing).
+func finish_build() -> void:
+	while not _build_steps.is_empty():
+		_build_steps.pop_front().call()
+
+
+## Every step of the build has run.
+func is_built() -> bool:
+	return _build_steps.is_empty()
+
+
+## One step of the build a frame. The steps don't depend on when they run, so every
+## machine in co-op ends with the same wing (the same node names, cabinets and
+## navigation) however its frames fall. Nobody is in the wing yet: its door is shut.
+func _build_over_frames() -> void:
+	while not _build_steps.is_empty():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		if not _build_steps.is_empty():
+			_build_steps.pop_front().call()
 
 
 ## The World calls this when players reach the wing.
@@ -440,7 +481,9 @@ func _environment() -> void:
 func _place_kits() -> void:
 	var key := scene_file_path.get_file().get_basename()
 	if key.begins_with("level_") and key.trim_prefix("level_").is_valid_int():
-		KitCabinets.place(self, key)
+		for c in KitCabinets.place(self, key, _kit_survey):
+			if world:
+				LevelSync.name_nodes(c)  # the wing's names were fixed before it went up
 
 
 func _bake_navigation() -> void:
