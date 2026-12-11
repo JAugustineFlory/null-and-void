@@ -66,8 +66,9 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		Greybox.box(geo, ROOM + Vector3(0, ROOM_SIZE.y / 2, side * (ROOM_SIZE.z / 2 + t / 2)), Vector3(ROOM_SIZE.x + t * 2, ROOM_SIZE.y, t), wall, "OfficeWall")
 	# Filing cabinets along the back, and the desk with the crew's old PC.
+	# Shoulder to shoulder from the south wall, stopping short of the desk.
 	for i in 3:
-		Greybox.box(geo, ROOM + Vector3(-1.2, 0.65, -1.1 + i * 0.55), Vector3(0.6, 1.3, 0.5), Color(0.45, 0.47, 0.45), "Cabinet")
+		Greybox.box(geo, ROOM + Vector3(-1.2, 0.65, -1.32 + i * 0.5), Vector3(0.6, 1.3, 0.46), Color(0.45, 0.47, 0.45), "Cabinet")
 	Greybox.box(geo, PC_AT + Vector3(0.05, 0.38, 0), Vector3(0.8, 0.76, 1.3), Color(0.4, 0.32, 0.24), "OfficeDesk")
 	Greybox.box(geo, PC_AT + Vector3(0, 0.97, 0), Vector3(0.45, 0.42, 0.45), Color(0.78, 0.75, 0.66), "OldPC")
 	Greybox.panel(geo, PC_AT + Vector3(0.231, 0.99, 0), Vector3(0.01, 0.3, 0.36), Color(0.2, 0.6, 0.3), 0.6)
