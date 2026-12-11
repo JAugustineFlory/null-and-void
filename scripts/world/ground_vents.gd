@@ -33,9 +33,9 @@ const RUNS := [
 	[Vector2(34.2, TRUNK_Z), Vector2(34.2, -13.9)],  # and south, through the gate, into the manager's office
 	[Vector2(8.0, TRUNK_Z), Vector2(8.0, -17.2)],  # a spur somebody capped
 ]
-## The floor grilles over the trunk: [id, where (x, z), does it lift out by hand
-## (true) or is it screwed down (false), where you stand once you've climbed out
-## of it (x, z)].
+## The floor grilles over the trunk: [id, where (x, z), is it set tight in its
+## frame, pried up with the crowbar and pushed up by hand from inside (true), or
+## screwed down (false), where you stand once you've climbed out of it (x, z)].
 const GRILLES := [
 	["services", Vector2(26.0, -24.4), true, Vector2(27.3, -24.4)],
 	["corridor-east", Vector2(21.5, TRUNK_Z), true, Vector2(21.5, -20.1)],
@@ -69,8 +69,9 @@ const REGISTERS := [
 	Vector2(34, -2.4), Vector2(42, -2.4), Vector2(50, -4.5), Vector2(50, -9.2), Vector2(35, 5.6), Vector2(39, 5.6), Vector2(31, -32.5), Vector2(35, -32.5),
 ]
 ## The words, waiting on Augustine's OK (plan/approvals/v0.10-vent-strings.md).
-const LIFT := "Lift the floor grille"
 const PUSH := "Push the grille up"
+## New, for Augustine's OK (Playtest fixes, 2026-12-11): every floor grille takes a tool.
+const PRY_GRILLE := "Pry the grille up with the crowbar"
 const PRY := "Pry the gate open with the crowbar"
 const PADLOCKED := "It's padlocked."
 ## What's found on floor G and stays on floor G.
@@ -117,7 +118,7 @@ static func fit(parent: Node3D, prefix: String = "", lights: Dictionary = {"LOBB
 		var id: String = g[0]
 		var out := at(g[3], 0.0)
 		if g[2]:
-			v.grilles[id] = VentGrille.place(v, prefix + id, at(g[1], 0.02), Vector3.UP, INNER, "", LIFT, PUSH, out)
+			v.grilles[id] = VentGrille.place(v, prefix + id, at(g[1], 0.02), Vector3.UP, INNER, VentGrille.CROWBAR, PRY_GRILLE, PUSH, out)
 		else:
 			v.grilles[id] = VentGrille.place(v, prefix + id, at(g[1], 0.02), Vector3.UP, INNER, VentGrille.SCREWDRIVER, VentGrille.UNSCREW, "", out)
 	v.spur_plate = VentGrille.place(v, prefix + "spur", at(SPUR_PLATE, Y + INNER.y / 2.0), Vector3.FORWARD, INNER)

@@ -142,12 +142,45 @@ func test_chain() -> void:
 	p.global_position = level.to_global(Vector3(spot["corridor-east"][3].x, 0.05, spot["corridor-east"][3].y))
 	p.rotation.y = 0.0
 	await _frames(10)
+	# Every floor grille takes a tool from the room, in hand. Without one it says
+	# nothing; with one only in a pocket, which tool would do.
+	var bare: String = first.get_prompt(p)
+	first.interact(p)
+	await _frames(3)
+	var stays_shut := not first.is_open
+	p.inventory.add(VentGrille.CROWBAR)  # say, the one from the dock's gears
+	var pocketed: String = first.get_prompt(p)
+	p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.CROWBAR))
 	var says: String = first.get_prompt(p)
 	var hall_says: String = v.grilles["hall"].get_prompt(p)
 	first.interact(p)
 	v.grilles["hall"].interact(p)
 	await _frames(5)
-	check(says == "[E] " + GroundVents.LIFT and first.is_open and hall_says == VentGrille.SCREWED and not v.grilles["hall"].is_open, "a corridor grille lifts out by hand; the hall's is screwed down")
+	check(bare == "" and stays_shut and pocketed == VentGrille.TOOL_HINT % "crowbar" and says == "[E] " + GroundVents.PRY_GRILLE and first.is_open
+		and hall_says == "" and not v.grilles["hall"].is_open,
+		"a corridor grille says nothing with empty hands, \"%s\" with a crowbar in a pocket, and pries up with it in hand; the hall's, screwed down, says nothing to a crowbar" % pocketed)
+	# Open, it shuts again (and you can still aim at it, swung up), then opens by hand: it's loose now.
+	var close_says: String = first.get_prompt(p)
+	var aimed_open := first.collision_layer == 1 << (VentGrille.AIM_LAYER - 1) and p._ray.get_collision_mask_value(VentGrille.AIM_LAYER) and not p.get_collision_mask_value(VentGrille.AIM_LAYER)
+	first.interact(p)
+	await _frames(3)
+	var shut: bool = not first.is_open and first.collision_layer == 1 and not first.climb_out.active and first.get_node("Hinge").basis.is_equal_approx(Basis.IDENTITY)
+	p.inventory.remove(VentGrille.CROWBAR)
+	var lift_again: String = first.get_prompt(p)
+	first.interact(p)
+	await _frames(3)
+	check(close_says == "[E] " + VentGrille.CLOSE and aimed_open and shut and lift_again == "[E] " + VentGrille.OPEN_LOOSE and first.is_open and first.climb_out.active,
+		"an open grille swings shut again (\"%s\"), and once pried it opens by hand" % close_says)
+	# Nobody gets shut in a room whose doors don't open from inside: shut again,
+	# it still opens with empty hands from the duct side too.
+	first._close(0)
+	var from_below: bool = first.can_use({"peer": 0, "items": [], "held": "", "below": true})
+	first._open(0)
+	check(from_below and first.is_open, "a pried grille shut again stays loose: empty hands open it from below as well")
+	var hall: VentGrille = v.grilles["hall"]
+	hall._open(0)
+	hall._close(0)
+	check(not hall.is_open and hall.item == "" and hall.get_prompt(p) == "[E] " + VentGrille.OPEN_LOOSE, "an unscrewed grille shut again has no screws in it: it opens by hand")
 	var down: bool = await _drop_in(level, p, spot["corridor-east"][1])
 	var at_junction: bool = await _crawl_to(level, p, GroundVents.JUNCTION)
 	check(down and at_junction and p.crawling, "through it you're down in the trunk, and the largest of the crew crawls it (at %s)" % level.to_local(p.global_position))
@@ -238,7 +271,7 @@ func test_chain() -> void:
 	check(pry == "[E] " + GroundVents.PRY and v.gate.is_open and through and up and GroundFloor.MANAGER.has_point(Vector2(here.x, here.z)) and level.doors["FACILITIES-MANAGER"].locked,
 		"the crowbar takes the padlock off, and the branch comes up in the manager's office, its door still locked (%s)" % here)
 	# The capped spur is for somebody with a screwdriver.
-	check(v.spur_plate.get_prompt(p) == VentGrille.SCREWED and not v.spur_plate.is_open, "the capped spur's plate is screwed on")
+	check(v.spur_plate.get_prompt(p) == "" and not v.spur_plate.is_open, "the capped spur's plate is screwed on")
 	GroundVents.leave_gear(p.inventory)
 	check(not p.inventory.has("crowbar") and not p.inventory.has("fuse"), "what's found on the ground floor stays on it when the crew goes up")
 	level.queue_free()
@@ -260,10 +293,13 @@ func test_coop() -> void:
 	var corridor: Array = GroundVents.GRILLES[2]
 	cp.global_position = levels[1].to_global(Vector3(corridor[3].x, 0.05, corridor[3].y))
 	await _frames(30)
+	cp.inventory.add(VentGrille.CROWBAR)
+	cp.inventory.use_slot(cp.inventory.hotbar.find(VentGrille.CROWBAR))
 	levels[1].vents.grilles[corridor[0]].interact(cp)
 	levels[1].vents.fuse_box.slot(GroundVents.FAN_CIRCUIT).interact(cp)
 	await _frames(20)
-	check(levels.all(func(l): return l.vents.grilles[corridor[0]].is_open), "a client lifts a floor grille, and it's open on every machine")
+	check(levels.all(func(l): return l.vents.grilles[corridor[0]].is_open), "a client pries up a floor grille, and it's open on every machine")
+	cp.inventory.remove(VentGrille.CROWBAR)
 	var stopped: bool = levels.all(func(l): return not l.vents.fan_runs() and (l.vents.fan.get_child(0) as CollisionShape3D).disabled)
 	var limp: bool = levels.all(func(l): return l.find_children("*", "VentRibbon", true, false).all(func(r): return not r.blowing))
 	check(stopped and limp, "a client pulls the fan's fuse, and it stops on every machine")
@@ -271,6 +307,7 @@ func test_coop() -> void:
 	await _frames(20)
 	var held: bool = levels.all(func(l): return not l.vents.gate.is_open)
 	cp.inventory.add("crowbar")
+	cp.inventory.use_slot(cp.inventory.hotbar.find(VentGrille.CROWBAR))
 	levels[1].vents.gate.interact(cp)
 	await _frames(20)
 	check(held and levels.all(func(l): return l.vents.gate.is_open), "the gate holds for a client with empty hands, and gives to their crowbar on every machine")
@@ -298,10 +335,11 @@ func test_way_out() -> void:
 	await _frames(5)
 	var shut: String = hall.get_prompt(p) if hall else ""
 	p.inventory.add(VentGrille.SCREWDRIVER)
+	p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 	if hall:
 		hall.interact(p)
 	await _frames(5)
 	var ducts: int = level.g_geo.find_children("*", "MovementVolume", false, false).filter(func(m): return m.kind == MovementVolume.Kind.VENT).size()
-	check(hall != null and shut == VentGrille.SCREWED and hall.is_open and ducts >= GroundVents.RUNS.size(), "the same ducts run under Level 4's ground floor, and the screwdriver takes the hall's grille off (%d runs)" % ducts)
+	check(hall != null and shut == "" and hall.is_open and ducts >= GroundVents.RUNS.size(), "the same ducts run under Level 4's ground floor, and the screwdriver takes the hall's grille off (%d runs)" % ducts)
 	level.queue_free()
 	await t.process_frame

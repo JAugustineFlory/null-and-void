@@ -135,7 +135,19 @@ func test_kit_cabinets() -> void:
 	_check.call(c.my_state() == FirstAidCabinet.TAKEN and p.inventory.has(FirstAidCabinet.ITEM) and cabs[1].my_state() == FirstAidCabinet.SEALED,
 		"open one and take its kit: the others stay sealed")
 	_check.call(FirstAidCabinet.state() == FirstAidCabinet.SEALED and cabs[1].get_prompt(p) == "[E] Open the first-aid cabinet", "and STAIR 1's cabinet is its own")
+	# Empty, it says nothing about being empty: its door just shuts and opens.
+	var door: Node3D = c.get_node("Door")
+	var says_open: String = c.get_prompt(p)
+	c.interact(p)
+	await _frames(3)
+	var says_shut: String = c.get_prompt(p)
+	_check.call(says_open == "[E] " + FirstAidCabinet.CLOSE_PROMPT and c.my_state() == FirstAidCabinet.TAKEN_SHUT and is_zero_approx(door.rotation_degrees.y) and not c.get_node("Kit").visible
+		and says_shut == "[E] " + FirstAidCabinet.OPEN_PROMPT, "the empty cabinet's door shuts (\"%s\", then \"%s\")" % [says_open, says_shut])
+	c.interact(p)
+	await _frames(3)
+	_check.call(c.my_state() == FirstAidCabinet.TAKEN and door.rotation_degrees.y < -90.0, "and opens again, still empty")
 	p.inventory.remove(FirstAidCabinet.ITEM)
+	_check.call(not p.inventory.has(FirstAidCabinet.ITEM), "no second kit came out of it")
 	level.queue_free()
 	await _frames(5)
 
