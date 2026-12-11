@@ -609,8 +609,7 @@ func _build_office() -> void:
 	spare_walkies.prompt = "Take a spare walkie-talkie"
 	Greybox.box(geo, Vector3(-2.0, 0.4, -6.0), Vector3(2.4, 0.8, 1.0), Color(0.36, 0.3, 0.25), "Desk")
 	# Gear lockers across the back corner: the window can't see behind them.
-	var lockers := Greybox.box(geo, Vector3(4.2, 1.3, -6.2), Vector3(3.2, 2.6, 0.5), Color(0.3, 0.34, 0.3), "Lockers")
-	ArtProps.door_fronts(lockers, Vector3(0, -0.25, 0.25), Vector2(3.2, 2.0), 180.0, 7, Color(0.3, 0.34, 0.3))  # each one opens
+	Greybox.box(geo, Vector3(4.2, 1.3, -6.2), Vector3(3.2, 2.6, 0.5), Color(0.3, 0.34, 0.3), "Lockers")
 	Greybox.label(geo, Vector3(4.2, 2.3, -5.94), "GEAR", 40, Color(0.85, 0.85, 0.8))
 	# The night desk's answering machine: one new message.
 	var machine := Interactable.create(geo, Vector3(2.5, 0.85, -1.0), Vector3(0.3, 0.1, 0.25), "Play message (1 new)", Color(0.12, 0.12, 0.12))

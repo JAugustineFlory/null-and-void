@@ -89,10 +89,7 @@ static func build(level: Node3D) -> void:
 	_room(level, "Lockers", Vector3(-13, 0, -13), Vector3(6, 3.2, 6))
 	# Two rows of lockers, with room to crouch behind the far row.
 	for z in [-14.5, -11.8]:
-		var row := Greybox.box(geo, Vector3(-13.6, 1.0, z), Vector3(3.6, 2.0, 0.5), Color(0.3, 0.34, 0.3), "LockerRow")
-		# The rows face each other across the bench; each locker opens.
-		var front := 1.0 if z < -13.0 else -1.0
-		ArtProps.door_fronts(row, Vector3(0, 0, front * 0.25), Vector2(3.6, 1.9), 180.0 if front > 0.0 else 0.0, 8, Color(0.3, 0.34, 0.3))
+		Greybox.box(geo, Vector3(-13.6, 1.0, z), Vector3(3.6, 2.0, 0.5), Color(0.3, 0.34, 0.3), "LockerRow")
 	Greybox.box(geo, Vector3(-13.6, 0.22, -13.15), Vector3(2.4, 0.44, 0.4), Color(0.4, 0.33, 0.24), "Bench")
 	# Lab shell: Level2Lab adds its doors, furniture and the scene of the struggle.
 	Greybox.room(geo, LAB_CENTER, LAB_SIZE, {"floor": Color(0.62, 0.63, 0.62), "wall": Color(0.78, 0.8, 0.78)}, [

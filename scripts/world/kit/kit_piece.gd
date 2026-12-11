@@ -18,7 +18,6 @@ static func hand_of(player: Node) -> Dictionary:
 		"peer": lvl.players.id_of(player) if lvl and lvl.players else 0,
 		"items": Array(inv.items) if inv else [],
 		"held": inv.active_item() if inv else "",
-		"crew": str(player.get("crew")) if player and player.get("crew") != null else "",
 	}
 
 

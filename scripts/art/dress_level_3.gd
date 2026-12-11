@@ -1,8 +1,5 @@
 class_name DressLevel3
 extends RefCounted
-
-## The top of a reading-room chair's seat, where its Seat goes.
-const WOOD_SEAT := 0.46
 ## Furnishing for Level 3, floor 18: the Records Archive at night. Lino and painted
 ## block in the lobby and halls, a carpeted reading room with oak panelling, the
 ## stacks in grey-green enamel shelving, compact rolling shelving in the side rooms,
@@ -209,8 +206,8 @@ static func _reading_room(level: LevelBase, dress: Node3D) -> void:
 	# Chairs round the reading tables and a lamp on each, off after hours.
 	for tx in [-4.5, 4.5]:
 		for dx in [-0.7, 0.7]:
-			ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, -3.0 - 0.85), 180), WOOD_SEAT)
-			ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, -3.0 + 0.85), 0), WOOD_SEAT)
+			ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, -3.0 - 0.85), 180)
+			ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, -3.0 + 0.85), 0)
 		ArtProps.model(dress, "desk_lamp", Vector3(tx - 0.8, 0.75, -3.25), 30.0, Vector3.ONE, false)
 		ArtProps.model(dress, "desk_lamp", Vector3(tx + 0.8, 0.75, -2.75), 210.0, Vector3.ONE, false)
 	# Behind the desk: the clerk's chair, a lamp and an in-tray.

@@ -24,7 +24,6 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_rollup_door()
 	await test_elevator_stall()
 	await test_openable()
-	await test_prop_use()
 	await test_every_piece_sounds()
 	await test_coop()
 
@@ -438,17 +437,6 @@ func test_openable() -> void:
 	check(mid.is_open and paper.enabled, "what's kept in it can be reached once it's open")
 	await _press(level, mid)
 	check(not mid.is_open and not paper.enabled, "and not once it's shut")
-	# Fronts on a greybox block: lockers swing out toward you, drawers slide out.
-	var block := Greybox.box(level.geo, Vector3(-8, 1.0, 4.5), Vector3(1.8, 2.0, 0.5), Color.GRAY, "LockerBlock")
-	var doors := ArtProps.door_fronts(block, Vector3(0, 0, -0.25), Vector2(1.8, 1.9), 0.0, 4)
-	await _press(level, doors[0])
-	await _frames(30)
-	var tip: Vector3 = doors[0].part.to_global(Vector3(-0.4, 0, 0))
-	check(doors.size() == 4 and doors[0].is_open and tip.z < block.global_position.z - 0.5, "a locker door on a block swings out toward whoever opened it")
-	var fronts := ArtProps.drawer_fronts(block, Vector3(0, 0, 0.25), Vector2(1.8, 1.9), 180.0, 3, 2)
-	await _press(level, fronts[0])
-	await _frames(30)
-	check(fronts.size() == 6 and fronts[0].part.global_position.z > block.global_position.z + 0.5, "a drawer on a block's other face slides out of that face")
 	# Every chair these helpers build is sittable, once.
 	var chair := ArtProps.office_chair(level.geo, Vector3(8, 0, 2), 180)
 	ArtProps.sittable(chair, ArtProps.OFFICE_SEAT)
@@ -457,50 +445,6 @@ func test_openable() -> void:
 	ArtProps.not_sittable(chair)
 	await _frames(1)
 	check(ArtProps.seat_of(chair) == null, "a knocked-over chair can be made unsittable")
-	await _free(level)
-
-
-## Test rows only: the real props and their lines wait on Augustine's word-for-word OK.
-const TEST_PROPS := {
-	"test_coffee": {
-		"prompt": "TEST drink it",
-		"lines": {"dana": "TEST dana drinks", "walt": "TEST walt refuses", "": "TEST someone drinks", "-": "TEST someone refuses"},
-		"refuse": ["walt", "rosa"],
-		"consume": true,
-		"sound": "item",
-		"achievement": "achievement:test_prop_coffee",
-	},
-}
-
-
-func test_prop_use() -> void:
-	print("Props with a use: each character reacts their own way, some refuse, and the one who takes it earns it")
-	var level = await _bench()
-	var p: Node = level.player
-	var net := t.root.get_node("Net")
-	var cup := PropUse.make(level.kit, "cup", "test_coffee", Vector3(8, 0.9, 2), Vector3(0.2, 0.2, 0.2), TEST_PROPS)
-	ArtProps._piece(cup, Vector3(0.08, 0.1, 0.08), Vector3(8, 0.9, 2), ArtPalette.flat(Color.WHITE))
-	var seen := []
-	cup.used_by.connect(func(peer, crew, took): seen.append([crew, took]))
-	check(PropUses.TYPES.is_empty(), "no real props or lines ship until they're approved")
-	check(cup.get_prompt(p) == "[E] TEST drink it", "a prop offers its use")
-	p.crew = "walt"
-	await _press(level, cup)
-	check(cup.last_line == "TEST walt refuses" and not cup.spent and seen == [["walt", false]], "a character who won't take it says so in their own words, and it's still there")
-	check(not net.profile.earned.has("achievement:test_prop_coffee"), "refusing earns nothing")
-	p.crew = "rosa"
-	await _press(level, cup)
-	check(cup.last_line == "TEST someone refuses", "a refuser with no line of their own gets the shared refusal")
-	p.crew = "dana"
-	await _press(level, cup)
-	check(cup.last_line == "TEST dana drinks" and cup.spent and seen[-1] == ["dana", true], "a character who takes it reacts their way, and it's used up")
-	check(net.profile.earned.has("achievement:test_prop_coffee"), "and taking it earns its achievement for the one who did")
-	check(cup.get_prompt(p) == "" and cup.find_children("*", "MeshInstance3D", true, false).all(func(m): return not m.visible), "used up, it's gone and offers nothing (no words saying so)")
-	var cup2 := PropUse.make(level.kit, "cup2", "test_coffee", Vector3(8.5, 0.9, 2), Vector3(0.2, 0.2, 0.2), TEST_PROPS)
-	p.crew = "sam"
-	await _press(level, cup2)
-	check(cup2.last_line == "TEST someone drinks" and cup2.spent, "a character with no line of their own gets the shared one")
-	net.profile.earned.erase("achievement:test_prop_coffee")
 	await _free(level)
 
 
@@ -593,13 +537,6 @@ func test_coop() -> void:
 	client.stall.door_release.interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.rides == 1 and not l.stall.stalled), 300)
 		and machines.all(func(l): return l.lift_to.contains(l.player.global_position)), "the client pulls the release: the ride ends on every machine, with each player at the floor")
-	for l in machines:
-		l.set_meta("cup", PropUse.make(l.kit, "coopcup", "test_coffee", Vector3(9, 0.9, 2), Vector3(0.2, 0.2, 0.2), TEST_PROPS))
-	client.player.crew = "dana"
-	host.player.crew = "walt"
-	(client.get_meta("cup") as PropUse).interact(client.player)
-	check(await _until(func(): return machines.all(func(l): return (l.get_meta("cup") as PropUse).spent and l.get_meta("cup").last_line == "TEST dana drinks"), 60),
-		"a client's character drinks it: on every machine it's their reaction, and it's gone")
 	ArtProps.drawers_of(client.filing)[2].interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return ArtProps.drawers_of(l.filing)[2].is_open), 60), "a client opens a drawer, and it's open on every machine")
 	await t._coop_close(worlds)
