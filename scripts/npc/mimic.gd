@@ -73,7 +73,7 @@ func _ready() -> void:
 		_part(CapsuleMesh.new(), Vector3(side * 0.11, 0.42, 0), Color(0.22, 0.22, 0.26), Vector3(0.14, 0.44, 0.14))
 		_part(CapsuleMesh.new(), Vector3(side * 0.27, 1.12, 0), Color(0.75, 0.78, 0.82), Vector3(0.09, 0.4, 0.09))
 	_part(SphereMesh.new(), Vector3(0, 1.62, 0), Color(0.8, 0.68, 0.58), Vector3(0.22, 0.24, 0.22))
-	var lanyard := _part(BoxMesh.new(), Vector3(0, 1.1, 0.14), Color(0.9, 0.9, 0.85), Vector3(0.09, 0.06, 0.01))
+	var lanyard := _part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 1.1, 0.14), Color(0.9, 0.9, 0.85), Vector3(0.09, 0.06, 0.01))
 	lanyard.name = "Lanyard"
 	_agent = NavigationAgent3D.new()
 	_agent.path_desired_distance = 0.8

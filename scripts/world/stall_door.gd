@@ -25,16 +25,14 @@ static func make(parent: Node, hinge: Vector3, wide: float) -> StallDoor:
 	d.position = hinge  # before add_child
 	var leaf := MeshInstance3D.new()
 	leaf.name = "Leaf"
-	var box := BoxMesh.new()
-	box.size = Vector3(0.03, 1.6, wide - 0.04)
+	var box := Greybox.box_mesh(Vector3(0.03, 1.6, wide - 0.04))
 	leaf.mesh = box
 	leaf.position = Vector3(0, 0.3 + 0.8, wide / 2.0)
 	leaf.material_override = Greybox.mat(COLOR, 0.0, 0.6)
 	d.add_child(leaf)
 	var latch := MeshInstance3D.new()
 	latch.name = "Latch"
-	var knob := BoxMesh.new()
-	knob.size = Vector3(0.05, 0.04, 0.08)
+	var knob := Greybox.box_mesh(Vector3(0.05, 0.04, 0.08))
 	latch.mesh = knob
 	latch.position = Vector3(0, 1.0, wide - 0.1)
 	latch.material_override = Greybox.mat(Color(0.75, 0.76, 0.78), 0.6, 0.35)

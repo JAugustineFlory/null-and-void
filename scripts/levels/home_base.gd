@@ -391,15 +391,13 @@ static func _build_roll_up_door(parent: Node3D) -> AnimatableBody3D:
 	shape.shape = box
 	door.add_child(shape)
 	var panel := MeshInstance3D.new()
-	var pm := BoxMesh.new()
-	pm.size = box.size
+	var pm := Greybox.box_mesh(box.size)
 	panel.mesh = pm
 	panel.material_override = Greybox.mat(Color(0.78, 0.78, 0.75))
 	door.add_child(panel)
 	for i in 8:
 		var slat := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(DOOR_SIZE.x, 0.03, 0.1)
+		var sm := Greybox.box_mesh(Vector3(DOOR_SIZE.x, 0.03, 0.1))
 		slat.mesh = sm
 		slat.position = Vector3(0, -DOOR_SIZE.y / 2 + 0.25 + i * 0.5, 0)
 		slat.material_override = Greybox.mat(Color(0.6, 0.6, 0.58))
@@ -570,8 +568,7 @@ func _build_punch_bag(at: Vector3) -> void:
 	add_child(punch_bag)
 	punch_bag.struck.connect(_on_bag_struck)  # host: a hit always swings it, drill or not
 	var chain := MeshInstance3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(0.03, 0.55, 0.03)
+	var cm := Greybox.box_mesh(Vector3(0.03, 0.55, 0.03))
 	chain.mesh = cm
 	chain.position = Vector3(0, -0.275, 0)
 	chain.material_override = Greybox.mat(Color(0.3, 0.3, 0.3))
@@ -600,8 +597,7 @@ static func _book(parent: Node3D, at: Vector3) -> Node3D:
 	book.position = at
 	parent.add_child(book)
 	var cover := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.19, 0.03, 0.25)
+	var bm := Greybox.box_mesh(Vector3(0.19, 0.03, 0.25))
 	cover.mesh = bm
 	cover.material_override = Greybox.mat(Books.COVER)
 	book.add_child(cover)

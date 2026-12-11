@@ -63,14 +63,12 @@ static func create(parent: Node, id: String, pos: Vector3, door_size: Vector3, c
 	d.position = pos
 	d.name = "Door_" + id
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = door_size
+	var bm := Greybox.box_mesh(door_size)
 	mesh.mesh = bm
 	mesh.material_override = Greybox.mat(color, 0.0, 0.5)
 	d.add_child(mesh)
 	var stripe := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(door_size.x * 0.9 if door_size.x > door_size.z else door_size.x + 0.02, 0.12, door_size.z + 0.02 if door_size.x > door_size.z else door_size.z * 0.9)
+	var sm := Greybox.box_mesh(Vector3(door_size.x * 0.9 if door_size.x > door_size.z else door_size.x + 0.02, 0.12, door_size.z + 0.02 if door_size.x > door_size.z else door_size.z * 0.9))
 	stripe.mesh = sm
 	stripe.material_override = Greybox.mat(Color(0.8, 0.6, 0.1))
 	stripe.position.y = door_size.y * 0.25

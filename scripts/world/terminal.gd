@@ -86,15 +86,13 @@ static func spawn(parent: Node, pos: Vector3, facing_deg: float, name_text: Stri
 	t.ui = terminal_ui
 	# Beige CRT monitor with a glowing green screen, facing +Z.
 	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, 0.42, 0.45)
+	var bm := Greybox.box_mesh(Vector3(0.5, 0.42, 0.45))
 	body.mesh = bm
 	body.material_override = Greybox.mat(Color(0.78, 0.74, 0.62), 0.0, 0.6)
 	body.position.y = 0.21
 	t.add_child(body)
 	t._screen = MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.4, 0.3, 0.02)
+	var sm := Greybox.box_mesh(Vector3(0.4, 0.3, 0.02))
 	t._screen.mesh = sm
 	t._screen.material_override = Greybox.mat(Color(0.2, 0.9, 0.35), 1.6)
 	t._screen.position = Vector3(0, 0.23, 0.23)

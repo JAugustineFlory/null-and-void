@@ -116,8 +116,7 @@ func _build(geo: Node3D, floors: Array) -> void:
 		leaf.add_child(cs)
 		if show:
 			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = bs.size
+			var bm := Greybox.box_mesh(bs.size)
 			mi.mesh = bm
 			mi.material_override = Greybox.mat(steel.lightened(0.15), 0.4, 0.5)
 			leaf.add_child(mi)
@@ -158,8 +157,7 @@ func _solid(parent: Node3D, box_size: Vector3, pos: Vector3, color: Color, visib
 	body.add_child(cs)
 	if visible_mesh:
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = box_size
+		var bm := Greybox.box_mesh(box_size)
 		mi.mesh = bm
 		mi.material_override = Greybox.mat(color, 0.3, 0.6)
 		body.add_child(mi)

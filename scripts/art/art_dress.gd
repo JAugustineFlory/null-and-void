@@ -51,8 +51,7 @@ static func dressing_root(level: Node3D) -> Node3D:
 ## A visual-only box.
 static func trim(parent: Node3D, center: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	mi.position = center
 	mi.material_override = mat

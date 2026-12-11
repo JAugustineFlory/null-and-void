@@ -43,7 +43,7 @@ func _ready() -> void:
 		_part(CapsuleMesh.new(), Vector3(side * 0.11, 0.42, 0), Color(0.25, 0.25, 0.3), Vector3(0.14, 0.44, 0.14))
 		_part(CapsuleMesh.new(), Vector3(side * 0.27, 1.1, 0), Color(0.45, 0.55, 0.7), Vector3(0.09, 0.38, 0.09))
 	_part(SphereMesh.new(), Vector3(0, 1.58, 0), Color(0.72, 0.6, 0.5), Vector3(0.22, 0.24, 0.22))
-	_part(BoxMesh.new(), Vector3(0, 1.08, 0.14), Color(0.9, 0.9, 0.85), Vector3(0.09, 0.06, 0.01)).name = "Lanyard"
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 1.08, 0.14), Color(0.9, 0.9, 0.85), Vector3(0.09, 0.06, 0.01)).name = "Lanyard"
 	_agent = NavigationAgent3D.new()
 	_agent.path_desired_distance = 0.8
 	_agent.target_desired_distance = 0.8

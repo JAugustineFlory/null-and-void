@@ -943,8 +943,7 @@ static func _body(parent: Node, pos: Vector3, facing_deg: float, node_name: Stri
 
 static func _piece(parent: Node, size: Vector3, pos: Vector3, mat: Material, shadow: bool = false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	mi.position = pos
 	mi.material_override = mat

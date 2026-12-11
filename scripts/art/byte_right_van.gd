@@ -167,8 +167,7 @@ func _solid(center: Vector3, size: Vector3, mat: Material) -> void:
 	add_child(shape)
 	if mat:
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = size
+		var bm := Greybox.box_mesh(size)
 		mi.mesh = bm
 		mi.material_override = mat
 		mi.position = center
@@ -187,8 +186,7 @@ func _door(holder: Node3D, center: Vector3, size: Vector3) -> AnimatableBody3D:
 	shape.shape = box
 	door.add_child(shape)
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	mi.material_override = _paint
 	door.add_child(mi)

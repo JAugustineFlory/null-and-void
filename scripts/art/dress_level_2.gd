@@ -183,15 +183,12 @@ static func _outside(level: LevelBase) -> void:
 	# The cradle, four floors up: too high to reach, hung from davits on the roof.
 	var cradle_y := ArtSkyline.floor_height(26) - up
 	var steel := Color(0.3, 0.31, 0.32)
-	var basket := BoxMesh.new()
-	basket.size = Vector3(0.8, 1.1, 3.2)
+	var basket := Greybox.box_mesh(Vector3(0.8, 1.1, 3.2))
 	ArtSkyline.piece(sky, basket, Vector3(6.6, cradle_y + 0.55, -0.5), steel, 0.0, "Cradle")
 	for z in [-1.9, 0.9]:
-		var cable := BoxMesh.new()
-		cable.size = Vector3(0.03, roof - cradle_y - 1.1, 0.03)
+		var cable := Greybox.box_mesh(Vector3(0.03, roof - cradle_y - 1.1, 0.03))
 		ArtSkyline.piece(sky, cable, Vector3(6.6, (roof + cradle_y + 1.1) / 2.0, z), Color(0.4, 0.4, 0.42), 0.0, "Cable")
-		var davit := BoxMesh.new()
-		davit.size = Vector3(1.0, 0.15, 0.15)
+		var davit := Greybox.box_mesh(Vector3(1.0, 0.15, 0.15))
 		ArtSkyline.piece(sky, davit, Vector3(6.55, roof + 0.3, z), steel, 0.0, "Davit")
 	var tarp := QuadMesh.new()
 	tarp.size = Vector2(2.4, 1.7)

@@ -52,8 +52,7 @@ static func deck() -> Node3D:
 
 static func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	m.mesh = bm
 	m.material_override = Greybox.mat(color)
 	m.position = at

@@ -35,8 +35,7 @@ static func make(parent: Node, id: String, pos: Vector3, door_size: Vector3, fac
 	s.openness = 1.0 if start_open else 0.0
 	s.target = s.openness
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = door_size
+	var bm := Greybox.box_mesh(door_size)
 	mesh.mesh = bm
 	mesh.material_override = Greybox.mat(Color(0.46, 0.47, 0.48), 0.0, 0.5)
 	s.add_child(mesh)
