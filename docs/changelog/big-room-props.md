@@ -1,0 +1,1 @@
+- **Fixed:** small things across a big room, like radios on a far table, no longer vanish until you walk closer.

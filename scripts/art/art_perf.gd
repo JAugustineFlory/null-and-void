@@ -3,9 +3,10 @@ extends RefCounted
 ## Keeps a dressed floor cheap to draw on a laptop's built-in graphics (floor G
 ## measured about 2,300 draw calls a frame, half of them small props). Run once
 ## per wing after build(), so whatever a floor's dressing adds is covered:
-##   - small props (papers, mugs, handles, trays) stop drawing past SMALL_RANGE and
-##     cast no shadow; nobody reads a sticky note from across the floor, and a mug's
-##     shadow isn't worth a shadow-map draw;
+##   - small props (papers, mugs, handles, trays) stop drawing once they're further
+##     than their room is across (SMALL_RANGE at least, ROOM_RANGE_MAX at most), and
+##     cast no shadow: across a big lobby they stay, but nothing draws through two
+##     rooms' worth of walls, and a mug's shadow isn't worth a shadow-map draw;
 ##   - every opaque Greybox wall piece gets a box occluder, so what's behind a wall
 ##     isn't drawn (rendering/occlusion_culling/use_occlusion_culling is on).
 ## Players, characters and anything held are left alone: they move and are near.
@@ -15,6 +16,10 @@ extends RefCounted
 ## A mesh smaller than this across (its bounding box's diagonal, in metres) is a small prop.
 const SMALL := 0.6
 const SMALL_RANGE := 12.0
+## A big room's props draw across it, up to this far.
+const ROOM_RANGE_MAX := 42.0
+## A floor slab under a prop and up to this far below it is its room's floor.
+const ROOM_HEIGHT := 4.5
 ## Just past the range, so one standing on the line doesn't flicker it.
 const SMALL_MARGIN := 1.0
 ## A wall piece smaller than this (width or height) isn't worth an occluder.
@@ -24,8 +29,9 @@ const OCCLUDER_MIN := Vector2(0.8, 1.2)
 ## Returns {"small": props given a range, "occluders": walls given an occluder}.
 static func apply(level: Node3D) -> Dictionary:
 	var small := 0
+	var floors := _floors(level)
 	for n in level.find_children("*", "MeshInstance3D", true, false):
-		if _limit_small(n as MeshInstance3D):
+		if _limit_small(n as MeshInstance3D, floors):
 			small += 1
 	var occluders := 0
 	for n in level.find_children("Wall*", "StaticBody3D", true, false):
@@ -34,19 +40,49 @@ static func apply(level: Node3D) -> Dictionary:
 	return {"small": small, "occluders": occluders}
 
 
-static func _limit_small(mi: MeshInstance3D) -> bool:
+static func _limit_small(mi: MeshInstance3D, floors: Array) -> bool:
 	if mi.mesh == null or mi.visibility_range_end > 0.0 or not _is_scenery(mi):
 		return false
 	var box := mi.global_transform * mi.get_aabb() if mi.is_inside_tree() else mi.get_aabb()
 	if box.size.length() >= SMALL or _glows(mi):
 		return false
-	mi.visibility_range_end = SMALL_RANGE
+	mi.visibility_range_end = range_in(box.get_center(), floors)
 	mi.visibility_range_end_margin = SMALL_MARGIN
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return true
 
 
 ## Not part of a player, a character or anything carried.
+## How far a small prop at `at` draws: across the room it's in (the floor slab
+## under it), at least SMALL_RANGE and at most ROOM_RANGE_MAX.
+static func range_in(at: Vector3, floors: Array) -> float:
+	var best := INF
+	var span := SMALL_RANGE
+	for f in floors:
+		var box: AABB = f
+		var top := box.end.y
+		if at.y < top - 0.05 or at.y > top + ROOM_HEIGHT:
+			continue
+		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z:
+			continue
+		var area := box.size.x * box.size.z
+		if area < best:
+			best = area
+			span = Vector2(box.size.x, box.size.z).length()
+	return clampf(span, SMALL_RANGE, ROOM_RANGE_MAX)
+
+
+## Every Greybox floor slab's box, in world space.
+static func _floors(level: Node3D) -> Array:
+	var out := []
+	for b in level.find_children("Floor*", "StaticBody3D", true, false):
+		for c in b.get_children():
+			if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
+				var size: Vector3 = ((c as CollisionShape3D).shape as BoxShape3D).size
+				out.append((c as CollisionShape3D).global_transform * AABB(-size / 2.0, size))
+	return out
+
+
 static func _is_scenery(n: Node) -> bool:
 	var p := n.get_parent()
 	while p != null:
