@@ -52,11 +52,28 @@ static func stacked_at(index: int) -> Transform3D:
 
 
 ## SPIKE: only the wing with key `key` is drawn and runs; every other is hidden and paused.
+## SPIKE finding: a wing paused in the same frame it's hidden (or before it ever ran)
+## keeps its lights and shadow casters in the renderer, costing several ms a frame.
+## Hidden first and paused a frame later, it costs about nothing.
+static var pause_late := true
+
+
 func focus(key: String) -> void:
 	for k in wings:
 		var w: LevelBase = wings[k]
 		w.visible = k == key
-		w.process_mode = Node.PROCESS_MODE_INHERIT if k == key else Node.PROCESS_MODE_DISABLED
+		if k == key:
+			w.process_mode = Node.PROCESS_MODE_INHERIT
+		elif pause_late:
+			_pause_hidden.call_deferred(w)
+		else:
+			w.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _pause_hidden(w: LevelBase) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(w) and not w.visible:
+		w.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## Wings that stay loaded once found, like the safe-room hub.
@@ -118,8 +135,9 @@ func load_wing(index: int) -> LevelBase:
 	wing.transform = stacked_at(index) if stacked else entry.at
 	if stacked and wing_paused_on_load:
 		wing.visible = false
-		wing.process_mode = Node.PROCESS_MODE_DISABLED
-	add_child(wing)  # builds its geometry and adds its seed data to the shared database
+	add_child(wing)
+	if stacked and wing_paused_on_load:
+		_pause_hidden.call_deferred(wing)  # builds its geometry and adds its seed data to the shared database
 	wings[entry.key] = wing
 	wing_loaded.emit(wing)
 	return wing

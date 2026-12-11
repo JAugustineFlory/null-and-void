@@ -10,6 +10,7 @@ const RUNS := [
 	{"mode": "today", "floor": 5}, {"mode": "stacked", "floor": 5},
 	{"mode": "today", "floor": 7}, {"mode": "stacked", "floor": 7},
 	{"mode": "background", "floor": 0},
+	{"mode": "ab", "floor": 5}, {"mode": "ab", "floor": 7},
 ]
 const SIZES := ["1280x800", "1920x1080"]
 const FLOOR_NAMES := {0: "G (ground floor)", 5: "floor 9", 7: "B2"}
@@ -59,7 +60,7 @@ func _runner() -> void:
 	var plan: Array = []
 	for size in SIZES:
 		for r in RUNS:
-			if r.mode == "background" and size != SIZES[0]:
+			if r.mode in ["background", "ab"] and size != SIZES[0]:
 				continue
 			plan.append({"mode": r.mode, "floor": r.floor, "size": size})
 	var exe := OS.get_executable_path()
@@ -79,7 +80,10 @@ func _runner() -> void:
 		var file := ProjectSettings.globalize_path("user://spike_run_%d.json" % i)
 		if FileAccess.file_exists(file):
 			DirAccess.remove_absolute(file)
-		var pid := OS.create_process(exe, pre + ["--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--out=" + file])
+		for extra in [".stage", ".log"]:
+			if FileAccess.file_exists(file + extra):
+				DirAccess.remove_absolute(file + extra)
+		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--out=" + file])
 		var waited := 0.0
 		while pid > 0 and OS.is_process_running(pid) and waited < RUN_TIMEOUT_S:
 			await get_tree().create_timer(0.5).timeout
@@ -93,7 +97,12 @@ func _runner() -> void:
 			got["size"] = r.size
 			_results.append(got)
 		else:
-			_results.append({"mode": r.mode, "floor_i": r.floor, "size": r.size, "error": "no result (pid %d, %.0f s)" % [pid, waited]})
+			var stage := FileAccess.get_file_as_string(file + ".stage") if FileAccess.file_exists(file + ".stage") else "never started"
+			var log_tail := ""
+			if FileAccess.file_exists(file + ".log"):
+				var log_lines := FileAccess.get_file_as_string(file + ".log").split("\n")
+				log_tail = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 40)))
+			_results.append({"mode": r.mode, "floor_i": r.floor, "size": r.size, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail})
 	var path := _results_path()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -147,6 +156,17 @@ func _report() -> String:
 			lines.append("BACKGROUND BUILD, one wing per frame while G is played: the frame each wing freezes (ms)")
 			for k in r.background_hitch_ms:
 				lines.append("    %-8s %7.0f" % [k, r.background_hitch_ms[k]])
+	for r in _results:
+		if r.get("mode", "") == "ab" and r.has("ab"):
+			if not lines.has("SAME VIEW, other floors hidden and paused vs taken out (ms median; draws)"):
+				lines.append("")
+				lines.append("SAME VIEW, other floors hidden and paused vs taken out (ms median; draws)")
+			lines.append("    %-17s hidden %7.2f (%d draws)   taken out %7.2f (%d draws)" % [FLOOR_NAMES.get(int(r.floor_i), "?"), r.ab.hidden.frame_ms.p50, int(r.ab.hidden.draw_calls.p50), r.ab.out.frame_ms.p50, int(r.ab.out.draw_calls.p50)])
+	for r in _results:
+		if r.has("log_tail"):
+			lines.append("")
+			lines.append("LOG of the failed run (%s, %s): %s" % [r.mode, r.size, r.error])
+			lines.append(r.log_tail)
 	lines.append("")
 	lines.append("RAW")
 	for r in _results:
@@ -168,6 +188,8 @@ func _child(args: PackedStringArray) -> void:
 			"floor": floor_i = int(kv[1])
 			"frames": frames = int(kv[1])
 			"out": out_path = kv[1]
+	_stage_path = out_path + ".stage" if out_path != "" else ""
+	_stage("starting")
 	var World = load("res://scripts/world/world.gd")
 	var tree := get_tree()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -190,7 +212,8 @@ func _child(args: PackedStringArray) -> void:
 		await tree.process_frame
 	_out["world_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
 	var key: String = World.ROUTE[floor_i].key
-	if mode == "stacked":
+	_stage("world built")
+	if mode in ["stacked", "ab"]:
 		world.keep_loaded.assign(World.ROUTE.map(func(e): return e.key))
 		var times := {}
 		var t1 := Time.get_ticks_usec()
@@ -213,33 +236,30 @@ func _child(args: PackedStringArray) -> void:
 		for i in World.ROUTE.size():
 			if world.wings.has(World.ROUTE[i].key):
 				continue
+			_stage("background: building " + World.ROUTE[i].key)
 			var w0 := Time.get_ticks_usec()
 			world.load_wing(i)
 			await tree.process_frame
 			hitches[World.ROUTE[i].key] = (Time.get_ticks_usec() - w0) / 1000.0
 			await _frames(5)
 		_out["background_hitch_ms"] = hitches
+	_stage("settling")
 	await _frames(90)
 	_mem("loaded")
 	_out["wings_loaded"] = world.wings.keys()
-	var deltas: Array[float] = []
-	var proc: Array[float] = []
-	var phys: Array[float] = []
-	var draws: Array[float] = []
-	var last := Time.get_ticks_usec()
-	for i in frames:
-		await tree.process_frame
-		var now := Time.get_ticks_usec()
-		deltas.append((now - last) / 1000.0)
-		last = now
-		proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-		phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-		draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-	_out["frame_ms"] = _stats(deltas)
-	_out["process_ms"] = _stats(proc)
-	_out["physics_ms"] = _stats(phys)
-	_out["draw_calls"] = _stats(draws)
+	_stage("measuring")
+	_out.merge(await _frame_stats(frames))
+	if mode == "ab":
+		# The same view, the same story state: the other floors taken out of the tree.
+		_out["ab"] = {"hidden": await _frame_stats(frames)}
+		_stage("ab: taking the other floors out")
+		for k in world.wings.keys():
+			if k != key:
+				world.remove_child(world.wings[k])
+		await _frames(30)
+		_out["ab"]["out"] = await _frame_stats(frames)
 	_mem("end")
+	_stage("writing")
 	_out["mode"] = mode
 	_out["floor_i"] = floor_i
 	_out["floor"] = key
@@ -251,6 +271,36 @@ func _child(args: PackedStringArray) -> void:
 			f.close()
 	print("SPIKE_RESULT ", JSON.stringify(_out))
 	tree.quit(0)
+
+
+var _stage_path := ""
+
+
+## Where the run has got to, for a run that never finishes.
+func _stage(what: String) -> void:
+	if _stage_path == "":
+		return
+	var f := FileAccess.open(_stage_path, FileAccess.WRITE)
+	if f:
+		f.store_string("%s (%.1f s in)" % [what, Time.get_ticks_msec() / 1000.0])
+		f.close()
+
+
+func _frame_stats(frames: int) -> Dictionary:
+	var deltas: Array[float] = []
+	var proc: Array[float] = []
+	var phys: Array[float] = []
+	var draws: Array[float] = []
+	var last := Time.get_ticks_usec()
+	for i in frames:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		deltas.append((now - last) / 1000.0)
+		last = now
+		proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+		phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	return {"frame_ms": _stats(deltas), "process_ms": _stats(proc), "physics_ms": _stats(phys), "draw_calls": _stats(draws)}
 
 
 func _frames(n: int) -> void:

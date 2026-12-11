@@ -741,6 +741,9 @@ class _RenderOnce extends SubViewport:
 
 	func _init() -> void:
 		render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		# SPIKE fix: finish its few frames even inside a paused (hidden) wing, or it
+		# renders every frame for as long as that wing stays paused.
+		process_mode = Node.PROCESS_MODE_ALWAYS
 
 	## The page changed after it was drawn: draw it again for a few frames (unless
 	## something is keeping it drawing already).
