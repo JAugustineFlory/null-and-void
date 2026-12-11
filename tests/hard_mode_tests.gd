@@ -122,6 +122,21 @@ func test_kit_cabinets() -> void:
 			level.queue_free()
 			await _frames(3)
 	_hard(false)
+	# Nor over a door drawn on a wall: floor 18's dead lifts (run 3 had one there).
+	var on_lift := []
+	for run in [1, 2, 3, 4, 5, 6]:
+		_game().new_run(run)
+		var l3 = load("res://scenes/level_3.tscn").instantiate()
+		_tree.root.add_child(l3)
+		await _frames(3)
+		for c in l3.find_children("KitCabinet*", "FirstAidCabinet", false, false):
+			var cb := _drawn(c, l3)
+			for x in [-1.5, 1.5]:
+				if cb.intersects(AABB(Vector3(x - 0.65, 0.0, 7.86), Vector3(1.3, 2.2, 0.04))):
+					on_lift.append("run %d: %s" % [run, c.cabinet_id])
+		l3.queue_free()
+		await _frames(3)
+	_check.call(on_lift.is_empty(), "no first-aid cabinet hangs on floor 18's lift doors (%s)" % [on_lift])
 	# Opening one leaves the others sealed, and taking its kit is this run's.
 	_game().new_run(50)
 	var level = await _solo_level()
