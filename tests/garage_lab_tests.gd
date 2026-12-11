@@ -121,6 +121,13 @@ func test_lab() -> void:
 	var p: Player = world.player
 	_check.call(lab != null and lab.computers.size() == 6 and lab.lockers.size() == 6, "the lab has six computers and six lockers")
 	_check.call(lab.computers.all(func(c): return c is Terminal and c.practice and c.db == lab.db and c.prompt == GarageOffice.PC_PROMPT), "the computers are practice terminals on the lab's own database, with the back office's words")
+	var pc: Terminal = lab.computers[0]
+	_check.call(lab.computers.all(func(c): return c.company == "BYTE-RIGHT IT SERVICES" and c.tip_voice == GarageLab.TIP_VOICE)
+		and not "\n".join(pc.boot_text()).containsn("halcyon") and not "\n".join(pc.boot_text()).contains("WARDEN"),
+		"they're Byte-Right's own computers, not Halcyon's: no Halcyon or WARDEN on them")
+	_check.call(TerminalUI.voice_or(pc) == GarageLab.TIP_VOICE and TerminalUI.voice_or(Terminal.new()) == "SYSOP"
+		and TerminalUI.sysop("x", TerminalUI.voice_or(pc)).contains("[lb]%s[rb]" % GarageLab.TIP_VOICE) and not TerminalUI.sysop("x", TerminalUI.voice_or(pc)).contains("SYSOP"),
+		"their tips come from the practice's own voice; SYSOP stays in Halcyon's system")
 	_check.call(lab.db != home.db and lab.db.table_names().has("van_kit") and lab.db.table_names().has("jobs"), "that database is the practice's, not the building's")
 	var sign: Label3D = home.geo.get_node_or_null("LabSign")
 	_check.call(sign != null and sign.text == lab.SIGN, "a sign over the doorway")
