@@ -79,7 +79,7 @@ static func range_in(at: Vector3, floors: Array) -> float:
 static func _floors(level: Node3D) -> Array:
 	var out := []
 	for b in level.find_children("Floor*", "StaticBody3D", true, false):
-		var room = b.get_meta("room", null)
+		var room = b.get_meta("room") if b.has_meta("room") else null  # a slab laid whole has none: its own box
 		for c in b.get_children():
 			if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
 				var size: Vector3 = ((c as CollisionShape3D).shape as BoxShape3D).size
