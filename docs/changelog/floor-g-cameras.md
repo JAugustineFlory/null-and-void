@@ -1,0 +1,1 @@
+- **Added:** the ground floor's security monitors can be brought to life from the patch panel beside them, one camera at a time.
