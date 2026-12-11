@@ -18,6 +18,7 @@ to the piece's signals inside a `sync.event` if it changes shared state beyond t
 | Patch panel | `PatchPanel.make(parent, id, pos, facing, ["RM 101", "LOBBY"])`; `required` for the lines that matter | `patched(port, jack, peer)`, `solved`, `is_linked(label)` |
 | Stuck thing | `ItemLock.make(parent, id, center, size, "crowbar", use_text, need_text)`; item `""` for a one-time pull anyone can do (a hand chain) | `opened(peer)` |
 | Stuck elevator (E9) | `ElevatorStall.attach(elevator, geo, key)`; `arm()` from a `sync.event`, or `when(callable)` for a run choice (its fuse pulled). Needs 5.6 m clear above the car | `stalled_changed(stalled)`, `released_by(how)`; link Movement's pieces with `link_pry(pry_doors)` and `link_hatch_climb(volume)` (rim: `hatch_rim()`, roof: `roof_spot()`) |
+| Cabinet door, drawer or lid | `Openable.make(parent, id, "door" / "drawer" / "lid", aim_at, aim, hinge_or_shut_at)`; draw the moving part under `.part`. `ArtProps.filing_cabinet` and floor G's fridge, freezer, locker, plan drawers and key cabinet already have them (`ArtProps.drawers_of(cabinet)`). `locked = true` keeps one shut; `inside` is reachable only while open; `set_open(bool, at_once)` from a `sync.event`; `retire()` when something else takes the cabinet over (a hiding locker) | `toggled(open, peer)`, `is_open` |
 | Broken or switched-off terminal | `TerminalRig.attach(terminal, ["power", "keyboard"], fuse_box, "TERMINALS")` | `fixed(part, peer)`, `assembled` |
 
 Rules that come with it:
@@ -35,6 +36,7 @@ Rules that come with it:
   sweep (`tests/kit_tests.gd`) checks every piece has one.
 - **Power at night**: `TerminalRig.attach(terminal, ["power"])` leaves a terminal switched off
   until someone presses its power button. A terminal with no rig is on.
+- **Chairs**: every chair `ArtProps` and `ArtKit` build is sittable (a `Seat`, "Sit down"); `ArtProps.not_sittable(chair)` for one knocked over. `ArtProps.bar_stool(..., sit = false)` where a floor seats the crew itself. Seats join the facing sweep, so turn a stool to face where its sitter looks.
 - `tests/kit/kit_bench.tscn` has one of everything, if you want to see them, including floor G's
   roll-up door: a gear jammed with a crowbar, a hand chain enabled once it's freed, lifting the
   door to a 1.0 m gap.

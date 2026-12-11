@@ -23,6 +23,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_item_lock()
 	await test_rollup_door()
 	await test_elevator_stall()
+	await test_openable()
 	await test_every_piece_sounds()
 	await test_coop()
 
@@ -399,6 +400,53 @@ func _until(cond: Callable, frames: int) -> bool:
 	return cond.call()
 
 
+func test_openable() -> void:
+	print("Cabinets: every drawer opens and shuts, a locked one says so, what's in it is reached only while it's open")
+	var level = await _bench()
+	var p: Node = level.player
+	var drawers := ArtProps.drawers_of(level.filing)
+	check(drawers.size() == 4, "a filing cabinet has four drawers")
+	var top: Openable = drawers[0]
+	check(top.get_prompt(p) == "[E] Open the drawer" and not top.is_open, "a shut drawer offers to open")
+	var shut_at := top.part.position
+	level.filing.set_meta("sounds_played", [])
+	await _press(level, top)
+	await _frames(30)
+	check(top.is_open and top.get_prompt(p) == "[E] Close the drawer", "E opens it, and it offers to close")
+	check(top.part.position.z < shut_at.z - 0.3 and is_equal_approx(top.part.position.y, shut_at.y), "it slides out of the cabinet's front")
+	check(level.filing.get_meta("sounds_played", []).any(func(s): return s.kind == "cabinet"), "it sounds where it is")
+	await _press(level, top)
+	await _frames(30)
+	check(not top.is_open and top.part.position.is_equal_approx(shut_at), "E again shuts it")
+	check(top.get_children().all(func(c): return not (c is CollisionShape3D) or c.shape is BoxShape3D)
+		and top.part.find_children("*", "CollisionShape3D", true, false).is_empty(), "nothing that moves collides: an open drawer blocks no one")
+	var low: Openable = drawers[3]
+	low.locked = true
+	check(low.get_prompt(p) == "It's locked.", "a locked drawer says so, with no [E]")
+	await _press(level, low)
+	check(not low.is_open, "and stays shut")
+	var mid: Openable = drawers[1]
+	var paper := Interactable.new()
+	paper.prompt = "Read"
+	mid.part.add_child(paper)
+	mid.inside = paper
+	mid.set_open(false, true)
+	paper.enabled = false
+	await _press(level, mid)
+	check(mid.is_open and paper.enabled, "what's kept in it can be reached once it's open")
+	await _press(level, mid)
+	check(not mid.is_open and not paper.enabled, "and not once it's shut")
+	# Every chair these helpers build is sittable, once.
+	var chair := ArtProps.office_chair(level.geo, Vector3(8, 0, 2), 180)
+	ArtProps.sittable(chair, ArtProps.OFFICE_SEAT)
+	check(chair.get_children().filter(func(c): return c is Seat).size() == 1 and ArtProps.seat_of(chair).get_prompt(p) == "[E] Sit down",
+		"an office chair is sittable without asking, and asking again adds no second seat")
+	ArtProps.not_sittable(chair)
+	await _frames(1)
+	check(ArtProps.seat_of(chair) == null, "a knocked-over chair can be made unsittable")
+	await _free(level)
+
+
 func test_every_piece_sounds() -> void:
 	var level = await _bench()
 	var bad := []
@@ -488,4 +536,6 @@ func test_coop() -> void:
 	client.stall.door_release.interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.rides == 1 and not l.stall.stalled), 300)
 		and machines.all(func(l): return l.lift_to.contains(l.player.global_position)), "the client pulls the release: the ride ends on every machine, with each player at the floor")
+	ArtProps.drawers_of(client.filing)[2].interact(client.player)
+	check(await _until(func(): return machines.all(func(l): return ArtProps.drawers_of(l.filing)[2].is_open), 60), "a client opens a drawer, and it's open on every machine")
 	await t._coop_close(worlds)

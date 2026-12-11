@@ -182,10 +182,18 @@ static func _fridge(geo: Node3D, pos: Vector3) -> void:
 	var m := ArtMesh.new()
 	m.box(Vector3(0, 1.03, 0), Vector3(0.85, 1.94, 0.8), STEEL.lightened(0.08))
 	m.box(Vector3(0, 0.03, -0.02), Vector3(0.75, 0.06, 0.7), DARK)
-	m.box(Vector3(0, 0.95, 0.402), Vector3(0.79, 1.55, 0.012), STEEL.lightened(0.14))  # the door
-	m.box(Vector3(0.33, 1.0, 0.42), Vector3(0.025, 0.5, 0.03), STEEL.darkened(0.3))  # its handle
+	m.box(Vector3(0, 0.95, 0.398), Vector3(0.73, 1.5, 0.004), Color(0.82, 0.84, 0.84))  # its white inside, behind the door
+	for y in [0.55, 0.95, 1.35]:
+		m.box(Vector3(0, y, 0.394), Vector3(0.7, 0.012, 0.01), STEEL.darkened(0.2))  # wire shelves
 	m.box(Vector3(0, 1.87, 0.402), Vector3(0.79, 0.2, 0.01), DARK)  # the compressor's grille
 	m.commit(body, "Fridge", true, 0.35, 0.6)
+	# The door, hinged on its left (west) edge, opens out to the south.
+	var door := Openable.make(body, "door", "door", Vector3(0, 0.95, 0.41), Vector3(0.79, 1.55, 0.04), Vector3(-0.395, 0, 0.402))
+	door.swing = -100.0
+	var dm := ArtMesh.new()
+	dm.box(Vector3(0.395, 0.95, 0), Vector3(0.79, 1.55, 0.012), STEEL.lightened(0.14))
+	dm.box(Vector3(0.725, 1.0, 0.018), Vector3(0.025, 0.5, 0.03), STEEL.darkened(0.3))  # its handle
+	dm.commit(door.part, "Door", true, 0.35, 0.6)
 
 
 ## A steel prep table `long` metres, east-west, a shelf of pots under it. `k`
@@ -249,11 +257,17 @@ static func _chest_freezer(geo: Node3D, pos: Vector3) -> void:
 	var m := ArtMesh.new()
 	var white := Color(0.9, 0.9, 0.88)
 	m.box(Vector3(0, 0.41, 0), Vector3(1.6, 0.78, 0.7), white)
-	m.box(Vector3(0, 0.85, -0.01), Vector3(1.62, 0.1, 0.72), white.lightened(0.04))  # the lid
 	m.box(Vector3(0, 0.795, -0.01), Vector3(1.6, 0.012, 0.7), DARK)  # its seal
-	m.box(Vector3(0, 0.84, -0.375), Vector3(0.3, 0.03, 0.03), STEEL)  # the handle
+	m.box(Vector3(0, 0.799, -0.01), Vector3(1.5, 0.004, 0.6), Color(0.75, 0.8, 0.82))  # frost, under the lid
 	m.box(Vector3(0.6, 0.15, -0.352), Vector3(0.3, 0.16, 0.004), DARK)  # the vent
 	m.commit(body, "Freezer", true, 0.4)
+	# The lid, hinged along its back (north) edge, lifts from the front.
+	var lid := Openable.make(body, "lid", "lid", Vector3(0, 0.85, -0.01), Vector3(1.62, 0.1, 0.72), Vector3(0, 0.8, 0.35))
+	lid.swing = -80.0
+	var lm := ArtMesh.new()
+	lm.box(Vector3(0, 0.05, -0.36), Vector3(1.62, 0.1, 0.72), white.lightened(0.04))
+	lm.box(Vector3(0, 0.04, -0.725), Vector3(0.3, 0.03, 0.03), STEEL)  # the handle
+	lm.commit(lid.part, "Lid", true, 0.4)
 
 
 ## The walk-in cold room's door furniture, on GroundFloor's `WalkIn` panels: the
