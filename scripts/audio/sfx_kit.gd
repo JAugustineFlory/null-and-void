@@ -28,6 +28,9 @@ extends RefCounted
 ##   hatch_haul             hands slapping onto a sheet-metal rim, and a body hauled
 ##                          up over it (a ceiling vent, a floor vent, a lift's roof)
 ##   duct_land              dropping onto a duct's floor: the sheet metal booms
+##   chain_hoist            a roll-up door's hand chain pulled hand over hand: the
+##                          links rattle through the wheel, the drum's pawl ratchets
+##                          (two pulls, looped for as long as the door moves)
 
 const RATE := 11025
 ## Kind -> seconds.
@@ -38,7 +41,10 @@ const KINDS := {
 	"climb_rung": 0.25, "effort": 0.4, "boot_scuff": 0.35,
 	"lift_stall": 1.8, "hatch_lid": 1.0, "landing_release": 1.4,
 	"grille_unscrew": 1.5, "grille_lift": 0.8, "hatch_haul": 0.7, "duct_land": 0.6,
+	"chain_hoist": 1.1,
 }
+## These loop: the piece stops them when it stops.
+const LOOPS := ["chain_hoist"]
 ## A climb this fast or slower (m/s, up or down) at a steady speed is climbing, not falling.
 const CLIMB_SPEED := 3.0
 ## Climbing: a rung (or the rope's creak) every this many metres.
@@ -263,9 +269,21 @@ static func make(kind: String) -> AudioStreamWAV:
 				# Dropping onto a duct's floor: a hollow sheet-metal boom that wobbles out.
 				v = lower * 4.0 * exp(-t * 14.0) + noise * exp(-t * 220.0) * 0.5
 				v += (sin(TAU * 85.0 * t) * 0.6 + sin(TAU * 232.0 * t + 1.5 * sin(TAU * 11.0 * t)) * 0.35) * exp(-t * 6.0)
+			"chain_hoist":
+				# Hand over hand, a pull every 0.55 s: each one drags the links rattling
+				# through the chain wheel, the drum's pawl clicking over its teeth, and
+				# the slack swinging back against the guide.
+				var into := fmod(t, 0.55)
+				var pull := sin(PI * minf(1.0, into / 0.4)) if into < 0.4 else 0.0
+				var links := 0.5 + 0.5 * signf(sin(TAU * 30.0 * t + 3.0 * sin(TAU * t / secs)))
+				v = (noise - low) * 0.45 * pull * links
+				var tooth := fmod(into, 0.08)
+				if into < 0.4:
+					v += sin(TAU * 1500.0 * tooth) * exp(-tooth * 220.0) * 0.3 * pull
+				v += _knock(into - 0.43, 230.0, 640.0, rng) * 0.35
 		out[i] = v
 	var w := SfxSynth._wav(_fit(out), RATE)
-	return w
+	return SfxSynth._loop(w) if kind in LOOPS else w
 
 
 ## A hit on metal: a click of noise and two ringing partials, dying fast.

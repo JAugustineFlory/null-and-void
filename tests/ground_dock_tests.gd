@@ -155,6 +155,8 @@ func test_first_night() -> void:
 	await _frames(10)
 	check(rising and dock.is_lifted() and absf(door.gap() - GroundDock.LIFT) < 0.005 and took > 2.0 and took < 5.0 and dock.gears.turn_speed == 0.0,
 		"pulled, the chain lifts the door hand over hand, the gears turning, to %.2f m in %.1f s, and there it stays" % [door.gap(), took])
+	check(door.get_meta("sounds_played", []).any(func(x): return x.kind == "chain_hoist") and not door.get_meta("sounds_played", []).any(func(x): return x.kind == "door_motor"),
+		"it rattles up on its chain, not a motor")
 	check(dock.chain.get_prompt(p) == "" and dock.gears.get_prompt(p) == "" and not door.is_open(), "the chain has no more to give: the door is up as far as it goes")
 
 	# Under it, as the largest of the crew, and back.

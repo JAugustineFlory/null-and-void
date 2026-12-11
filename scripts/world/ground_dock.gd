@@ -62,6 +62,7 @@ static func fit(parent: Node3D, prefix: String = "") -> GroundDock:
 	parent.add_child(d)
 	d.door = Shutter.make(d, prefix + "g_rollup", GroundFloor.ROLLUP_DOOR, GroundFloor.ROLLUP_DOOR_SIZE)
 	d.door.speed = SPEED
+	d.door.motor_sound = "chain_hoist"  # hand over hand on the chain, the drum ratcheting (SfxKit)
 	d.gears = GearTrain.make(d, prefix + "g_rollup", GEARS, 0.0, d.door, true, "crowbar")
 	d.gears.turn_speed = 0.0
 	d.gears.anyone_frees = true  # the bench in Building Services has a crowbar too

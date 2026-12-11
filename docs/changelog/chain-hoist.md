@@ -1,0 +1,1 @@
+- **Added:** a hand-chained roll-up door rattles up on its chain, the drum ratcheting with each pull.

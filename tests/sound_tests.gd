@@ -368,7 +368,7 @@ func test_kit_kinds() -> void:
 		check(_peak(w) > 0.2 and _clipped(w) < 0.001 and Sfx.KINDS.has(k) and Sfx.stream(k) != null,
 			"kit sound %s is made, heard, not clipped, and has its loudness (peak %.2f)" % [k, _peak(w)])
 	check(SfxKit.make("kazoo") == null, "there's no kit sound that isn't listed")
-	check(total < 400_000, "the kit's sounds stay under 400 KB (%d bytes)" % total)
+	check(total < 450_000, "the kit's sounds stay under 450 KB (%d bytes)" % total)
 
 
 ## Crates, the cable rope, a leg-up and a stalled car, from what they do on every machine.
