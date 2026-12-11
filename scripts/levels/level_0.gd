@@ -10,6 +10,9 @@ var desk_terminal: Terminal
 var shutter: Door
 ## The shutter's drive, on the hall's wall: it turns while the shutter does.
 var shutter_gears: GearTrain
+## What the floor does by itself: the hall's lights a section ahead of the crew, the
+## lift counting down as they walk to it (GroundDread).
+var dread: GroundDread
 var walkies: ItemDock
 var front_doors: Door
 var visitor_log: ItemDock
@@ -45,6 +48,9 @@ var tape: Interactable
 var hum: Hum
 ## Optional trust beats Rourke helps with while the crew works on the memo.
 var vending: Interactable
+## The floor's ventilation: its grilles, the supply fan's fuse, the gate (GroundVents).
+var vents: GroundVents
+var cable_run: CableAnchor
 var ceiling_hatch: Interactable
 ## Host: Rourke is just waiting at the desk, so he can wander over to help.
 var _rourke_free := false
@@ -375,6 +381,8 @@ func build() -> void:
 	shutter_gears = GroundFloor.shutter_gears(self)
 	doors.merge(GroundFloor.doors(self))
 	GroundFloor.stall_doors(self)
+	vents = GroundVents.fit(self)
+	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
 	# swings shut behind the crew.
 	exit_door = doors["LOBBY-HALL-END"]
@@ -419,6 +427,11 @@ func build() -> void:
 	rourke.rotation.y = PI  # looking out at the lot
 	spawn = global_transform.affine_inverse() * van_seats[seat_for(0)].spawn  # the host's own van seat
 	DressLevel0.apply(self)  # furniture and materials (Graphics thread)
+	dread = GroundDread.fit(self, geo, lights.get("hall", []), elevator)
+	SfxDread.attach(dread)  # a tube striking, the lift counter's relay, the car arriving
+	db.light_changed.connect(func(id: String, is_on: bool):
+		if id == "hall":
+			dread.hall_switched(is_on))
 	# The crew thinking out loud: G's 19 approved lines (approvals/puzzle-flow-floor-g.md, part 3).
 	commentary_ids = COMMENTARY_IDS
 	start_commentary()
@@ -985,7 +998,17 @@ func _build_ground_floor() -> void:
 	vending = Interactable.create(geo, GroundFloor.VENDING_AT + Vector3(0, 0.1, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.03), Vector3(0.6, 0.6, 0.06), "Buy a coffee", Color.WHITE, false)
 	vending.used.connect(_on_vending)
 	# The IT closet's ceiling access panel sticks: out of reach without a leg up.
-	ceiling_hatch = Interactable.create(self, GroundFloor.IT_HATCH, Vector3(0.7, 0.04, 0.7), "Push the ceiling panel", Color(0.78, 0.78, 0.74))
+	ceiling_hatch = Interactable.create(self, GroundFloor.IT_HATCH, GroundFloor.IT_HATCH_SIZE, "Push the ceiling panel", Color(0.78, 0.78, 0.74))
+	# Shut, it also closes the crawl space's mouth over the wall behind it: a sheet
+	# metal flap, so nobody is lifted up through a panel that's still in place.
+	var flap_at := Vector3(GroundFloor.IT_HATCH_SIZE.x / 2.0 + 0.14, 0.03 + GroundFloor.CABLE_RUN_INNER.y / 2.0, 0)
+	var flap_size := Vector3(0.08, GroundFloor.CABLE_RUN_INNER.y, GroundFloor.CABLE_RUN_INNER.x)
+	Greybox.panel(ceiling_hatch, flap_at, flap_size, Color(0.33, 0.35, 0.38))
+	var flap := CollisionShape3D.new()
+	flap.shape = BoxShape3D.new()
+	flap.shape.size = flap_size
+	flap.position = flap_at
+	ceiling_hatch.add_child(flap)
 	ceiling_hatch.used.connect(_on_hatch)
 
 	# The dark east corridor is where the Hum lives.
@@ -1610,6 +1633,10 @@ func _on_reach_server_room(_b: Node) -> void:
 func _on_crew_at_elevators() -> void:
 	exit_door.set_open(false)
 	elevator.hud = hud
+	# The lift has been on its way down since they stepped into the hall: it's here.
+	await dread.arrive()
+	if not is_inside_tree():
+		return
 	elevator.open()
 	elevator.closed.connect(_on_elevator_closed, CONNECT_ONE_SHOT)
 	elevator.button.enabled = true
@@ -1630,6 +1657,7 @@ func _on_crew_at_elevators() -> void:
 ## The doors are shut: the checkpoint. The server floor loads during the ride, and
 ## everyone (Rourke too) steps out of its arrival car.
 func _on_elevator_closed() -> void:
+	GroundVents.leave_gear(player.inventory)  # what's found on this floor stays on it
 	get_node("/root/Net").earn("achievement:floor_g", hud)  # the ground floor is done: everyone aboard earns it
 	hud.todo("")
 	if world:
@@ -1770,7 +1798,12 @@ func _on_boost() -> void:
 	rourke.face(ceiling_hatch.global_position)
 	await hud.line("l0_boost_1")
 	ceiling_hatch.enabled = false
-	ceiling_hatch.position.y += 0.3  # pushed up into the ceiling void
+	# Pushed up into the ceiling void and slid aside, onto the ceiling west of the
+	# slot it covered: the way up is open (GroundFloor.CABLE_RUN_SLOT).
+	for c in ceiling_hatch.get_children():
+		if c is CollisionShape3D:
+			c.set_deferred("disabled", true)
+	ceiling_hatch.position += Vector3(-GroundFloor.IT_HATCH_SIZE.x - 0.3, 0.28, 0)
 	Sfx.play(self, "ceiling_tile", ceiling_hatch.position)
 	hud.notice("You step on Rourke's hands and shove the panel up. Something drops out of the ceiling void.", 4.0)
 	Document.place(geo, GroundFloor.IT_CRATE + Vector3(0, 0.3 + PAPER, 0), 20.0, "Old sticker", [

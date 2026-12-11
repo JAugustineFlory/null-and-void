@@ -35,7 +35,7 @@ class ScriptErrors extends Logger:
 
 
 ## Each group is a _group_<name>() function below. CI runs one job per entry here.
-const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay"]
+const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents"]
 
 
 ## Floor G's rooms and named places (GroundFloor), loaded when a test asks: naming
@@ -111,6 +111,9 @@ func _run_group(g: String) -> void:
 		"policy": await _run_file("res://tests/policy_tests.gd")
 		"kit": await _run_file("res://tests/kit_tests.gd")
 		"counterplay": await _run_file("res://tests/counterplay_tests.gd")
+		"floor_g_vents":
+			await _run_file("res://tests/ground_vents_tests.gd")
+			await _run_file("res://tests/ground_cable_run_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one
@@ -136,7 +139,23 @@ func _group_garage() -> void:
 
 
 ## Shared systems: database, voice, notebook, world streaming, UI, combat, art, garage huddles.
+## Greybox boxes and panels the same size draw from one mesh, at their real size.
+func test_greybox_shares_meshes() -> void:
+	print("Greybox shares one mesh per size")
+	var holder := Node3D.new()
+	var a := Greybox.box(holder, Vector3.ZERO, Vector3(2, 3, 0.2), Color.GRAY, "Wall_a")
+	var b := Greybox.box(holder, Vector3(5, 0, 0), Vector3(2, 3, 0.2), Color.RED, "Wall_b")
+	var c := Greybox.box(holder, Vector3(9, 0, 0), Vector3(2, 3.5, 0.2), Color.GRAY, "Wall_c")
+	var p := Greybox.panel(holder, Vector3.ZERO, Vector3(2, 3, 0.2), Color.WHITE, 2.0)
+	var mesh_of := func(body: Node) -> Mesh: return (body.get_child(0) as MeshInstance3D).mesh
+	check(mesh_of.call(a) == mesh_of.call(b) and p.mesh == mesh_of.call(a), "boxes and panels the same size share one mesh")
+	check(mesh_of.call(c) != mesh_of.call(a) and (mesh_of.call(c) as BoxMesh).size == Vector3(2, 3.5, 0.2), "a different size gets its own mesh, at its size")
+	check((a.get_child(0) as MeshInstance3D).material_override != (b.get_child(0) as MeshInstance3D).material_override, "each keeps its own colour")
+	holder.free()
+
+
 func _group_core() -> void:
+	test_greybox_shares_meshes()
 	test_facility_db()
 	test_facility_db_read_only()
 	test_facility_api()
@@ -157,6 +176,7 @@ func _group_core() -> void:
 	test_wing_seeds_in_order()
 	test_reset_keeps_earlier_wings()
 	await test_world()
+	await test_floor_polish()
 	test_sticky_notes_never_give_answers()
 	test_visitor_badge()
 	await test_elevator()
@@ -181,6 +201,8 @@ func _group_floor_g() -> void:
 	test_first_hints_show_working_queries()
 	await test_level_0_scene()
 	await test_ground_floor()
+	# The hall's lights and the lift's counter, working by themselves.
+	await _run_file("res://tests/ground_dread_tests.gd")
 	await test_rourke_leads_in()
 	await test_rourke_never_stuck()
 	await test_caller_answer()
@@ -1522,7 +1544,7 @@ func test_level_0_scene() -> void:
 	check(van_seat is Seat and van_seat.name == "VanSeat" and absf(level.player.global_position.y - van_seat.global_position.y) < 0.1,
 		"sat up on the seat's cushion, as on the garage couch, not down on the van floor (%.2f m above the floor)" % (level.player.global_position.y - level.player._sit_from.origin.y if level.player.get("_sit_from") else 0.0))
 	var lobby_floor: Node3D = level.geo.get_node("Floor")
-	check(lobby_floor.position.is_equal_approx(G.mid(G.LOBBY, -0.1)) and SfxSteps.surface_of(lobby_floor) == "carpet", "the lobby is carpet underfoot")
+	check(G.LOBBY.has_point(Vector2(lobby_floor.position.x, lobby_floor.position.z)) and SfxSteps.surface_of(lobby_floor) == "carpet", "the lobby is carpet underfoot")
 	var flickering := 0
 	for id in ["lobby", "hall"]:
 		for l in level.lights[id]:
@@ -6146,6 +6168,35 @@ func test_reset_keeps_earlier_wings() -> void:
 	check(db.run_silent("SELECT * FROM memo_fragments").size() == 7, "reset restores earlier wings' tables too")
 	check(int(db.run_silent("SELECT locked FROM doors WHERE id = 'LOBBY-FRONT'")[0]["locked"]) == 0,
 		"reset keeps what earlier wings changed before the checkpoint")
+
+
+## A dressed floor's polish (ambient occlusion, bounce light, reflections) is on
+## while players are on it, and only then: every floor shares the World's
+## Environment, and building the ground floor used to switch it on for good.
+func test_floor_polish() -> void:
+	print("Each floor's own polish")
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 10:
+		await physics_frame
+	var env: Environment = world.environment
+	var ground = world.current
+	check(ground.wing_id == "level_0" and ground.get("polished") == true and env.ssao_enabled and env.ssil_enabled and env.ssr_enabled, "the ground floor is dressed and polished while the crew is on it")
+	var nine_at := -1
+	var route: Array = load("res://scripts/world/world.gd").ROUTE
+	for i in route.size():
+		if route[i].key == "level_5":
+			nine_at = i
+	var nine = world.load_wing(nine_at)
+	check(nine.get("polished") != true and env.ssao_enabled and env.ssr_enabled, "building floor 9 ahead leaves the ground floor's look alone")
+	world.enter_wing(nine_at)
+	for i in 3:
+		await physics_frame
+	check(world.current == nine and not env.ssao_enabled and not env.ssil_enabled and not env.ssr_enabled, "on floor 9 the ground floor's ambient occlusion, bounce light and reflections are off")
+	world.queue_free()
+	await process_frame
 
 
 func test_world() -> void:

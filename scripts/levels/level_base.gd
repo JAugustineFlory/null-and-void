@@ -29,6 +29,10 @@ var world: LevelBase
 var wing_id := ""
 ## True once players have reached this level and its story has started.
 var active := false
+## Dressed with ArtMood's rendering polish (SSAO, SSIL, SSR). Every floor shares the
+## World's Environment, so the polish goes on when players reach this floor
+## (activate) and comes off on floors without it.
+var polished := false
 ## The door players leave through. The World seals it once they are in the next wing.
 var exit_door: Door
 ## Rooms nobody can get into (shut for good behind locked doors), as boxes in this
@@ -74,6 +78,7 @@ func _ready() -> void:
 	stairs = StairLinks.create(self)
 
 	build()
+	ArtPerf.apply(self)  # small props near only, walls occlude (scripts/art/art_perf.gd)
 	_bake_navigation()
 	_place_kits()
 	db.sync_world()
@@ -141,6 +146,7 @@ func _ready_as_wing(host: LevelBase) -> void:
 	db.light_changed.connect(_on_light_changed)
 	var t0 := Time.get_ticks_usec()
 	build()
+	ArtPerf.apply(self)  # small props near only, walls occlude (scripts/art/art_perf.gd)
 	var t1 := Time.get_ticks_usec()
 	_bake_navigation()
 	var t2 := Time.get_ticks_usec()
@@ -155,6 +161,10 @@ func _ready_as_wing(host: LevelBase) -> void:
 ## The World calls this when players reach the wing.
 func activate() -> void:
 	active = true
+	if polished:
+		ArtMood.polish(environment)
+	else:
+		ArtMood.unpolish(environment)
 	apply_environment(environment)
 	start()
 

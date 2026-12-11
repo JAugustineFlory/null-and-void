@@ -43,6 +43,8 @@ const CAFETERIA := Rect2(-14, -33, 28, 11)
 const CAFETERIA_H := 3.5
 const IT_CLOSET := Rect2(14, -28, 6, 6)
 const BACK_H := 3.0
+## How thick the rooms' floor slabs are: thin enough to lie on the ducts under them.
+const FLOOR_T := 0.1
 ## The dark east corridor, on from the north corridor's east end, and the passage
 ## from it south to the hall. No working lights.
 const DARK := Rect2(24, -22, 14, 3)
@@ -300,7 +302,26 @@ const PARCEL_CAGE := Rect2(RECEIVING.end.x - 3.0, RECEIVING.position.y, 3.0, 4.0
 const CAGE_GATE := Vector3(PARCEL_CAGE.position.x, 1.05, PARCEL_CAGE.end.y - 1.0)
 const CAGE_GATE_SIZE := Vector3(0.04, 2.1, 1.1)
 const IT_CRATE := Vector3(IT_CLOSET.position.x + 4.8, 0.3, IT_CLOSET.position.y + 0.6)
-const IT_HATCH := Vector3(IT_CLOSET.position.x + 4.2, BACK_H - 0.03, IT_CLOSET.position.y + 1.4)
+## S1, the ceiling cable run (a way over the top for a crew: a leg-up at the IT
+## closet's east wall, a cable tied off for the rest, a crawl across the ceiling
+## void and a drop onto Building Services' air handler). The closet's ceiling is
+## 3.4 m up, so its east wall's top is an edge only a friend's hands reach
+## (Player.SOLO_REACH 3.2, LEG_UP_REACH 3.75). The panels missing from that
+## ceiling are a slot out from the wall, long enough that a leg-up never rises
+## under solid ceiling. The crawl's floor is the wall's top.
+const IT_CLOSET_H := 3.4
+const CABLE_RUN_Y := IT_CLOSET_H
+const CABLE_RUN_INNER := Vector2(1.2, 1.1)
+const CABLE_RUN_Z := IT_CLOSET.position.y + 3.2
+const CABLE_RUN_SLOT := Rect2(IT_CLOSET.end.x - 0.1 - 2.4, CABLE_RUN_Z - 0.6, 2.4, 1.2)
+## Where it comes down: a duct-wide square over the clear end of the air handler's top.
+const CABLE_RUN_DROP := Vector2(AIR_HANDLER.position.x + 0.6, AIR_HANDLER.end.y - 0.7)
+## Where the cable's tied: inside the crawl, behind the wall's top, on its south side
+## (out of sight and out of reach from the closet's floor).
+const CABLE_TIE := Vector3(IT_CLOSET.end.x + 1.3, CABLE_RUN_Y + 0.75, CABLE_RUN_Z + 0.6)
+## The ceiling panel that covers the slot until it's shoved up (Level 0).
+const IT_HATCH := Vector3(CABLE_RUN_SLOT.position.x + CABLE_RUN_SLOT.size.x / 2.0, IT_CLOSET_H - 0.03, CABLE_RUN_Z)
+const IT_HATCH_SIZE := Vector3(CABLE_RUN_SLOT.size.x, 0.04, CABLE_RUN_SLOT.size.y)
 const CLOSET_SHELF := Vector3(CLOSET.position.x + 0.5, 0.9, VENT_Z)
 ## A restroom's two stalls: along its east wall from the north end, each this
 ## wide (east-west) and deep (north-south), with a doorway this wide in its front.
@@ -428,7 +449,7 @@ static func rooms() -> Array:
 		[LOBBY, LOBBY_H, CARPET, WALL], [HALL, HALL_H, Color(0.3, 0.3, 0.3), WALL],
 		[CORRIDOR, BACK_H, LINO, WALL], [MAILROOM, BACK_H, LINO, WALL],
 		[MENS, BACK_H, TILE, TILE.darkened(0.1)], [WOMENS, BACK_H, TILE, TILE.darkened(0.1)],
-		[CAFETERIA, CAFETERIA_H, LINO, WALL], [IT_CLOSET, BACK_H, LINO, WALL],
+		[CAFETERIA, CAFETERIA_H, LINO, WALL], [IT_CLOSET, IT_CLOSET_H, LINO, WALL],
 		[DARK, BACK_H, dim, dim_wall], [PASSAGE, BACK_H, dim, dim_wall],
 		[LIFT_HALL, LIFT_HALL_H, Color(0.35, 0.33, 0.3), WALL],
 		[CLOSET, CLOSET_H, Color(0.2, 0.2, 0.2), Color(0.4, 0.38, 0.33)],
@@ -541,7 +562,9 @@ static func build(geo: Node3D) -> void:
 		var gaps := gaps_of(r[0])
 		for wall in (r[4] if r.size() > 4 else []):
 			gaps.append({"wall": wall, "at": 0.0, "width": maxf(r[0].size.x, r[0].size.y), "height": r[1]})
-		Greybox.room(geo, mid(r[0]), span(r[0], r[1]), {"floor": r[2], "wall": r[3]}, gaps)
+		_room(geo, r[0], r[1], r[2], r[3], gaps)
+	GroundVents.build(geo)
+	_cable_run(geo)
 	for o in windows():
 		_window(geo, o)
 	for o in openings():
@@ -556,6 +579,105 @@ static func build(geo: Node3D) -> void:
 	# The manager's office: two partitions across Facilities' north-east corner.
 	Greybox._wall(geo, mid(MANAGER), span(MANAGER, BACK_H), "w", WALL, [gap(MANAGER, "w", MANAGER_DOOR.y, 1.2, 2.2)], 0.2)
 	Greybox._wall(geo, mid(MANAGER), span(MANAGER, BACK_H), "s", WALL, [gap(MANAGER, "s", MANAGER_WINDOW.x, 3.0, WINDOW_HEAD, WINDOW_SILL)], 0.2)
+
+
+## A room, as Greybox.room builds one, but for its floor: a thin slab (FLOOR_T)
+## that lies on the ducts under it, in pieces round the openings its floor grilles
+## cover (GroundVents.holes_in). The lobby's pieces come first, the biggest named
+## "Floor".
+static func _room(geo: Node3D, room: Rect2, height: float, floor_color: Color, wall_color: Color, gaps: Array) -> void:
+	for piece in floor_pieces(room, GroundVents.holes_in(room), GroundVents.INNER.x):
+		var slab := Greybox.box(geo, Vector3(piece.get_center().x, -FLOOR_T / 2.0, piece.get_center().y), Vector3(piece.size.x, FLOOR_T, piece.size.y), floor_color, "Floor")
+		slab.set_meta("room", room)  # one room's floor, however many pieces (ArtPerf: props draw across the room)
+		if room == LOBBY:
+			Sfx.mark_surface(slab, "carpet")
+	var c := mid(room)
+	var size := span(room, height)
+	for piece in pieces(room, ceiling_holes(room)):
+		Greybox.box(geo, Vector3(piece.get_center().x, height + 0.1, piece.get_center().y), Vector3(piece.size.x, 0.2, piece.size.y), Color(0.6, 0.6, 0.58), "Ceiling")
+	for wall in ["n", "s", "e", "w"]:
+		Greybox._wall(geo, c, size, wall, wall_color, gaps.filter(func(g): return g.wall == wall), 0.2)
+
+
+## `room` cut into rectangles round square `holes` (their middles, each `wide`
+## across): strips west to east, the biggest piece first.
+static func floor_pieces(room: Rect2, holes: Array, wide: float) -> Array[Rect2]:
+	var squares: Array = holes.map(func(h: Vector2): return Rect2(h.x - wide / 2.0, h.y - wide / 2.0, wide, wide))
+	return pieces(room, squares)
+
+
+## `room` cut into rectangles round the `holes` (Rect2s) in it: strips west to
+## east, the biggest piece first.
+static func pieces(room: Rect2, holes: Array) -> Array[Rect2]:
+	var cuts := [room.position.x, room.end.x]
+	for h: Rect2 in holes:
+		for x in [h.position.x, h.end.x]:
+			if x > room.position.x + 0.01 and x < room.end.x - 0.01:
+				cuts.append(x)
+	cuts.sort()
+	var out: Array[Rect2] = []
+	for i in cuts.size() - 1:
+		var x0: float = cuts[i]
+		var x1: float = cuts[i + 1]
+		if x1 - x0 < 0.01:
+			continue
+		var taken := []
+		for h: Rect2 in holes:
+			if h.position.x < (x0 + x1) / 2.0 and h.end.x > (x0 + x1) / 2.0:
+				taken.append(Vector2(h.position.y, h.end.y))
+		for z: Vector2 in Traversal._minus(Vector2(room.position.y, room.end.y), taken):
+			out.append(Rect2(x0, z.x, x1 - x0, z.y - z.x))
+	out.sort_custom(func(p: Rect2, q: Rect2): return p.get_area() > q.get_area())
+	return out
+
+
+## The openings in a room's ceiling: the cable run's slot over the IT closet, and
+## its way down into Building Services.
+static func ceiling_holes(room: Rect2) -> Array:
+	if room == IT_CLOSET:
+		return [Rect2(CABLE_RUN_SLOT.position, CABLE_RUN_SLOT.size + Vector2(0.1, 0))]  # and over the wall's top
+	if room == BUILDING_SERVICES:
+		var w: float = CABLE_RUN_INNER.x
+		return [Rect2(CABLE_RUN_DROP.x - w / 2.0, CABLE_RUN_DROP.y - w / 2.0, w, w)]
+	return []
+
+
+## The cable run's crawl space (see IT_CLOSET_H): a duct from over the slot, east
+## across the void and over Building Services' ceiling, a turn north and a hole
+## down onto the air handler; a collar closes the gap between that ceiling and
+## the duct, and from the air handler's top Space climbs back up into it.
+static func _cable_run(geo: Node3D) -> Array[MovementVolume]:
+	var y := CABLE_RUN_Y
+	var w: float = CABLE_RUN_INNER.x
+	var slot := CABLE_RUN_SLOT
+	var turn := Vector3(CABLE_RUN_DROP.x, y, CABLE_RUN_Z)
+	var runs := [
+		[Vector3(slot.position.x, y, CABLE_RUN_Z), turn],
+		[turn, Vector3(CABLE_RUN_DROP.x, y, CABLE_RUN_DROP.y - w / 2.0)],
+	]
+	var holes := [Vector3(CABLE_RUN_DROP.x, y, CABLE_RUN_DROP.y)]
+	for i in int(round(slot.size.x / w)):
+		holes.append(Vector3(slot.position.x + w * (i + 0.5), y, CABLE_RUN_Z))
+	var vols := Traversal.ducts(geo, runs, CABLE_RUN_INNER, [], holes)
+	var top: float = BACK_H + 0.2  # Building Services' ceiling, its top
+	for side in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var along_x: bool = side.x == 0.0
+		Greybox.box(geo, Vector3(CABLE_RUN_DROP.x, (top + y) / 2.0, CABLE_RUN_DROP.y) + side * (w / 2.0 + 0.04),
+			Vector3(w + 0.16 if along_x else 0.08, y - top, 0.08 if along_x else w + 0.16), Color(0.33, 0.35, 0.38), "DropCollar")
+	var up := Traversal.hatch(geo, Vector3(CABLE_RUN_DROP.x, y, CABLE_RUN_DROP.y), Vector2(w, w), Vector3(CABLE_RUN_DROP.x, y, CABLE_RUN_DROP.y + w))
+	up.name = "CableRunClimbOut"
+	vols.append(up)
+	return vols
+
+
+## The cable run's own cable and where it's tied (Level 0 and Level 4 each make
+## theirs: it moves). It stays on its anchor: floor G's gear never leaves the floor.
+static func cable_anchor(geo: Node3D) -> CableAnchor:
+	var edge := Vector3(IT_CLOSET.end.x - 0.1, CABLE_RUN_Y, CABLE_RUN_Z)
+	var anchor := CableAnchor.make(geo, edge, Vector3.LEFT, CABLE_RUN_Y, true, CABLE_TIE)
+	anchor.name = "CableRunAnchor"
+	Greybox.panel(anchor, Vector3(0, 0.1, 0.02), Vector3(0.1, 0.5, 0.06), Color(0.32, 0.33, 0.34))  # a bracket on the duct's wall
+	return anchor
 
 
 ## The pane in a window (an opening with a sill): solid, and seen through.
@@ -599,7 +721,6 @@ static func front_doors(parent: Node3D, id: String) -> Door:
 static func _lobby(geo: Node3D) -> void:
 	var north := LOBBY.position.y
 	var south := LOBBY.end.y
-	Sfx.mark_surface(geo.get_node("Floor"), "carpet")  # the lobby's
 	# The sign wall behind the front office, the company's name on it.
 	Greybox.box(geo, mid(SIGN_WALL, SIGN_WALL_H / 2.0), span(SIGN_WALL, SIGN_WALL_H), Color(0.5, 0.38, 0.26), "SignWall")
 	Greybox.label(geo, Vector3(DESK.x, 3.0, SIGN_WALL.end.y + 0.02), "HALCYON DATA SYSTEMS", 160, Color(0.15, 0.2, 0.35))

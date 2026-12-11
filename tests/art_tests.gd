@@ -50,6 +50,8 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_tool_skins()
 	await test_door_motion()
 	await test_door_hardware()
+	await test_elevator_motion()
+	await test_perf_limits()
 
 
 func check(cond: bool, name: String) -> void:
@@ -1570,19 +1572,19 @@ func test_dressed_level_0() -> void:
 	]
 	var blocked := _blocked(level, boxes, keep_clear)
 	check(blocked.is_empty(), "props keep Level 0's routes and puzzles clear %s" % [blocked])
-	var floor_mat: Material = null
-	for b in level.geo.get_children():
-		if b.name.begins_with("Floor") and b.position.distance_to(GroundFloor.mid(GroundFloor.LOBBY, b.position.y)) < 1:
-			floor_mat = b.get_child(0).material_override
-	check(floor_mat == ArtPalette.surface("carpet"), "the lobby floor is carpeted")
-	var corridor_floor: Node = null
+	# A room's floor is one slab, or pieces round its floor grilles' openings: all of them.
+	var lobby_floor: Array = []
+	var corridor_floor: Array = []
 	var bare_tables := 0
 	for b in level.geo.get_children():
-		if b.name.begins_with("Floor") and b.position.distance_to(GroundFloor.mid(GroundFloor.CORRIDOR, b.position.y)) < 0.01:
-			corridor_floor = b
+		if b.name.begins_with("Floor") and GroundFloor.LOBBY.has_point(Vector2(b.position.x, b.position.z)):
+			lobby_floor.append(b)
+		if b.name.begins_with("Floor") and GroundFloor.CORRIDOR.has_point(Vector2(b.position.x, b.position.z)):
+			corridor_floor.append(b)
 		if b.name.begins_with("CafTable") and b.get_node_or_null("TableLook") == null:
 			bare_tables += 1
-	check(corridor_floor != null and corridor_floor.get_child(0).material_override != Greybox.mat(Color(0.3, 0.31, 0.3)), "the north corridor's floor is dressed too, not just the first room's")
+	check(not lobby_floor.is_empty() and lobby_floor.all(func(b): return b.get_child(0).material_override == ArtPalette.surface("carpet")), "the lobby floor is carpeted")
+	check(not corridor_floor.is_empty() and corridor_floor.all(func(b): return b.get_child(0).material_override != Greybox.mat(Color(0.3, 0.31, 0.3))), "the north corridor's floor is dressed too, not just the first room's")
 	check(bare_tables == 0, "every cafeteria table has a top and legs")
 	var look: NpcLook = level.rourke.get_node_or_null("Look")
 	check(look != null and not level.rourke._body.visible, "Rourke wears his character model")
@@ -2235,6 +2237,14 @@ func test_document_view() -> void:
 	for i in 10:
 		await t.process_frame
 	check(vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS, "once drawn, it stops redrawing")
+	# One drawn inside something paused (a loaded wing nobody is on) stops too.
+	var paused := Node.new()
+	paused.process_mode = Node.PROCESS_MODE_DISABLED
+	layer.add_child(paused)
+	DocumentView.paper_texture(paused, ["Lights out at 22:00."], "memo", "NOTICE")
+	for i in 10:
+		await t.process_frame
+	check((paused.get_node("PaperTexture") as SubViewport).render_target_update_mode != SubViewport.UPDATE_ALWAYS, "a paper drawn inside a paused wing stops redrawing too")
 	doc.hide_doc()
 	await t.create_timer(0.3).timeout
 	check(not doc.visible, "the document closes")
@@ -2493,6 +2503,44 @@ class _FakeTerminal extends Node:
 ## Doors move in steps others can follow (`Door.moved`): a hand on the handle,
 ## the swing, the stop, the latch; a motor's lurch, run and thud. Quick enough
 ## that nobody waits on a door.
+func test_elevator_motion() -> void:
+	var stage := _stage()
+	var lift := Elevator.create(stage, stage, Vector3.ZERO, 0.0, "1", ["2", "1", "B1"], "B1")
+	var art := lift.art as ArtElevator
+	await _frames(2)
+	# The leaves' speed profile: a slow start, a steady run and a cushioned end.
+	var c := func(x: float) -> float: return Elevator.door_curve(x, 0.15, 0.2)
+	var smooth := true
+	var last := 0.0
+	for i in 101:
+		var now: float = c.call(i / 100.0)
+		smooth = smooth and now >= last - 0.0001 and now - last < 0.016
+		last = now
+	check(c.call(0.0) == 0.0 and is_equal_approx(c.call(1.0), 1.0) and smooth, "elevator doors move smoothly from start to end")
+	check(c.call(0.05) < 0.02 and c.call(0.95) > 0.985, "they start slowly and ease in at the end (%.3f, %.3f)" % [c.call(0.05), c.call(0.95)])
+	var phases: Array[StringName] = []
+	lift.moved.connect(func(p): phases.append(p))
+	lift.open()
+	check(phases == [&"part"] and art.is_lantern_lit(-1) and not art.is_lantern_lit(1), "the doors part, and the hall lantern shows the way the car goes (down)")
+	await lift.opened
+	check(lift.open_amount == 1.0 and art.open_amount == 1.0, "the doors open fully")
+	lift.close()
+	check(phases == [&"part", &"close"] and not art.is_lantern_lit(-1), "closing puts the lantern out")
+	await lift.closed
+	check(phases == [&"part", &"close", &"shut"] and lift.open_amount == 0.0, "the leaves meet: shut")
+	await t.create_timer(0.05).timeout
+	var gap := absf(art.door_offsets()[0] - art.door_offsets()[1])
+	await t.create_timer(0.4).timeout
+	var shut_gap := absf(art.door_offsets()[0] - art.door_offsets()[1])
+	check(gap > shut_gap + 0.01 and lift.open_amount == 0.0, "they bounce a little apart as they meet, then settle (%.3f > %.3f)" % [gap, shut_gap])
+	phases.clear()
+	lift.close()
+	await lift.closed
+	check(phases.is_empty(), "shut doors that are told to close don't move")
+	stage.queue_free()
+	await t.process_frame
+
+
 func test_door_motion() -> void:
 	var stage := _stage()
 	var hinged := Door.create(stage, "T-HINGED", Vector3(0, 1.1, 0), Vector3(1.2, 2.2, 0.08)).make_hinged(Vector3(-0.6, 0, 0), 90.0)
@@ -2592,4 +2640,63 @@ func test_door_hardware() -> void:
 	check(stretch < 0.003, "and its two arms stay joined, spindle to elbow to shoe")
 	check((ArtDoor.furnish_copy(Greybox.box(stage, Vector3(16, 1.1, 0), Vector3(1.2, 2.2, 0.08), Color.GRAY, "CopyDoor"), Vector3(1.2, 2.2, 0.08), Vector3(-0.6, 0, 0), Stairwell.DOOR_SWING)).push_bar != null,
 		"a stairwell's painted copy of its door looks the same")
+	stage.free()
+
+
+## Small props draw only nearby and cast no shadow; walls hide what's behind them
+## (ArtPerf). People, held things and lit-up bits are left alone.
+func test_perf_limits() -> void:
+	var stage := _stage()
+	Greybox.room(stage, Vector3.ZERO, Vector3(6, 3, 6), {}, [{"wall": "n", "at": 0.0, "width": 1.2, "height": 2.2}])
+	var mug := MeshInstance3D.new()
+	mug.mesh = BoxMesh.new()
+	(mug.mesh as BoxMesh).size = Vector3(0.1, 0.12, 0.1)
+	stage.add_child(mug)
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = BoxMesh.new()
+	(lamp.mesh as BoxMesh).size = Vector3(0.05, 0.05, 0.05)
+	lamp.material_override = ArtPalette.glow(Color.RED)
+	stage.add_child(lamp)
+	var desk := MeshInstance3D.new()
+	desk.mesh = BoxMesh.new()
+	(desk.mesh as BoxMesh).size = Vector3(1.6, 0.05, 0.8)
+	stage.add_child(desk)
+	var body := CharacterBody3D.new()
+	stage.add_child(body)
+	var held := MeshInstance3D.new()
+	held.mesh = BoxMesh.new()
+	(held.mesh as BoxMesh).size = Vector3(0.1, 0.1, 0.1)
+	body.add_child(held)
+	var glass := Greybox.box(stage, Vector3(10, 1.5, 0), Vector3(3, 3, 0.1), Color.WHITE, "Wall_glass")
+	(glass.get_child(0) as MeshInstance3D).material_override = ArtPalette.glass()
+	var counts := ArtPerf.apply(stage)
+	check(mug.visibility_range_end == ArtPerf.SMALL_RANGE and mug.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"a mug draws only nearby and casts no shadow")
+	check(desk.visibility_range_end == 0.0 and lamp.visibility_range_end == 0.0 and held.visibility_range_end == 0.0,
+		"a desk, a lit-up lamp and anything a person carries draw from anywhere")
+	var walls := stage.find_children("Wall_*", "StaticBody3D", true, false).filter(func(w): return w.has_node("Occluder"))
+	check(counts.occluders == walls.size() and walls.size() >= 4 and not glass.has_node("Occluder"),
+		"solid walls hide what's behind them; glass doesn't")
+	check(ArtPerf.apply(stage).small == 0 and ArtPerf.apply(stage).occluders == 0, "running it twice changes nothing")
+	check(ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling"), "occlusion culling is on")
+	# A big hall keeps its props across the room; the range follows the floor they stand on.
+	Greybox.room(stage, Vector3(40, 0, 0), Vector3(32, 4, 26), {}, [])
+	var far_mug := MeshInstance3D.new()
+	far_mug.mesh = BoxMesh.new()
+	(far_mug.mesh as BoxMesh).size = Vector3(0.1, 0.12, 0.1)
+	far_mug.position = Vector3(50, 0.8, 8)
+	stage.add_child(far_mug)
+	ArtPerf.apply(stage)
+	check(far_mug.visibility_range_end > 40.0 and far_mug.visibility_range_end <= ArtPerf.ROOM_RANGE_MAX,
+		"in a 32 x 26 m lobby a mug draws right across the room (%.0f m)" % far_mug.visibility_range_end)
+	check(ArtPerf.range_in(Vector3(0, 0.8, 0), ArtPerf._floors(stage)) == ArtPerf.SMALL_RANGE and ArtPerf.range_in(Vector3(0, 9, 0), ArtPerf._floors(stage)) == ArtPerf.SMALL_RANGE, "in a small room, or off any floor, the short range")
+	# A floor laid in pieces (round a floor grille) is still one room's floor.
+	var laid := Node3D.new()
+	laid.position = Vector3(100, 0, 0)
+	stage.add_child(laid)
+	for x in [-8.5, 8.5]:
+		Greybox.box(laid, Vector3(x, -0.05, 0), Vector3(15, 0.1, 26), Color.GRAY, "Floor").set_meta("room", Rect2(-16, -13, 32, 26))
+	var across: float = ArtPerf.range_in(Vector3(92, 0.8, 5), ArtPerf._floors(stage))
+	check(across > 40.0 and ArtPerf.range_in(Vector3(100, 0.8, 0), ArtPerf._floors(stage)) == across,
+		"a floor laid in pieces that name their room draws its props across the whole room, over the gap too (%.0f m)" % across)
 	stage.free()

@@ -9,6 +9,7 @@ extends Node3D
 ##   var lift := ArtElevator.build(dressing, Vector3(0, 0, -12), 0.0)
 ##   lift.open_amount = 1.0         # 0 shut .. 1 fully open; tween it
 ##   lift.set_floor("B2"); lift.set_direction(-1)
+##   lift.on_moved(&"part", 1)       # Elevator.moved: the hall lantern, the leaves meeting
 ##
 ## The car's origin is the middle of its doorway at floor level. It faces -Z:
 ## you walk in along +Z. Interior is `size` (width, height, depth). The landing
@@ -39,6 +40,11 @@ var _buttons: Array[MeshInstance3D] = []
 var _call_button: MeshInstance3D
 var _ceiling_light: OmniLight3D
 var _floor_text := ""
+## The hall lantern's two lenses over the landing doors: up, then down.
+var _lanterns: Array[MeshInstance3D] = []
+## How far the leaves bounce apart as they meet (m).
+var _bounce := 0.0
+var _bounce_tween: Tween
 
 
 ## Builds an elevator under `parent`. `floors` labels the car's buttons, top first.
@@ -117,6 +123,19 @@ func _build(floors: Array) -> void:
 		var arrow := _label("", 56, Vector3(0.13 * mirror, y, z + dz), inside)
 		arrow.modulate = DIGITS
 		_arrows.append(arrow)
+	# Hall lantern: an up and a down lens either side of the landing indicator, lit
+	# while the car stands open (from the corridor, up is on the left).
+	var lantern := Node3D.new()
+	lantern.name = "HallLantern"
+	lantern.add_to_group("no_perf_limits")  # seen lit from down the hall
+	add_child(lantern)
+	for i in 2:
+		var lx := 0.33 if i == 0 else -0.33
+		_piece(lantern, Vector3(0.13, 0.1, 0.02), Vector3(lx, door_h + 0.24, LANDING - 0.055), frame)
+		var lens := _piece(lantern, Vector3(0.1, 0.07, 0.012), Vector3(lx, door_h + 0.24, LANDING - 0.067), _lantern_mat(i, false))
+		lens.name = "LanternUp" if i == 0 else "LanternDown"
+		_lanterns.append(lens)
+		_label("^" if i == 0 else "v", 40, Vector3(lx, door_h + 0.235, LANDING - 0.075), false, lantern).modulate = Color(0.08, 0.08, 0.08)
 	# Car operating panel, inside to the right of the doors as you face out.
 	var px := -(w / 2 - 0.04)
 	var panel := Node3D.new()
@@ -192,6 +211,45 @@ func set_car_light(energy_scale: float) -> void:
 	_ceiling_light.light_energy = 0.9 * energy_scale
 
 
+## The doors' motion (Elevator.moved): "part" lights the hall lantern for the way the
+## car goes next (`dir`: 1 up, -1 down, 0 both), "close" puts it out, and on "shut"
+## the leaves bounce a finger's width apart as they meet.
+func on_moved(phase: StringName, dir: int = 0) -> void:
+	match phase:
+		&"part":
+			light_lantern(dir)
+		&"close":
+			light_lantern(0, false)
+		&"shut":
+			if _bounce_tween:
+				_bounce_tween.kill()
+			_bounce_tween = create_tween()
+			_bounce_tween.tween_method(_set_bounce, 0.0, 0.018, 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			_bounce_tween.tween_method(_set_bounce, 0.018, 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Lights the hall lantern's up (1) or down (-1) lens, or both (0); or puts it out.
+func light_lantern(dir: int, lit: bool = true) -> void:
+	for i in _lanterns.size():
+		var on := lit and (dir == 0 or dir == (1 if i == 0 else -1))
+		_lanterns[i].material_override = _lantern_mat(i, on)
+
+
+func is_lantern_lit(dir: int) -> bool:
+	var lens := _lanterns[0 if dir > 0 else 1]
+	return lens.material_override == _lantern_mat(0 if dir > 0 else 1, true)
+
+
+static func _lantern_mat(i: int, lit: bool) -> Material:
+	var c := Color(0.45, 1.0, 0.55) if i == 0 else Color(1.0, 0.35, 0.25)  # up green, down red
+	return ArtPalette.glow(c, 2.2) if lit else ArtPalette.flat(c.darkened(0.75), 0.3)
+
+
+func _set_bounce(v: float) -> void:
+	_bounce = v
+	_place_doors()
+
+
 ## Door leaves in elevator space: where each one is now (tests and mechanics).
 func door_offsets() -> Array[float]:
 	var out: Array[float] = []
@@ -204,7 +262,7 @@ func _place_doors() -> void:
 	for leaf in _doors:
 		var side: int = leaf.get_meta("side")
 		var shut_x := side * _door_w / 2.0
-		leaf.position = Vector3(shut_x + side * open_amount * (_door_w - 0.04), 1.05, 0.005)
+		leaf.position = Vector3(shut_x + side * (open_amount * (_door_w - 0.04) + _bounce), 1.05, 0.005)
 
 
 static var _button_mats := {}

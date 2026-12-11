@@ -38,6 +38,9 @@ levels_any_floor=true
 
 [rendering]
 
+environment/ssao/quality=1
+environment/ssil/quality=1
+occlusion_culling/use_occlusion_culling=true
 anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/positional_shadow/atlas_16_bits=false
 textures/vram_compression/import_etc2_astc=true

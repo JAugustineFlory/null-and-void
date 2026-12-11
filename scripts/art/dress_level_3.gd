@@ -92,7 +92,7 @@ static func apply(level: LevelBase) -> void:
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
-	ArtMood.polish(level.environment)
+	ArtMood.polish_floor(level)
 	ArtDress.explain_dark(level, DARK_CHECK, 3.6)
 
 

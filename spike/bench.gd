@@ -15,12 +15,14 @@ const RUNS := [
 	{"mode": "zones", "floor": 5, "shared": true},
 	{"mode": "background", "floor": 0},
 ]
-## Zone runs measure four steps in a row, each on top of the last.
-const ZONE_STEPS := ["out", "mood", "rooms", "occluders", "ranges"]
-const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "mood": "+ this floor's own lighting effects only", "rooms": "+ room zones", "occluders": "+ wall occluders", "ranges": "+ small props drawn within 12 m"}
+## Zone runs measure three steps in a row, each on top of the last. Wall occluders and
+## small props drawn near only are in the game now (ArtPerf), and each floor sets its
+## own lighting effects (#383), so "mood" should change nothing.
+const ZONE_STEPS := ["out", "mood", "rooms"]
+const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "mood": "+ this floor's own lighting (no change now)", "rooms": "+ room zones"}
 const SIZES := ["1280x800", "1920x1080"]
 const FLOOR_NAMES := {0: "G (ground floor)", 5: "floor 9", 7: "B2"}
-const RUN_TIMEOUT_S := 600.0  # a zone run measures four steps
+const RUN_TIMEOUT_S := 600.0  # a zone run measures three steps
 const FRAMES := 300
 
 var _label: Label
@@ -189,6 +191,8 @@ func _report() -> String:
 		zone_rows.append("  %s, %s (%d rooms; %d of %d meshes and lights are in a room)" % [r.size, _where(r), int(r.zone_info.get("rooms", 0)), int(r.zone_info.get("in_rooms", 0)), int(r.zone_info.get("things", 0))])
 		if not today.is_empty():
 			zone_rows.append("    %-44s %7.2f ms   draws %5d   objects %5d" % ["today (one floor loaded)", today.frame_ms.p50, int(today.draw_calls.p50), int(today.get("objects", {}).get("p50", 0))])
+		if not r.get("mood_restored", []).is_empty():
+			zone_rows.append("    lighting left on by other floors (should be none): %s" % ", ".join(r.mood_restored))
 		for step in ZONE_STEPS:
 			var z: Dictionary = r.zones.get(step, {})
 			if z.is_empty():
@@ -273,7 +277,6 @@ func _child(args: PackedStringArray) -> void:
 	if mode == "zones":
 		World.wing_paused_on_load = false  # they leave the tree once built instead
 		Greybox.spike_rooms = true
-		Greybox.spike_occluders = true
 	_out["system"] = {"os": OS.get_name() + " " + OS.get_version(), "cpu": OS.get_processor_name(), "cores": OS.get_processor_count(),
 		"gpu": RenderingServer.get_video_adapter_vendor() + " " + RenderingServer.get_video_adapter_name(),
 		"renderer": str(ProjectSettings.get_setting("rendering/renderer/rendering_method")) + " on " + RenderingServer.get_current_rendering_driver_name(),
@@ -387,10 +390,6 @@ func _child(args: PackedStringArray) -> void:
 					_out["mood_restored"] = _restore_env(world.environment, _env_own)
 				"rooms":
 					zones.enabled = true
-				"occluders":
-					get_viewport().use_occlusion_culling = true
-				"ranges":
-					_out["ranged_props"] = _range_small_props(world.current)
 			await _frames(30)
 			if shots != "":
 				await _shots(shots, "%s_%d%s_%s" % [mode, floor_i, at, step])
@@ -398,7 +397,7 @@ func _child(args: PackedStringArray) -> void:
 				zones.debug_hidden()
 			_out.zones[step] = await _frame_stats(frames)
 		_out["zone_info"] = zones.stats
-		_out.merge(_out.zones.ranges)
+		_out.merge(_out.zones.rooms)
 	else:
 		_out.merge(await _frame_stats(frames))
 	if mode == "ab":

@@ -1,0 +1,2 @@
+- **Added:** the ground floor's ventilation is real. Small floor vents blow in every room, with a ribbon tied to each one, and the air comes from somewhere.
+- **Added:** an electrical panel on the ground floor whose fuses do what their labels say.

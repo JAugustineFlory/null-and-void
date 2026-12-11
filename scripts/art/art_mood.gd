@@ -74,6 +74,17 @@ static func environment(mood: String) -> Environment:
 	return env
 
 
+## A dressed floor's polish (below). Every floor shares the World's Environment, and
+## the next floor is built while players are still on this one, so building only
+## marks the floor; LevelBase.activate switches the polish on when players get
+## there, and off again on floors that aren't polished. A level running on its own
+## has its own Environment and is polished straight away.
+static func polish_floor(level: Node) -> void:
+	level.polished = true
+	if level.world == null or level.active:
+		polish(level.environment)
+
+
 ## Rendering polish on the game's own Environment, whatever its mood: ambient
 ## occlusion in corners and under furniture, a little bounce light, reflections
 ## on polished floors, and glow that blooms only off things that really are bright. Forward+ only; the
@@ -94,10 +105,22 @@ static func polish(env: Environment) -> void:
 	env.glow_bloom = 0.04
 	# Polished vinyl and glass pick up the ceiling lights.
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = 16  # 48 cost too much at 1080p on built-in graphics
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.2
+
+
+## Undo polish(): no ambient occlusion, bounce light or reflections, and glow as a
+## new Environment has it.
+static func unpolish(env: Environment) -> void:
+	if env == null:
+		return
+	env.ssao_enabled = false
+	env.ssil_enabled = false
+	env.ssr_enabled = false
+	env.glow_hdr_threshold = 1.0
+	env.glow_bloom = 0.0
 
 
 ## Switch an existing Environment to `mood`.
