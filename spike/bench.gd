@@ -485,7 +485,10 @@ func _ps(script: String) -> String:
 ## Two frames drawn: the renderer's memory numbers are only filled in once it draws.
 func _drawn() -> void:
 	for i in 2:
-		await RenderingServer.frame_post_draw
+		if DisplayServer.get_name() == "headless":  # nothing draws there: frames will do
+			await get_tree().process_frame
+		else:
+			await RenderingServer.frame_post_draw
 
 
 ## How much memory each graphics adapter has of its own (Windows), in MB.
