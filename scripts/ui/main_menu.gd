@@ -58,10 +58,11 @@ func _ready() -> void:
 	start.grab_focus()
 
 
-## Audio and controls, the same pages the pause menu shows.
+## Audio, graphics and controls, the same pages the pause menu shows.
 func _open_settings() -> void:
 	var m := MenuModal.open(self)
 	m.box.add_child(SettingsPanel.audio())
+	m.box.add_child(SettingsPanel.graphics())
 	m.box.add_child(SettingsPanel.controls())
 	m.add_back()
 

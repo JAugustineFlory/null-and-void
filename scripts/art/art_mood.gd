@@ -109,6 +109,8 @@ static func polish(env: Environment) -> void:
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.2
+	env.set_meta("polished", true)
+	ArtQuality.tune(env)  # the player's graphics quality turns some of it down
 
 
 ## Undo polish(): no ambient occlusion, bounce light or reflections, and glow as a
@@ -121,6 +123,8 @@ static func unpolish(env: Environment) -> void:
 	env.ssr_enabled = false
 	env.glow_hdr_threshold = 1.0
 	env.glow_bloom = 0.0
+	env.glow_enabled = true  # as every level's Environment starts (Low may have turned it off)
+	env.set_meta("polished", false)
 
 
 ## Switch an existing Environment to `mood`.

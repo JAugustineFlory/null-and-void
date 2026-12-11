@@ -126,6 +126,49 @@ static func terminal_help() -> VBoxContainer:
 	return box
 
 
+## "Graphics": Low, Medium or High (ArtQuality), saved on this machine only. Text
+## DRAFT (plan/approvals/graphics-quality-words.md).
+const GRAPHICS_TITLE := "Graphics"
+const QUALITY_TITLE := "Quality"
+const QUALITY_LEVELS := {
+	"low": ["Low", "Runs fastest. Simpler lighting and sharp-edged shadows, drawn at a lower resolution and sharpened."],
+	"medium": ["Medium", "Soft shadows and shading in corners. Best for most laptops."],
+	"high": ["High", "Everything on: light bouncing off walls, reflections on shiny floors, and smoother edges."],
+}
+
+
+static func graphics() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "GraphicsSettings"
+	box.add_theme_constant_override("separation", 10)
+	box.add_child(heading(GRAPHICS_TITLE))
+	var quality := VBoxContainer.new()
+	quality.name = "Quality"
+	quality.add_theme_constant_override("separation", 4)
+	quality.add_child(ThemeUtil.label(QUALITY_TITLE, 20))
+	var about := ThemeUtil.label(QUALITY_LEVELS[ArtQuality.current()][1], 15, Color(0.8, 0.8, 0.8))
+	about.name = "About"
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var row := HBoxContainer.new()
+	row.name = "Levels"
+	var group := ButtonGroup.new()
+	for q: String in QUALITY_LEVELS:
+		var b := CheckBox.new()
+		b.name = QUALITY_LEVELS[q][0]
+		b.text = QUALITY_LEVELS[q][0]
+		b.button_group = group
+		b.button_pressed = ArtQuality.current() == q
+		b.toggled.connect(func(on: bool):
+			if on:
+				ArtQuality.set_level(q, Engine.get_main_loop() as SceneTree)
+				about.text = QUALITY_LEVELS[q][1])
+		row.add_child(b)
+	quality.add_child(row)
+	quality.add_child(about)
+	box.add_child(quality)
+	return box
+
+
 ## Gamepad look speed, stick dead zone and invert look, saved for next time.
 static func pad_settings() -> VBoxContainer:
 	PadInput.load_settings()

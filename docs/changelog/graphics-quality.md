@@ -1,0 +1,1 @@
+- **Added:** a graphics quality setting (Low, Medium, High) under Graphics in the pause menu and Settings, picked for your computer the first time you play. Low and Medium run much faster on built-in laptop graphics.
