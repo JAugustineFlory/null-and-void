@@ -121,6 +121,28 @@ func is_right(n: int) -> bool:
 	return showing(n) == MONITORS[n]
 
 
+## Which line is in which monitor's jack, for the way back (GroundCarry): by the
+## jack's label, the lead's.
+func carried() -> Dictionary:
+	var out := {}
+	for port in panel.plugged:
+		out[panel.jack_labels[panel.plugged[port]]] = panel.labels[port]
+	return out
+
+
+## Starts with the leads where `was` (carried()) says.
+func start_as(was: Dictionary) -> void:
+	for jack_label in was:
+		var jack := panel.jack_labels.find(jack_label)
+		var port := panel.labels.find(was[jack_label])
+		if jack < 0 or port < 0 or panel.plugged.has(port) or panel.jack_lead(jack) >= 0:
+			continue
+		panel.plugged[port] = jack
+		panel._draw_lead(port)
+	panel._check()
+	_refresh()
+
+
 # Every machine: a lead went in or came out.
 func _on_patched(_port: String, _jack: String, _peer: int) -> void:
 	_refresh()

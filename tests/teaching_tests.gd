@@ -61,6 +61,7 @@ var used_under_threat := {}
 ## walks every floor up to 10 with lab seed 11 and runs the whole-game checks; "lab"
 ## walks Levels 0-1 again (the lab needs what they taught) and then lab seed 42; "api"
 ## walks floor 9, whose services teach everything their stations need on the floor;
+## "desks" walks floor G's two front desks, the first night and on the way out;
 ## "scripts" walks B1, where the crew writes its first scripts; "garage" walks the
 ## lab's two practice cases at home base, before the crew's first query at Halcyon.
 func run(tree: SceneTree, check: Callable, part := "main") -> void:
@@ -95,8 +96,12 @@ func run(tree: SceneTree, check: Callable, part := "main") -> void:
 	if part == "lab":
 		await walk_level_1(7)
 		await walk_lab(42)
+		return
+	if part == "desks":
 		await walk_second_desk(9, true)
 		await walk_second_desk(30, false)
+		await walk_spare_way_out(6, true)
+		await walk_spare_way_out(21, false)
 		return
 	for s in [7, 23]:
 		await walk_level_1(s)
@@ -967,6 +972,102 @@ func walk_level_0() -> void:
 	await t.process_frame
 
 
+## The way out (Level 4), floor G's spare terminal plugged in again: a second front
+## desk under the policy, with the desk's own two puzzles (Augustine's "Works again",
+## 2026-12-11 04:28Z). A lost crew takes turns at it and the front desk, as on the
+## first night: `.hint` answers the front doors' case at either screen, each rung once
+## wherever it's asked; a refusal at one screen is explained there; SYSOP's tips come
+## up on the screen they were typed at, never upstairs; the lockup counts once though
+## both screens type it; and the spare has no row in terminal_policy, so it keeps 20.
+func walk_spare_way_out(seed_value: int, spare_first: bool) -> void:
+	var game := _game()
+	game.new_run(seed_value)
+	var level = load("res://scenes/level_4.tscn").instantiate()
+	t.root.add_child(level)
+	skip_chapters(level)
+	for i in 20:
+		await t.physics_frame
+	level.completed.disconnect(level._on_completed)  # the walk ends on G, not in the next scene
+	var ui: TerminalUI = level.terminal_ui
+	var p: Player = level.player
+	p.local_control = false
+	var desk: Terminal = level.front_desk
+	var spare: Terminal = level.g_spare
+	var where := "way out's second desk (seed %d, %s asks first)" % [seed_value, "the spare" if spare_first else "the front desk"]
+	# Down STAIR 1 to G (the walk itself is tests/stair_walk_tests.gd's), and the
+	# spare plugged in and switched on (finding its parts is tests/ground_carry_tests.gd's).
+	p.global_transform = level.player_spawn_on_ground(0)
+	var down: bool = await _until(func(): return level.on_ground and not p.input_locked, 10.0)
+	for part in level.g_spare_rig.missing.duplicate():
+		level.g_spare_rig._fix(part, 1)
+	check(down and await _until(func(): return level.g_spare_rig.is_assembled, 6.0), "%s: on G, the spare comes on" % where)
+	level.lie_time = 3.0  # long enough for the other screen to type the same UPDATE before Epsilon's lie
+	var upstairs := {}  # floor 10's screens: nothing typed on G may speak there
+	for term in [level.maint, level.controller, level.bay_terminal]:
+		upstairs[term] = term.transcript.size()
+	var found := {}
+	var on_piece := func(c: String, pc: String): found[c + "/" + pc] = found.get(c + "/" + pc, 0) + 1
+	var on_answer := func(c: String): found[c] = found.get(c, 0) + 1
+	game.piece_found.connect(on_piece)
+	game.answer_found.connect(on_answer)
+	var a: Terminal = spare if spare_first else desk
+	var b: Terminal = desk if spare_first else spare
+	read_paper(level, "Night lockup card")  # its pieces: the table, and the front doors' gate
+
+	# A bare SELECT * at one screen: refused there, and its next .hint says why there.
+	var rung: int = level.entrance_puzzle.hint_index
+	_again_at(level, ui, a, "SELECT * FROM gates;")
+	var refused: bool = TerminalUI._plain(a.transcript[-1]) == TerminalPolicy.REFUSAL
+	var why := _hint_at(level, ui, a)
+	check(refused and why != "" and (why.contains(TerminalUI._plain(TerminalPolicy.HINT_UNREAD)) or why.contains(TerminalUI._plain(TerminalPolicy.HINT_READ))) and level.entrance_puzzle.hint_index == rung,
+		"%s: a bare SELECT * refused at one screen gets the policy's hint at that screen, using no rung (%s)" % [where, why])
+	# The card's own example copied at one screen: SYSOP's why there, once.
+	var dock := "UPDATE gates SET unlocked = 1 WHERE name = 'loading_dock';"
+	_again_at(level, ui, a, dock)
+	await _frames_of(3)
+	var tip := TerminalUI._plain(level.TEXT.tip_dock)
+	var here := _lines_with(a, tip) == 1 and _lines_with(b, tip) == 0
+	_again_at(level, ui, b, dock)
+	await _frames_of(3)
+	check(here and _lines_with(a, tip) + _lines_with(b, tip) == 1, "%s: the card's dock UPDATE gets SYSOP's why at the screen it was typed at, and copied again at the other, not twice" % where)
+
+	# The front doors' UPDATE, the hints asked in turns; then the same UPDATE at the other screen.
+	var at: Terminal = await _hints_in_turns(level, ui, level.entrance_puzzle, a, b, {}, where)
+	check(level.entrance_puzzle.solved and not level.db.read_only, "%s: the front doors' row is changed at the screen that didn't give the last rung" % where)
+	var other: Terminal = _other_g(level, at)
+	_again_at(level, ui, other, _answer_query(level.entrance_puzzle))
+	await _frames_of(3)
+	var lied: bool = await _until(func(): return level.db.read_only, 8.0)
+	check(lied and level.entrance_puzzle.solved and not level.verify_puzzle.solved, "%s: typed again at the other screen, it's still one lockup: Epsilon puts the row back once" % where)
+
+	# Check it took: the read-back, asked in turns the other way round.
+	at = await _hints_in_turns(level, ui, level.verify_puzzle, b, a, {}, where)
+	check(level.verify_listed, "%s: the row is read back at the screen that didn't give the last rung" % where)
+	other = _other_g(level, at)
+	_again_at(level, ui, other, _answer_query(level.verify_puzzle))
+	await _frames_of(3)
+	check(point_cell(ui, "unlocked", "0") and await _until(func(): return game.case_info("entrance").get("solved", false), 2.0),
+		"%s: its 0, pointed at on the other screen, shows the lie" % where)
+	ui.open(at, p)
+	point_cell(ui, "unlocked", "0")
+	await _frames_of(4)
+	ui.close()
+	game.piece_found.disconnect(on_piece)
+	game.answer_found.disconnect(on_answer)
+	var twice: Array = found.keys().filter(func(k): return found[k] != 1)
+	check(twice.is_empty() and found.get("entrance", 0) == 1, "%s: each piece and the answer are found once, though both screens typed and pointed (%d finds%s)" % [where, found.size(), "" if twice.is_empty() else ", more than once: %s" % ", ".join(twice)])
+	var spoke: Array = upstairs.keys().filter(func(term): return term.transcript.size() != upstairs[term]).map(func(term): return term.terminal_name)
+	check(spoke.is_empty(), "%s: nothing typed on G came up on floor 10's screens%s" % [where, "" if spoke.is_empty() else " (it did on %s)" % ", ".join(spoke)])
+	check(spare.policy_cap() == TerminalPolicy.CAP and level.db.run_silent("SELECT 1 FROM %s WHERE terminal = '%s'" % [TerminalPolicy.TABLE, spare.terminal_name]).is_empty(),
+		"%s: the spare has no row of its own in %s: it keeps 20" % [where, TerminalPolicy.TABLE])
+	level.queue_free()
+	await t.process_frame
+
+
+func _other_g(level: Node, term: Terminal) -> Terminal:
+	return level.front_desk if term == level.g_spare else level.g_spare
+
+
 ## What a case page says once every word of its query is in, on floor G, whichever
 ## screen takes it (Augustine 2026-12-06 16:54Z, approvals/floor-g-second-desk-case-page.md).
 const WHOLE_AT_ANY_SCREEN := "That's the whole query. Type it at the terminal exactly as it reads here."
@@ -1097,11 +1198,13 @@ func _to_the_desk(level: Node) -> bool:
 ## somewhere in the building to look, both send the crew there and neither uses a
 ## rung; then each rung comes once, in order, wherever it's asked. The answer the
 ## last rung shows is typed at the screen that didn't give it. Returns that screen.
+## (The way out's front doors are a step before they're a case: the case opens with
+## Epsilon's lie, so there may be no case open yet.)
 func _hints_in_turns(level: Node, ui: TerminalUI, p: Puzzle, first: Terminal, second: Terminal, pages: Dictionary, where: String) -> Terminal:
 	var game := _game()
 	var open: String = game.current_case()
-	check(open == p.case_id and first.hint_case() == open and second.hint_case() == open,
-		"%s: %s: .hint answers the open case (%s) at either screen (%s, %s)" % [where, p.id, open, first.hint_case(), second.hint_case()])
+	check((open == p.case_id or open == "") and first.hint_case() == p.case_id and second.hint_case() == p.case_id,
+		"%s: %s: .hint answers the case in hand (%s) at either screen (%s, %s)" % [where, p.id, p.case_id if open == "" else open, first.hint_case(), second.hint_case()])
 	var rung := p.hint_index
 	var same := true
 	var spots := 0
@@ -2141,6 +2244,8 @@ func check_limit_lift() -> void:
 	await t.physics_frame
 	check(_said(level.maint, level.TEXT.tip_lifted_all % 4) and [level.maint, level.controller, level.bay_terminal, level.front_desk].all(func(term): return term.policy_cap() == 40),
 		"limit lift: with no WHERE all four terminals lift, and SYSOP says what no WHERE did (U71)")
+	check(level.g_spare.policy_cap() == TerminalPolicy.CAP and level.g_spare.query("SELECT n FROM big_log").rows.size() == TerminalPolicy.CAP,
+		"limit lift: G's spare terminal has no row of its own to lift, so it keeps 20 and U71's four stays true")
 	ui.close()
 	level.queue_free()
 	await t.process_frame

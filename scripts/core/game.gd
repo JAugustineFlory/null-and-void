@@ -42,6 +42,10 @@ var has_walkie := false
 var visitor_badge_no := ""
 ## This player's inventory and hotbar. Each machine keeps its own (see Inventory).
 var inventory := Inventory.new()
+## Floor G as the crew left it the first night, for the way back through it
+## (GroundCarry.read, written as Level 0's lift doors close; {} for a floor nobody
+## has been through, as in a run started later).
+var ground := {}
 ## Did the players lock the Watcher in behind them in Level 2?
 var watcher_sealed := false
 ## Did the players lock the Custodian out in its bay on floor 10 (Level 4)? If not,
@@ -207,6 +211,7 @@ func new_run(seed_value: int = -1) -> void:
 	rourke_fate = "unknown"
 	has_walkie = false
 	visitor_badge_no = ""
+	ground = {}
 	watcher_sealed = false
 	custodian_sealed = false
 	first_aid = ""

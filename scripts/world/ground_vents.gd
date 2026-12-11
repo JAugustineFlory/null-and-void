@@ -141,6 +141,50 @@ func fan_runs() -> bool:
 	return fuse_box == null or fuse_box.is_live(FAN_CIRCUIT)
 
 
+## What stands changed here, for the way back (GroundCarry): the grilles that are
+## open ("spur" for the capped spur's plate), the circuits with no fuse in, the
+## gate, and what lies on the engineer's bench ("" for nothing).
+func carried() -> Dictionary:
+	var open: Array = grilles.keys().filter(func(id): return (grilles[id] as VentGrille).is_open)
+	if spur_plate.is_open:
+		open.append("spur")
+	return {
+		"grilles": open,
+		"fuses": fuse_box.slots.filter(func(s): return s.state != "good").map(func(s): return s.circuit),
+		"gate": gate.is_open,
+		"bench": "" if crowbar.taken else crowbar.item,
+	}
+
+
+## Starts as `was` (carried()) says, with no sound: nobody is here to hear it. Call
+## it once `level`'s lights and ribbons are there (they follow the fuses; a level
+## still being built isn't found from here yet, so it's handed in).
+func start_as(was: Dictionary, level: Node = null) -> void:
+	for id in was.get("grilles", []):
+		var grille: VentGrille = spur_plate if id == "spur" else grilles.get(id)
+		if grille and not grille.is_open:
+			grille.is_open = true
+			grille.opened.emit(0)
+	if was.get("gate", false) and not gate.is_open:
+		gate.is_open = true
+		gate.opened.emit(0)
+	for circuit in was.get("fuses", []):
+		var slot := fuse_box.slot(circuit)
+		if slot and slot.state == "good":
+			slot._show("empty")
+			fuse_box.circuit_changed.emit(circuit, false, 0)
+			if level:
+				_follow(level, circuit, false)
+	if not fan_runs():
+		_spin = 0.0  # it stopped hours ago
+		var hum := fan.get_node_or_null("FanSound") as SfxFan
+		if hum:
+			hum.spin = 0.0
+		for ribbon in (level.find_children("*", "VentRibbon", true, false) if level else []):
+			ribbon._lift = 0.0  # and lay over
+	GroundCarry.lay(crowbar, was.get("bench", "crowbar"))
+
+
 ## Whoever carries floor G's gear off the floor leaves it behind (run it on every
 ## machine: each drops its own player's).
 static func leave_gear(inventory: Inventory) -> void:
@@ -203,7 +247,12 @@ func _add_gate(prefix: String) -> void:
 
 # Every machine: a fuse went in or came out.
 func _on_circuit(circuit: String, live: bool, _peer: int) -> void:
-	var level := KitPiece.level_of(self)
+	_follow(KitPiece.level_of(self), circuit, live)
+
+
+# What hangs off `circuit` on `level` follows it: the fan and every ribbon, or a
+# room's lights.
+func _follow(level: Node, circuit: String, live: bool) -> void:
 	if circuit == FAN_CIRCUIT:
 		for c in fan.get_children():
 			if c is CollisionShape3D:
