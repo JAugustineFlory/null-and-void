@@ -10,6 +10,9 @@ var desk_terminal: Terminal
 var shutter: Door
 ## The shutter's drive, on the hall's wall: it turns while the shutter does.
 var shutter_gears: GearTrain
+## What the floor does by itself: the hall's lights a section ahead of the crew, the
+## lift counting down as they walk to it (GroundDread).
+var dread: GroundDread
 var walkies: ItemDock
 var front_doors: Door
 var visitor_log: ItemDock
@@ -419,6 +422,11 @@ func build() -> void:
 	rourke.rotation.y = PI  # looking out at the lot
 	spawn = global_transform.affine_inverse() * van_seats[seat_for(0)].spawn  # the host's own van seat
 	DressLevel0.apply(self)  # furniture and materials (Graphics thread)
+	dread = GroundDread.fit(self, geo, lights.get("hall", []), elevator)
+	SfxDread.attach(dread)  # a tube striking, the lift counter's relay, the car arriving
+	db.light_changed.connect(func(id: String, is_on: bool):
+		if id == "hall":
+			dread.hall_switched(is_on))
 	# The crew thinking out loud: G's 19 approved lines (approvals/puzzle-flow-floor-g.md, part 3).
 	commentary_ids = COMMENTARY_IDS
 	start_commentary()
@@ -1610,6 +1618,10 @@ func _on_reach_server_room(_b: Node) -> void:
 func _on_crew_at_elevators() -> void:
 	exit_door.set_open(false)
 	elevator.hud = hud
+	# The lift has been on its way down since they stepped into the hall: it's here.
+	await dread.arrive()
+	if not is_inside_tree():
+		return
 	elevator.open()
 	elevator.closed.connect(_on_elevator_closed, CONNECT_ONE_SHOT)
 	elevator.button.enabled = true

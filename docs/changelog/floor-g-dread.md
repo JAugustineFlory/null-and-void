@@ -1,0 +1,1 @@
+- **Added:** on the first night the ground floor's hall lights come on as the crew walk in, and the lift's floor counter is already on its way down.
