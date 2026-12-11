@@ -13,7 +13,31 @@ env:
   GODOT_VERSION: 4.7.1
 
 jobs:
+  # The small counting Vulkan layer (spike/vkcount), built for Windows with MSVC.
+  layer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the counting layer
+        shell: cmd
+        run: |
+          git clone -q --depth 1 --branch v1.3.290 https://github.com/KhronosGroup/Vulkan-Headers vh
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir out
+          cl /nologo /O2 /W3 /LD /I vh\include spike\vkcount\vkcount.c /Fe:out\vkcount.dll
+          copy spike\vkcount\VkLayer_nv_count.json out\
+          dir out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vkcount-windows
+          path: |
+            out/vkcount.dll
+            out/VkLayer_nv_count.json
+          retention-days: 1
+
   build:
+    needs: layer
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +83,18 @@ jobs:
           timeout 200 builds/linux/NullAndVoid.x86_64 --headless -- --spike-child --mode=zones --floor=5 --frames=30 --out="$PWD/one.json" > one.log 2>&1 || true
           grep -E "SCRIPT ERROR" one.log && exit 1 || true
           test -s one.json && head -c 600 one.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: vkcount-windows
+          path: builds/windows/vkcount
+      - name: Counting layer for Linux
+        run: |
+          git clone -q --depth 1 --branch v1.3.290 https://github.com/KhronosGroup/Vulkan-Headers vh
+          mkdir -p builds/linux/vkcount
+          cc -O2 -shared -fPIC -I vh/include -o builds/linux/vkcount/libvkcount.so spike/vkcount/vkcount.c
+          sed 's#./vkcount.dll#./libvkcount.so#' spike/vkcount/VkLayer_nv_count.json > builds/linux/vkcount/VkLayer_nv_count.json
+          test -s builds/windows/vkcount/vkcount.dll
+          ls -la builds/windows/vkcount builds/linux/vkcount
       - name: Package
         run: |
           for os in windows linux; do

@@ -5,14 +5,18 @@ extends Control
 ## and writes every result to a text file it names on screen. Started with
 ## --spike-child it is one measurement (see spike/whole_building.gd for the modes).
 
-## Round 5 (after #390): only the allocation census and the background build, so it
-## runs short. The background build is run twice: as the game is today, and with
-## each built floor's terminal screens freed (are their render targets the limit?).
+## Round 6: why the background build runs out of Vulkan objects and the census doesn't.
+## Every run goes through a small counting Vulkan layer shipped next to the game
+## (vkcount/), which says how many memory allocations, buffers and images are live,
+## which call failed first and with what, and the driver's allocation limit. The
+## census now keeps drawing for a few seconds after building, as the background build
+## does. The last run frees each floor's Label3D signs as it's built (are they the lever?).
 const RUNS := [
-	{"mode": "census", "floor": 5},
 	{"mode": "background", "floor": 0},
-	{"mode": "background", "floor": 0, "screens": "off"},
+	{"mode": "census", "floor": 5},
+	{"mode": "background", "floor": 0, "screens": "signs_off"},
 ]
+const LAYER_NAME := "VK_LAYER_NV_count"
 ## Zone runs measure three steps in a row, each on top of the last. Wall occluders and
 ## small props drawn near only are in the game now (ArtPerf), and each floor sets its
 ## own lighting effects (#383), so "mood" should change nothing.
@@ -75,10 +79,16 @@ func _runner() -> void:
 	var at := cmd.find("--rendering-driver")
 	if at >= 0 and at + 1 < cmd.size():  # a driver picked for the runner goes to every run
 		pre += ["--rendering-driver", cmd[at + 1]]
+	var layer_dir := OS.get_executable_path().get_base_dir().path_join("vkcount")
+	var layer := FileAccess.file_exists(layer_dir.path_join("VkLayer_nv_count.json"))
+	if layer:  # every run (a child process) inherits these
+		OS.set_environment("VK_LAYER_PATH", layer_dir)
+		OS.set_environment("VK_INSTANCE_LAYERS", LAYER_NAME)
+		OS.set_environment("VK_LOADER_LAYERS_ENABLE", LAYER_NAME)
 	var frames := FRAMES
 	if "--spike-quick" in OS.get_cmdline_user_args():  # a quick check of the runner itself
 		plan = [{"mode": "census", "floor": 5, "size": "640x400", "at": "", "floors": 8, "shared": false, "screens": ""},
-			{"mode": "background", "floor": 0, "size": "640x400", "at": "", "floors": 8, "shared": false, "screens": "off"}]
+			{"mode": "background", "floor": 0, "size": "640x400", "at": "", "floors": 8, "shared": false, "screens": "signs_off"}]
 		frames = 20
 	for i in plan.size():
 		var r: Dictionary = plan[i]
@@ -90,13 +100,19 @@ func _runner() -> void:
 		for extra in [".stage", ".log"]:
 			if FileAccess.file_exists(file + extra):
 				DirAccess.remove_absolute(file + extra)
-		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--floors=%d" % r.floors] + (["--shared"] if r.shared else []) + (["--screens-off"] if r.screens == "off" else []) + ["--out=" + file])
+		if layer:
+			OS.set_environment("NV_VKCOUNT_FILE", file + ".vk.json")
+			if FileAccess.file_exists(file + ".vk.json"):
+				DirAccess.remove_absolute(file + ".vk.json")
+		var pid := OS.create_process(exe, pre + ["--log-file", file + ".log", "--resolution", r.size, "--", "--spike-child", "--mode=" + r.mode, "--floor=%d" % r.floor, "--frames=%d" % frames, "--at=" + r.at, "--floors=%d" % r.floors] + (["--shared"] if r.shared else []) + (["--screens-off"] if r.screens == "off" else []) + (["--signs-off"] if r.screens == "signs_off" else []) + ["--out=" + file])
 		var waited := 0.0
 		while pid > 0 and OS.is_process_running(pid) and waited < RUN_TIMEOUT_S:
 			await get_tree().create_timer(0.5).timeout
 			waited += 0.5
 		if pid > 0 and OS.is_process_running(pid):
 			OS.kill(pid)
+		var errs := _log_errors(file + ".log")
+		var vk_end: Variant = JSON.parse_string(FileAccess.get_file_as_string(file + ".vk.json")) if layer and FileAccess.file_exists(file + ".vk.json") else null
 		var got: Variant = null
 		if FileAccess.file_exists(file):
 			got = JSON.parse_string(FileAccess.get_file_as_string(file))
@@ -109,6 +125,10 @@ func _runner() -> void:
 					got["log_tail"] = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 40)))
 			got["size"] = r.size
 			got["screens"] = r.screens
+			got["log_errors"] = errs
+			got["layer"] = layer
+			if vk_end is Dictionary:
+				got["vk_end"] = vk_end
 			got["at"] = r.at
 			got["floors"] = r.floors
 			if not got.has("shared"):  # a slimmed run already says how many meshes it shared
@@ -120,7 +140,7 @@ func _runner() -> void:
 			if FileAccess.file_exists(file + ".log"):
 				var log_lines := FileAccess.get_file_as_string(file + ".log").split("\n")
 				log_tail = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 40)))
-			_results.append({"mode": r.mode, "floor_i": r.floor, "at": r.at, "floors": r.floors, "shared": r.shared, "size": r.size, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail})
+			_results.append({"mode": r.mode, "floor_i": r.floor, "at": r.at, "floors": r.floors, "shared": r.shared, "size": r.size, "screens": r.screens, "error": "no result (pid %d, %.0f s; last step: %s)" % [pid, waited, stage], "log_tail": log_tail, "log_errors": errs, "layer": layer, "vk_end": vk_end if vk_end is Dictionary else {}})
 	var path := _results_path()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -129,6 +149,33 @@ func _runner() -> void:
 	f.store_string(_report())
 	f.close()
 	_say("Done. The results are saved here:\n\n%s\n\nPlease send that file back. You can close this window now." % path)
+
+
+## Where a measurement step sits in a run, for the Vulkan table.
+func _step_rank(k: String) -> int:
+	if k == "mem_before":
+		return 0
+	if k.begins_with("mem_bg_") or k == "mem_all_built":
+		return 1
+	if k.begins_with("mem_census_later"):
+		return 2
+	return 5 if k == "mem_at_exit" else 3
+
+
+## Every run's log, finished or not: how many engine errors, how many of them were
+## Vulkan's "too many objects" (VkResult -10), and the first of those.
+func _log_errors(path: String) -> Dictionary:
+	var r := {"errors": 0, "too_many": 0, "first_too_many": ""}
+	if not FileAccess.file_exists(path):
+		return r
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		if line.begins_with("ERROR:"):
+			r.errors += 1
+			if "VkResult error -10" in line:
+				r.too_many += 1
+				if r.first_too_many == "":
+					r.first_too_many = line
+	return r
 
 
 ## Video memory in MB: the renderer's own count, or the RenderingDevice's when that's 0.
@@ -193,7 +240,7 @@ func _report() -> String:
 	for r in _results:
 		if r.get("mode", "") == "background" and r.has("background_hitch_ms"):
 			lines.append("")
-			lines.append("BACKGROUND BUILD%s, one wing per frame while G is played (%s)" % [", terminal screens freed as each floor is built" if r.get("screens", "") == "off" else "", "stopped partway" if r.has("error") else "finished"])
+			lines.append("BACKGROUND BUILD%s, one wing per frame while G is played (%s)" % [{"off": ", terminal screens freed as each floor is built", "signs_off": ", every Label3D sign freed as each floor is built (%d)" % int(r.get("signs_freed", 0))}.get(r.get("screens", ""), ""), "stopped partway" if r.has("error") else "finished"])
 			lines.append("    the frame each wing freezes (ms), then video memory once it's drawn (MB: engine / Windows dedicated / Windows shared)")
 			for k in r.background_hitch_ms:
 				var m: Dictionary = r.get("mem_bg_" + k, {})
@@ -246,6 +293,40 @@ func _report() -> String:
 				lines.append("")
 				lines.append("SAME VIEW, other floors hidden and paused vs taken out (ms median; draws)")
 			lines.append("    %-23s hidden %7.2f (%d draws)   taken out %7.2f (%d draws)" % [_where(r), r.ab.hidden.frame_ms.p50, int(r.ab.hidden.draw_calls.p50), r.ab.out.frame_ms.p50, int(r.ab.out.draw_calls.p50)])
+	var vk_rows: Array[String] = []
+	for r in _results:
+		var title := "%s%s" % [r.get("mode", "?"), {"off": ", terminal screens freed", "signs_off": ", Label3D signs freed"}.get(r.get("screens", ""), "")]
+		var le: Dictionary = r.get("log_errors", {})
+		vk_rows.append("  %s (%s): %d engine errors, %d of them VkResult -10%s" % [title, "stopped partway" if r.has("error") else "finished", int(le.get("errors", 0)), int(le.get("too_many", 0)), ("; first: " + str(le.first_too_many)) if str(le.get("first_too_many", "")) != "" else ""])
+		var steps: Array = []
+		for k in r.keys():
+			if str(k).begins_with("mem_") and r[k] is Dictionary and r[k].has("vk"):
+				steps.append(k)
+		if r.get("vk_end", {}) is Dictionary and not r.get("vk_end", {}).is_empty():
+			r["mem_at_exit"] = {"vk": r.vk_end}
+			steps.append("mem_at_exit")
+		steps.sort_custom(func(a, b): return _step_rank(a) < _step_rank(b) or (_step_rank(a) == _step_rank(b) and str(a) < str(b)))
+		if steps.is_empty():
+			vk_rows.append("      no counts from the layer%s" % ("" if r.get("layer", false) else " (it isn't next to the game)"))
+			continue
+		var v0: Dictionary = r[steps[0]].vk
+		vk_rows.append("      driver limit on memory allocations: %d; memory heaps (MB): %s" % [int(v0.get("max_allocations", 0)), ", ".join(Array(v0.get("heaps_mb", [])).filter(func(h): return h > 0).map(func(h): return str(int(h))))])
+		vk_rows.append("      %-16s %16s %10s %10s %8s %8s %10s" % ["live after", "memory allocs", "dedicated", "buffers", "images", "views", "pipelines"])
+		for k in steps:
+			if k == "mem_at_exit":
+				continue  # the layer's last word: everything freed; its peaks and failures count below
+			var v: Dictionary = r[k].vk
+			vk_rows.append("      %-16s %16s %10s %10s %8s %8s %10s" % [str(k).trim_prefix("mem_"), "%d (peak %d)" % [int(v.memory.live), int(v.memory.peak)], str(int(v.dedicated.live)), str(int(v.buffers.live)), str(int(v.images.live)), str(int(v.views.live)), str(int(v.pipelines.live))])
+		var last: Dictionary = r[steps[-1]].vk
+		vk_rows.append("      peak while it ran: %d memory allocations (%d dedicated), %d buffers, %d images" % [int(last.memory.peak), int(last.dedicated.peak), int(last.buffers.peak), int(last.images.peak)])
+		for kind in ["memory", "dedicated", "buffers", "images", "views", "samplers", "descriptor_pools", "pipelines"]:
+			var c: Dictionary = last.get(kind, {})
+			if int(c.get("failed", 0)) > 0:
+				vk_rows.append("      FAILED: %s, %d times; first with VkResult %d when %d were live" % [kind, int(c.failed), int(c.fail_code), int(c.live_at_fail)])
+	if not vk_rows.is_empty():
+		lines.append("")
+		lines.append("VULKAN OBJECTS (counted by the small layer shipped with this build)")
+		lines.append_array(vk_rows)
 	for r in _results:
 		if r.has("log_tail"):
 			lines.append("")
@@ -270,6 +351,7 @@ func _child(args: PackedStringArray) -> void:
 	var floors := 8
 	var shared := "--shared" in args
 	var screens_off := "--screens-off" in args
+	var signs_off := "--signs-off" in args
 	var shots := ""
 	for a in args:
 		var kv := a.trim_prefix("--").split("=", true, 1)
@@ -321,7 +403,7 @@ func _child(args: PackedStringArray) -> void:
 			var w0 := Time.get_ticks_usec()
 			world.load_wing(i)
 			var w = world.wings[World.ROUTE[i].key]
-			times[World.ROUTE[i].key] = {"total": (Time.get_ticks_usec() - w0) / 1000.0, "parts": w.get_meta("spike_ms", {})}
+			times[World.ROUTE[i].key] = {"total": (Time.get_ticks_usec() - w0) / 1000.0, "parts": w.get_meta("spike_ms", {}), "load": w.get_meta("spike_t_load", 0.0), "signal": w.get_meta("spike_t_signal", 0.0)}
 		_out["all_wings_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 		_out["wing_ms"] = times
 		if floor_i != 0:
@@ -347,6 +429,14 @@ func _child(args: PackedStringArray) -> void:
 			_box_owners(world)
 		_out["holders"] = _texture_holders(world)
 		if mode == "census":
+			# Keep drawing for a while, as the background build does after each floor:
+			# does the census fail later too, or only the build that draws as it goes?
+			_out["partial"] = true
+			_write(out_path)
+			for s in 6:
+				await _frames(60)
+				_mem("census_later_%d" % s)
+			_out.erase("partial")
 			_out["floor"] = key
 			_out["wings_loaded"] = world.wings.keys()
 			_write(out_path)
@@ -383,6 +473,13 @@ func _child(args: PackedStringArray) -> void:
 					n.queue_free()
 					freed += 1
 				_out["screens_freed"] = int(_out.get("screens_freed", 0)) + freed
+			if signs_off:  # every Label3D on it goes (the signs' text meshes and font atlases)
+				var gone := 0
+				for n in world.wings[World.ROUTE[i].key].find_children("*", "Label3D", true, false):
+					n.get_parent().remove_child(n)
+					n.queue_free()
+					gone += 1
+				_out["signs_freed"] = int(_out.get("signs_freed", 0)) + gone
 			await _frames(5)
 			await _drawn()
 			_mem("bg_" + World.ROUTE[i].key)
@@ -624,6 +721,11 @@ func _mem(tag: String) -> void:
 		m["rd_buffers_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_BUFFERS) / 1048576.0
 		m["rd_textures_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_TEXTURES) / 1048576.0
 		m["rd_total_mb"] = rd.get_memory_usage(RenderingDevice.MEMORY_TOTAL) / 1048576.0
+	var vk_file := OS.get_environment("NV_VKCOUNT_FILE")  # a counting Vulkan layer's live counts (local runs)
+	if vk_file != "" and FileAccess.file_exists(vk_file):
+		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(vk_file))
+		if got is Dictionary:
+			m["vk"] = got
 	if OS.get_name() == "Windows":
 		# What Windows says this process holds on the GPU: dedicated (the adapter's own,
 		# a laptop's carve-out) and shared (system memory the GPU maps). Works on any
