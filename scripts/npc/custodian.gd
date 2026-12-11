@@ -116,18 +116,17 @@ func _ready() -> void:
 	add_child(_body)
 	var paint := Color(0.78, 0.6, 0.16)  # safety yellow, scuffed
 	var steel := Color(0.3, 0.31, 0.33)
-	_part(BoxMesh.new(), Vector3(0, 0.25, 0), steel, Vector3(1.0, 0.3, 0.9))  # the drive base
-	_part(BoxMesh.new(), Vector3(0, 1.1, 0), paint, Vector3(0.85, 1.4, 0.7))  # the body
-	_part(BoxMesh.new(), Vector3(0, 1.95, -0.05), steel, Vector3(0.5, 0.3, 0.45))  # sensor head
-	_lamp = _part(BoxMesh.new(), Vector3(0, 1.97, -0.29), Color(0.9, 0.5, 0.1), Vector3(0.36, 0.06, 0.02))
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 0.25, 0), steel, Vector3(1.0, 0.3, 0.9))  # the drive base
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 1.1, 0), paint, Vector3(0.85, 1.4, 0.7))  # the body
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 1.95, -0.05), steel, Vector3(0.5, 0.3, 0.45))  # sensor head
+	_lamp = _part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 1.97, -0.29), Color(0.9, 0.5, 0.1), Vector3(0.36, 0.06, 0.02))
 	for side in [-1, 1]:
 		var pivot := Node3D.new()
 		pivot.name = "ArmL" if side < 0 else "ArmR"
 		pivot.position = Vector3(side * 0.52, 1.6, 0)
 		_body.add_child(pivot)
 		var arm := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.18, 1.1, 0.18)
+		var bm := Greybox.box_mesh(Vector3(0.18, 1.1, 0.18))
 		arm.mesh = bm
 		arm.position = Vector3(0, -0.55, 0)
 		arm.material_override = Greybox.mat(steel, 0.3, 0.6)

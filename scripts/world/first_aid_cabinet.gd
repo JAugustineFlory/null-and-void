@@ -97,8 +97,7 @@ func _build() -> void:
 static func _part(parent: Node3D, size: Vector3, pos: Vector3, m: Material, part_name: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = part_name
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	mi.material_override = m
 	mi.position = pos

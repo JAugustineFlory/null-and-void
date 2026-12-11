@@ -860,8 +860,7 @@ func _build_deck_cart() -> void:
 		deck_cart.add_child(d)
 		deck_cart.add_model(d)
 		var lamp := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.03, 0.015, 0.015)
+		var bm := Greybox.box_mesh(Vector3(0.03, 0.015, 0.015))
 		lamp.mesh = bm
 		lamp.position = Vector3(x, -0.15, DECK_CART_SIZE.z / 2 - 0.02)
 		deck_cart.add_child(lamp)
@@ -1596,8 +1595,7 @@ func _build_gantry() -> void:
 	add_child(gantry)
 	var deck := Vector3(1.2, 0.2, 1.2)
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = deck
+	var bm := Greybox.box_mesh(deck)
 	mesh.mesh = bm
 	mesh.position.y = -deck.y / 2
 	mesh.material_override = Greybox.mat(Color(0.75, 0.6, 0.15), 0.0, 0.6)
@@ -1609,8 +1607,7 @@ func _build_gantry() -> void:
 	shape.position.y = -deck.y / 2
 	gantry.add_child(shape)
 	var hanger := MeshInstance3D.new()
-	var hm := BoxMesh.new()
-	hm.size = Vector3(0.12, 6.0, 0.12)
+	var hm := Greybox.box_mesh(Vector3(0.12, 6.0, 0.12))
 	hanger.mesh = hm
 	hanger.position = Vector3(-0.5, 3.0, -0.5)
 	hanger.material_override = Greybox.mat(Color(0.3, 0.3, 0.32))

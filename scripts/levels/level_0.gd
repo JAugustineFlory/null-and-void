@@ -7,6 +7,15 @@ signal all_ready
 
 var rourke: Rourke
 var desk_terminal: Terminal
+## The spare terminal on Facilities' counter (S4): a second front desk, once its
+## keyboard and its power cord are found, plugged in, and it's switched on.
+var spare_terminal: Terminal
+var spare_rig: TerminalRig
+var spare_keyboard: GearPickup
+var spare_cord: GearPickup
+## Which of the two screens: an event says which one asked, so SYSOP answers there.
+const DESK := 0
+const SPARE := 1
 var shutter: Door
 ## The shutter's drive, on the hall's wall: it turns while the shutter does.
 var shutter_gears: GearTrain
@@ -87,7 +96,7 @@ const MEMO_PEEK_PIECES := [
 	{"id": "table", "label": "The table", "value": "memo_fragments", "task": "Find the table the scans are saved in", "where": "Something about the scanner, on the front desk", "seen_in": "memo_fragments", "blank": "enter_table_name"},
 ]
 const MEMO_PEEK_QUERY := "SELECT * FROM {table};"
-const MEMO_PEEK_STEPS := [{"id": "peek", "text": "Run it at the front desk terminal"}]
+const MEMO_PEEK_STEPS := [{"id": "peek", "text": "Run it at a terminal"}]
 ## The scraps come back out of order: that's the next case, with the sort and the
 ## column of its own. The table is already in hand from the case before it.
 const ORDER_PIECES := [
@@ -96,10 +105,10 @@ const ORDER_PIECES := [
 	{"id": "order", "label": "The words that sort rows", "value": "ORDER BY", "task": "Find how to put rows in order", "where": "Someone's reminder, on the front desk"},
 ]
 const ORDER_QUERY := "SELECT * FROM {table} {order} {column};"
-const ORDER_STEPS := [{"id": "run", "text": "Run it at the front desk terminal"}]
+const ORDER_STEPS := [{"id": "run", "text": "Run it at a terminal"}]
 ## What to do about each case, in the imperative: the HUD and the top of the case
 ## page show these same words (drafts for Augustine's word-for-word OK).
-const OBJ_MEMO := "Read what's left of Dr. Vale's memo on the front desk terminal"
+const OBJ_MEMO := "Read what's left of Dr. Vale's memo on a terminal"
 const OBJ_ORDER := "Put the memo's scraps back in the order they were written"
 const OBJ_CALLER := "Find out who called the office from ext. %d"
 const OBJ_VISITOR := "Find who signed in before us, now the book's last page is gone"
@@ -130,8 +139,6 @@ const CALLER_OTHER := "Not that one: the blank wants whoever has ext. %d."
 const VISITOR_SLOT := "Signed in before us, never signed out:"
 const VISITOR_OURS := "That's our own sign-in. The blank wants whoever came before us."
 const VISITOR_LEFT := "They signed out. The blank wants whoever never did."
-## This floor's queries are all typed at the front desk.
-const DESK_TERMINAL := "front desk terminal"
 const CALLER_STEPS := [{"id": "row", "text": "Point at the caller's name and add it to your notebook"}]
 const CALLER_QUERY := "SELECT name, {column} FROM {table};"
 const CALLER_ROUTES := [{"id": "printout", "name": "The mailroom's printout"}]
@@ -267,6 +274,7 @@ func build() -> void:
 	desk_terminal.queried.connect(_on_desk_query)
 	desk_terminal.opened.connect(_on_desk_opened)
 	StickyNote.on_monitor(desk_terminal, "select_from")
+	_build_spare_terminal()
 	# Someone's reminder to themselves, left on the desk.
 	var order_sticky := StickyNote.place(geo, GroundFloor.on_desk(2.55, 0.22, PAPER), "order_by", false, 0.0, true)
 	order_sticky.taken.connect(
@@ -395,8 +403,7 @@ func build() -> void:
 	vent_grate.name = "VentGrate"
 	for i in 6:  # louvres
 		var louvre := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.02, 0.05, 0.86)
+		var lm := Greybox.box_mesh(Vector3(0.02, 0.05, 0.86))
 		louvre.mesh = lm
 		louvre.material_override = Greybox.mat(Color(0.3, 0.3, 0.32))
 		louvre.position = Vector3(0.03, -0.38 + i * 0.15, 0)
@@ -435,6 +442,59 @@ func build() -> void:
 	# The crew thinking out loud: G's 19 approved lines (approvals/puzzle-flow-floor-g.md, part 3).
 	commentary_ids = COMMENTARY_IDS
 	start_commentary()
+
+
+## The clerk's screen on Facilities' counter, behind a locked door (the ducts are
+## the way in). It has no keyboard and no power cord: each is somewhere on the
+## floor, a different place each run. Plugged in and switched on, it's a second
+## front desk: the same session, the same cases, the same hints. It can't be
+## switched on before Rourke has turned the front desk's screen to the crew.
+func _build_spare_terminal() -> void:
+	spare_terminal = Terminal.spawn(geo, GroundFloor.SPARE_TERMINAL, 180, "FACILITIES", db, terminal_ui)
+	spare_terminal.name = "SpareTerminal"
+	spare_terminal.boot_lines = [
+		"HALCYON DATA SYSTEMS  -  WARDEN v3.1  -  FACILITIES",
+		"Visitor session 23:04, opened at FRONT DESK.",
+		"",
+		"ScanRight: 1 shredded document saved, one row per scrap.",
+		"Scans go in the table named on the ScanRight card, on the front desk.",
+		"To see every row of a table, type this and press Enter:",
+		"",
+		"    [color=#ffffff]SELECT * FROM [i]table_name[/i];[/color]",
+		"",
+		"Type .help for commands, .hint if you're stuck.",
+	]
+	# The same puzzles, not copies: one hint ladder each, whichever screen asks.
+	spare_terminal.puzzles = desk_terminal.puzzles
+	spare_terminal.blanks = desk_terminal.blanks
+	spare_terminal.enabled = false
+	spare_terminal.queried.connect(_on_desk_query.bind(SPARE))
+	spare_terminal.opened.connect(_on_desk_opened)
+	spare_rig = TerminalRig.attach(spare_terminal, ["power", "power_cord", "keyboard"])
+	spare_rig.assembled.connect(_on_spare_up)
+	spare_keyboard = GearPickup.place(self, "keyboard", GroundFloor.SPARE_KEYBOARDS, "g_keyboard")
+	spare_cord = GearPickup.place(self, "power_cord", GroundFloor.SPARE_CORDS, "g_power_cord")
+
+
+## The front desk's terminal or the spare (DESK, SPARE).
+func _screen(at: int) -> Terminal:
+	return spare_terminal if at == SPARE else desk_terminal
+
+
+## Which screen player `peer` is at (DESK unless they're sitting at the spare).
+func _screen_of(peer: int) -> int:
+	if spare_terminal.seated.has(peer):
+		return SPARE
+	if peer == multiplayer.get_unique_id() and terminal_ui.visible and terminal_ui.terminal == spare_terminal:
+		return SPARE
+	return DESK
+
+
+## Every machine: the spare has finished booting. What SYSOP said at the front
+## desk when the case in hand opened, it says here too.
+func _on_spare_up() -> void:
+	if caller_asked and not caller_puzzle.solved:
+		_caller_tip(spare_terminal)
 
 
 func net_setup() -> void:
@@ -867,7 +927,7 @@ func start() -> void:
 	# The crew's first case, so the page says how a case works and the room says
 	# which things are worth reading. A crew that did the garage lab's practice
 	# has read how a case works there (GarageTutorial.INTRO_CASE).
-	game.set_case_note("memo", "" if game.practiced else INTRO_CASE, INTRO_HUNT, DESK_TERMINAL)
+	game.set_case_note("memo", "" if game.practiced else INTRO_CASE, INTRO_HUNT)
 	_shine_clue_papers()
 	_turn_monitor()
 
@@ -882,6 +942,7 @@ func _tell_tour() -> void:
 ## Every machine: the first case is open, so Rourke turns the front desk's monitor
 ## round to face the crew. No line: he just does it.
 func _turn_monitor() -> void:
+	spare_terminal.enabled = true  # the session's open: the spare's power button answers now
 	if sync.is_host():
 		rourke.face(desk_terminal.global_position)
 	if is_equal_approx(desk_terminal.rotation_degrees.y, 0.0):
@@ -896,7 +957,7 @@ func reading_layout() -> void:
 	desk_terminal.rotation_degrees.y = 0.0
 
 
-## Host: someone sat down at the front desk terminal. The first time, Easy SQL's
+## Host: someone sat down at the front desk terminal (or the spare). The first time, Easy SQL's
 ## first chapter comes in beside the boot screen's SELECT * FROM (M2).
 func _on_desk_opened(_by: Node) -> void:
 	if not _first_sat:
@@ -1025,8 +1086,7 @@ func _build_ground_floor() -> void:
 ## catch the player's aim instead of it).
 static func _mesh(parent: Node, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -1067,18 +1127,19 @@ func _dispatch_chatter() -> void:
 
 
 ## Runs on the host. What the puzzle unlocks then plays out on every machine.
-func _on_desk_query(_sql: String, result: Dictionary, _ui: TerminalUI) -> void:
+## `at` is the screen it was typed at (DESK, SPARE): SYSOP answers there.
+func _on_desk_query(_sql: String, result: Dictionary, _ui: TerminalUI, at: int = DESK) -> void:
 	var peeked := peek_puzzle.solved
 	if not peek_puzzle.solved and peek_puzzle.matches(db, result):
-		sync.event("_on_peek_solved")
+		sync.event("_on_peek_solved", [at])
 	if not memo_puzzle.solved and memo_puzzle.matches(db, result):
 		sync.event("_on_memo_solved")
 	elif not memo_puzzle.solved and memo_backwards.matches(db, result):
-		sync.event("_on_memo_backwards")
+		sync.event("_on_memo_backwards", [at])
 	elif not memo_puzzle.solved and peeked and memo_sort_kind(result) != "":
-		sync.event("_on_memo_sorted_wrong", [memo_sort_kind(result)])
+		sync.event("_on_memo_sorted_wrong", [memo_sort_kind(result), at])
 	if caller_asked and not caller_puzzle.solved and not caller_listed and _shows_caller(result):
-		sync.event("_on_caller_listed")
+		sync.event("_on_caller_listed", [at])
 	if caller_asked and not caller_puzzle.solved and result.get("ok", false) and result.get("columns", []).has("extension") \
 			and not get_node("/root/Game").has_piece("caller", "column"):
 		sync.event("_found_caller_column", ["your query"])
@@ -1086,7 +1147,7 @@ func _on_desk_query(_sql: String, result: Dictionary, _ui: TerminalUI) -> void:
 	if not visitor_puzzle.solved and visitor_puzzle.matches(db, result):
 		visitor_listed = true
 	elif not visitor_puzzle.solved and visitor_top_one.matches(db, result):
-		sync.event("_on_visitor_top_one")
+		sync.event("_on_visitor_top_one", [at])
 
 
 ## How the memo's scraps came back when they're sorted, but not by where each sat
@@ -1124,30 +1185,31 @@ static func _sorted_by(rows: Array, col: String, dir: int) -> bool:
 
 
 ## Every machine: the memo came back sorted, but by the wrong column.
-func _on_memo_sorted_wrong(kind: String) -> void:
-	desk_terminal.print_line(TerminalUI.sysop(MEMO_BY_SCAN if kind == "scan" else MEMO_BY_OTHER))
+func _on_memo_sorted_wrong(kind: String, at: int = DESK) -> void:
+	_screen(at).print_line(TerminalUI.sysop(MEMO_BY_SCAN if kind == "scan" else MEMO_BY_OTHER))
 
 
 ## LIMIT 1 shows only the crew's own sign-in; Vale is the row below it.
-func _on_visitor_top_one() -> void:
-	desk_terminal.print_line(TerminalUI.sysop("that's your own crew, signed in at 23:04. whoever came before you is one row further down: LIMIT 2 or more."))
+func _on_visitor_top_one(at: int = DESK) -> void:
+	_screen(at).print_line(TerminalUI.sysop("that's your own crew, signed in at 23:04. whoever came before you is one row further down: LIMIT 2 or more."))
 
 
-func _on_memo_backwards() -> void:
+func _on_memo_backwards(at: int = DESK) -> void:
 	comment_mistake("backwards")
-	desk_terminal.print_line(TerminalUI.sysop("that's the memo backwards. leave out DESC: smallest first."))
+	_screen(at).print_line(TerminalUI.sysop("that's the memo backwards. leave out DESC: smallest first."))
 
 
-func _on_peek_solved() -> void:
+func _on_peek_solved(at: int = DESK) -> void:
 	_file_memo_case()
 	comment("memo_scraps")  # every scrap's got a number
 	# The scraps came out of order: the book's ORDER BY chapter, round the garage bench.
 	await _book_huddle("easy_sql_2")
 	if memo_puzzle.solved:
 		return  # sorted in the same breath: nothing left to nudge
-	desk_terminal.print_line("")
-	desk_terminal.print_line(TerminalUI.sysop("the scraps are out of order. one of the columns numbers them."))
-	desk_terminal.print_line(TerminalUI.sysop("add ORDER BY to the end of your query, then that column's name."))
+	var asked := _screen(at)
+	asked.print_line("")
+	asked.print_line(TerminalUI.sysop("the scraps are out of order. one of the columns numbers them."))
+	asked.print_line(TerminalUI.sysop("add ORDER BY to the end of your query, then that column's name."))
 	hud.todo("It reads like nonsense", OBJ_ORDER)
 
 
@@ -1164,7 +1226,7 @@ func _file_memo_case() -> void:
 	game.collect_piece("memo_order", "table", "your first query")  # already in hand
 	game.open_case("memo_order", "Which scrap comes first?", ["memo_fragments"], OBJ_ORDER)
 	game.set_pieces("memo_order", ORDER_PIECES, ORDER_QUERY, ORDER_STEPS)
-	game.set_case_note("memo_order", "", "", DESK_TERMINAL)
+	game.set_case_note("memo_order", "")
 	game.collect_piece("memo_order", "order", "Easy SQL")  # the chapter the crew is about to read
 	_shine_clue_papers()
 
@@ -1302,10 +1364,19 @@ func _ask_caller() -> void:
 		{"column": "name", "values": ["Harold Mercer"], "rows": [{"extension": data.extension}]})
 	game.add_clue("caller", "Name just the columns you want, with commas between them: SELECT column, column FROM table_name;", "SYSOP")
 	game.add_clue("caller", "Column names: type .schema and the table's name.", "SYSOP")
-	desk_terminal.print_line("")
-	desk_terminal.print_line(TerminalUI.sysop("the phone list is wide. Instead of *, name just the columns you want, with commas between them:"))
-	desk_terminal.print_line("    [color=#ffffff]SELECT [i]column[/i], [i]column[/i] FROM [i]table_name[/i];[/color]")
-	desk_terminal.print_line(TerminalUI.sysop("don't know a table's column names? type [b].schema[/b], a space and the table's name, then press Enter: it lists them."))
+	# Nobody asked this one: SYSOP says it on every screen that's on (the spare
+	# hears it when it comes on, if the case is still open: _on_spare_up).
+	_caller_tip(desk_terminal)
+	if spare_rig.is_assembled:
+		_caller_tip(spare_terminal)
+
+
+## SYSOP's opening lines for the caller's case, on screen `t`.
+func _caller_tip(t: Terminal) -> void:
+	t.print_line("")
+	t.print_line(TerminalUI.sysop("the phone list is wide. Instead of *, name just the columns you want, with commas between them:"))
+	t.print_line("    [color=#ffffff]SELECT [i]column[/i], [i]column[/i] FROM [i]table_name[/i];[/color]")
+	t.print_line(TerminalUI.sysop("don't know a table's column names? type [b].schema[/b], a space and the table's name, then press Enter: it lists them."))
 
 
 func _on_mailroom_entered() -> void:
@@ -1321,10 +1392,10 @@ func _shows_caller(result: Dictionary) -> bool:
 
 ## The caller's row is on screen: the answer is in it, but it's the crew's to pick
 ## out. From now on .hint gives that step.
-func _on_caller_listed() -> void:
+func _on_caller_listed(at: int = DESK) -> void:
 	caller_listed = true
 	var step := "point at the row with ext. %d and click + add to notebook: it goes in the blank on your case page." % data.extension
-	desk_terminal.print_line(TerminalUI.sysop("there it is. " + step))
+	_screen(at).print_line(TerminalUI.sysop("there it is. " + step))
 	caller_puzzle.hints = [step]
 	caller_puzzle.hint_index = 0
 
@@ -1392,14 +1463,14 @@ func _on_cell_missed(column: String, value: String, row: Dictionary) -> void:
 
 
 ## Host: a player noted ext. `missed`'s row instead of the caller's.
-func case_missed(id: String, _peer: int, missed: String) -> void:
+func case_missed(id: String, peer: int, missed: String) -> void:
 	if id == "caller" and caller_asked and not caller_puzzle.solved and not caller_miss_said:
-		sync.event("_on_caller_missed", [missed])
+		sync.event("_on_caller_missed", [missed, _screen_of(peer)])
 
 
-func _on_caller_missed(missed: String) -> void:
+func _on_caller_missed(missed: String, at: int = DESK) -> void:
 	caller_miss_said = true
-	desk_terminal.print_line(TerminalUI.sysop("that's ext. %s's row. the blank wants whoever has ext. %d." % [missed, data.extension]))
+	_screen(at).print_line(TerminalUI.sysop("that's ext. %s's row. the blank wants whoever has ext. %d." % [missed, data.extension]))
 
 
 ## Host: a player wrote the caller's name into their case page.
@@ -1499,13 +1570,13 @@ func _on_last_visitor() -> void:
 	get_node("/root/Game").solve_case("last_visitor", "VALE, I. signed in at %s tonight and never signed out." % str(data.vale_in).right(5))
 
 
-## Host: until nobody is at the desk terminal any more (or a while has passed,
-## so the story never waits forever on someone who stays).
+## Host: until nobody is at the desk terminal any more, or at the spare (or a
+## while has passed, so the story never waits forever on someone who stays).
 func _crew_off_desk_terminal() -> void:
 	var waited := 0.0
 	while waited < 30.0:
-		var anyone: bool = terminal_ui.visible and terminal_ui.terminal == desk_terminal
-		if not desk_terminal.seated.is_empty():
+		var anyone: bool = terminal_ui.visible and terminal_ui.terminal in [desk_terminal, spare_terminal]
+		if not desk_terminal.seated.is_empty() or not spare_terminal.seated.is_empty():
 			anyone = true
 		if not anyone:
 			return
@@ -1658,6 +1729,7 @@ func _on_crew_at_elevators() -> void:
 ## everyone (Rourke too) steps out of its arrival car.
 func _on_elevator_closed() -> void:
 	GroundVents.leave_gear(player.inventory)  # what's found on this floor stays on it
+	GroundFloor.leave_spare_parts(player.inventory)  # the spare terminal's too, if they never reached it
 	get_node("/root/Net").earn("achievement:floor_g", hud)  # the ground floor is done: everyone aboard earns it
 	hud.todo("")
 	if world:

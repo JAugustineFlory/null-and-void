@@ -376,6 +376,18 @@ func test_floor_fits(scene: String) -> void:
 			tight.append("door %s" % d.name)
 	check(tight.is_empty(), "%s: every vent, shutter, ledge, climb and doorway fits the largest crew body (%s)" % [scene, str(tight.slice(0, 8))])
 	await _fall_out_of_world(level, scene, bounds)
+	# Boxes the same size share one mesh (Greybox.box_mesh): a laptop's graphics driver
+	# runs out of allocations with one per box once a few floors are loaded.
+	var by_size := {}
+	var copies: Array[String] = []
+	for mi in level.find_children("*", "MeshInstance3D", true, false):
+		var bm := (mi as MeshInstance3D).mesh as BoxMesh
+		if bm == null:
+			continue
+		if by_size.get(bm.size, bm) != bm and copies.size() < 8:
+			copies.append("%s %s" % [mi.name, bm.size])
+		by_size[bm.size] = bm
+	check(copies.is_empty(), "%s: boxes the same size share one mesh (%s)" % [scene, str(copies)])
 	level.queue_free()
 	await frames(2)
 

@@ -80,7 +80,7 @@ func _ready() -> void:
 	add_child(_body)
 	_part(_body, CapsuleMesh.new(), Vector3(0, 0.95, 0), Color(0.18, 0.22, 0.32))  # navy work jacket
 	_part(_body, SphereMesh.new(), Vector3(0, 1.68, 0), Color(0.82, 0.66, 0.55), Vector3(0.24, 0.27, 0.24))
-	_part(_body, BoxMesh.new(), Vector3(0.12, 1.25, -0.3), Color(0.9, 0.9, 0.85), Vector3(0.09, 0.12, 0.02))  # badge
+	_part(_body, Greybox.box_mesh(Vector3.ONE), Vector3(0.12, 1.25, -0.3), Color(0.9, 0.9, 0.85), Vector3(0.09, 0.12, 0.02))  # badge
 	(_body.get_child(0).mesh as CapsuleMesh).radius = 0.3
 	(_body.get_child(0).mesh as CapsuleMesh).height = 1.5
 

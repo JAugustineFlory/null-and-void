@@ -1,19 +1,21 @@
 class_name SfxElevator
 extends Node
-## An elevator's sounds, from what its car is doing (Elevator.open_amount, is_closing,
-## riding), which every machine plays out together: the bell and the door motor as the
-## doors part, the motor as they close and a clunk as they meet, then the brake letting
-## go, the hoist humming through the shaft with the cables groaning now and then, and
-## the brake catching at the floor.
+## An elevator's sounds. Its doors follow Elevator.moved, which plays on every
+## machine: the bell and the door motor as they part, the motor as they close, a
+## clunk as the leaves meet. The ride follows what the car is doing (riding, which
+## every machine plays out together): the brake letting go, the hoist humming
+## through the shaft with the cables groaning now and then, and the brake catching
+## at the floor.
 
 ## Cable groans while riding: one every this many seconds, give or take.
 const CREAK_EVERY := Vector2(0.9, 2.0)
+## Each door phase's sounds (Elevator.moved), in the doorway.
+const DOORS := {&"part": ["lift_ding", "door_motor"], &"close": ["door_motor"], &"shut": ["clunk"]}
+const DOORWAY := Vector3(0, 1.2, 0.1)
 
 var lift: Elevator
 ## The ride's loop, while it rides.
 var ride_loop: AudioStreamPlayer3D
-var _open := 0.0
-var _closing := false
 var _riding := false
 var _creak_in := 0.0
 
@@ -23,29 +25,23 @@ static func attach(e: Elevator) -> SfxElevator:
 	s.name = "Sounds"
 	s.lift = e
 	e.add_child(s)
+	e.moved.connect(s._on_moved)
 	return s
 
 
 func _ready() -> void:
-	_open = lift.open_amount
 	_riding = lift.riding
+
+
+func _on_moved(phase: StringName) -> void:
+	for kind in DOORS.get(phase, []):
+		_play(kind, DOORWAY)
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(lift):
 		return
-	var doorway := Vector3(0, 1.2, 0.1)
 	var inside := Vector3(0, 1.4, Elevator.SIZE.z / 2)
-	var now := lift.open_amount
-	if _open <= 0.0 and now > 0.0 and now < 1.0:
-		_play("lift_ding", doorway)  # the car is here
-		_play("door_motor", doorway)
-	if lift.is_closing and not _closing and now > 0.0:
-		_play("door_motor", doorway)
-	if _open > 0.0 and now <= 0.0 and _closing:
-		_play("clunk", doorway)  # the leaves meet
-	_open = now
-	_closing = lift.is_closing
 	if lift.riding and not _riding:
 		_play("lift_thunk", inside)  # the brake lets go
 		ride_loop = Sfx.loop(lift, "lift_ride", inside)

@@ -104,20 +104,19 @@ func _ready() -> void:
 	_body.name = "Body"
 	add_child(_body)
 	var hide := Color(0.32, 0.3, 0.28)
-	_part(BoxMesh.new(), Vector3(0, 1.45, 0), hide, Vector3(0.9, 1.1, 0.6))  # a broad, hunched trunk
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 1.45, 0), hide, Vector3(0.9, 1.1, 0.6))  # a broad, hunched trunk
 	for side in [-1, 1]:
 		_part(CapsuleMesh.new(), Vector3(side * 0.22, 0.5, 0), hide, Vector3(0.2, 0.55, 0.2))  # legs
 	# No head to speak of: a low, eyeless block, split by a slot like a feed hopper.
-	_part(BoxMesh.new(), Vector3(0, 2.15, -0.1), hide.darkened(0.2), Vector3(0.55, 0.35, 0.5))
-	_part(BoxMesh.new(), Vector3(0, 2.12, -0.36), Color(0.05, 0.05, 0.05), Vector3(0.4, 0.06, 0.02))
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 2.15, -0.1), hide.darkened(0.2), Vector3(0.55, 0.35, 0.5))
+	_part(Greybox.box_mesh(Vector3.ONE), Vector3(0, 2.12, -0.36), Color(0.05, 0.05, 0.05), Vector3(0.4, 0.06, 0.02))
 	for side in [-1, 1]:
 		var pivot := Node3D.new()
 		pivot.name = "ArmL" if side < 0 else "ArmR"
 		pivot.position = Vector3(side * 0.5, 1.9, 0)
 		_body.add_child(pivot)
 		var arm := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.16, 1.3, 0.16)
+		var bm := Greybox.box_mesh(Vector3(0.16, 1.3, 0.16))
 		arm.mesh = bm
 		arm.position = Vector3(0, -0.65, 0)
 		arm.material_override = Greybox.mat(hide.darkened(0.1), 0.0, 0.8)

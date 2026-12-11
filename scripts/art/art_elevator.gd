@@ -296,8 +296,7 @@ func _box(box_size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 
 static func _piece(parent: Node, box_size: Vector3, pos: Vector3, mat: Material, shadow: bool = false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = box_size
+	var bm := Greybox.box_mesh(box_size)
 	mi.mesh = bm
 	mi.position = pos
 	mi.material_override = mat

@@ -124,8 +124,7 @@ static func drop(parent: Node, top: Vector3, depth: float, toward: Vector3, inne
 		Greybox.box(parent, Vector3(top.x, y, top.z) + across * s * (w / 2.0 + t / 2.0), side, DUCT, "ShaftSide")
 	# Rungs on the wall: looks only, so nothing in the shaft catches you as you fall.
 	var wall := top + toward * (w / 2.0)
-	var rung := BoxMesh.new()
-	rung.size = across.abs() * 0.5 + Vector3.UP * 0.03 + toward.abs() * 0.04
+	var rung := Greybox.box_mesh(across.abs() * 0.5 + Vector3.UP * 0.03 + toward.abs() * 0.04)
 	var mat := Greybox.mat(RUST)
 	var ry := 0.25
 	while ry < depth:

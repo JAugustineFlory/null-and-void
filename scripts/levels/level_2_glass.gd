@@ -22,8 +22,7 @@ static func create(parent: Node, center: Vector3, size: Vector3, can_break: bool
 	g.position = center
 	g.size = size
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mesh.mesh = bm
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.6, 0.75, 0.8, 0.18) if can_break else Color(0.55, 0.7, 0.72, 0.24)
