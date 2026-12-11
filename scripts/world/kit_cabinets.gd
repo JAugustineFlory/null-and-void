@@ -21,6 +21,8 @@ const STEP := 1.5
 const WALL_MIN_H := 2.2
 const WALL_MAX_T := 0.6
 const WALL_MIN_L := 1.6
+## Keep this far clear of anything already hung on the wall (KitCabinets._wall_dressing).
+const HUNG_GAP := 0.05
 ## Keep this far from any door, and this far from the next cabinet.
 const DOOR_GAP := 1.6
 const MIN_APART := 6.0
@@ -77,6 +79,7 @@ static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array) -> Arra
 	# Anything solid on the floor, not just its walls: furniture, terminals, papers.
 	var solid := _boxes(level, level)
 	var doors := level.find_children("*", "Door", true, false).map(func(d): return level.to_local(d.global_position))
+	var hung := _wall_dressing(level)
 	var out := []
 	for b in boxes:
 		var size: Vector3 = b.size
@@ -102,6 +105,12 @@ static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array) -> Arra
 				if doors.any(func(d): return Vector2(d.x - pos.x, d.z - pos.z).length() < DOOR_GAP and absf(d.y - floor_y) < 2.5):
 					continue
 				if _blocked(solid, b, pos + normal * 0.12, FirstAidCabinet.SIZE * 0.5 + Vector3(0.05, 0.05, 0.12)):
+					continue
+				# Nor over something already hung there (a notice, a sign, an extinguisher).
+				var across := (Vector3.RIGHT if along_x else Vector3.BACK) * (FirstAidCabinet.SIZE.x / 2.0 + HUNG_GAP)
+				var own := AABB(pos - across - Vector3(0, FirstAidCabinet.SIZE.y / 2.0 + HUNG_GAP, 0) - normal.abs() * FirstAidCabinet.SIZE.z, Vector3.ZERO)
+				own = own.expand(pos + across + Vector3(0, FirstAidCabinet.SIZE.y / 2.0 + HUNG_GAP, 0) + normal.abs() * FirstAidCabinet.SIZE.z)
+				if hung.any(func(h: AABB): return h.intersects(own)):
 					continue
 				# Room to stand in front of it: nothing from knee height up, an arm's length out.
 				var reach := Vector3(face.x, floor_y + 1.2, face.z) + normal * 0.55
@@ -149,6 +158,34 @@ static func _in_stairwell(body: Node, geo: Node) -> bool:
 		if n.has_meta("stair"):
 			return true
 		n = n.get_parent()
+	return false
+
+
+## What's hung flat on the floor's walls, in level space: the dressing's notices,
+## signs and the like (anything seen but not solid, no more than WALL_MAX_T deep and
+## no wider than a doorway or two), so a cabinet doesn't go up over one. Long trims
+## and rails along a wall are left out; solid things are in _boxes.
+static func _wall_dressing(level: Node3D) -> Array:
+	var out := []
+	var inv := level.global_transform.affine_inverse()
+	for v in level.find_children("*", "VisualInstance3D", true, false):
+		if _under_body(v, level):
+			continue
+		var a: AABB = (inv * (v as VisualInstance3D).global_transform) * (v as VisualInstance3D).get_aabb()
+		var flat := minf(a.size.x, a.size.z)
+		var wide := maxf(a.size.x, a.size.z)
+		if a.size.y <= 0.0 or wide <= 0.0 or flat > WALL_MAX_T or wide > 2.5 or a.size.y > 2.0:
+			continue
+		out.append(a)
+	return out
+
+
+static func _under_body(n: Node, top: Node) -> bool:
+	var at := n.get_parent()
+	while at and at != top:
+		if at is StaticBody3D or at is CharacterBody3D or at is RigidBody3D or at is FirstAidCabinet:
+			return true
+		at = at.get_parent()
 	return false
 
 

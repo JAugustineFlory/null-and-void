@@ -63,6 +63,18 @@ func _solo_level() -> Node:
 	return level
 
 
+## What `n` draws, in `level`'s space.
+static func _drawn(n: Node3D, level: Node3D) -> AABB:
+	var inv := level.global_transform.affine_inverse()
+	var out := AABB()
+	var first := true
+	for v in n.find_children("*", "VisualInstance3D", true, false):
+		var a: AABB = (inv * v.global_transform) * v.get_aabb()
+		out = a if first else out.merge(a)
+		first = false
+	return out
+
+
 ## Every floor has first-aid cabinets on its walls, where the crew can get to them:
 ## twice as many on Normal as on Hard, and one each opens and gives up a kit.
 func test_kit_cabinets() -> void:
@@ -95,6 +107,16 @@ func test_kit_cabinets() -> void:
 					if hit.is_empty() or hit.collider != c:
 						hidden.append(c.cabinet_id)
 				_check.call(hidden.is_empty(), "%s: every cabinet is out in the open, on a wall you can walk up to (%s)" % [level.name, hidden])
+				# Nor over a notice or an extinguisher on the same wall (floor 10's ground
+				# floor's lift hall, run 47, had one over the fire notice).
+				var hung: Array = level.find_children("Poster*", "Node3D", true, false) + level.find_children("Extinguisher*", "Node3D", true, false)
+				var over := []
+				for c in cabs:
+					var cb := _drawn(c, level)
+					for h in hung:
+						if cb.intersects(_drawn(h, level)):
+							over.append("%s on %s" % [c.cabinet_id, h.name])
+				_check.call(over.is_empty(), "%s: no cabinet hangs over a notice or an extinguisher (%s)" % [level.name, over])
 				var ids: Array = cabs.map(func(c): return c.cabinet_id)
 				_check.call(ids.size() == cabs.size() and ids.all(func(i): return ids.count(i) == 1), "each with an id of its own")
 			level.queue_free()
