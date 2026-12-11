@@ -72,14 +72,22 @@ static func range_in(at: Vector3, floors: Array) -> float:
 	return clampf(span, SMALL_RANGE, ROOM_RANGE_MAX)
 
 
-## Every Greybox floor slab's box, in world space.
+## Every Greybox floor slab's box, in world space. A floor laid in pieces (round a
+## floor grille's opening, say) says whose it is: a "room" meta, the whole room's
+## Rect2 on x and z in the slab's parent's space. Then the room's box stands for
+## each of its pieces, so a prop still draws across the room.
 static func _floors(level: Node3D) -> Array:
 	var out := []
 	for b in level.find_children("Floor*", "StaticBody3D", true, false):
+		var room = b.get_meta("room", null)
 		for c in b.get_children():
 			if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
 				var size: Vector3 = ((c as CollisionShape3D).shape as BoxShape3D).size
-				out.append((c as CollisionShape3D).global_transform * AABB(-size / 2.0, size))
+				if room is Rect2 and b.get_parent() is Node3D:
+					var y: float = (b as Node3D).position.y - size.y / 2.0
+					out.append((b.get_parent() as Node3D).global_transform * AABB(Vector3(room.position.x, y, room.position.y), Vector3(room.size.x, size.y, room.size.y)))
+				else:
+					out.append((c as CollisionShape3D).global_transform * AABB(-size / 2.0, size))
 	return out
 
 

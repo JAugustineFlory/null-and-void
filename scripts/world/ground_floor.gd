@@ -588,6 +588,7 @@ static func build(geo: Node3D) -> void:
 static func _room(geo: Node3D, room: Rect2, height: float, floor_color: Color, wall_color: Color, gaps: Array) -> void:
 	for piece in floor_pieces(room, GroundVents.holes_in(room), GroundVents.INNER.x):
 		var slab := Greybox.box(geo, Vector3(piece.get_center().x, -FLOOR_T / 2.0, piece.get_center().y), Vector3(piece.size.x, FLOOR_T, piece.size.y), floor_color, "Floor")
+		slab.set_meta("room", room)  # one room's floor, however many pieces (ArtPerf: props draw across the room)
 		if room == LOBBY:
 			Sfx.mark_surface(slab, "carpet")
 	var c := mid(room)

@@ -118,6 +118,18 @@ func test_chain() -> void:
 		if p._fits(level.to_global(Vector3(g[1].x, 0.06, g[1].y)), p.body.crouch) and p._fits(level.to_global(Vector3(g[3].x, 0.02, g[3].y)), p.body.stand):
 			roomy += 1
 	check(v.grilles.size() == 10 and holds.size() == 10 and roomy == 10, "ten floor grilles over the trunk: shut, each is floor underfoot, with room over it and beside it (%d, %d)" % [holds.size(), roomy])
+	# A floor in pieces round its grilles is still one room: its small props draw across it.
+	var slabs: Array = ArtPerf._floors(level)
+	var short := []
+	for r in GroundFloor.rooms():
+		var room: Rect2 = r[0]
+		var want := clampf(room.size.length(), ArtPerf.SMALL_RANGE, ArtPerf.ROOM_RANGE_MAX)
+		for i in 5:
+			for j in 5:
+				var at: Vector3 = level.to_global(Vector3(room.position.x + room.size.x * (i + 0.5) / 5.0, 0.8, room.position.y + room.size.y * (j + 0.5) / 5.0))
+				if ArtPerf.range_in(at, slabs) < want - 0.1 and not short.has(room):
+					short.append(room)
+	check(short.is_empty(), "in every room, a small prop draws as far as the room is across, floor grilles or not (short in %s)" % [short])
 	var ribbons: Array = level.find_children("*", "VentRibbon", true, false)
 	check(v.fan_runs() and ribbons.size() == GroundVents.REGISTERS.size() + 10 and ribbons.all(func(r): return r.blowing), "the supply fan runs, and a ribbon stands in the air over every floor vent (%d)" % ribbons.size())
 	var hum: SfxFan = v.fan.get_node_or_null("FanSound")

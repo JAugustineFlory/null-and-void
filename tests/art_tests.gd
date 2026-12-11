@@ -2651,4 +2651,13 @@ func test_perf_limits() -> void:
 	check(far_mug.visibility_range_end > 40.0 and far_mug.visibility_range_end <= ArtPerf.ROOM_RANGE_MAX,
 		"in a 32 x 26 m lobby a mug draws right across the room (%.0f m)" % far_mug.visibility_range_end)
 	check(ArtPerf.range_in(Vector3(0, 0.8, 0), ArtPerf._floors(stage)) == ArtPerf.SMALL_RANGE and ArtPerf.range_in(Vector3(0, 9, 0), ArtPerf._floors(stage)) == ArtPerf.SMALL_RANGE, "in a small room, or off any floor, the short range")
+	# A floor laid in pieces (round a floor grille) is still one room's floor.
+	var laid := Node3D.new()
+	laid.position = Vector3(100, 0, 0)
+	stage.add_child(laid)
+	for x in [-8.5, 8.5]:
+		Greybox.box(laid, Vector3(x, -0.05, 0), Vector3(15, 0.1, 26), Color.GRAY, "Floor").set_meta("room", Rect2(-16, -13, 32, 26))
+	var across: float = ArtPerf.range_in(Vector3(92, 0.8, 5), ArtPerf._floors(stage))
+	check(across > 40.0 and ArtPerf.range_in(Vector3(100, 0.8, 0), ArtPerf._floors(stage)) == across,
+		"a floor laid in pieces that name their room draws its props across the whole room, over the gap too (%.0f m)" % across)
 	stage.free()
