@@ -1,0 +1,1 @@
+- **Changed:** elevator doors now ease open and shut like the real thing, bounce a little as they meet, and a lantern over the doors lights up the way the car is going.

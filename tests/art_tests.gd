@@ -50,6 +50,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_tool_skins()
 	await test_door_motion()
 	await test_door_hardware()
+	await test_elevator_motion()
 	await test_perf_limits()
 
 
@@ -2502,6 +2503,44 @@ class _FakeTerminal extends Node:
 ## Doors move in steps others can follow (`Door.moved`): a hand on the handle,
 ## the swing, the stop, the latch; a motor's lurch, run and thud. Quick enough
 ## that nobody waits on a door.
+func test_elevator_motion() -> void:
+	var stage := _stage()
+	var lift := Elevator.create(stage, stage, Vector3.ZERO, 0.0, "1", ["2", "1", "B1"], "B1")
+	var art := lift.art as ArtElevator
+	await _frames(2)
+	# The leaves' speed profile: a slow start, a steady run and a cushioned end.
+	var c := func(x: float) -> float: return Elevator.door_curve(x, 0.15, 0.2)
+	var smooth := true
+	var last := 0.0
+	for i in 101:
+		var now: float = c.call(i / 100.0)
+		smooth = smooth and now >= last - 0.0001 and now - last < 0.016
+		last = now
+	check(c.call(0.0) == 0.0 and is_equal_approx(c.call(1.0), 1.0) and smooth, "elevator doors move smoothly from start to end")
+	check(c.call(0.05) < 0.02 and c.call(0.95) > 0.985, "they start slowly and ease in at the end (%.3f, %.3f)" % [c.call(0.05), c.call(0.95)])
+	var phases: Array[StringName] = []
+	lift.moved.connect(func(p): phases.append(p))
+	lift.open()
+	check(phases == [&"part"] and art.is_lantern_lit(-1) and not art.is_lantern_lit(1), "the doors part, and the hall lantern shows the way the car goes (down)")
+	await lift.opened
+	check(lift.open_amount == 1.0 and art.open_amount == 1.0, "the doors open fully")
+	lift.close()
+	check(phases == [&"part", &"close"] and not art.is_lantern_lit(-1), "closing puts the lantern out")
+	await lift.closed
+	check(phases == [&"part", &"close", &"shut"] and lift.open_amount == 0.0, "the leaves meet: shut")
+	await t.create_timer(0.05).timeout
+	var gap := absf(art.door_offsets()[0] - art.door_offsets()[1])
+	await t.create_timer(0.4).timeout
+	var shut_gap := absf(art.door_offsets()[0] - art.door_offsets()[1])
+	check(gap > shut_gap + 0.01 and lift.open_amount == 0.0, "they bounce a little apart as they meet, then settle (%.3f > %.3f)" % [gap, shut_gap])
+	phases.clear()
+	lift.close()
+	await lift.closed
+	check(phases.is_empty(), "shut doors that are told to close don't move")
+	stage.queue_free()
+	await t.process_frame
+
+
 func test_door_motion() -> void:
 	var stage := _stage()
 	var hinged := Door.create(stage, "T-HINGED", Vector3(0, 1.1, 0), Vector3(1.2, 2.2, 0.08)).make_hinged(Vector3(-0.6, 0, 0), 90.0)
