@@ -93,6 +93,7 @@ const KINDS := {
 	"lift_stall": {"unit": 8.0}, "hatch_lid": {"unit": 5.0}, "landing_release": {"unit": 6.0},
 	"grille_unscrew": {"unit": 3.0, "pitch": 0.05}, "grille_lift": {"unit": 4.0, "pitch": 0.06},
 	"hatch_haul": {"unit": 4.0, "pitch": 0.08}, "duct_land": {"unit": 6.0, "pitch": 0.08},
+	"chain_hoist": {"unit": 5.0, "pitch": 0.04},
 	"supply_fan": {"unit": 4.0, "db": -6.0},
 	"tube_strike": {"unit": 4.0, "db": -4.0, "pitch": 0.06}, "floor_tick": {"unit": 3.0, "pitch": 0.03},
 	"stall_latch": {"unit": 2.0, "db": -6.0, "pitch": 0.08},

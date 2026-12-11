@@ -24,6 +24,8 @@ var _wait := 0.0
 var _closed_pos := Vector3.ZERO
 var _moving := false
 var _motor: AudioStreamPlayer3D
+## What it sounds like moving: its motor, or a hand chain's hoist ("chain_hoist").
+var motor_sound := "door_motor"
 
 
 static func make(parent: Node, id: String, pos: Vector3, door_size: Vector3, facing_deg := 0.0, start_open := false) -> Shutter:
@@ -121,7 +123,7 @@ func _set_moving(on: bool) -> void:
 		return
 	_moving = on
 	if on and get_parent() is Node3D and is_inside_tree():
-		_motor = Sfx.play(self, "door_motor", Vector3.ZERO)
+		_motor = Sfx.play(self, motor_sound, Vector3.ZERO)
 	elif is_instance_valid(_motor):
 		_motor.stop()
 
