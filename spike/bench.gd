@@ -17,7 +17,7 @@ const ZONE_STEPS := ["out", "rooms", "occluders", "ranges"]
 const ZONE_STEP_NAMES := {"out": "other floors loaded, out of the tree", "rooms": "+ room zones", "occluders": "+ wall occluders", "ranges": "+ small props drawn within 12 m"}
 const SIZES := ["1280x800", "1920x1080"]
 const FLOOR_NAMES := {0: "G (ground floor)", 5: "floor 9", 7: "B2"}
-const RUN_TIMEOUT_S := 300.0
+const RUN_TIMEOUT_S := 600.0  # a zone run measures four steps
 const FRAMES := 300
 
 var _label: Label
