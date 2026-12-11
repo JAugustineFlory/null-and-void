@@ -50,6 +50,7 @@ var hum: Hum
 var vending: Interactable
 ## The floor's ventilation: its grilles, the supply fan's fuse, the gate (GroundVents).
 var vents: GroundVents
+var cable_run: CableAnchor
 var ceiling_hatch: Interactable
 ## Host: Rourke is just waiting at the desk, so he can wander over to help.
 var _rourke_free := false
@@ -381,6 +382,7 @@ func build() -> void:
 	doors.merge(GroundFloor.doors(self))
 	GroundFloor.stall_doors(self)
 	vents = GroundVents.fit(self)
+	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
 	# swings shut behind the crew.
 	exit_door = doors["LOBBY-HALL-END"]
@@ -996,7 +998,17 @@ func _build_ground_floor() -> void:
 	vending = Interactable.create(geo, GroundFloor.VENDING_AT + Vector3(0, 0.1, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.03), Vector3(0.6, 0.6, 0.06), "Buy a coffee", Color.WHITE, false)
 	vending.used.connect(_on_vending)
 	# The IT closet's ceiling access panel sticks: out of reach without a leg up.
-	ceiling_hatch = Interactable.create(self, GroundFloor.IT_HATCH, Vector3(0.7, 0.04, 0.7), "Push the ceiling panel", Color(0.78, 0.78, 0.74))
+	ceiling_hatch = Interactable.create(self, GroundFloor.IT_HATCH, GroundFloor.IT_HATCH_SIZE, "Push the ceiling panel", Color(0.78, 0.78, 0.74))
+	# Shut, it also closes the crawl space's mouth over the wall behind it: a sheet
+	# metal flap, so nobody is lifted up through a panel that's still in place.
+	var flap_at := Vector3(GroundFloor.IT_HATCH_SIZE.x / 2.0 + 0.14, 0.03 + GroundFloor.CABLE_RUN_INNER.y / 2.0, 0)
+	var flap_size := Vector3(0.08, GroundFloor.CABLE_RUN_INNER.y, GroundFloor.CABLE_RUN_INNER.x)
+	Greybox.panel(ceiling_hatch, flap_at, flap_size, Color(0.33, 0.35, 0.38))
+	var flap := CollisionShape3D.new()
+	flap.shape = BoxShape3D.new()
+	flap.shape.size = flap_size
+	flap.position = flap_at
+	ceiling_hatch.add_child(flap)
 	ceiling_hatch.used.connect(_on_hatch)
 
 	# The dark east corridor is where the Hum lives.
@@ -1786,7 +1798,12 @@ func _on_boost() -> void:
 	rourke.face(ceiling_hatch.global_position)
 	await hud.line("l0_boost_1")
 	ceiling_hatch.enabled = false
-	ceiling_hatch.position.y += 0.3  # pushed up into the ceiling void
+	# Pushed up into the ceiling void and slid aside, onto the ceiling west of the
+	# slot it covered: the way up is open (GroundFloor.CABLE_RUN_SLOT).
+	for c in ceiling_hatch.get_children():
+		if c is CollisionShape3D:
+			c.set_deferred("disabled", true)
+	ceiling_hatch.position += Vector3(-GroundFloor.IT_HATCH_SIZE.x - 0.3, 0.28, 0)
 	Sfx.play(self, "ceiling_tile", ceiling_hatch.position)
 	hud.notice("You step on Rourke's hands and shove the panel up. Something drops out of the ceiling void.", 4.0)
 	Document.place(geo, GroundFloor.IT_CRATE + Vector3(0, 0.3 + PAPER, 0), 20.0, "Old sticker", [

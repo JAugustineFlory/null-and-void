@@ -1,0 +1,1 @@
+- **Added:** a climb on the ground floor that takes two: one gives a leg-up, and a cable tied off at the top lets everyone else follow.

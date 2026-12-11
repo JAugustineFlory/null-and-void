@@ -404,6 +404,7 @@ var rourke_was_here := false
 var g_shutter: Shutter
 var g_shutter_gears: GearTrain
 var g_vents: GroundVents
+var g_cable_run: CableAnchor
 var on_ground := false
 var g_stair: Door
 var front_doors: Door
@@ -1529,6 +1530,7 @@ func _build_ground() -> void:
 	# The ordinary doors, as on Level 0; the one into the lift hall stands open.
 	var g_doors := GroundFloor.doors(g_root, "G-")
 	g_vents = GroundVents.fit(g_root, "G-", {"LOBBY LIGHTS": "G-LOBBY", "HALL LIGHTS": "G-HALL"})
+	g_cable_run = GroundFloor.cable_anchor(g_geo)
 	g_doors["LOBBY-HALL-END"].set_open.call_deferred(true, true)
 	rourke_was_here = get_node("/root/Game").rourke_fate != "killed"
 	if rourke_was_here:
