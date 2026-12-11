@@ -741,6 +741,10 @@ class _RenderOnce extends SubViewport:
 
 	func _init() -> void:
 		render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		# Count its frames even inside something paused (a wing that is loaded but
+		# not being played, or the pause menu): otherwise it never reaches the last
+		# frame and keeps redrawing the page every frame while that lasts.
+		process_mode = Node.PROCESS_MODE_ALWAYS
 
 	## The page changed after it was drawn: draw it again for a few frames (unless
 	## something is keeping it drawing already).

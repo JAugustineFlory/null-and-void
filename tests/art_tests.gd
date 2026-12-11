@@ -2235,6 +2235,14 @@ func test_document_view() -> void:
 	for i in 10:
 		await t.process_frame
 	check(vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS, "once drawn, it stops redrawing")
+	# One drawn inside something paused (a loaded wing nobody is on) stops too.
+	var paused := Node.new()
+	paused.process_mode = Node.PROCESS_MODE_DISABLED
+	layer.add_child(paused)
+	DocumentView.paper_texture(paused, ["Lights out at 22:00."], "memo", "NOTICE")
+	for i in 10:
+		await t.process_frame
+	check((paused.get_node("PaperTexture") as SubViewport).render_target_update_mode != SubViewport.UPDATE_ALWAYS, "a paper drawn inside a paused wing stops redrawing too")
 	doc.hide_doc()
 	await t.create_timer(0.3).timeout
 	check(not doc.visible, "the document closes")
