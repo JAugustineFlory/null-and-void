@@ -105,7 +105,8 @@ func _runner() -> void:
 			got["size"] = r.size
 			got["at"] = r.at
 			got["floors"] = r.floors
-			got["shared"] = r.shared
+			if not got.has("shared"):  # a slimmed run already says how many meshes it shared
+				got["shared"] = r.shared
 			_results.append(got)
 		else:
 			var stage := FileAccess.get_file_as_string(file + ".stage") if FileAccess.file_exists(file + ".stage") else "never started"
