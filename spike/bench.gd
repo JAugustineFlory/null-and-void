@@ -321,6 +321,8 @@ func _child(args: PackedStringArray) -> void:
 		await tree.process_frame
 		_mem("all_built")
 		_out["census"] = _census(world)
+		if OS.get_cmdline_user_args().has("--box-owners"):
+			_box_owners(world)
 		_out["holders"] = _texture_holders(world)
 		if shared:
 			await _frames(12)  # papers finish drawing first
@@ -752,3 +754,27 @@ func _texture_holders(world: Node) -> Dictionary:
 			elif n is Sprite3D or n is Decal or n is ReflectionProbe or n is GPUParticles3D:
 				other[n.get_class()] = other.get(n.get_class(), 0) + 1
 	return {"viewports": vps, "viewport_mpx": snappedf(vp_mpx, 0.1), "viewports_with_3d": vp_3d, "label3d": labels, "label_font_sizes": label_sizes.size(), "other": other}
+
+
+## Who made the box meshes that aren't shared: grouped by script and node name.
+func _box_owners(world: Node) -> void:
+	var seen := {}
+	var groups := {}
+	for k in world.wings:
+		for n in world.wings[k].find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if not (mi.mesh is BoxMesh) or seen.has(mi.mesh.get_instance_id()):
+				continue
+			seen[mi.mesh.get_instance_id()] = true
+			var owner_script := ""
+			var a: Node = mi
+			while a and owner_script == "":
+				if a.get_script():
+					owner_script = (a.get_script() as Script).resource_path.get_file()
+				a = a.get_parent()
+			var key := owner_script + (" | shared-size" if Greybox._box_meshes.has(mi.mesh.size) and Greybox._box_meshes[mi.mesh.size].get_ref() == mi.mesh else " | own")
+			groups[key] = groups.get(key, 0) + 1
+	var keys := groups.keys()
+	keys.sort_custom(func(x, y): return groups[x] > groups[y])
+	for key in keys.slice(0, 40):
+		print("BOXOWNER %6d  %s" % [groups[key], key])
