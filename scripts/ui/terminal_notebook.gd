@@ -116,6 +116,11 @@ func _ready() -> void:
 	_prompts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_box.add_child(_prompts)
 	_layer.add_child(_prompt_box)
+	var game := get_node_or_null("/root/Game")
+	if game:
+		game.notebook_changed.connect(func():
+			if _open:
+				refresh(true))
 
 
 ## Keyboard or pad, whichever was used last: the prompts and the buttons follow.
