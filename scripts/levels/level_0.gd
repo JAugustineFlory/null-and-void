@@ -395,8 +395,7 @@ func build() -> void:
 	vent_grate.name = "VentGrate"
 	for i in 6:  # louvres
 		var louvre := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.02, 0.05, 0.86)
+		var lm := Greybox.box_mesh(Vector3(0.02, 0.05, 0.86))
 		louvre.mesh = lm
 		louvre.material_override = Greybox.mat(Color(0.3, 0.3, 0.32))
 		louvre.position = Vector3(0.03, -0.38 + i * 0.15, 0)
@@ -1025,8 +1024,7 @@ func _build_ground_floor() -> void:
 ## catch the player's aim instead of it).
 static func _mesh(parent: Node, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color

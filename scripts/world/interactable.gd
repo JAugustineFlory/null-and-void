@@ -63,8 +63,7 @@ static func create(parent: Node, center: Vector3, size: Vector3, prompt_text: St
 	it.prompt = prompt_text
 	if visible_mesh:
 		var mesh := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = size
+		var bm := Greybox.box_mesh(size)
 		mesh.mesh = bm
 		mesh.material_override = Greybox.mat(color)
 		it.add_child(mesh)

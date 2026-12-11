@@ -330,8 +330,7 @@ static func _copy_door(holder: Node3D, y0: float) -> void:
 		if c is MeshInstance3D:
 			(c as MeshInstance3D).material_override = Greybox.mat(DOOR_COLOR, 0.0, 0.5)
 	var stripe := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(DOOR_W * 0.9, 0.12, 0.1)
+	var sm := Greybox.box_mesh(Vector3(DOOR_W * 0.9, 0.12, 0.1))
 	stripe.mesh = sm
 	stripe.material_override = Greybox.mat(Color(0.8, 0.6, 0.1))
 	stripe.position.y = DOOR_H * 0.25
@@ -345,8 +344,7 @@ static func _copy_door(holder: Node3D, y0: float) -> void:
 			(c as CollisionShape3D).disabled = true
 	var led := MeshInstance3D.new()
 	led.name = "Locked"
-	var lm := BoxMesh.new()
-	lm.size = Vector3(0.025, 0.025, 0.01)
+	var lm := Greybox.box_mesh(Vector3(0.025, 0.025, 0.01))
 	led.mesh = lm
 	var red := StandardMaterial3D.new()
 	red.albedo_color = Color(0.9, 0.08, 0.05)
@@ -412,8 +410,7 @@ static func _taped_plate() -> Node3D:
 	n.rotation_degrees.y = 90.0  # its face looks along +x, into the stairwell
 	var strip := MeshInstance3D.new()
 	strip.name = "Tape"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, 0.36, 0.004)
+	var bm := Greybox.box_mesh(Vector3(0.5, 0.36, 0.004))
 	strip.mesh = bm
 	strip.material_override = Greybox.mat(Color(0.86, 0.8, 0.62), 0.0, 0.9)
 	n.add_child(strip)

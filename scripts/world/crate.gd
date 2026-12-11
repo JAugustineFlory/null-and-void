@@ -39,16 +39,14 @@ static func make(parent: Node3D, at: Vector3, yaw: float = 0.0, id: String = "")
 	c.prompt = PICK_UP
 	c.kind = "none"
 	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * SIZE
+	var bm := Greybox.box_mesh(Vector3.ONE * SIZE)
 	m.mesh = bm
 	m.material_override = Greybox.mat(COLOR)
 	c.add_child(m)
 	# A slat round each side, so it reads as a crate.
 	for sy in [-1.0, 1.0]:
 		var s := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(SIZE + 0.01, 0.06, SIZE + 0.01)
+		var sm := Greybox.box_mesh(Vector3(SIZE + 0.01, 0.06, SIZE + 0.01))
 		s.mesh = sm
 		s.material_override = Greybox.mat(SLAT)
 		s.position.y = sy * (SIZE / 2.0 - 0.06)

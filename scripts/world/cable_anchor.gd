@@ -66,8 +66,7 @@ static func make(parent: Node3D, at_top: Vector3, wall_out: Vector3, drop: float
 	a.kind = "none"
 	if own_post:
 		var post := MeshInstance3D.new()
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.08, 0.6, 0.08)
+		var pm := Greybox.box_mesh(Vector3(0.08, 0.6, 0.08))
 		post.mesh = pm
 		post.material_override = Greybox.mat(POST_COLOR)
 		a.add_child(post)
@@ -96,8 +95,7 @@ static func _rope_model(edge: Vector3, drop: float) -> Node3D:
 	root.name = "Cable"
 	var mat := Greybox.mat(CABLE_COLOR)
 	var knot := MeshInstance3D.new()
-	var km := BoxMesh.new()
-	km.size = Vector3(0.12, 0.05, 0.12)
+	var km := Greybox.box_mesh(Vector3(0.12, 0.05, 0.12))
 	knot.mesh = km
 	knot.material_override = mat
 	root.add_child(knot)

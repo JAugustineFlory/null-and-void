@@ -109,8 +109,7 @@ func _build(look: Dictionary) -> void:
 	add_child(_head)
 	var lamp := MeshInstance3D.new()
 	lamp.name = "Lamp"
-	var lm := BoxMesh.new()
-	lm.size = Vector3(0.06, 0.06, 0.16)
+	var lm := Greybox.box_mesh(Vector3(0.06, 0.06, 0.16))
 	lamp.mesh = lm
 	lamp.position = Vector3(0.18, -0.15, -0.12)
 	# In their flashlight skin's color.

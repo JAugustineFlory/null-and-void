@@ -802,8 +802,7 @@ static func _mesh(kind: String, dims: Vector3) -> Mesh:
 	var m: PrimitiveMesh
 	match kind:
 		"box":
-			var bm := BoxMesh.new()
-			bm.size = dims
+			var bm := Greybox.box_mesh(dims)
 			m = bm
 		"sphere":
 			var sm := SphereMesh.new()

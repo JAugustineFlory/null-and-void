@@ -331,11 +331,9 @@ static func _tower(level: LevelBase, dress: Node3D) -> void:
 		ArtSkyline.LOBBY_H, roof, "Tower", true)
 	var concrete := ArtPalette.surface("concrete", Color(0.8, 0.78, 0.74))
 	ArtDress.trim(dress, Vector3((w + e) / 2.0, 6.05, front + 0.55), Vector3(e - w, 0.1, 1.2), concrete)  # the podium's roof, in front of the tower
-	var plant := BoxMesh.new()
-	plant.size = Vector3(12, 5, 10)
+	var plant := Greybox.box_mesh(Vector3(12, 5, 10))
 	ArtSkyline.piece(sky, plant, Vector3(core.x, roof + 2.5, core.y), Color(0.16, 0.16, 0.17), 0.0, "PlantRoom")
-	var mast := BoxMesh.new()
-	mast.size = Vector3(0.35, 14, 0.35)
+	var mast := Greybox.box_mesh(Vector3(0.35, 14, 0.35))
 	ArtSkyline.piece(sky, mast, Vector3(core.x, roof + 12, core.y), Color(0.2, 0.2, 0.21), 0.0, "Mast")
 	ArtSkyline.beacon(sky, Vector3(core.x, roof + 19.3, core.y))
 	var corners := [Vector2(w, front), Vector2(e, front), Vector2(w, back), Vector2(e, back)]

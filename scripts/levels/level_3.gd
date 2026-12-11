@@ -711,8 +711,7 @@ class CartBox extends ItemDock:
 		shape.shape = bs
 		b.add_child(shape)
 		b.tape = MeshInstance3D.new()
-		var tm := BoxMesh.new()
-		tm.size = Vector3(size.x + 0.01, 0.012, 0.09)
+		var tm := Greybox.box_mesh(Vector3(size.x + 0.01, 0.012, 0.09))
 		b.tape.mesh = tm
 		b.tape.material_override = Greybox.mat(Color(0.86, 0.82, 0.62))
 		b.tape.position = Vector3(0, size.y / 2.0 + 0.006, 0)
@@ -937,8 +936,7 @@ func _rolling_unit(center: Vector3, label: String) -> AnimatableBody3D:
 	body.sync_to_physics = false
 	body.position = center
 	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = UNIT_SIZE
+	var bm := Greybox.box_mesh(UNIT_SIZE)
 	mesh.mesh = bm
 	mesh.material_override = Greybox.mat(Color(0.5, 0.52, 0.48))
 	body.add_child(mesh)

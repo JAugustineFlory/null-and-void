@@ -73,8 +73,7 @@ func _ready() -> void:
 		pivot.position = Vector3(side * 0.24, 1.78, 0)
 		_body.add_child(pivot)
 		var arm := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.08, 1.15, 0.08)
+		var bm := Greybox.box_mesh(Vector3(0.08, 1.15, 0.08))
 		arm.mesh = bm
 		arm.position = Vector3(0, -0.58, 0)
 		arm.material_override = Greybox.mat(skin, 0.0, 0.7)

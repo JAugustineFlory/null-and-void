@@ -108,8 +108,7 @@ func _level() -> Node:
 func add_boxes(count: int, spacing: float, size: Vector3, color: Color, y: float = 0.0) -> void:
 	for i in count:
 		var m := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = size
+		var bm := Greybox.box_mesh(size)
 		m.mesh = bm
 		m.material_override = Greybox.mat(color)
 		m.position = Vector3((i - (count - 1) / 2.0) * spacing, y + size.y / 2.0, 0)
@@ -124,15 +123,13 @@ static func walkies(parent: Node, center: Vector3) -> ItemDock:
 	var d := make(parent, center, Vector3(0.9, 0.2, 0.3), "Take a walkie-talkie", "radio")
 	for i in 6:
 		var radio := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.07, 0.17, 0.04)
+		var bm := Greybox.box_mesh(Vector3(0.07, 0.17, 0.04))
 		radio.mesh = bm
 		radio.material_override = Greybox.mat(Color(0.15, 0.16, 0.14))
 		radio.position = Vector3(-0.375 + i * 0.15, 0.04, 0)
 		radio.name = "Radio%d" % i
 		var aerial := MeshInstance3D.new()
-		var am := BoxMesh.new()
-		am.size = Vector3(0.012, 0.12, 0.012)
+		var am := Greybox.box_mesh(Vector3(0.012, 0.12, 0.012))
 		aerial.mesh = am
 		aerial.material_override = Greybox.mat(Color(0.08, 0.08, 0.08))
 		aerial.position = Vector3(0.022, 0.14, 0)

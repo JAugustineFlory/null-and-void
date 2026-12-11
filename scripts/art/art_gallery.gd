@@ -108,8 +108,7 @@ func _build_cast() -> void:
 
 func _slab(center: Vector3, size: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
+	var bm := Greybox.box_mesh(size)
 	mi.mesh = bm
 	mi.position = center
 	mi.material_override = mat

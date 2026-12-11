@@ -25,8 +25,7 @@ static func shards(parent: Node, center: Vector3, size: Vector3, color: Color, f
 	m.roughness = 0.05
 	for i in 14:
 		var s := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(rng.randf_range(0.03, 0.12), rng.randf_range(0.03, 0.12), 0.006)
+		var bm := Greybox.box_mesh(Vector3(rng.randf_range(0.03, 0.12), rng.randf_range(0.03, 0.12), 0.006))
 		s.mesh = bm
 		s.material_override = m
 		s.position = center + Vector3(rng.randf_range(-0.5, 0.5) * size.x, rng.randf_range(-0.5, 0.5) * size.y, rng.randf_range(-0.5, 0.5) * size.z)
