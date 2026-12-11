@@ -1,0 +1,1 @@
+- **Changed:** the ground floor runs much faster on laptops and built-in graphics. Walls now hide what's behind them from the renderer, small things like papers and mugs are drawn only when you're near, and the soft shadows in corners cost less.

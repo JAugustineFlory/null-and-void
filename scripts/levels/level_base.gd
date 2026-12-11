@@ -74,6 +74,7 @@ func _ready() -> void:
 	stairs = StairLinks.create(self)
 
 	build()
+	ArtPerf.apply(self)  # small props near only, walls occlude (scripts/art/art_perf.gd)
 	_bake_navigation()
 	_place_kits()
 	db.sync_world()
@@ -140,6 +141,7 @@ func _ready_as_wing(host: LevelBase) -> void:
 	db.door_changed.connect(_on_door_changed)
 	db.light_changed.connect(_on_light_changed)
 	build()
+	ArtPerf.apply(self)  # small props near only, walls occlude (scripts/art/art_perf.gd)
 	_bake_navigation()
 	_place_kits()
 	db.sync_world()

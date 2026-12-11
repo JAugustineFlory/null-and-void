@@ -94,7 +94,7 @@ static func polish(env: Environment) -> void:
 	env.glow_bloom = 0.04
 	# Polished vinyl and glass pick up the ceiling lights.
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = 16  # 48 cost too much at 1080p on built-in graphics
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.2

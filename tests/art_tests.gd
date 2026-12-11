@@ -50,6 +50,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_tool_skins()
 	await test_door_motion()
 	await test_door_hardware()
+	await test_perf_limits()
 
 
 func check(cond: bool, name: String) -> void:
@@ -2592,4 +2593,43 @@ func test_door_hardware() -> void:
 	check(stretch < 0.003, "and its two arms stay joined, spindle to elbow to shoe")
 	check((ArtDoor.furnish_copy(Greybox.box(stage, Vector3(16, 1.1, 0), Vector3(1.2, 2.2, 0.08), Color.GRAY, "CopyDoor"), Vector3(1.2, 2.2, 0.08), Vector3(-0.6, 0, 0), Stairwell.DOOR_SWING)).push_bar != null,
 		"a stairwell's painted copy of its door looks the same")
+	stage.free()
+
+
+## Small props draw only nearby and cast no shadow; walls hide what's behind them
+## (ArtPerf). People, held things and lit-up bits are left alone.
+func test_perf_limits() -> void:
+	var stage := _stage()
+	Greybox.room(stage, Vector3.ZERO, Vector3(6, 3, 6), {}, [{"wall": "n", "at": 0.0, "width": 1.2, "height": 2.2}])
+	var mug := MeshInstance3D.new()
+	mug.mesh = BoxMesh.new()
+	(mug.mesh as BoxMesh).size = Vector3(0.1, 0.12, 0.1)
+	stage.add_child(mug)
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = BoxMesh.new()
+	(lamp.mesh as BoxMesh).size = Vector3(0.05, 0.05, 0.05)
+	lamp.material_override = ArtPalette.glow(Color.RED)
+	stage.add_child(lamp)
+	var desk := MeshInstance3D.new()
+	desk.mesh = BoxMesh.new()
+	(desk.mesh as BoxMesh).size = Vector3(1.6, 0.05, 0.8)
+	stage.add_child(desk)
+	var body := CharacterBody3D.new()
+	stage.add_child(body)
+	var held := MeshInstance3D.new()
+	held.mesh = BoxMesh.new()
+	(held.mesh as BoxMesh).size = Vector3(0.1, 0.1, 0.1)
+	body.add_child(held)
+	var glass := Greybox.box(stage, Vector3(10, 1.5, 0), Vector3(3, 3, 0.1), Color.WHITE, "Wall_glass")
+	(glass.get_child(0) as MeshInstance3D).material_override = ArtPalette.glass()
+	var counts := ArtPerf.apply(stage)
+	check(mug.visibility_range_end == ArtPerf.SMALL_RANGE and mug.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"a mug draws only nearby and casts no shadow")
+	check(desk.visibility_range_end == 0.0 and lamp.visibility_range_end == 0.0 and held.visibility_range_end == 0.0,
+		"a desk, a lit-up lamp and anything a person carries draw from anywhere")
+	var walls := stage.find_children("Wall_*", "StaticBody3D", true, false).filter(func(w): return w.has_node("Occluder"))
+	check(counts.occluders == walls.size() and walls.size() >= 4 and not glass.has_node("Occluder"),
+		"solid walls hide what's behind them; glass doesn't")
+	check(ArtPerf.apply(stage).small == 0 and ArtPerf.apply(stage).occluders == 0, "running it twice changes nothing")
+	check(ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling"), "occlusion culling is on")
 	stage.free()
