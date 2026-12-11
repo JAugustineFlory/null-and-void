@@ -70,7 +70,7 @@ static func apply(level: LevelBase) -> void:
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
-	ArtMood.polish(level.environment)
+	ArtMood.polish_floor(level)
 	var vent: Array = []
 	for z in range(-11, 5):
 		vent.append(Vector3(-6.6, 0, z))  # the vent's duct runs under this ceiling
