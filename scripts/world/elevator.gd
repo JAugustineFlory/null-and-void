@@ -18,6 +18,9 @@ signal closed
 signal opened
 ## The ride is over; the crew is in the destination car, if there is one.
 signal arrived
+## The doors' motion, on every machine, for sound and art: "part" as they start to
+## open (the bell), "close" as they start to shut, "shut" as the leaves meet.
+signal moved(phase: StringName)
 
 const SIZE := Vector3(2.6, 2.5, 2.2)
 const DOOR_H := 2.1
@@ -74,6 +77,8 @@ func _build(geo: Node3D, floors: Array) -> void:
 	if art_script:
 		art = art_script.call("build", self, Vector3.ZERO, 0.0, SIZE, floors)
 		art.call("set_floor", floor_label)
+		if art.has_method("on_moved"):
+			moved.connect(func(phase: StringName): art.call("on_moved", phase, signi(level_of(to_floor) - level_of(floor_label))))
 	var w := SIZE.x
 	var h := SIZE.y
 	var d := SIZE.z
@@ -177,8 +182,11 @@ func open(instant: bool = false) -> void:
 		open_amount = 1.0
 		opened.emit()
 		return
+	if open_amount < 1.0:
+		moved.emit(&"part")
+	# The operator speeds the leaves up, runs them, and eases them into the jambs.
 	_tween = create_tween()
-	_tween.tween_property(self, "open_amount", 1.0, OPEN_TIME * (1.0 - open_amount)).set_trans(Tween.TRANS_QUAD)
+	_tween.tween_method(_move_doors.bind(open_amount, 1.0, 0.25, 0.35), 0.0, 1.0, OPEN_TIME * (1.0 - open_amount))
 	_tween.tween_callback(opened.emit)
 
 
@@ -188,11 +196,37 @@ func close() -> void:
 		_tween.kill()
 	if art:
 		art.call("light_button", button.prompt.trim_prefix("Press "), true)
+	var moving := open_amount > 0.0
+	if moving:
+		moved.emit(&"close")
+	# Closing: a slow start, a steady run, and a cushioned last stretch.
 	_tween = create_tween()
-	_tween.tween_property(self, "open_amount", 0.0, CLOSE_TIME * open_amount).set_trans(Tween.TRANS_LINEAR)
+	_tween.tween_method(_move_doors.bind(open_amount, 0.0, 0.15, 0.2), 0.0, 1.0, CLOSE_TIME * open_amount)
 	_tween.tween_callback(func():
 		is_closing = false
+		if moving:
+			moved.emit(&"shut")
 		closed.emit())
+
+
+## Places the doors `t` (0..1, in time) of the way from `from` to `to`, on a
+## trapezoid speed profile: speeding up over the first `accel` of the time and
+## slowing over the last `decel`.
+func _move_doors(t: float, from: float, to: float, accel: float, decel: float) -> void:
+	open_amount = lerpf(from, to, door_curve(t, accel, decel))
+
+
+## How far along (0..1) a door that speeds up for `accel` of its time, runs, and
+## slows for the last `decel` has got at time `t` (0..1).
+static func door_curve(t: float, accel: float, decel: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	var v := 1.0 / (1.0 - accel / 2.0 - decel / 2.0)  # top speed, so the whole run is 1
+	if t < accel:
+		return v * t * t / (2.0 * accel)
+	if t <= 1.0 - decel:
+		return v * (accel / 2.0 + t - accel)
+	var left := 1.0 - t
+	return 1.0 - v * left * left / (2.0 * decel)
 
 
 ## Is this point inside the car (world space)?
