@@ -135,7 +135,6 @@ const QUALITY_LEVELS := {
 	"medium": ["Medium", "Soft shadows and shading in corners. Best for most laptops."],
 	"high": ["High", "Everything on: light bouncing off walls, reflections on shiny floors, and smoother edges."],
 }
-const QUALITY_NOTE := "Chosen for your computer the first time you play. Saved on this computer only."
 
 
 static func graphics() -> VBoxContainer:
@@ -166,9 +165,6 @@ static func graphics() -> VBoxContainer:
 		row.add_child(b)
 	quality.add_child(row)
 	quality.add_child(about)
-	var note := ThemeUtil.label(QUALITY_NOTE, 15, Color(0.8, 0.8, 0.8))
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quality.add_child(note)
 	box.add_child(quality)
 	return box
 
