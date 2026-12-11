@@ -1,0 +1,1 @@
+- **Added:** the roll-up door in the ground floor's receiving room can be worked: free its gears, pull its chain, and there's a loading bay behind it.

@@ -657,22 +657,49 @@ static func receiving(geo: Node3D, dress: Node3D) -> void:
 	ArtDress.skirting(dress, GroundFloor.mid(room), GroundFloor.span(room, GroundFloor.BACK_H), GroundFloor.gaps_of(room))
 
 
-## The roll-up door's slats, guides, bottom bar and the drum's housing over it,
-## on GroundFloor's `RollUpDoor` slab.
+## The roll-up door's guides and the drum's housing over it. The door itself is
+## GroundDock's (a kit Shutter, which moves): it runs up between the guides and
+## behind the housing.
 static func _rollup_door(parent: Node3D) -> void:
 	var size: Vector3 = GroundFloor.ROLLUP_DOOR_SIZE
 	var m := ArtMesh.new()
 	var face := size.z / 2.0 + 0.003
-	var paint := Color(0.6, 0.64, 0.6)
-	var slats := int(size.y / 0.1)
-	for i in slats:
-		m.box(Vector3(0, -size.y / 2.0 + 0.1 * i + 0.05, face), Vector3(size.x, 0.006, 0.004), paint.darkened(0.4))
-	m.box(Vector3(0, -size.y / 2.0 + 0.05, face + 0.03), Vector3(size.x, 0.1, 0.07), Color(0.2, 0.2, 0.21))  # the bottom bar
-	m.box(Vector3(0, -size.y / 2.0 + 0.3, face + 0.02), Vector3(0.3, 0.03, 0.04), STEEL)  # the lift handle
 	for sx in [-1.0, 1.0]:
 		m.box(Vector3(sx * (size.x / 2.0 + 0.04), 0.05, face + 0.03), Vector3(0.1, size.y + 0.1, 0.14), STEEL.darkened(0.3))  # a guide
 	m.box(Vector3(0, size.y / 2.0 + 0.2, face + 0.12), Vector3(size.x + 0.4, 0.34, 0.32), STEEL.darkened(0.2))  # the housing
-	m.commit(ArtProps._node(parent, GroundFloor.ROLLUP_DOOR, 0, "RollUpDoorSlats"), "Slats", false, 0.5, 0.5)
+	m.commit(ArtProps._node(parent, GroundFloor.ROLLUP_DOOR, 0, "RollUpDoorFrame"), "Frame", false, 0.5, 0.5)
+
+
+## The dock bay, out through the roll-up door: the truck door (down, GroundDock's
+## `TruckDoor` slab) with its slats, bottom bar and bumpers, the bin's lid and
+## ribs (`DockBin`), two pallets left to go back, and the painted line a truck's
+## tail stops at.
+static func dock_bay(geo: Node3D, dress: Node3D) -> void:
+	var bay := GroundFloor.DOCK_BAY
+	var size: Vector3 = GroundFloor.ROLLUP_DOOR_SIZE
+	var m := ArtMesh.new()
+	var face := size.z / 2.0 + 0.003
+	var paint := Color(0.6, 0.64, 0.6)
+	for i in int(size.y / 0.1):
+		m.box(Vector3(0, -size.y / 2.0 + 0.1 * i + 0.05, face), Vector3(size.x, 0.006, 0.004), paint.darkened(0.4))
+	m.box(Vector3(0, -size.y / 2.0 + 0.05, face + 0.03), Vector3(size.x, 0.1, 0.07), Color(0.2, 0.2, 0.21))  # the bottom bar
+	for sx in [-1.0, 1.0]:
+		m.box(Vector3(sx * (size.x / 2.0 + 0.04), 0.05, face + 0.03), Vector3(0.1, size.y + 0.1, 0.14), STEEL.darkened(0.3))  # a guide
+		m.box(Vector3(sx * (size.x / 2.0 + 0.45), -size.y / 2.0 + 0.55, face + 0.05), Vector3(0.3, 0.5, 0.12), Color(0.1, 0.1, 0.1))  # a rubber bumper
+	m.box(Vector3(0, size.y / 2.0 + 0.2, face + 0.12), Vector3(size.x + 0.4, 0.34, 0.32), STEEL.darkened(0.2))  # the housing
+	m.commit(ArtProps._node(dress, GroundDock.TRUCK_DOOR, 0, "TruckDoorSlats"), "Slats", false, 0.5, 0.5)
+	var b := ArtMesh.new()
+	var bin: Vector3 = GroundDock.BIN_SIZE
+	var green := Color(0.2, 0.33, 0.28)
+	b.box(Vector3(0, bin.y / 2.0 + 0.02, 0), Vector3(bin.x + 0.06, 0.04, bin.z + 0.06), green.darkened(0.35))  # the lid
+	for k in 4:
+		b.box(Vector3(bin.x / 2.0 + 0.012, 0, -bin.z / 2.0 + 0.2 + k * (bin.z - 0.4) / 3.0), Vector3(0.024, bin.y - 0.1, 0.05), green.darkened(0.2))  # a rib
+	b.commit(ArtProps._node(dress, GroundDock.BIN, 0, "DockBinLid"), "Lid", false, 0.6, 0.3)
+	_pallet(geo, GroundFloor.at(bay, 4.9, 0, 1.3), 8.0, 0)
+	_pallet(geo, GroundFloor.at(bay, 5.1, 0, 2.7), -3.0, 2)
+	var line := ArtMesh.new()
+	line.box(Vector3.ZERO, Vector3(bay.size.x - 1.2, 0.004, 0.1), Color(0.85, 0.7, 0.15))
+	line.commit(ArtProps._node(dress, GroundFloor.at(bay, bay.size.x / 2.0, 0.003, 0.9), 0, "DockLine"), "Line", false, 0.8)
 
 
 ## The racking's back beams and its frames' braces (on GroundFloor's `RackDeck`,

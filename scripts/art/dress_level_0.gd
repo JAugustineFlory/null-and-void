@@ -255,7 +255,8 @@ static func ground(geo: Node3D, dress: Node3D, opts := {}) -> void:
 		{"names": ["WalkInDoor"], "mat": ArtPalette.flat(Color(0.8, 0.81, 0.8), 0.35, 0.4)},
 		{"names": ["WalkIn"], "mat": ArtPalette.flat(Color(0.87, 0.88, 0.86), 0.45, 0.25)},
 		{"names": ["AirHandler", "Plenum", "ReturnDuct"], "mat": ArtPalette.flat(Color(0.5, 0.56, 0.58), 0.5, 0.4)},
-		{"names": ["RollUpDoor"], "mat": ArtPalette.flat(Color(0.6, 0.64, 0.6), 0.5, 0.5)},
+		{"names": ["TruckDoor"], "mat": ArtPalette.flat(Color(0.6, 0.64, 0.6), 0.5, 0.5)},
+		{"names": ["DockBin"], "mat": ArtPalette.flat(Color(0.2, 0.33, 0.28), 0.6, 0.3)},
 		{"names": ["RackDeck"], "mat": ArtPalette.flat(Color(0.72, 0.6, 0.4), 0.8)},
 		{"names": ["RackPost"], "mat": ArtPalette.flat(Color(0.16, 0.28, 0.5), 0.5, 0.4)},
 		{"names": ["RackBeam"], "mat": ArtPalette.flat(Color(0.85, 0.42, 0.1), 0.5, 0.4)},
@@ -298,6 +299,7 @@ static func ground(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	DressGroundBack.janitors_closet(geo, dress)
 	DressGroundBack.building_services(geo, dress)
 	DressGroundBack.receiving(geo, dress)
+	DressGroundBack.dock_bay(geo, dress)
 	DressGroundVents.all(dress)
 
 	# Hall: one more notice.

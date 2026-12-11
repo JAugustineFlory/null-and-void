@@ -12,6 +12,9 @@ var item := "crowbar"
 ## Opening it uses the item up (it stays in the lock).
 var uses_up := false
 var is_open := false
+## Held by something else for now (a hand chain whose gears are jammed): it shows
+## its `need` line to everyone, whatever they carry.
+var stuck := false
 var use_text := ""
 var need_text := ""
 ## Its sound when it gives.
@@ -40,7 +43,7 @@ func prompt_for(hand: Dictionary) -> String:
 
 
 func can_use(hand: Dictionary) -> bool:
-	return not is_open and (item == "" or KitPiece.carries(hand, item))
+	return not is_open and not stuck and (item == "" or KitPiece.carries(hand, item))
 
 
 func decide(peer: int, _hand: Dictionary) -> void:

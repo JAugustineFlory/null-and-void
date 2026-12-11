@@ -59,6 +59,8 @@ var hum: Hum
 var vending: Interactable
 ## The floor's ventilation: its grilles, the supply fan's fuse, the gate (GroundVents).
 var vents: GroundVents
+## Receiving's roll-up door, its gears and its chain (set piece S3).
+var dock: GroundDock
 var cable_run: CableAnchor
 var ceiling_hatch: Interactable
 ## Host: Rourke is just waiting at the desk, so he can wander over to help.
@@ -390,6 +392,7 @@ func build() -> void:
 	doors.merge(GroundFloor.doors(self))
 	GroundFloor.stall_doors(self)
 	vents = GroundVents.fit(self)
+	dock = GroundDock.fit(self)
 	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
 	# swings shut behind the crew.
