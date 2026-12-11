@@ -91,6 +91,7 @@ const ENDINGS_FOUND := "Ending %d of %d found"
 const ROUTES_FOUND := "%d of %d other ways in"
 const PIECE_FOUND_COLOR := Color(0.91, 0.69, 0.29)
 const PIECE_MISSING_COLOR := Color(0.78, 0.74, 0.62)
+const HIGHLIGHTER := Color(1.0, 0.93, 0.35, 0.55)  # the step to do now
 const KIND_LABELS := {"result": "Query result", "hint": "Hint", "error": "Error", "schema": "Table shape", "echo": "I typed", "document": "From a document"}
 
 ## At the end of a level the notebook opens on Field Notes with buttons to carry on.
@@ -638,7 +639,7 @@ func _case_tables(game: Node, c: Dictionary) -> Array[Control]:
 ## The top of a case: what to do about it, with the question it answers under
 ## that. Solved, the question is the heading with its tick, since the thing to do
 ## is done. A case made before objectives existed is just its question.
-func _case_heading(c: Dictionary) -> Array[Control]:
+static func _case_heading(c: Dictionary) -> Array[Control]:
 	var items: Array[Control] = []
 	var objective := str(c.get("objective", ""))
 	if c.solved or objective == "":
@@ -695,13 +696,7 @@ func _board_items(game: Node, c: Dictionary, is_current: bool) -> Array[Control]
 	items.append(_break("page"))
 	items.append_array(_case_tables(game, c))
 	items.append(NotebookArt.hand(CHECKLIST, 30))
-	for line in game.case_checklist(c.id):
-		var titled: String = line.get("title", "")
-		var l := NotebookArt.hand(("[x]  " if line.done else "[  ]  ") + (titled if titled != "" else line.text), 22 if line.done else 24, NotebookArt.PENCIL if line.done else NotebookArt.INK)
-		l.name = "Check"
-		items.append(l)
-		if titled != "" and not line.done:
-			items.append(task_details(line.text))
+	items.append_array(checklist_items(game, c))
 	items.append_array(_route_items(game, c))
 	var notes: Array = game.notebook_written.filter(func(w): return w.get("case", "") == c.id)
 	if h and not (c.clues.is_empty() and notes.is_empty()):
@@ -712,6 +707,65 @@ func _board_items(game: Node, c: Dictionary, is_current: bool) -> Array[Control]
 		items.append_array(_write_button())
 	items.append_array(_case_notes(game, c, notes, h))
 	return items
+
+
+## A case's page for the notebook held at a terminal, one page tall: the same
+## lines as the full notebook's, so the two never disagree. Its question, then
+## its checklist with the step to do now (seen first, where the eye lands), then
+## with pieces the rest of its spread's left page (the count, the query so far,
+## the pieces, the blank), or without them its blank.
+func case_page(game: Node, c: Dictionary) -> Array[Control]:
+	var items: Array[Control] = []
+	var steps := checklist_items(game, c)
+	if c.get("pieces", []).is_empty():
+		items.append_array(_case_heading(c))
+		items.append_array(steps)
+		if c.has("blank"):
+			items.append_array(_blank_items(c))
+		return items
+	var left := true
+	for item in _board_items(game, c, false):
+		if item.has_meta("break"):
+			left = left and item.get_meta("break") != "page"
+			item.free()
+		elif not left:
+			item.free()
+		else:
+			if item.name == "Progress" and not steps.is_empty():
+				items.append_array(steps)
+				steps.clear()
+			items.append(item)
+	items.append_array(steps)
+	return items
+
+
+## A case's checklist: each line ticked once it's done, and the first one not
+## done, the one to do now, marked over in highlighter.
+static func checklist_items(game: Node, c: Dictionary) -> Array[Control]:
+	var items: Array[Control] = []
+	var now: bool = not c.get("solved", false)
+	for line in game.case_checklist(c.id):
+		var titled: String = line.get("title", "")
+		var l := NotebookArt.hand(("[x]  " if line.done else "[  ]  ") + (titled if titled != "" else line.text), 22 if line.done else 24, NotebookArt.PENCIL if line.done else NotebookArt.INK)
+		l.name = "Check"
+		if now and not line.done:
+			now = false
+			l.set_meta("now", true)
+			l.add_theme_stylebox_override("normal", _highlighter())
+		items.append(l)
+		if titled != "" and not line.done:
+			items.append(task_details(line.text))
+	return items
+
+
+## A stroke of yellow highlighter behind a line.
+static func _highlighter() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = HIGHLIGHTER
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	return sb
 
 
 ## A task's details, in pencil under its title until it's ticked (the work order's
@@ -823,7 +877,7 @@ static func _block(inner: Control, fill: Color, solid: bool) -> PanelContainer:
 
 
 ## "3/4 pieces" and a bar of one segment per piece, the found ones filled.
-func _progress(found: int, total: int) -> Control:
+static func _progress(found: int, total: int) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Progress"
 	row.add_theme_constant_override("separation", 6)
@@ -842,7 +896,7 @@ func _progress(found: int, total: int) -> Control:
 
 ## One piece: its number and what kind of piece it is, then what it is (or ????)
 ## and where it came from (or a vague nudge where to look).
-func _piece_item(n: int, p: Dictionary) -> Control:
+static func _piece_item(n: int, p: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Piece"
 	row.add_theme_constant_override("separation", 10)

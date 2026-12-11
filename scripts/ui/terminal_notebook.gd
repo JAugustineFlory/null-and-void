@@ -65,6 +65,8 @@ var _flat: Control
 var _open := false
 var _layout := ""  # which tabs the book has now ("buttons", "none")
 var _shown_text := "\u0001"
+## The full notebook's page builder, for the case page on the left (not shown itself).
+var _pages: NotebookPages
 
 
 func _ready() -> void:
@@ -181,6 +183,11 @@ func close() -> void:
 
 func is_open() -> bool:
 	return _open
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _pages and is_instance_valid(_pages):
+		_pages.free()
 
 
 func _drop_book() -> void:
@@ -321,23 +328,67 @@ func _found(game: Node) -> Dictionary:
 
 
 func _left_page(game: Node) -> void:
-	view.left.add_child(NotebookArt.heading(CASE_HEAD))
 	var id := ""
 	if game:
 		id = ui.terminal.hint_case() if ui.terminal and ui.terminal.has_method("hint_case") else ""
 		if id == "" or not game.case_info(id).get("open", false):
 			id = game.current_case()
 	if id == "":
+		view.left.add_child(NotebookArt.heading(CASE_HEAD))
 		view.left.add_child(NotebookArt.hand(NO_CASE, 28, NotebookArt.PENCIL))
 		return
-	var objective: String = game.case_objective(id)
-	var title := str(game.case_info(id).get("title", ""))
-	view.left.add_child(NotebookArt.hand(objective if objective != "" else title, 28))
+	# The case's page as the notebook has it. A case with pieces shows its query
+	# so far there in blocks; one without gets it written under.
+	if _pages == null:
+		_pages = NotebookPages.new()
+	# The page sits in a plain holder, not straight in the page's box: a container
+	# would undo the scale _fit gives it.
+	var holder := Control.new()
+	holder.name = "CasePageHolder"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.left.add_child(holder)
+	var page := VBoxContainer.new()
+	page.name = "CasePage"
+	page.add_theme_constant_override("separation", 8)
+	page.size = Vector2(PAGE_WIDTH, 0)
+	holder.add_child(page)
+	var c: Dictionary = game.case_info(id)
+	for item in _pages.case_page(game, c):
+		if item.name == "QuerySoFar" and not _shows_query():
+			item.free()  # Normal on a pad: the query isn't written out for you
+		else:
+			page.add_child(item)
 	var q: String = game.case_query(id)
-	if q == "" or not _shows_query():
-		return
-	view.left.add_child(NotebookArt.hand(QUERY_HEAD, 26, NotebookArt.PENCIL))
-	view.left.add_child(NotebookArt.code(_lines(q), 32))
+	if q != "" and _shows_query() and c.get("pieces", []).is_empty():
+		page.add_child(NotebookArt.hand(QUERY_HEAD, 26, NotebookArt.PENCIL))
+		page.add_child(NotebookArt.code(_lines(q), 32))
+	_fit(holder, page)
+
+
+## The left page's room (NotebookView's page box, in the book's design size).
+const PAGE_WIDTH := (NotebookView.BOOK_SIZE.x - NotebookView.SPINE) / 2.0 - NotebookView.PAGE_INSET.x - 100.0
+const PAGE_HEIGHT := NotebookView.BOOK_SIZE.y - NotebookView.PAGE_INSET.y * 2.0 - 90.0
+
+
+## A long case page is written smaller to fit on its one page, rewrapped to the
+## wider line that leaves, rather than running off the bottom. Measured once
+## its lines have wrapped (a frame or two after it's built).
+func _fit(holder: Control, page: Control) -> void:
+	for attempt in 4:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not is_instance_valid(page):
+			return
+		var s := page.scale.x
+		page.size = Vector2(PAGE_WIDTH / s, 0)  # down to what its lines need now
+		var tall := page.get_combined_minimum_size().y * s
+		holder.custom_minimum_size = Vector2(PAGE_WIDTH, minf(tall, PAGE_HEIGHT))
+		if tall <= PAGE_HEIGHT + 1.0:
+			return
+		# Wider lines wrap less, so the first step needn't shrink it all the way.
+		s *= sqrt(PAGE_HEIGHT / tall) if attempt == 0 else PAGE_HEIGHT / tall
+		page.scale = Vector2(s, s)
+		page.size = Vector2(PAGE_WIDTH / s, 0)
 
 
 ## A query on the page a clause to a line, as the case page writes it.
