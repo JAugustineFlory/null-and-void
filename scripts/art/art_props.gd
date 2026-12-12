@@ -385,11 +385,12 @@ static func vending_front(parent: Node, pos: Vector3, facing_deg: float, size: V
 	var item_cols: Array[Color] = [Color(0.85, 0.15, 0.1), Color(0.95, 0.75, 0.1), Color(0.2, 0.45, 0.85), Color(0.15, 0.6, 0.25), Color(0.6, 0.25, 0.55)]
 	for r in rows:
 		var y := win_c.y + win_h / 2.0 - (r + 0.6) * win_h / rows
-		_piece(root, Vector3(win_w * 0.96, 0.008, 0.02), Vector3(win_c.x, y - 0.035, -0.02), ArtPalette.flat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
+		# Shelves and stock stand on the window's face (z -0.014), not through it.
+		_piece(root, Vector3(win_w * 0.96, 0.008, 0.016), Vector3(win_c.x, y - 0.035, -0.022), ArtPalette.flat(Color(0.3, 0.3, 0.32), 0.4, 0.6))
 		for c in 5:
 			var col: Color = item_cols[(r * 2 + c) % item_cols.size()]
-			var item := Vector3(0.06, 0.08 if not drinks else 0.11, 0.03)
-			_piece(root, item, Vector3(win_c.x - win_w / 2.0 + (c + 0.5) * win_w / 5.0, y + item.y / 2.0 - 0.03, -0.025), ArtPalette.flat(col, 0.5))
+			var item := Vector3(0.06, 0.08 if not drinks else 0.11, 0.026)
+			_piece(root, item, Vector3(win_c.x - win_w / 2.0 + (c + 0.5) * win_w / 5.0, y + item.y / 2.0 - 0.03, -0.027), ArtPalette.flat(col, 0.5))
 	var dark := ArtPalette.flat(Color(0.08, 0.08, 0.09), 0.4)
 	var px := w * 0.36
 	_piece(root, Vector3(w * 0.18, h * 0.16, 0.006), Vector3(px, h * 0.22, -0.013), dark)  # keypad
@@ -490,7 +491,7 @@ static func microwave(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> No
 static func pigeonhole_front(parent: Node, pos: Vector3, facing_deg: float, size: Vector2, cols := 10, rows := 6) -> Node3D:
 	var root := _node(parent, pos, facing_deg, "Pigeonholes")
 	var wood := ArtPalette.flat(Color(0.52, 0.38, 0.24), 0.7)
-	_piece(root, Vector3(size.x, size.y, 0.01), Vector3(0, 0, -0.005), ArtPalette.flat(Color(0.16, 0.12, 0.08), 0.9))  # the dark insides
+	_piece(root, Vector3(size.x - 0.01, size.y - 0.01, 0.005), Vector3(0, 0, -0.0055), ArtPalette.flat(Color(0.16, 0.12, 0.08), 0.9))  # the dark insides, just inside the frame
 	for c in cols + 1:
 		_piece(root, Vector3(0.02, size.y, 0.06), Vector3(-size.x / 2.0 + c * size.x / cols, 0, -0.03), wood)
 	for r in rows + 1:
@@ -499,12 +500,18 @@ static func pigeonhole_front(parent: Node, pos: Vector3, facing_deg: float, size
 	rng.seed = 7311
 	var env := ArtPalette.flat(PAPER_WHITE, 0.9)
 	var manila := ArtPalette.flat(Color(0.85, 0.72, 0.48), 0.9)
+	var filled := {}
 	for i in int(cols * rows * 0.45):
 		var c := rng.randi_range(0, cols - 1)
 		var r := rng.randi_range(0, rows - 1)
 		var cx := -size.x / 2.0 + (c + 0.5) * size.x / cols
 		var cy := -size.y / 2.0 + r * size.y / rows + 0.04
-		var e := _piece(root, Vector3(size.x / cols * 0.75, 0.05, 0.004), Vector3(cx, cy, -0.035 - rng.randf() * 0.01), env if rng.randf() < 0.7 else manila)
+		var back := rng.randf() * 0.01
+		var paper := env if rng.randf() < 0.7 else manila
+		if filled.has(Vector2i(c, r)):
+			continue  # one envelope a pigeonhole: two would lie in each other
+		filled[Vector2i(c, r)] = true
+		var e := _piece(root, Vector3(size.x / cols * 0.75, 0.05, 0.004), Vector3(cx, cy, -0.035 - back), paper)
 		e.rotation_degrees.x = -70
 	return root
 
