@@ -160,8 +160,9 @@ const SPOT_PRINTOUT := "WARDEN's diagnostics printout on this desk shows how to 
 const SPOT_RACK_CARD := "Server Room B has a monitoring card just inside its door."
 ## The crew's commentary: the case's first step has the zone's lines, the rest the controller's.
 const COMMENTARY_IDS := {"controller": "stuck_doors"}
+## Floor 14's rooms and named places (ServerFloor): every position below comes from there.
+const F := preload("res://scripts/world/server_floor.gd")
 const ROURKE_IN_LIFT := Vector3(-0.75, 0, 1.6)  # across the car from the buttons
-const RESPAWN := Vector3(0, 0.1, 11.0)
 ## Seconds after Rourke's ask before he tells a slow crew to take their time.
 const WAITING_AFTER := 60.0
 
@@ -196,57 +197,59 @@ func build() -> void:
 	var c := {"floor": floor_c, "wall": wall_c}
 	var machine := {"floor": floor_c, "wall": wall_c, "ceiling": Color(0.4, 0.4, 0.42)}
 	var door := {"width": 1.4, "height": 2.2}
-	# Server Room A, the middle of the floor: x -7..7, z -9..9.
-	Greybox.room(geo, Vector3.ZERO, Vector3(14, 3.6, 18), machine, [
-		{"wall": "s", "at": 0.0, "width": 1.8, "height": 2.4},
-		{"wall": "n", "at": 0.0, "width": 1.8, "height": 2.4},
+	# Server Room A, the middle of the floor.
+	Greybox.room(geo, F.mid(F.SERVER_ROOM_A), F.box_size(F.SERVER_ROOM_A, F.SERVER_ROOM_A_H), machine, [
+		{"wall": "s", "at": _along(F.SERVER_ROOM_A, "s", F.door("SRA-ENTRY").x), "width": 1.8, "height": 2.4},
+		{"wall": "n", "at": _along(F.SERVER_ROOM_A, "n", F.door("SRA-EXIT").x), "width": 1.8, "height": 2.4},
 	])
-	# South corridor: x -22..22, z 9..13. The ground floor's elevator arrives here.
+	# South corridor. The ground floor's elevator arrives here.
+	var south := F.SOUTH_CORRIDOR
 	var south_gaps := [
-		{"wall": "n", "at": 0.0, "width": 1.8, "height": 2.4},  # Server Room A
-		_gap("n", -14.5, door), _gap("n", 14.5, door),  # NOC, Server Room B
+		{"wall": "n", "at": _along(south, "n", F.door("SRA-ENTRY").x), "width": 1.8, "height": 2.4},  # Server Room A
+		_door_gap(south, "n", "NOC", door), _door_gap(south, "n", "SRB", door),
 	]
 	if world:
-		south_gaps.append({"wall": "s", "at": 0.0, "width": Elevator.DOORWAY, "height": Elevator.DOOR_H})
-	Greybox.room(geo, Vector3(0, 0, 11), Vector3(44, 3, 4), c, south_gaps)
+		south_gaps.append({"wall": "s", "at": _along(south, "s", F.at("arrival_lift").x), "width": Elevator.DOORWAY, "height": Elevator.DOOR_H})
+	Greybox.room(geo, F.mid(south), F.box_size(south, F.CORRIDOR_H), c, south_gaps)
 	if world:
 		# The ground floor's elevator links to this car and opens it at the end of the ride.
-		arrival_lift = Elevator.create(self, geo, Vector3(0, 0, 13), 0, "14", ["22", "14", "G", "B1"], "14")
+		arrival_lift = Elevator.create(self, geo, F.at("arrival_lift"), F.yaw("arrival_lift"), "14", ["22", "14", "G", "B1"], "14")
 		arrival_lift.name = "ArrivalElevator"
 		arrival_lift.button.enabled = false
-	# North corridor: x -22..22, z -13..-9. The elevator up, and Server Room C.
-	Greybox.room(geo, Vector3(0, 0, -11), Vector3(44, 3, 4), c, [
-		{"wall": "s", "at": 0.0, "width": 1.8, "height": 2.4},  # Server Room A's rear door
-		_gap("s", -12.0, door), _gap("s", 12.0, door),  # cable vault, break room
-		_gap("n", -12.0, door),  # Server Room C
-		{"wall": "n", "at": 0.0, "width": Elevator.DOORWAY, "height": Elevator.DOOR_H},
-		{"wall": "n", "at": 5.0, "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},  # the stairs
+	# North corridor. The elevator up, and Server Room C.
+	var north := F.NORTH_CORRIDOR
+	Greybox.room(geo, F.mid(north), F.box_size(north, F.CORRIDOR_H), c, [
+		{"wall": "s", "at": _along(north, "s", F.door("SRA-EXIT").x), "width": 1.8, "height": 2.4},  # Server Room A's rear door
+		_door_gap(north, "s", "CABLE-VAULT", door), _door_gap(north, "s", "BREAK", door),
+		_door_gap(north, "n", "SRC", door),
+		{"wall": "n", "at": _along(north, "n", F.at("lift_1").x), "width": Elevator.DOORWAY, "height": Elevator.DOOR_H},
+		{"wall": "n", "at": _along(north, "n", F.at("stair_1").x), "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},  # the stairs
 	])
-	stair_door = Stairwell.build(self, geo, Vector3(5, 0, -13), 0.0, "14")
-	elevator = Elevator.create(self, geo, Vector3(0, 0, -13), 180, "14", ["22", "14", "G", "B1"], "22")
+	stair_door = Stairwell.build(self, geo, F.at("stair_1"), F.yaw("stair_1"), "14")
+	elevator = Elevator.create(self, geo, F.at("lift_1"), F.yaw("lift_1"), "14", ["22", "14", "G", "B1"], "22")
 	elevator.button.enabled = false
 	for x in [-16.0, -6.0, 6.0, 16.0]:
-		add_light("corridor", Vector3(x, 3, 11), 7.0, 1.0, office)
-		var l := add_light("corridor", Vector3(x, 3, -11), 7.0, 0.9, office)
+		add_light("corridor", Vector3(x, 3, F.mid(south).z), 7.0, 1.0, office)
+		var l := add_light("corridor", Vector3(x, 3, F.mid(north).z), 7.0, 0.9, office)
 		if x == 6.0:
 			FlickerLight.attach(l, 0.3)
-	add_door("SRA-ENTRY", Vector3(0, 1.2, 9), Vector3(1.8, 2.4, 0.15)).slide_axis = Vector3.UP
-	add_door("SRA-EXIT", Vector3(0, 1.2, -9), Vector3(1.8, 2.4, 0.15))
-	Greybox.label(geo, Vector3(0, 2.75, 9.12), "SERVER ROOM A", 48, Color(0.15, 0.15, 0.2))
-	Greybox.label(geo, Vector3(0, 2.75, -9.12), "SERVER ROOM A", 48, Color(0.15, 0.15, 0.2), 180)
+	add_door("SRA-ENTRY", F.door("SRA-ENTRY") + Vector3(0, 1.2, 0), Vector3(1.8, 2.4, 0.15)).slide_axis = Vector3.UP
+	add_door("SRA-EXIT", F.door("SRA-EXIT") + Vector3(0, 1.2, 0), Vector3(1.8, 2.4, 0.15))
+	Greybox.label(geo, F.door("SRA-ENTRY") + Vector3(0, 2.75, 0.12), "SERVER ROOM A", 48, Color(0.15, 0.15, 0.2))
+	Greybox.label(geo, F.door("SRA-EXIT") + Vector3(0, 2.75, -0.12), "SERVER ROOM A", 48, Color(0.15, 0.15, 0.2), 180)
 	_build_floor(c, machine, office)
 	_build_door_plates()
 
-	# Server racks: 4 rows x 2 columns, labeled DC-1 .. DC-8 on the center-aisle end.
+	# The controller bank: 4 rows x 2 columns, labeled DC-1 .. DC-8 on the center-aisle end.
 	var n := 1
-	for z in [-6.0, -3.0, 0.0, 3.0]:
+	for z in F.BANK_ROWS:
 		for side in [-1, 1]:
-			var cx: float = side * 3.8
+			var cx: float = F.BANK_AISLE_X + side * 3.8
 			Greybox.box(geo, Vector3(cx, 1.05, z), Vector3(4.0, 2.1, 0.9), Color(0.12, 0.12, 0.14), "Rack%d" % n)
 			for k in 6:
 				var led_color := Color(0.2, 1.0, 0.3) if randf() > 0.25 else Color(1.0, 0.6, 0.1)
 				Greybox.panel(geo, Vector3(cx + randf_range(-1.7, 1.7), randf_range(0.3, 1.9), z + 0.46), Vector3(0.04, 0.04, 0.01), led_color, 3.0)
-			var end_x: float = side * 1.78
+			var end_x: float = F.BANK_AISLE_X + side * 1.78
 			var face := 90.0 if side == -1 else -90.0
 			var id := "DC-%d" % n
 			Greybox.label(geo, Vector3(end_x + side * -0.02, 1.75, z), id, 72, Color(1, 1, 1), face)
@@ -257,8 +260,9 @@ func build() -> void:
 
 	# Terminal desk by the entrance, facing into the room. Rourke's maintenance
 	# session opens once he has asked the crew to look.
-	Greybox.box(geo, Vector3(-4.5, 0.45, 8.4), Vector3(2.2, 0.9, 0.8), Color(0.4, 0.38, 0.35), "TermDesk")
-	terminal = Terminal.spawn(geo, Vector3(-4.5, 0.9, 8.4), 180, "SERVER ROOM A", db, terminal_ui)
+	var desk := F.at("terminal_desk")
+	Greybox.box(geo, desk + Vector3(0, 0.45, 0), Vector3(2.2, 0.9, 0.8), Color(0.4, 0.38, 0.35), "TermDesk")
+	terminal = Terminal.spawn(geo, desk + Vector3(0, 0.9, 0), F.yaw("terminal_desk"), "SERVER ROOM A", db, terminal_ui)
 	stuck_doors_puzzle.case_id = "controller"
 	# The shift log names the stuck doors and the Cold Lab; the zone is the answer.
 	stuck_doors_puzzle.givens = ["Server Room C", "Cold Lab"]
@@ -272,13 +276,13 @@ func build() -> void:
 	terminal.queried.connect(_on_query)
 	StickyNote.on_monitor(terminal, "where_and")
 	# Lift 1's doors, on the way the crew will need: the same fault as the self-test's (S43).
-	lift_sign = Document.place(geo, Vector3(0, 1.45, -13.06), 180.0, "OUT OF SERVICE", [
+	lift_sign = Document.place(geo, F.at("lift_sign"), F.yaw("lift_sign"), "OUT OF SERVICE", [
 		"OUT OF SERVICE",
 		"Controller fault.",
 		"- Facilities",
 	], false, "paper", Vector2(0.28, 0.2))
 	# The room's laminated reference card, and Mercer's note on what the statuses mean.
-	var card := Document.place(geo, Vector3(-5.25, 0.902, 8.35), 175.0, "SERVER ROOM A - DOOR CONTROLLERS", [
+	var card := Document.place(geo, F.at("controllers_card"), F.yaw("controllers_card"), "SERVER ROOM A - DOOR CONTROLLERS", [
 		"Each rack drives one door lock. Rack ids DC-1 to DC-8 are on the aisle end.",
 		{"before": "Every controller is listed in the table ", "filled": "door_controllers", "after": "."},
 		"Columns: id, zone, status, location, last_reset, note",
@@ -290,7 +294,7 @@ func build() -> void:
 		{"case": "controller", "text": "Every controller is listed in the table door_controllers. Columns: id, zone, status, location, last_reset, note."},
 		{"case": "controller", "text": "Reset a faulted lock at its own rack. Never reset a healthy one."},
 	]
-	var reminders := Document.place(geo, Vector3(-3.55, 0.902, 8.3), -170.0, "Reminders", [
+	var reminders := Document.place(geo, F.at("reminders"), F.yaw("reminders"), "Reminders", [
 		{"text": "status 'fault' = the lock relay is stuck. Needs a hand reset at the rack.", "hand": true, "author": "mercer"},
 		{"text": "status 'offline' = someone switched it off on purpose. Leave it alone.", "hand": true, "author": "mercer"},
 		{"text": "Zone first, then status. Plenty of faults in this building aren't yours.", "hand": true, "author": "mercer"},
@@ -306,7 +310,7 @@ func build() -> void:
 	# numbers come from the racks table, so the paper never goes out of date.
 	var racks_all: int = db.run_silent("SELECT COUNT(*) AS n FROM racks")[0]["n"]
 	var racks_c: int = db.run_silent("SELECT COUNT(*) AS n FROM racks WHERE room = 'Server Room C'")[0]["n"]
-	var printout := Document.place(geo, Vector3(-3.55, 0.902, 8.62), 174.0, "WARDEN DIAGNOSTICS", [
+	var printout := Document.place(geo, F.at("warden_printout"), F.yaw("warden_printout"), "WARDEN DIAGNOSTICS", [
 		"WARDEN DIAGNOSTICS - FLOOR 14 - 23:40",
 		"> SELECT COUNT(*) FROM racks;",
 		"  COUNT(*): %d" % racks_all,
@@ -322,7 +326,7 @@ func build() -> void:
 	# The "How many?" chapter waits for the counting step (M3).
 	printout.read_by.connect(func(_p): _book_found("easy_sql_count"))
 	# The reset's paperwork: the count it wants comes from the terminal.
-	var signoff := Document.place(geo, Vector3(-3.9, 0.902, 8.6), -176.0, "CONTROLLER RESET - SIGN-OFF", [
+	var signoff := Document.place(geo, F.at("signoff"), F.yaw("signoff"), "CONTROLLER RESET - SIGN-OFF", [
 		"CONTROLLER RESET - SIGN-OFF",
 		"Floor 14. No manual reset without this form.",
 		"Units faulted (all doors this bank runs): ______",
@@ -342,35 +346,22 @@ func build() -> void:
 
 	rourke = Rourke.new()
 	rourke.name = "Rourke"
-	rourke.position = Vector3(-2.4, 0, 6.4)
+	rourke.position = F.ROURKE_AT_DESK
 	# In the World the ground floor's Rourke rides up with the crew and this one takes
 	# his place (start()); until then he mustn't be seen standing in the room.
 	rourke.visible = world == null
 	add_child(rourke)
-	spawn = Transform3D(Basis(), RESPAWN)
+	spawn = Transform3D(Basis(), F.at("respawn"))
 	DressLevel1.apply(self)  # furniture and materials (Graphics thread)
 	# The crew thinking out loud: floor 14's 13 approved lines (approvals/puzzle-flow-floor-14.md, part 3).
 	commentary_ids = COMMENTARY_IDS.duplicate()
 	start_commentary()
 
 
-## A plate beside each of the floor's doors with its zone, and a light that's red
-## while the lock won't release: the walking route to the stuck doors' zone.
-## [door id, plate position (on the corridor side), facing]
-const PLATES := [
-	["SRA-ENTRY", Vector3(1.3, 1.6, 9.11), 0.0],
-	["SRA-EXIT", Vector3(-1.3, 1.6, -9.11), 180.0],
-	["SRC", Vector3(-10.95, 1.6, -12.89), 0.0],
-	["LIFT-1", Vector3(-1.75, 1.6, -12.89), 0.0],
-	["NOC", Vector3(-13.45, 1.6, 9.11), 0.0],
-	["CABLE-VAULT", Vector3(-10.95, 1.6, -9.11), 180.0],
-	["BREAK", Vector3(13.05, 1.6, -9.11), 180.0],
-	["SRB", Vector3(15.55, 1.6, 9.11), 0.0],
-]
-
-
+## A plate beside each of the floor's doors (ServerFloor.PLATES) with its id, and a
+## light that's red while the lock won't release.
 func _build_door_plates() -> void:
-	for p in PLATES:
+	for p in F.PLATES:
 		var row: Array = db.run_silent("SELECT zone, locked FROM doors WHERE id = '%s'" % p[0])
 		if row.is_empty():
 			continue
@@ -557,6 +548,19 @@ static func hot_rack_puzzle_for() -> Puzzle:
 	])
 
 
+## Where a world x (a north or south wall) or z (an east or west wall) falls along
+## room `r`'s wall, as Greybox.room's gap "at" (from the wall's middle).
+func _along(r: Rect2, wall: String, v: float) -> float:
+	var m := F.mid(r)
+	return v - (m.x if wall == "n" or wall == "s" else m.z)
+
+
+## A gap in room `r`'s `wall` for door `id` (ServerFloor.DOORS).
+func _door_gap(r: Rect2, wall: String, id: String, size: Dictionary) -> Dictionary:
+	var d := F.door(id)
+	return _gap(wall, _along(r, wall, d.x if wall == "n" or wall == "s" else d.z), size)
+
+
 func _gap(wall: String, at: float, size: Dictionary) -> Dictionary:
 	return {"wall": wall, "at": at, "width": size.width, "height": size.height}
 
@@ -570,10 +574,10 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	var desk_c := Color(0.42, 0.4, 0.37)
 	var rack_c := Color(0.12, 0.12, 0.14)
 
-	# Network operations room (NOC): x -22..-8, z -3..9. Desks facing a wall of status screens.
-	Greybox.room(geo, Vector3(-15, 0, 3), Vector3(14, 3, 12), c, [_gap("s", 0.5, door), _gap("n", 3.0, door)])
-	add_door("NOC", Vector3(-14.5, 1.1, 9.0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
-	Greybox.label(geo, Vector3(-14.5, 2.45, 9.12), "NETWORK OPERATIONS (NOC)", 36, sign_c)
+	# Network operations room (NOC). Desks facing a wall of status screens.
+	Greybox.room(geo, F.mid(F.NOC), F.box_size(F.NOC, F.ROOM_H), c, [_door_gap(F.NOC, "s", "NOC", door), _door_gap(F.NOC, "n", "VAULT-BACK", door)])
+	add_door("NOC", F.door("NOC") + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
+	Greybox.label(geo, F.door("NOC") + Vector3(0, 2.45, 0.12), "NETWORK OPERATIONS (NOC)", 36, sign_c)
 	Greybox.box(geo, Vector3(-18.5, 1.6, -2.85), Vector3(6.6, 2.0, 0.1), Color(0.08, 0.09, 0.1), "StatusWall")
 	for i in 3:
 		Greybox.panel(geo, Vector3(-20.6 + i * 2.1, 1.7, -2.78), Vector3(1.7, 1.0, 0.02), Color(0.15, 0.45, 0.6), 1.5)
@@ -581,7 +585,7 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 		Greybox.box(geo, Vector3(-15, 0.38, row), Vector3(8, 0.76, 1.0), desk_c, "NocDesk")
 		for x in [-18.0, -15.0, -12.0]:
 			Greybox.panel(geo, Vector3(x, 1.0, row - 0.3), Vector3(0.6, 0.4, 0.04), Color(0.2, 0.7, 0.4), 1.2)
-	var shift_log := Document.place(geo, Vector3(-15, 0.762, 4.6), 180.0, "NOC SHIFT LOG", [
+	var shift_log := Document.place(geo, F.at("shift_log"), F.yaw("shift_log"), "NOC SHIFT LOG", [
 		"22:40  Alarms: doors on this floor won't release. Server Room A rear exit, Server Room C, Lift 1.",
 		"22:41  Facilities (Rourke) informed. Contractor called out.",
 		"22:44  doors table: all three show locked = 1.",
@@ -598,34 +602,34 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	shift_log.spot = "shift_log"
 	shift_log.read_by.connect(func(_p): _book_found("easy_sql_5"))  # Keeping only some rows: it waits for Rourke (M1)
 	# A charger of spare walkie-talkies on the front desk.
-	Greybox.box(geo, Vector3(-13.5, 0.78, 1.2), Vector3(0.9, 0.04, 0.26), Color(0.12, 0.12, 0.13), "ChargingDock")
-	spare_walkies = ItemDock.walkies(geo, Vector3(-13.5, 0.8, 1.2))
+	Greybox.box(geo, F.at("noc_walkies") - Vector3(0, 0.02, 0), Vector3(0.9, 0.04, 0.26), Color(0.12, 0.12, 0.13), "ChargingDock")
+	spare_walkies = ItemDock.walkies(geo, F.at("noc_walkies"))
 	spare_walkies.prompt = "Take a spare walkie-talkie"
 	spare_walkies.stock(6)
 	for x in [-18.0, -12.0]:
 		add_light("noc", Vector3(x, 3, 3), 7.0, 1.0, office)
-	var in_noc := Trigger.create(self, Vector3(-15, 1, 3), Vector3(13.6, 2, 11.6))
+	var in_noc := Trigger.create(self, F.mid(F.NOC, 1.0), Vector3(F.NOC.size.x - 0.4, 2, F.NOC.size.y - 0.4))
 	in_noc.entered.connect(func(_b): sync.event("_on_noc_entered"), CONNECT_ONE_SHOT)
 
-	# Cable vault: x -22..-8, z -9..-3. Shelves of cable, patch panels, a spare coil.
-	Greybox.room(geo, Vector3(-15, 0, -6), Vector3(14, 3, 6), c, [_gap("s", 3.0, door), _gap("n", 3.0, door)])
-	add_door("CABLE-VAULT", Vector3(-12.0, 1.1, -9.0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), -90.0)
-	Greybox.label(geo, Vector3(-12.0, 2.45, -9.12), "CABLE VAULT", 36, sign_c, 180)
+	# Cable vault. Shelves of cable, patch panels, a spare coil.
+	Greybox.room(geo, F.mid(F.CABLE_VAULT), F.box_size(F.CABLE_VAULT, F.ROOM_H), c, [_door_gap(F.CABLE_VAULT, "s", "VAULT-BACK", door), _door_gap(F.CABLE_VAULT, "n", "CABLE-VAULT", door)])
+	add_door("CABLE-VAULT", F.door("CABLE-VAULT") + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), -90.0)
+	Greybox.label(geo, F.door("CABLE-VAULT") + Vector3(0, 2.45, -0.12), "CABLE VAULT", 36, sign_c, 180)
 	for x in [-20.5, -17.5]:
 		Greybox.box(geo, Vector3(x, 1.0, -8.4), Vector3(2.4, 2.0, 0.6), Color(0.35, 0.36, 0.38), "CableShelf")
 	Greybox.box(geo, Vector3(-21.6, 1.0, -5.5), Vector3(0.6, 2.0, 3.0), Color(0.35, 0.36, 0.38), "CableShelf")
 	Greybox.box(geo, Vector3(-18.5, 0.4, -5.0), Vector3(2.0, 0.8, 1.0), Color(0.3, 0.28, 0.25), "Spool")
 	# Spare coils on the shelf, one each for whoever wants one.
-	cable_coil = ItemDock.make(geo, Vector3(-17.5, 1.25, -8.3), Vector3(2.3, 0.3, 0.5), "Take a coil of network cable", "cable")
+	cable_coil = ItemDock.make(geo, F.at("cable_coils"), Vector3(2.3, 0.3, 0.5), "Take a coil of network cable", "cable")
 	cable_coil.already = "You've already got a coil of cable."
 	cable_coil.add_boxes(6, 0.38, Vector3(0.32, 0.28, 0.4), Color(0.15, 0.3, 0.75), -0.15)
 	cable_coil.taken.connect(_on_cable_taken)
 	add_light("vault", Vector3(-15, 3, -6), 6.0, 0.7, office)
 	# Its back door, into the ops room, is on a fire interlock rather than WARDEN:
 	# a room full of cable stays sealed while any rack on the floor runs hot.
-	vault_back = add_door("VAULT-BACK", Vector3(-12.0, 1.1, -3.0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
+	vault_back = add_door("VAULT-BACK", F.door("VAULT-BACK") + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
 	vault_back.locked = true
-	var interlock := Document.place(geo, Vector3(-10.85, 1.5, -2.89), 180.0, "Fire interlock", [
+	var interlock := Document.place(geo, F.at("interlock_plate"), F.yaw("interlock_plate"), "Fire interlock", [
 		"FIRE INTERLOCK",
 		"This door stays sealed while any rack on this floor reads over %d°C." % Level1Data.INTERLOCK_C,
 	], false, "laminated", Vector2(0.36, 0.24))
@@ -638,15 +642,15 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 		_book_found("easy_sql_7")
 		_side_case_read("hot_rack"))
 
-	# Server Room B: x 8..22, z -3..9. Racks on another zone; nothing to fix here.
-	Greybox.room(geo, Vector3(15, 0, 3), Vector3(14, 3.6, 12), machine, [_gap("s", -0.5, door), _gap("n", -3.0, door)])
-	add_door("SRB", Vector3(14.5, 1.1, 9.0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
-	Greybox.label(geo, Vector3(14.5, 2.45, 9.12), "SERVER ROOM B", 36, sign_c)
+	# Server Room B. Racks on another zone; nothing to fix here.
+	Greybox.room(geo, F.mid(F.SERVER_ROOM_B), F.box_size(F.SERVER_ROOM_B, F.SERVER_ROOM_A_H), machine, [_door_gap(F.SERVER_ROOM_B, "s", "SRB", door), _door_gap(F.SERVER_ROOM_B, "n", "BREAK-SRB", door)])
+	add_door("SRB", F.door("SRB") + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
+	Greybox.label(geo, F.door("SRB") + Vector3(0, 2.45, 0.12), "SERVER ROOM B", 36, sign_c)
 	# RB-1 .. RB-6, each with a fan tray at the bottom of its front: one runs hot
 	# (racks.temp_c), and reseating its tray lets the cable vault's interlock go.
 	var rb := 1
-	for z in [-1.0, 2.0, 5.0]:
-		for x in [11.0, 19.0]:
+	for z in F.SRB_ROWS:
+		for x in F.SRB_COLUMNS:
 			var id := "RB-%d" % rb
 			Greybox.box(geo, Vector3(x, 1.05, z), Vector3(4.0, 2.1, 0.9), rack_c, "RackB")
 			for k in 4:
@@ -661,21 +665,21 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 		add_light("srb", Vector3(15, 3.6, z), 8.0, 1.0)
 	# Inside the door, the room's monitoring card: where the temperatures live and
 	# what counts as too hot (the > the hot rack's query needs, found in the world).
-	_rack_card(Vector3(12.6, 1.5, 8.89), 0.0, false)
+	_rack_card(F.at("rack_card"), F.yaw("rack_card"), false)
 
-	# Break room: x 8..22, z -9..-3. Coffee, a fridge, a table.
-	Greybox.room(geo, Vector3(15, 0, -6), Vector3(14, 3, 6), c, [_gap("n", -3.0, door), _gap("s", -3.0, door)])
-	add_door("BREAK", Vector3(12.0, 1.1, -9.0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), -90.0)
-	Greybox.label(geo, Vector3(12.0, 2.45, -9.12), "BREAK ROOM", 36, sign_c, 180)
+	# Break room. Coffee, a fridge, a table.
+	Greybox.room(geo, F.mid(F.BREAK_ROOM), F.box_size(F.BREAK_ROOM, F.ROOM_H), c, [_door_gap(F.BREAK_ROOM, "n", "BREAK", door), _door_gap(F.BREAK_ROOM, "s", "BREAK-SRB", door)])
+	add_door("BREAK", F.door("BREAK") + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), -90.0)
+	Greybox.label(geo, F.door("BREAK") + Vector3(0, 2.45, -0.12), "BREAK ROOM", 36, sign_c, 180)
 	Greybox.box(geo, Vector3(17.5, 0.38, -5.5), Vector3(3.0, 0.76, 1.4), desk_c, "BreakTable")
 	Greybox.box(geo, Vector3(21.4, 0.45, -6), Vector3(0.8, 0.9, 4.0), Color(0.55, 0.55, 0.5), "Counter")
 	Greybox.box(geo, Vector3(21.3, 0.95, -4.0), Vector3(0.6, 1.9, 0.8), Color(0.85, 0.85, 0.82), "Fridge")
 	Greybox.box(geo, Vector3(21.5, 1.15, -7.0), Vector3(0.4, 0.5, 0.4), Color(0.15, 0.15, 0.15), "CoffeeMachine")
-	Document.place(geo, Vector3(21.0, 0.902, -6.0), -90.0, "Coffee fund", [
+	Document.place(geo, F.at("coffee_fund"), F.yaw("coffee_fund"), "Coffee fund", [
 		{"text": "Coffee fund is EMPTY. You know who you are.", "hand": true},
 		{"text": "- night shift", "hand": true},
 	], true, "note", Vector2(0.1, 0.1))
-	var bulb := Document.place(geo, Vector3(13.0, 1.15, -9.12), 180.0, "Sticky note", [
+	var bulb := Document.place(geo, F.at("bulb_sticky"), F.yaw("bulb_sticky"), "Sticky note", [
 		{"text": "Bulb's dead AGAIN. It's in the lights table. Nobody reads it.", "hand": true},
 		{"text": "- night shift", "hand": true},
 	], false, "sticky")
@@ -686,20 +690,20 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	# Optional: inside the door, the floor's lighting circuit reset and facilities'
 	# card on how to use it. The reset only takes once the terminal has listed the
 	# lights that are out: dead OR flickering, not the ones off on purpose.
-	light_panel = Interactable.create(geo, Vector3(13.3, 1.3, -8.86), Vector3(0.35, 0.45, 0.08), "Reset the lighting circuit", Color(0.55, 0.56, 0.5))
+	light_panel = Interactable.create(geo, F.at("light_reset"), Vector3(0.35, 0.45, 0.08), "Reset the lighting circuit", Color(0.55, 0.56, 0.5))
 	light_panel.used.connect(_on_light_panel)
-	_facilities_card(Vector3(14.1, 1.45, -8.89), 180.0, false)
+	_facilities_card(F.at("facilities_card"), F.yaw("facilities_card"), false)
 
-	# Server Room C: x -17..-7, z -24..-13. Its lock is on the faulting controller (seeded zone).
-	Greybox.room(geo, Vector3(-12, 0, -18.5), Vector3(10, 3.6, 11), machine, [_gap("s", 0.0, door)])
+	# Server Room C. Its lock is on the faulting controller (seeded zone).
+	Greybox.room(geo, F.mid(F.SERVER_ROOM_C), F.box_size(F.SERVER_ROOM_C, F.SERVER_ROOM_A_H), machine, [_door_gap(F.SERVER_ROOM_C, "s", "SRC", door)])
 	# Locked by its row in doors: it's one of the stuck doors.
-	room_c_door = add_door("SRC", Vector3(-12.0, 1.1, -13.0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
-	Greybox.label(geo, Vector3(-12.0, 2.45, -12.88), "SERVER ROOM C", 36, sign_c)
+	room_c_door = add_door("SRC", F.door("SRC") + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08)).make_hinged(Vector3(-0.675, 0, 0), 90.0)
+	Greybox.label(geo, F.door("SRC") + Vector3(0, 2.45, 0.12), "SERVER ROOM C", 36, sign_c)
 	for x in [-15.0, -9.0]:
 		Greybox.box(geo, Vector3(x, 1.05, -19), Vector3(0.9, 2.1, 6.0), rack_c, "RackC")
-	Greybox.box(geo, Vector3(-12, 0.38, -23.2), Vector3(2.0, 0.76, 0.8), desk_c, "PrinterDesk")
+	Greybox.box(geo, F.at("syslog_desk") + Vector3(0, 0.38, 0), Vector3(2.0, 0.76, 0.8), desk_c, "PrinterDesk")
 	# The floor's syslog printer: the night's events, in-world proof of Vale's override.
-	Document.place(geo, Vector3(-12, 0.762, -23.1), 0.0, "SYSLOG PRINTOUT", [
+	Document.place(geo, F.at("syslog"), F.yaw("syslog"), "SYSLOG PRINTOUT", [
 		"SERVER FLOOR  -  SYSLOG  -  15 OCT 1997",
 		"23:02  LAB B   badge V-0042 (VALE, I.) door open",
 		"23:12  ZONE %s  manual override by user VALE_I, from SECURE LAB B" % zone,
@@ -707,7 +711,7 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 		"23:31  LAB B   door forced",
 		"23:31  LAB B   camera feed lost",
 	], true, "paper")
-	add_light("src", Vector3(-12, 3.6, -18.5), 7.0, 0.8)
+	add_light("src", F.mid(F.SERVER_ROOM_C, 3.6), 7.0, 0.8)
 
 
 func net_setup() -> void:
@@ -799,7 +803,7 @@ class LeadIn:
 func _lead_in() -> LeadIn:
 	var lead := LeadIn.new()
 	var walk := func():
-		for p in [Vector3(0, 0, 13.6), Vector3(0, 0, 11), Vector3(0, 0, 7.8), Vector3(-2.4, 0, 6.4)]:
+		for p in F.WALK_IN:
 			if p.z > to_local(rourke.global_position).z + 0.3:
 				continue  # already past this one
 			rourke.walk_to(to_global(p), true)
@@ -1253,7 +1257,7 @@ func _on_reset(id: String) -> void:
 	if sync.is_host():
 		var at := to_local(rack_panels[id].global_position)
 		rourke.watch = null
-		rourke.walk_to(to_global(Vector3(0, 0, 5)), true)
+		rourke.walk_to(to_global(F.ROURKE_AISLE), true)
 		await rourke.arrived
 		rourke.walk_to(to_global(Vector3(signf(at.x) * 1.2, 0, at.z)), true)
 	await sync.gate("rourke_badges_in", func():
@@ -1280,16 +1284,16 @@ func _on_reset(id: String) -> void:
 	hud.todo("Job done. Next floor.", "Follow Rourke to the elevator")
 	# Vale's login comes up on the walk out, through the rear exit the reset just
 	# opened (M6), not at the rack.
-	var rear := Trigger.create(self, Vector3(0, 1, -9.4), Vector3(3.0, 2, 2.0))
+	var rear := Trigger.create(self, Vector3(0, 1, F.north(F.SERVER_ROOM_A) - 0.4), Vector3(3.0, 2, 2.0))
 	rear.entered.connect(func(_b): sync.event("_on_pivot"), CONNECT_ONE_SHOT)
 	rourke.watch = null
 	await sync.gate("rourke_at_lift", func():
-		for p in [Vector3(0, 0, to_local(rourke.global_position).z), Vector3(0, 0, -7.8), Vector3(0, 0, -10.5), Vector3(1.8, 0, -11)]:
+		for p in [Vector3(0, 0, to_local(rourke.global_position).z)] + F.WALK_OUT:
 			rourke.walk_to(to_global(p), true)
 			await rourke.arrived)
 	_watch_nearest()
 	# The elevator opens once the whole crew is with him in the north corridor.
-	var t := Trigger.create(self, Vector3(0, 1, -11), Vector3(8, 2, 4))
+	var t := Trigger.create(self, F.mid(F.NORTH_CORRIDOR, 1.0) + Vector3(F.at("lift_1").x, 0, 0), Vector3(8, 2, 4))
 	t.require_all = true
 	t.waiting.connect(func(n, total): sync.team_notice("Rourke is waiting at the elevator for everyone (%d/%d)" % [n, total]))
 	t.entered.connect(func(_b): sync.event("_on_crew_at_lift"), CONNECT_ONE_SHOT)
@@ -1406,4 +1410,4 @@ func _on_elevator_closed() -> void:
 
 
 func on_player_died() -> void:
-	player.respawn(global_transform * Transform3D(Basis(), RESPAWN))
+	player.respawn(global_transform * Transform3D(Basis(), F.at("respawn")))
