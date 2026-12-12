@@ -35,7 +35,7 @@ class ScriptErrors extends Logger:
 
 
 ## Each group is a _group_<name>() function below. CI runs one job per entry here.
-const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "teaching_desks", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents", "floor_g_carry"]
+const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "teaching_desks", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents", "floor_g_carry", "clipping"]
 
 
 ## Floor G's rooms and named places (GroundFloor), loaded when a test asks: naming
@@ -118,7 +118,10 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_spare_terminal_tests.gd")
 			await _run_file("res://tests/ground_dock_tests.gd")
 			await _run_file("res://tests/ground_cameras_tests.gd")
-		"floor_g_carry": await _run_file("res://tests/ground_carry_tests.gd")
+		"floor_g_carry":
+			await _run_file("res://tests/ground_carry_tests.gd")
+			await _run_file("res://tests/ground_scale_tests.gd")
+		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one
@@ -182,6 +185,8 @@ func _group_core() -> void:
 	test_reset_keeps_earlier_wings()
 	await test_world()
 	await test_floor_polish()
+	await test_world_prefetch()
+	await test_world_staged_build()
 	test_sticky_notes_never_give_answers()
 	test_visitor_badge()
 	await test_elevator()
@@ -217,6 +222,7 @@ func _group_floor_g() -> void:
 ## Floor 14, the server floor (Level 1).
 func _group_floor_14() -> void:
 	test_level_1_data_every_seed()
+	await test_server_floor_places()
 	await test_level_1_scene()
 	await test_level_1_book_huddle()
 	# The case in the corner on every floor, solo and with two players on floor 14.
@@ -1827,7 +1833,26 @@ func test_caller_answer() -> void:
 			ui._cancel_note()
 			check(not ui.use_cell(wrong, lines[wrong].cells.map(func(x): return x.column).find("name")) and _game().case_info("caller").blank.filled == "", "terminal: nor someone else's name")
 			ui._cancel_note()
-			check(ui.use_cell(right, name_at), "terminal: Mercer's name, in his row, is")
+			# Clicking the cell itself: a hand that moves a few pixels while it clicks
+			# still clicks; a real drag selects text, and a double-click selects a word.
+			var at := Vector2(ui._text_left() + (cells[name_at].start + 0.5) * ui._char_width(), ui._para_top(lines[right].from) + ui._line_height() * 0.5 - ui._output.get_v_scroll_bar().value)
+			var click := func(from: Vector2, to: Vector2, twice := false) -> void:
+				var down := InputEventMouseButton.new()
+				down.button_index = MOUSE_BUTTON_LEFT
+				down.pressed = true
+				down.position = from
+				down.double_click = twice
+				ui._on_output_input(down)
+				var up := InputEventMouseButton.new()
+				up.button_index = MOUSE_BUTTON_LEFT
+				up.position = to
+				ui._on_output_input(up)
+			check(ui._cell_at(right, at.x) == name_at and ui._line_at(at.y) == right, "terminal: the pointer finds Mercer's name cell")
+			click.call(at + Vector2(-60, 0), at)
+			click.call(at, at, true)
+			check(_game().case_info("caller").blank.filled == "" and not ui._note_label.visible, "terminal: dragging across it, or double-clicking it, only selects the text")
+			click.call(at, at + Vector2(4, 3))
+			check(_game().case_info("caller").blank.filled == "Harold Mercer", "terminal: Mercer's name, in his row, is: a click goes in even if the hand moves a little")
 			check(ui.visible and not ui._note_label.visible and level.hud.case_chip.toast.visible and level.hud.case_chip.toast_value.get_parsed_text() == "Harold Mercer", "terminal: Mercer's name goes straight in and slides up, and you stay at the screen")
 			check(c.blank.get("query", "") == "SELECT name, extension FROM staff_directory;", "terminal: the case keeps the query that found it (%s)" % c.blank.get("query", ""))
 		else:
@@ -2045,6 +2070,27 @@ func test_ground_floor() -> void:
 	check(dock_seats == 1 and decks.size() == 2 and level.dock.door.gap() == 0.0 and level.geo.has_node("ParcelScale")
 			and room_for.call(Vector3(rack.get_center().x, G.RACK_DECKS[1] + 0.53, rack.get_center().y), Vector3(0.9, 1.0, 0.9)),
 		"receiving has its roll-up door (down), the receiving desk, the scale, and racking with a top deck clear to crawl along")
+	# What's stored on the racking: on the floor or on a board, inside the beams,
+	# lower than the beam over it, and clear of the upright frames.
+	var levels: Array = [0.0] + G.RACK_DECKS
+	var stored: Array = level.geo.get_children().filter(func(n): return n is StaticBody3D and (str(n.name).begins_with("Boxes") or str(n.name).begins_with("WoodCrate")) and rack.has_point(Vector2(n.position.x, n.position.z)))
+	var badly: Array = []
+	for s in stored:
+		var shape: CollisionShape3D = s.find_children("*", "CollisionShape3D", false, false)[0]
+		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
+		var across: float = absf(cos(s.rotation.y)) * half.x + absf(sin(s.rotation.y)) * half.z
+		var along: float = absf(sin(s.rotation.y)) * half.x + absf(cos(s.rotation.y)) * half.z
+		var on := -1
+		for i in levels.size():
+			if absf(s.position.y - levels[i]) < 0.002:
+				on = i
+		var under: float = INF if on < 0 or on == G.RACK_DECKS.size() else G.RACK_DECKS[on] - G.RACK_BEAMS[on]
+		var from_frame: float = INF
+		for k in 3:
+			from_frame = minf(from_frame, absf(s.position.z - (rack.position.y + 0.04 + k * (rack.size.y - 0.08) / 2.0)) - along)
+		if on < 0 or s.position.y + half.y * 2.0 > under - 0.02 or absf(s.position.x - rack.get_center().x) + across > rack.size.x / 2.0 - 0.1 or from_frame < 0.1:
+			badly.append("%s at %s" % [s.name, s.position])
+	check(stored.size() >= 14 and badly.is_empty(), "everything on the racking (%d) stands on a board or the floor, inside the beams, under the beam above and clear of the uprights %s" % [stored.size(), badly])
 	var dock_lit: int = level.lights["mailroom"].filter(func(l): return dock.has_point(level.to_local(l.global_position) - Vector3(0, 1.0, 0))).size()
 	check(dock_lit == 2 and not shut.any(func(room): return room.has_point(G.mid(G.RECEIVING, 1.0))), "it's open like the mailroom in front of it, and lit off the mailroom's switch (%d lights)" % dock_lit)
 	var cage: Rect2 = G.PARCEL_CAGE
@@ -2231,6 +2277,41 @@ func _ground_floor_climbs(level: Node3D, G) -> void:
 	check(solo == 2 and along == 5, "alone, the filing cabinets against it are the step: up onto them, then a catch and a pull-up; and the ledge is clear from end to end (%d of 2, %d of 5)" % [solo, along])
 
 
+## ServerFloor holds floor 14's rooms and named places, and the floor is built from
+## them: every paper lies on its named place, and every door stands in its doorway.
+func test_server_floor_places() -> void:
+	print("Floor 14: rooms and named places (ServerFloor)")
+	var sf = load("res://scripts/world/server_floor.gd")
+	_game().new_run(7)
+	var level = load("res://scenes/level_1.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "controllers_card", "Reminders": "reminders",
+		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "signoff", "Fire interlock": "interlock_plate",
+		"SERVER ROOM B - RACK MONITORING": "rack_card", "FACILITIES - LIGHTING CIRCUITS": "facilities_card", "Coffee fund": "coffee_fund",
+		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign"}
+	var docs: Array = level.find_children("*", "Document", true, false)
+	for title in papers:
+		var name: String = papers[title]
+		var found: Array = docs.filter(func(d): return d.title == title)
+		check(found.size() == 1 and level.to_local(found[0].global_position).distance_to(sf.at(name)) < 0.01 \
+			and absf(wrapf(found[0].rotation_degrees.y - sf.yaw(name), -180.0, 180.0)) < 0.01, "%s lies on its named place, %s" % [title, name])
+		check(sf.anchor(name).origin == sf.at(name), "%s's anchor is a transform at the same place" % name)
+	var sticky: Array = docs.filter(func(d): return d.title == "Sticky note" and level.to_local(d.global_position).distance_to(sf.at("bulb_sticky")) < 0.01)
+	check(sticky.size() == 1, "the bulb sticky is on its named place")
+	for id in sf.DOORS:
+		var door = level.doors.get(id)
+		if door == null:
+			continue  # an open doorway, with no door in it
+		var at: Vector3 = level.to_local(door.global_position)
+		check(Vector2(at.x, at.z).distance_to(Vector2(sf.door(id).x, sf.door(id).z)) < 0.8, "door %s stands in its doorway" % id)
+	check(level.to_local(level.terminal.global_position).distance_to(sf.at("terminal_desk") + Vector3(0, 0.9, 0)) < 0.01, "the terminal is on its desk's named place")
+	for rid in sf.rooms():
+		var r: Rect2 = sf.rooms()[rid]
+		check(r.size.x > 0 and r.size.y > 0, "room %s has a size" % rid)
+	level.free()
+
+
 func test_level_1_scene() -> void:
 	print("Level 1 scene: the server floor")
 	_game().new_run(7)
@@ -2262,15 +2343,16 @@ func test_level_1_scene() -> void:
 	var map: RID = level.get_world_3d().navigation_map
 	for i in 5:
 		await physics_frame
-	var from: Vector3 = level.to_global(Vector3(0, 0, 11))
-	var rooms := {"the NOC": Vector3(-15, 0, 3), "the cable vault": Vector3(-15, 0, -6), "Server Room B": Vector3(15, 0, 3),
-		"the break room": Vector3(15, 0, -6), "Server Room C": Vector3(-12, 0, -18.5), "the north corridor": Vector3(0, 0, -11)}
+	var sf = load("res://scripts/world/server_floor.gd")  # ServerFloor: floor 14's rooms and named places
+	var from: Vector3 = level.to_global(sf.mid(sf.SOUTH_CORRIDOR))
+	var rooms := {"the NOC": sf.NOC, "the cable vault": sf.CABLE_VAULT, "Server Room B": sf.SERVER_ROOM_B,
+		"the break room": sf.BREAK_ROOM, "Server Room C": sf.SERVER_ROOM_C, "the north corridor": sf.NORTH_CORRIDOR}
 	for room_name in rooms:
-		var to: Vector3 = level.to_global(rooms[room_name])
+		var to: Vector3 = level.to_global(sf.mid(rooms[room_name]))
 		var path := NavigationServer3D.map_get_path(map, from, to, true)
 		check(path.size() > 1 and path[path.size() - 1].distance_to(to) < 1.0, "%s is reachable on foot" % room_name)
-	var round_west := NavigationServer3D.map_get_path(map, level.to_global(Vector3(-14.5, 0, 10)), level.to_global(Vector3(-12, 0, -10.5)), true)
-	check(round_west.size() > 1 and Array(round_west).all(func(q): return level.to_local(q).x < -7.5), "the west side loops round through the NOC and the cable vault, not Server Room A")
+	var round_west := NavigationServer3D.map_get_path(map, level.to_global(sf.door("NOC") + Vector3(0, 0, 1)), level.to_global(sf.door("CABLE-VAULT") + Vector3(0, 0, -1.5)), true)
+	check(round_west.size() > 1 and Array(round_west).all(func(q): return level.to_local(q).x < sf.SERVER_ROOM_A.position.x - 0.5), "the west side loops round through the NOC and the cable vault, not Server Room A")
 
 	level.terminal_ui.open(level.terminal, level.player)
 	var ui: TerminalUI = level.terminal_ui
@@ -3476,6 +3558,7 @@ func test_coop_grille() -> void:
 	hp.global_position = yard + Vector3(-4, 0.05, -4)
 	cp.global_position = yard + Vector3(1.5, 0.05, 1.2)  # below the grilles' level
 	cp.inventory.add(VentGrille.SCREWDRIVER)
+	cp.inventory.use_slot(cp.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 	await _frames(30)
 	gs[1][0].interact(cp)
 	gs[1][1].interact(cp)
@@ -3773,6 +3856,16 @@ func test_lobby_rules() -> void:
 	wipe.button_pressed = true
 	await process_frame
 	check(net.rules == {"mode": "hard", "dead_muted": false, "wipe_new_seed": true}, "ticking it sets the rule")
+	check(note.text == "If you die, you watch. If everyone dies, the whole run starts over.", "and the note says so, so the two never disagree")
+	var icons := ["unchecked", "checked", "unchecked_disabled", "checked_disabled"]
+	check(icons.all(func(i): return wipe.has_theme_icon_override(i) and muted.has_theme_icon_override(i)), "both options are boxes you can see, ticked or not")
+	var box_off: Image = wipe.get_theme_icon("unchecked").get_image()
+	var box_on: Image = wipe.get_theme_icon("checked").get_image()
+	check(box_off.get_pixel(0, 0).v > 0.8 and box_on.get_pixel(box_on.get_width() / 2, 5).g > 0.8 and box_off.get_pixel(box_off.get_width() / 2, 5).g < 0.3,
+		"a bright outline, filled green when ticked")
+	wipe.button_pressed = false
+	await process_frame
+	check(note.text == "If you die, you watch. If everyone dies, the floor starts over.", "unticked, the note's back to the floor")
 	# In co-op: the host can change it all; a client sees the host's pick and can't.
 	net.rules = {"mode": "hard", "dead_muted": true, "wipe_new_seed": false}
 	lobby._refresh_rules(true, false)
@@ -6215,6 +6308,98 @@ func test_floor_polish() -> void:
 	await process_frame
 
 
+## The next floor's scene is read on another thread once players reach a floor, so
+## building it mid-play (prepare_next) doesn't also wait on the disk and the script
+## compiler; the request is taken up when the floor is built, not left behind.
+func test_world_prefetch() -> void:
+	print("The next floor's scene is read ahead")
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	var route: Array = load("res://scripts/world/world.gd").ROUTE
+	var last: int = route.size() - 1
+	var path: String = route[last].scene
+	world.prefetch(last)
+	var asked := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	check(asked or ResourceLoader.has_cached(path), "reading a floor ahead starts it on another thread (or it's already read)")
+	var wing = world.load_wing(last)
+	check(wing != null and wing.wing_id == route[last].key and wing.scene_file_path == path, "the floor read ahead builds as usual")
+	check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "and the read-ahead is taken up, not left waiting")
+	world.prefetch(last)
+	check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "a floor already built isn't read again")
+	world.queue_free()
+	await process_frame
+
+
+## Building the next floor mid-play (prepare_next -> load_next) spreads it over
+## frames: the geometry in the first, then one step a frame (occluders, navigation,
+## first-aid cabinets). It ends with the same floor as one built at once, the
+## cabinets in the same places, and a floor players walk into is finished first.
+## (Godot's own "@Node@12" names are left out of the comparison: they never match,
+## and so are one-shot sounds, which a flickering tube plays at random.)
+func test_world_staged_build() -> void:
+	print("The next floor builds a step a frame")
+	var plain := RegEx.create_from_string("(n\\d+_|@)([A-Za-z0-9]+)(@\\d+)?")
+	var snapshot := func(wing: Node) -> Array:
+		var out := []
+		for n in wing.find_children("*", "", true, false):
+			# A one-shot sound (a tube's random crackle) comes and goes with the clock.
+			if n is AudioStreamPlayer3D and n.finished.is_connected(n.queue_free):
+				continue
+			out.append(plain.sub(str(wing.get_path_to(n)), "$2", true))
+		for c in wing.find_children("KitCabinet*", "FirstAidCabinet", false, false):
+			out.append("%s@%s" % [c.name, c.position.snapped(Vector3.ONE * 0.01)])
+		out.sort()
+		return out
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	world.load_next(world.current)
+	var wing = world.wings.get("level_1")
+	check(wing != null and not wing.is_built() and wing.geo.navigation_mesh == null and wing.find_children("KitCabinet*", "FirstAidCabinet", false, false).is_empty(),
+		"the frame that starts the next floor builds only its geometry (and fixes its names)")
+	var left: Array[int] = [wing._build_steps.size()]
+	while not wing.is_built() and left.size() < 20:
+		await process_frame
+		left.append(wing._build_steps.size())
+	var one_a_frame := true
+	for i in range(1, left.size()):
+		one_a_frame = one_a_frame and left[i - 1] - left[i] <= 1
+	check(wing.is_built() and one_a_frame and left.size() - 1 == left[0], "then one step a frame, %d in all (%s)" % [left[0], left])
+	check(wing.geo.navigation_mesh != null and not wing.find_children("KitCabinet*", "FirstAidCabinet", false, false).is_empty(), "with its navigation and first-aid cabinets in place")
+	await process_frame
+	var staged: Array = snapshot.call(wing)
+	world.queue_free()
+	await process_frame
+	# The same floor, the same run, built all at once.
+	_game().new_run(5)
+	world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	wing = world.load_wing(1)
+	check(wing.is_built(), "a floor built at once is finished there and then")
+	for i in left.size() + 1:
+		await process_frame
+	var whole: Array = snapshot.call(wing)
+	if staged != whole:
+		print("    only spread: %s" % str(staged.filter(func(x): return not whole.has(x)).slice(0, 8)))
+		print("    only at once: %s" % str(whole.filter(func(x): return not staged.has(x)).slice(0, 8)))
+	check(staged == whole, "and it ends with the same floor: every node and every cabinet's place (%d nodes)" % whole.size())
+	world.load_next(wing)
+	world.enter_wing(2)
+	check(world.current.wing_id == "level_2" and world.current.is_built(), "walking into a floor still building finishes it first")
+	world.queue_free()
+	await process_frame
+
+
 func test_world() -> void:
 	print("World")
 	_game().new_run(5)
@@ -7098,6 +7283,16 @@ func test_in_world_ui() -> void:
 	var glass_right := cam.unproject_position(t.screen.glass.global_transform * Vector3(TerminalScreen.SCREEN_SIZE.x / 2.0, 0, 0)).x
 	check(chip.is_visible_in_tree() and chip.get_global_rect().position.x > glass_right and chip.get_global_rect().end.x <= 1600.0,
 		"the case in hand stays on screen at the terminal, beside the glass, not over it")
+	# Away from the glass the chip is wide, top right: a long notice wraps short of it.
+	level.hud.subtitles_on_top(false)
+	level.hud.notice("> DC-7: NO POWER TO THE RESET CIRCUIT.\n> It powers up once the terminal finds the faulted controller and logs the count for the sign-off.", 4.0, ThemeUtil.RED)
+	for i in 3:
+		await process_frame
+	var notice_rect: Rect2 = level.hud._notice.get_global_rect()
+	var wide_chip: Rect2 = level.hud.case_chip.chip.get_global_rect()
+	check(notice_rect.position.x >= 0.0 and notice_rect.end.x < wide_chip.position.x and not notice_rect.intersects(wide_chip),
+		"a long notice wraps short of the case chip instead of running under it or off the screen")
+	level.hud.subtitles_on_top(true)
 	root.size = window
 	ui.run("SELECT * FROM memo_fragments")
 	check(t.transcript.any(func(l): return l.contains("piece_no")), "queries typed on the glass run as usual")

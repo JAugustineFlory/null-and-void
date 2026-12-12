@@ -1263,12 +1263,15 @@ func test_vent_entries() -> void:
 		await frames(30)
 		var held_up := p.global_position.y > 1.0
 		p.inventory.add(VentGrille.SCREWDRIVER)
+		var pocketed: String = grille.get_prompt(p)
+		p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 		var can: String = grille.get_prompt(p)
 		grille.interact(p)
 		await frames(5)
 		await _crawl_to(p, Vector3(11, 0, 0), 3.0)
 		if not big:
-			check(shut == VentGrille.SCREWED and can == "[E] " + VentGrille.UNSCREW and held_up and shut_climb, "a floor vent's grille is screwed shut, and holds you; with the screwdriver, unscrew it")
+			check(shut == "" and pocketed == VentGrille.TOOL_HINT % "screwdriver" and can == "[E] " + VentGrille.UNSCREW and held_up and shut_climb,
+				"a floor vent's grille says nothing and holds you; a screwdriver in your pocket says it'd do (\"%s\"), in your hand it unscrews it" % pocketed)
 		var t := 0
 		while p.global_position.y > 0.3 and t < 120:
 			await frames(1)
@@ -1364,13 +1367,14 @@ func test_grille_sides() -> void:
 	var loose := VentGrille.place(a, "loose", Vector3(14, 1.12, 0), Vector3.UP, Vector2(1.0, 1.0), "", "Lift the grille out", "Push the grille up", Vector3(14, 1.1, 1.2))
 	var p := spawn(a, Vector3(8.5, 0.05, 0))
 	p.inventory.add(VentGrille.SCREWDRIVER)
+	p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 	await frames(10)
 	await _crawl_to(p, Vector3(12, 0, 0))
 	await frames(5)
 	var said: String = screwed.get_prompt(p)
 	screwed.interact(p)
 	await frames(5)
-	check(said == VentGrille.SCREWED and not screwed.is_open, "under a screwed grille, screwdriver or not: it's screwed shut from in here")
+	check(said == "" and not screwed.is_open, "under a screwed grille, screwdriver in hand or not: nothing to do from in here, and it says nothing")
 	await _crawl_to(p, Vector3(14, 0, 0))
 	await frames(5)
 	said = loose.get_prompt(p)
@@ -1391,6 +1395,7 @@ func test_grille_sides() -> void:
 	check(up, "and climb out through it (y %.2f)" % p.global_position.y)
 	var room := spawn(a, Vector3(12, 1.15, 1.2))
 	room.inventory.add(VentGrille.SCREWDRIVER)
+	room.inventory.use_slot(room.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 	await frames(10)
 	check(screwed.get_prompt(room) == "[E] " + VentGrille.UNSCREW, "from the room, the same screwed grille unscrews")
 	await done(a)

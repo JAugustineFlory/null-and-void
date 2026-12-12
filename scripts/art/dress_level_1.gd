@@ -7,19 +7,26 @@ extends RefCounted
 ## wing's own space; the World turns the whole wing, and the textures are mapped in
 ## world space so they still line up.
 
+## Floor 14's rooms and named places.
+const F := preload("res://scripts/world/server_floor.gd")
+
 # Room zones stop short of the walls rooms share with a corridor, so those walls
-# take the corridor's look (see ArtDress.reskin).
-const ROOM := AABB(Vector3(-7.2, -0.5, -8.8), Vector3(14.4, 4.5, 17.6))
-const SERVER_B := AABB(Vector3(8.2, -0.5, -2.8), Vector3(13.6, 4.5, 11.6))
-const SERVER_C := AABB(Vector3(-16.8, -0.5, -23.8), Vector3(9.6, 4.5, 10.6))
-const NOC := AABB(Vector3(-21.8, -0.5, -2.8), Vector3(13.6, 4.0, 11.6))
-const VAULT := AABB(Vector3(-21.8, -0.5, -8.8), Vector3(13.6, 4.0, 5.6))
-const BREAK := AABB(Vector3(8.2, -0.5, -8.8), Vector3(13.6, 4.0, 5.6))
+# take the corridor's look (see ArtDress.reskin). Server Room A's runs over its
+# east and west walls, which no corridor shares.
+static func zones() -> Dictionary:
+	return {
+		"server_room_a": F.zone(F.SERVER_ROOM_A, 4.0, -0.2),
+		"server_room_b": F.zone(F.SERVER_ROOM_B, 4.0),
+		"server_room_c": F.zone(F.SERVER_ROOM_C, 4.0),
+		"noc": F.zone(F.NOC, 3.5),
+		"cable_vault": F.zone(F.CABLE_VAULT, 3.5),
+		"break_room": F.zone(F.BREAK_ROOM, 3.5),
+	}
+
+
 ## Every room and corridor, for ArtDress.explain_dark.
-const DARK_CHECK := [
-	ROOM, SERVER_B, SERVER_C, NOC, VAULT, BREAK,
-	AABB(Vector3(-22, 0, 9), Vector3(44, 3, 4)), AABB(Vector3(-22, 0, -13), Vector3(44, 3, 4)),  # corridors
-]
+static func dark_check() -> Array:
+	return zones().values() + [F.box(F.SOUTH_CORRIDOR, 3.0), F.box(F.NORTH_CORRIDOR, 3.0)]
 
 
 static func apply(level: LevelBase) -> void:
@@ -29,6 +36,13 @@ static func apply(level: LevelBase) -> void:
 	var machine_ceiling := ArtPalette.surface("ceiling_tile", Color(0.8, 0.82, 0.84))
 	var machine_wall := ArtPalette.surface("drywall", Color(0.78, 0.82, 0.86))
 	var desk_top := ArtPalette.surface("laminate")
+	var z := zones()
+	var ROOM: AABB = z.server_room_a
+	var SERVER_B: AABB = z.server_room_b
+	var SERVER_C: AABB = z.server_room_c
+	var NOC: AABB = z.noc
+	var VAULT: AABB = z.cable_vault
+	var BREAK: AABB = z.break_room
 	ArtDress.reskin(geo, [
 		{"names": ["Rack"], "mat": ArtPalette.surface("rack_front")},
 		{"names": ["TermDesk"], "mat": ArtPalette.surface("laminate", Color(0.75, 0.75, 0.75))},
@@ -73,7 +87,7 @@ static func apply(level: LevelBase) -> void:
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
 	ArtMood.polish_floor(level)
-	ArtDress.explain_dark(level, DARK_CHECK, 4.0)
+	ArtDress.explain_dark(level, dark_check(), 4.0)
 	ArtSkyline.backdrop(level, "level_1")  # 14 floors up, for any window onto the outside
 	var rourke: Node3D = level.get("rourke")
 	if rourke:
@@ -115,8 +129,8 @@ static func _corridors(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.potted_plant(geo, Vector3(-21.5, 0, -12.4))
 
 
-## The network operations room: desks facing the status screens, an operator's
-## chair at each place but the one with the shift log.
+## The network operations room: desks facing the status screens, a terminal at
+## every place and an operator's chair at each but the one with the shift log.
 static func _noc(geo: Node3D, dress: Node3D) -> void:
 	ArtDress.trim(dress, Vector3(-18.5, 2.65, -2.84), Vector3(6.7, 0.08, 0.12), ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.4, 0.5))
 	for row in [1.0, 4.5]:
@@ -125,6 +139,10 @@ static func _noc(geo: Node3D, dress: Node3D) -> void:
 				continue  # the shift log lies here: room to stand and read it
 			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x, 0, row + 0.8), fmod(x + row, 3.0) * 7.0 - 10.0), ArtProps.OFFICE_SEAT)  # pushed back a little askew
 			ArtProps.keyboard(dress, Vector3(x, 0.76, row + 0.15), 0)
+	# A terminal at every place, the shift log's too, switched off for the night.
+	for row in [1.0, 4.5]:
+		for x in [-18.0, -15.0, -12.0]:
+			ArtProps.crt_monitor(dress, Vector3(x, 0.76, row - 0.12), 180, "off", false)
 	ArtProps.binder(dress, Vector3(-17.0, 0.76, 1.2), 15, "NOC RUNBOOK", false)
 	ArtProps.poster(dress, Vector3(-11.0, 1.6, 8.89), 0,
 		"ON-CALL\n\nNetwork: page 2210\nFacilities: ext. 4410\nSecurity desk: ext. 4000", Vector2(0.45, 0.6))

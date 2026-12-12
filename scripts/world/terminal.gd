@@ -18,6 +18,11 @@ signal screen_changed
 const TYPING_SHOWN := 60
 
 var terminal_name := "TERMINAL"
+## Whose system this is: its screen's title bar and its default first line.
+var company := "HALCYON DATA SYSTEMS"
+## Who answers .hint and explains errors here ("" for no name). SYSOP lives in
+## Halcyon's system; the garage's own computers have their own voice.
+var tip_voice := "SYSOP"
 var db: FacilityDB
 ## Optional HTTP API this terminal can reach (`GET /cameras`). Null means SQL only.
 var api: FacilityAPI
@@ -235,7 +240,7 @@ func ensure_booted() -> void:
 
 
 func boot_text() -> Array:
-	var lines: Array = boot_lines if not boot_lines.is_empty() else ["HALCYON DATA SYSTEMS  -  WARDEN v3.1", "Type .help for commands."]
+	var lines: Array = boot_lines if not boot_lines.is_empty() else [company + "  -  WARDEN v3.1", "Type .help for commands."]
 	return TerminalPolicy.boot_with_line(lines) if policy else lines
 
 

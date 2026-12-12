@@ -1,0 +1,1 @@
+- **Fixed:** clicking a value in a terminal's result table now picks it every time, even if the mouse or touchpad moves a little during the click; it no longer turns into a blue text selection.
