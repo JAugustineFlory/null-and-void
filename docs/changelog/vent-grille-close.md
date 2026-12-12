@@ -1,0 +1,3 @@
+- **Changed:** floor grilles stay put until you hold the right tool; with it in your pocket, your character says what would open them.
+- **Fixed:** vent grilles and floor grates close again, and once opened they stay loose for anyone, from either side.
+- **Fixed:** the first-aid cabinet closes again, and an empty one just opens and shuts.

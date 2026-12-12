@@ -1619,35 +1619,38 @@ func test_dressed_level_1() -> void:
 	var level = load("res://scenes/level_1.tscn").instantiate()
 	t.root.add_child(level)
 	await _frames(10)
-	var unexplained := ArtDress.unexplained_dark(level, DressLevel1.DARK_CHECK)
+	var unexplained := ArtDress.unexplained_dark(level, DressLevel1.dark_check())
 	check(unexplained.is_empty(), "Level 1: every dark patch has a cause you can see, a dead fitting (%s)" % str(unexplained.slice(0, 6)))
 	var break_dead := 0
 	for c in t.get_nodes_in_group("dark_cause"):
 		var at: Vector3 = ArtDress._in(level.get_node("Dressing"), c)
-		if level.is_ancestor_of(c) and DressLevel1.BREAK.has_point(Vector3(at.x, 1.0, at.z)):
+		if level.is_ancestor_of(c) and DressLevel1.zones().break_room.has_point(Vector3(at.x, 1.0, at.z)):
 			break_dead += 1
 	check(break_dead > 0, "the break room's dark end has a fitting with a dead tube")
 	var facing_table := 0
 	var chairs := 0
 	for b in level.geo.get_children():
-		if b is StaticBody3D and String(b.name).begins_with("CafeChair") and DressLevel1.BREAK.has_point(b.position + Vector3(0, 0.5, 0)):
+		if b is StaticBody3D and String(b.name).begins_with("CafeChair") and DressLevel1.zones().break_room.has_point(b.position + Vector3(0, 0.5, 0)):
 			chairs += 1
 			var to_table: Vector3 = Vector3(17.5, 0, -5.5) - b.position
 			if (-b.transform.basis.z).dot(to_table.normalized()) > 0.5:
 				facing_table += 1
 	check(chairs == 4 and facing_table == 3, "break room chairs face the table, one pushed back askew (%d of %d)" % [facing_table, chairs])
-	var keep_clear := [Vector3(0, 0, 12.6), Vector3(0, 0, 6.0), Vector3(-4.5, 0, 7.4), Vector3(0, 0, -8.0), Vector3(0, 0, 10.5)]
+	var sf = load("res://scripts/world/server_floor.gd")  # ServerFloor: floor 14's rooms and named places
+	var flat := func(v: Vector3) -> Vector3: return Vector3(v.x, 0, v.z)
+	var keep_clear := [sf.at("arrival_lift") + Vector3(0, 0, -0.4), sf.ROURKE_AISLE + Vector3(0, 0, 1), sf.at("terminal_desk") + Vector3(0, 0, -1),
+		sf.door("SRA-EXIT") + Vector3(0, 0, 1), sf.door("SRA-ENTRY") + Vector3(0, 0, 1.5)]
 	keep_clear.append_array([
-		Vector3(-2.4, 0, 6.4), Vector3(0, 0, -11.0), Vector3(0, 0, -12.4),  # Rourke's lead-in, the way to the elevator
-		Vector3(-14.5, 0, 8.4), Vector3(-15.0, 0, 5.6),  # into the NOC, reading its shift log
-		Vector3(-12.0, 0, -6.0), Vector3(-17.5, 0, -7.4),  # through the cable vault, to the spare coil
-		Vector3(12.0, 0, -6.0), Vector3(20.3, 0, -6.0),  # through the break room, to the coffee-fund note
-		Vector3(-12.0, 0, -14.0), Vector3(-12.0, 0, -22.4),  # into Server Room C, to the syslog printout
-		Vector3(14.5, 0, 8.4), Vector3(15.0, 0, 3.5),  # Server Room B's door and aisle
+		sf.ROURKE_AT_DESK, sf.mid(sf.NORTH_CORRIDOR), sf.at("lift_1") + Vector3(0, 0, 0.6),  # Rourke's lead-in, the way to the elevator
+		sf.door("NOC") + Vector3(0, 0, -0.6), flat.call(sf.at("shift_log")) + Vector3(0, 0, 1),  # into the NOC, reading its shift log
+		Vector3(sf.door("CABLE-VAULT").x, 0, sf.mid(sf.CABLE_VAULT).z), flat.call(sf.at("cable_coils")) + Vector3(0, 0, 0.9),  # through the cable vault, to the spare coil
+		Vector3(sf.door("BREAK").x, 0, sf.mid(sf.BREAK_ROOM).z), flat.call(sf.at("coffee_fund")) + Vector3(-0.7, 0, 0),  # through the break room, to the coffee-fund note
+		sf.door("SRC") + Vector3(0, 0, -1), flat.call(sf.at("syslog")) + Vector3(0, 0, 0.7),  # into Server Room C, to the syslog printout
+		sf.door("SRB") + Vector3(0, 0, -0.6), sf.mid(sf.SERVER_ROOM_B) + Vector3(0, 0, 0.5),  # Server Room B's door and aisle
 	])
-	for z in [-6.0, -3.0, 0.0, 3.0]:
+	for z in sf.BANK_ROWS:
 		for side in [-1, 1]:
-			keep_clear.append(Vector3(side * 1.3, 0, z))  # in front of every reset panel
+			keep_clear.append(Vector3(sf.BANK_AISLE_X + side * 1.3, 0, z))  # in front of every reset panel
 	var blocked := _blocked(level, _prop_boxes(level), keep_clear)
 	check(blocked.is_empty(), "props keep Server Room A's aisles, panels and terminal clear %s" % [blocked])
 	var light: OmniLight3D = level.lights["room"][0]

@@ -292,6 +292,9 @@ func _learners_sat() -> void:
 
 ## Host: a query ran at a lab computer. The kit is on screen once it shows its items.
 func _on_query(_sql: String, result: Dictionary, _ui: TerminalUI) -> void:
+	# The jobs' case: ticked on every machine, as the query runs on each (no gate).
+	if running and (jobs_puzzle.matches(lab.db, result) or (result.get("ok", false) and result.rows.any(func(r): return r.values().map(func(v): return str(v)).has(OPEN_JOB)))):
+		_game().tick_step("lab_jobs", "run")
 	if running and not _kit_listed and kit_puzzle.matches(lab.db, result):
 		_kit_listed = true
 	if running and not _kit_listed and result.get("ok", false) and result.rows.any(func(r): return r.values().map(func(v): return str(v).to_lower()).has("duct tape")):

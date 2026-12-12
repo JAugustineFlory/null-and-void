@@ -1,0 +1,1 @@
+- **Changed:** at a terminal, the notebook you look down at shows the same case page as your full notebook: what to do, the checklist with the step you're on marked, the pieces found and the query so far.

@@ -1,0 +1,3 @@
+- **Added:** one more thing in the ground floor's back rooms really works. Try standing on it, and bring the crew.
+- **Fixed:** the racking in the ground floor's receiving room no longer shimmers where its beams and boards meet, its boxes sit on the boards, and desk monitors on that floor no longer poke through walls and partitions.
+- **Fixed:** the two out-of-service lifts' doors on the ground floor no longer flicker in and out of the wall.

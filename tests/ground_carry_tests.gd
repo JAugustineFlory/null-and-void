@@ -200,7 +200,7 @@ func test_round_trip() -> void:
 	v = level.g_vents
 	var heard := _worked(level)
 	check(WORKED.all(func(kind): return heard.get(kind, 0) <= plain_heard.get(kind, 0)), "on the way back the floor is built that way without a sound (%s, untouched %s)" % [heard, plain_heard])
-	check(v.grilles["it"].is_open and v.grilles["security"].is_open and not v.grilles["office"].is_open and v.grilles["it"].get_prompt(p) == "" and v.grilles["it"].climb_out != null,
+	check(v.grilles["it"].is_open and v.grilles["security"].is_open and not v.grilles["office"].is_open and v.grilles["it"].get_prompt(p) == "[E] " + VentGrille.CLOSE and v.grilles["it"].climb_out != null,
 		"the two grilles stand open, the rest are down")
 	var ribbons: Array = level.find_children("*", "VentRibbon", true, false)
 	var hum: SfxFan = v.fan.get_node_or_null("FanSound")

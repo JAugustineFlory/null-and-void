@@ -41,3 +41,41 @@ static func version_tag() -> Label:
 	l.offset_right = -12
 	l.offset_bottom = -8
 	return l
+
+
+## A tickbox you can see on any background: a light square outline, filled
+## green with a tick when it's on. Godot's default box is a faint grey that
+## vanishes on the lobby's dark backdrop, so a tickbox read as plain text.
+static func tickbox(c: CheckBox) -> void:
+	for state in [["unchecked", false, 1.0], ["checked", true, 1.0], ["unchecked_disabled", false, 0.45], ["checked_disabled", true, 0.45]]:
+		c.add_theme_icon_override(state[0], _tick_icon(state[1], state[2]))
+
+
+static var _tick_icons := {}
+
+
+static func _tick_icon(on: bool, alpha: float) -> Texture2D:
+	var key := "%s/%s" % [on, alpha]
+	if _tick_icons.has(key):
+		return _tick_icons[key]
+	const N := 22
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0.55 * alpha))
+	var edge := Color(0.9, 0.95, 0.9, alpha)
+	for i in N:
+		for t in 2:
+			img.set_pixel(i, t, edge)
+			img.set_pixel(i, N - 1 - t, edge)
+			img.set_pixel(t, i, edge)
+			img.set_pixel(N - 1 - t, i, edge)
+	if on:
+		img.fill_rect(Rect2i(4, 4, N - 8, N - 8), Color(GREEN, alpha))
+		# A dark tick across the green: down to the bottom-left third, then up.
+		var ink := Color(0.05, 0.12, 0.06, alpha)
+		for x in range(6, 16):
+			var y: float = 11.0 + (x - 6) * 0.9 if x < 9 else 13.7 - (x - 9) * 1.15
+			for w in 2:
+				img.set_pixel(x, clampi(roundi(y) + w, 0, N - 1), ink)
+	var tex := ImageTexture.create_from_image(img)
+	_tick_icons[key] = tex
+	return tex
