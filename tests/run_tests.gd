@@ -35,7 +35,7 @@ class ScriptErrors extends Logger:
 
 
 ## Each group is a _group_<name>() function below. CI runs one job per entry here.
-const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "teaching_desks", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents", "floor_g_carry"]
+const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "teaching_desks", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents", "floor_g_carry", "clipping"]
 
 
 ## Floor G's rooms and named places (GroundFloor), loaded when a test asks: naming
@@ -121,6 +121,7 @@ func _run_group(g: String) -> void:
 		"floor_g_carry":
 			await _run_file("res://tests/ground_carry_tests.gd")
 			await _run_file("res://tests/ground_scale_tests.gd")
+		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one
@@ -221,6 +222,7 @@ func _group_floor_g() -> void:
 ## Floor 14, the server floor (Level 1).
 func _group_floor_14() -> void:
 	test_level_1_data_every_seed()
+	await test_server_floor_places()
 	await test_level_1_scene()
 	await test_level_1_book_huddle()
 	# The case in the corner on every floor, solo and with two players on floor 14.
@@ -2275,6 +2277,41 @@ func _ground_floor_climbs(level: Node3D, G) -> void:
 	check(solo == 2 and along == 5, "alone, the filing cabinets against it are the step: up onto them, then a catch and a pull-up; and the ledge is clear from end to end (%d of 2, %d of 5)" % [solo, along])
 
 
+## ServerFloor holds floor 14's rooms and named places, and the floor is built from
+## them: every paper lies on its named place, and every door stands in its doorway.
+func test_server_floor_places() -> void:
+	print("Floor 14: rooms and named places (ServerFloor)")
+	var sf = load("res://scripts/world/server_floor.gd")
+	_game().new_run(7)
+	var level = load("res://scenes/level_1.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "controllers_card", "Reminders": "reminders",
+		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "signoff", "Fire interlock": "interlock_plate",
+		"SERVER ROOM B - RACK MONITORING": "rack_card", "FACILITIES - LIGHTING CIRCUITS": "facilities_card", "Coffee fund": "coffee_fund",
+		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign"}
+	var docs: Array = level.find_children("*", "Document", true, false)
+	for title in papers:
+		var name: String = papers[title]
+		var found: Array = docs.filter(func(d): return d.title == title)
+		check(found.size() == 1 and level.to_local(found[0].global_position).distance_to(sf.at(name)) < 0.01 \
+			and absf(wrapf(found[0].rotation_degrees.y - sf.yaw(name), -180.0, 180.0)) < 0.01, "%s lies on its named place, %s" % [title, name])
+		check(sf.anchor(name).origin == sf.at(name), "%s's anchor is a transform at the same place" % name)
+	var sticky: Array = docs.filter(func(d): return d.title == "Sticky note" and level.to_local(d.global_position).distance_to(sf.at("bulb_sticky")) < 0.01)
+	check(sticky.size() == 1, "the bulb sticky is on its named place")
+	for id in sf.DOORS:
+		var door = level.doors.get(id)
+		if door == null:
+			continue  # an open doorway, with no door in it
+		var at: Vector3 = level.to_local(door.global_position)
+		check(Vector2(at.x, at.z).distance_to(Vector2(sf.door(id).x, sf.door(id).z)) < 0.8, "door %s stands in its doorway" % id)
+	check(level.to_local(level.terminal.global_position).distance_to(sf.at("terminal_desk") + Vector3(0, 0.9, 0)) < 0.01, "the terminal is on its desk's named place")
+	for rid in sf.rooms():
+		var r: Rect2 = sf.rooms()[rid]
+		check(r.size.x > 0 and r.size.y > 0, "room %s has a size" % rid)
+	level.free()
+
+
 func test_level_1_scene() -> void:
 	print("Level 1 scene: the server floor")
 	_game().new_run(7)
@@ -2306,15 +2343,16 @@ func test_level_1_scene() -> void:
 	var map: RID = level.get_world_3d().navigation_map
 	for i in 5:
 		await physics_frame
-	var from: Vector3 = level.to_global(Vector3(0, 0, 11))
-	var rooms := {"the NOC": Vector3(-15, 0, 3), "the cable vault": Vector3(-15, 0, -6), "Server Room B": Vector3(15, 0, 3),
-		"the break room": Vector3(15, 0, -6), "Server Room C": Vector3(-12, 0, -18.5), "the north corridor": Vector3(0, 0, -11)}
+	var sf = load("res://scripts/world/server_floor.gd")  # ServerFloor: floor 14's rooms and named places
+	var from: Vector3 = level.to_global(sf.mid(sf.SOUTH_CORRIDOR))
+	var rooms := {"the NOC": sf.NOC, "the cable vault": sf.CABLE_VAULT, "Server Room B": sf.SERVER_ROOM_B,
+		"the break room": sf.BREAK_ROOM, "Server Room C": sf.SERVER_ROOM_C, "the north corridor": sf.NORTH_CORRIDOR}
 	for room_name in rooms:
-		var to: Vector3 = level.to_global(rooms[room_name])
+		var to: Vector3 = level.to_global(sf.mid(rooms[room_name]))
 		var path := NavigationServer3D.map_get_path(map, from, to, true)
 		check(path.size() > 1 and path[path.size() - 1].distance_to(to) < 1.0, "%s is reachable on foot" % room_name)
-	var round_west := NavigationServer3D.map_get_path(map, level.to_global(Vector3(-14.5, 0, 10)), level.to_global(Vector3(-12, 0, -10.5)), true)
-	check(round_west.size() > 1 and Array(round_west).all(func(q): return level.to_local(q).x < -7.5), "the west side loops round through the NOC and the cable vault, not Server Room A")
+	var round_west := NavigationServer3D.map_get_path(map, level.to_global(sf.door("NOC") + Vector3(0, 0, 1)), level.to_global(sf.door("CABLE-VAULT") + Vector3(0, 0, -1.5)), true)
+	check(round_west.size() > 1 and Array(round_west).all(func(q): return level.to_local(q).x < sf.SERVER_ROOM_A.position.x - 0.5), "the west side loops round through the NOC and the cable vault, not Server Room A")
 
 	level.terminal_ui.open(level.terminal, level.player)
 	var ui: TerminalUI = level.terminal_ui
