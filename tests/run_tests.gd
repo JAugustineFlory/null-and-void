@@ -6613,9 +6613,10 @@ func test_rourke_leads_in() -> void:
 			break
 		await physics_frame
 	check(world.current == sra and sra.arrival_lift.contains(p.global_position) and sra.arrival_lift.contains(sra.rourke.global_position), "the crew and Rourke ride up together")
-	p.global_position = sra.to_global(Vector3(-1.0, 0.2, 12.0))  # out of the car and out of his way
-	var desk: Vector3 = sra.to_global(Vector3(-2.4, 0, 6.4))
-	for i in 1200:
+	var sf14 = load("res://scripts/world/server_floor.gd")  # ServerFloor: floor 14's rooms and named places
+	p.global_position = sra.to_global(sf14.at("arrival_lift") + Vector3(4.0, 0.2, -6.0))  # out of the car and out of his way
+	var desk: Vector3 = sra.to_global(sf14.ROURKE_AT_DESK)
+	for i in 3600:  # the length of the floor, at his walk
 		if Vector2(sra.rourke.global_position.x - desk.x, sra.rourke.global_position.z - desk.z).length() < 0.4:
 			break
 		await physics_frame
