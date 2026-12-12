@@ -2,7 +2,8 @@ class_name FirstAidCabinet
 extends Interactable
 ## The first-aid cabinet on STAIR 1's landing 5 (plan/approvals/stair-landings.md,
 ## C): sealed shut, E breaks the seal and opens it, E again takes the one kit in
-## it. Whoever takes the kit carries it (Inventory "first_aid_kit"); in their hands,
+## it. Once it's empty, E shuts its door and opens it again; an empty cabinet says
+## nothing about it (Augustine, 2026-12-11: players can see it's empty). Whoever takes the kit carries it (Inventory "first_aid_kit"); in their hands,
 ## it patches them up (attack) or brings a downed teammate round (E on
 ## them, see teammate_prompt and patch).
 ##
@@ -17,15 +18,18 @@ const ITEM := "first_aid_kit"
 const STICKER := "FIRST AID.\nBREAK SEAL IN AN EMERGENCY."
 const OPEN_PROMPT := "Open the first-aid cabinet"
 const TAKE_PROMPT := "Take the first-aid kit"
-const EMPTY := "Empty. Someone's already taken the kit."
+## New, for Augustine's OK (Playtest fixes, 2026-12-11).
+const CLOSE_PROMPT := "Close the first-aid cabinet"
 const PATCH_PROMPT := "[E] Patch them up with the first-aid kit"
 const PATCHED_SELF := "Patched up. The kit's used up."
 const PATCHED_THEM := "You patched up %s. The kit's used up."
 const PATCHED_YOU := "%s patched you up."
-## Game.first_aid: still sealed (""), opened, or the kit taken.
+## Game.first_aid: still sealed (""), opened, the kit taken (door open), or the
+## kit taken and the door shut again.
 const SEALED := ""
 const OPENED := "open"
 const TAKEN := "taken"
+const TAKEN_SHUT := "taken_shut"
 const SIZE := Vector3(0.42, 0.52, 0.15)
 
 ## "" for STAIR 1's cabinet; a floor's own cabinets have an id of their own.
@@ -145,9 +149,9 @@ func _set_my_state(s: String) -> void:
 func refresh() -> void:
 	var s := my_state()
 	if _door:
-		_door.rotation_degrees.y = 0.0 if s == SEALED else -105.0
+		_door.rotation_degrees.y = 0.0 if s in [SEALED, TAKEN_SHUT] else -105.0
 		_seal.visible = s == SEALED
-		_kit.visible = s != TAKEN
+		_kit.visible = s in [SEALED, OPENED]
 
 
 func _notification(what: int) -> void:
@@ -157,23 +161,23 @@ func _notification(what: int) -> void:
 
 func get_prompt(_player: Node) -> String:
 	match my_state():
-		SEALED:
+		SEALED, TAKEN_SHUT:
 			return "[E] " + OPEN_PROMPT
 		OPENED:
 			return "[E] " + TAKE_PROMPT
-	return EMPTY
+	return "[E] " + CLOSE_PROMPT
 
 
-func interact(player: Node) -> void:
-	if my_state() != TAKEN:
-		super.interact(player)
+## What E does next: open it, take the kit, then shut and open the empty cabinet.
+const NEXT := {SEALED: OPENED, OPENED: TAKEN, TAKEN: TAKEN_SHUT, TAKEN_SHUT: TAKEN}
 
 
-## Host: someone pressed E on it: it opens, or (once it's open) they take the kit.
+## Host: someone pressed E on it: it opens, they take the kit, or (empty) its door
+## shuts or opens.
 func _on_used(player: Node) -> void:
 	var lvl := _level()
 	var id: int = lvl.players.id_of(player) if lvl else 0
-	var next := OPENED if my_state() == SEALED else TAKEN
+	var next: String = NEXT.get(my_state(), TAKEN)
 	var sync := LevelSync.of(self)
 	if sync:
 		sync.run_on(self, "advance", [id, next])
@@ -181,10 +185,12 @@ func _on_used(player: Node) -> void:
 		advance(id, next)
 
 
-## On every machine: `peer_id` opened it (`next` OPENED) or took the kit (TAKEN).
+## On every machine: `peer_id` opened it (`next` OPENED), took the kit (TAKEN, from
+## OPENED), or shut or opened the empty cabinet (TAKEN_SHUT, TAKEN).
 func advance(peer_id: int, next: String) -> void:
+	var took := next == TAKEN and my_state() == OPENED
 	_set_my_state(next)
-	if next == TAKEN:
+	if took:
 		var lvl := _level()
 		if lvl and lvl.player and peer_id == lvl.players.id_of(lvl.player):
 			lvl.player.inventory.add(ITEM)

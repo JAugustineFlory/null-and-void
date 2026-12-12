@@ -1,0 +1,1 @@
+- **Fixed:** the garage lab's computers are the crew's own now, not the client's: they show Byte-Right's name, and their practice tips come from the crew's SQL book.

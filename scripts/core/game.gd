@@ -58,9 +58,9 @@ var custodian_sealed := false
 var hard_mode := false
 var dead_watch_only := false
 var wipe_new_run := false
-## STAIR 1's first-aid cabinet on landing 5 (FirstAidCabinet): "", "open" or "taken".
+## STAIR 1's first-aid cabinet on landing 5 (FirstAidCabinet): "", "open", "taken" or "taken_shut".
 var first_aid := ""
-## Each floor's own first-aid cabinets (KitCabinets): cabinet id -> "", "open" or "taken".
+## Each floor's own first-aid cabinets (KitCabinets): cabinet id -> "", "open", "taken" or "taken_shut" (FirstAidCabinet).
 var first_aid_kits := {}
 ## Did the players learn (or get told) that CAM-2's 'live' picture was frozen?
 var cam_lie_learned := false

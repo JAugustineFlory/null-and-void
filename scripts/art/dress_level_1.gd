@@ -129,8 +129,8 @@ static func _corridors(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.potted_plant(geo, Vector3(-21.5, 0, -12.4))
 
 
-## The network operations room: desks facing the status screens, an operator's
-## chair at each place but the one with the shift log.
+## The network operations room: desks facing the status screens, a terminal at
+## every place and an operator's chair at each but the one with the shift log.
 static func _noc(geo: Node3D, dress: Node3D) -> void:
 	ArtDress.trim(dress, Vector3(-18.5, 2.65, -2.84), Vector3(6.7, 0.08, 0.12), ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.4, 0.5))
 	for row in [1.0, 4.5]:
@@ -139,6 +139,10 @@ static func _noc(geo: Node3D, dress: Node3D) -> void:
 				continue  # the shift log lies here: room to stand and read it
 			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x, 0, row + 0.8), fmod(x + row, 3.0) * 7.0 - 10.0), ArtProps.OFFICE_SEAT)  # pushed back a little askew
 			ArtProps.keyboard(dress, Vector3(x, 0.76, row + 0.15), 0)
+	# A terminal at every place, the shift log's too, switched off for the night.
+	for row in [1.0, 4.5]:
+		for x in [-18.0, -15.0, -12.0]:
+			ArtProps.crt_monitor(dress, Vector3(x, 0.76, row - 0.12), 180, "off", false)
 	ArtProps.binder(dress, Vector3(-17.0, 0.76, 1.2), 15, "NOC RUNBOOK", false)
 	ArtProps.poster(dress, Vector3(-11.0, 1.6, 8.89), 0,
 		"ON-CALL\n\nNetwork: page 2210\nFacilities: ext. 4410\nSecurity desk: ext. 4000", Vector2(0.45, 0.6))

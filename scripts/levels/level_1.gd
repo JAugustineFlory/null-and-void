@@ -582,9 +582,7 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	for i in 3:
 		Greybox.panel(geo, Vector3(-20.6 + i * 2.1, 1.7, -2.78), Vector3(1.7, 1.0, 0.02), Color(0.15, 0.45, 0.6), 1.5)
 	for row in [1.0, 4.5]:
-		Greybox.box(geo, Vector3(-15, 0.38, row), Vector3(8, 0.76, 1.0), desk_c, "NocDesk")
-		for x in [-18.0, -15.0, -12.0]:
-			Greybox.panel(geo, Vector3(x, 1.0, row - 0.3), Vector3(0.6, 0.4, 0.04), Color(0.2, 0.7, 0.4), 1.2)
+		Greybox.box(geo, Vector3(-15, 0.38, row), Vector3(8, 0.76, 1.0), desk_c, "NocDesk")  # its terminals: DressLevel1._noc
 	var shift_log := Document.place(geo, F.at("shift_log"), F.yaw("shift_log"), "NOC SHIFT LOG", [
 		"22:40  Alarms: doors on this floor won't release. Server Room A rear exit, Server Room C, Lift 1.",
 		"22:41  Facilities (Rourke) informed. Contractor called out.",
