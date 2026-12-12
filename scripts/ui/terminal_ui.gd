@@ -248,7 +248,7 @@ func open(from_terminal: Node, by_player: Player) -> void:
 	_history = _history_of(terminal)
 	_history_i = _history.size()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_title.text = "HALCYON DATA SYSTEMS  //  %s" % terminal.terminal_name
+	_title.text = "%s  //  %s" % [voice_or(terminal, "company", "HALCYON DATA SYSTEMS"), terminal.terminal_name]
 	visible = true
 	# Each terminal keeps its own screen; in co-op it shows everyone's queries.
 	terminal.ensure_booted()
@@ -860,8 +860,16 @@ static func _changes_rows(sql: String) -> bool:
 	return ["UPDATE", "INSERT", "DELETE", "REPLACE"].any(func(w): return head.begins_with(w))
 
 
-static func sysop(text: String) -> String:
-	return "[color=%s][lb]SYSOP[rb]: %s[/color]" % [HINT, _words(text)]
+static func sysop(text: String, voice := "SYSOP") -> String:
+	if voice == "":
+		return "[color=%s]%s[/color]" % [HINT, _words(text)]
+	return "[color=%s][lb]%s[rb]: %s[/color]" % [HINT, voice, _words(text)]
+
+
+## A terminal's `key` (tip_voice, company), or `fallback` for one without it.
+static func voice_or(on_terminal: Node, key := "tip_voice", fallback := "SYSOP") -> String:
+	var v: Variant = on_terminal.get(key) if on_terminal else null
+	return str(v) if v != null else fallback
 
 
 ## Keywords gold and snake_case names amber, leaving BBCode tags alone.
@@ -1237,7 +1245,7 @@ func show_query(on_terminal: Node, sql: String, result: Dictionary, from_peer: i
 		return
 	if not result.ok:
 		out.append(["[color=#ff6655]ERROR: %s[/color]" % _esc(result.error), "error"])
-		out.append([sysop(_explain(on_terminal, sql, result.error)), "hint"])
+		out.append([sysop(_explain(on_terminal, sql, result.error), voice_or(on_terminal)), "hint"])
 	else:
 		if mine:
 			get_node("/root/Game").log_query(sql)
@@ -1261,11 +1269,11 @@ func show_query(on_terminal: Node, sql: String, result: Dictionary, from_peer: i
 	# (an unquoted one is an error, explained above). So is ?, which SQLite takes
 	# as an empty value.
 	if result.ok and hint_blank_in(sql) != "":
-		out.append([sysop(BLANK_TYPED % hint_blank_in(sql)), "hint"])
+		out.append([sysop(BLANK_TYPED % hint_blank_in(sql), voice_or(on_terminal)), "hint"])
 	elif sql.contains("????"):
-		out.append([sysop(PIECE_TYPED), "hint"])
+		out.append([sysop(PIECE_TYPED, voice_or(on_terminal)), "hint"])
 	elif sql.contains("?"):
-		out.append([sysop("? is the blank from the hint. Type the real value in its place."), "hint"])
+		out.append([sysop("? is the blank from the hint. Type the real value in its place.", voice_or(on_terminal)), "hint"])
 	for line in out:
 		on_terminal.print_line(line[0], line[1])
 	if on_terminal.has_method("sound"):
@@ -1314,7 +1322,7 @@ func _command(cmd: String) -> void:
 			if not terminal.policy:
 				print_line("  .tables          list every table")
 				print_line("  .schema NAME     show the columns of a table")
-			print_line("  .hint            ask SYSOP for a hint")
+			print_line("  .hint            ask SYSOP for a hint" if voice_or(terminal) == "SYSOP" else "  .hint            get a hint")
 			print_line("  .clear           clear the screen")
 			print_line("  .note LABEL      write the last line into your notebook (or point at a line)")
 			print_line("  .reset           restore this terminal's data from backup")
@@ -1358,7 +1366,7 @@ func _command(cmd: String) -> void:
 		".hint":
 			var case_id: String = terminal.hint_case()
 			var policy_hint := _policy_hint(terminal)
-			print_line(sysop(_noted_hint(case_id, policy_hint if policy_hint != "" else terminal.next_hint())), "hint")
+			print_line(sysop(_noted_hint(case_id, policy_hint if policy_hint != "" else terminal.next_hint()), voice_or(terminal)), "hint")
 			if is_inside_tree():
 				get_tree().call_group(Commentary.GROUP, "hinted")
 		".clear":
