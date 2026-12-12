@@ -6338,16 +6338,17 @@ func test_world_prefetch() -> void:
 ## first-aid cabinets). It ends with the same floor as one built at once, the
 ## cabinets in the same places, and a floor players walk into is finished first.
 ## (Godot's own "@Node@12" names are left out of the comparison: they never match,
-## and so are one-shot sounds, "Sound_*", which free themselves when they finish:
-## a flickering tube's crackle is there or not depending on the frame.)
+## and so are one-shot sounds, which a flickering tube plays at random.)
 func test_world_staged_build() -> void:
 	print("The next floor builds a step a frame")
 	var plain := RegEx.create_from_string("(n\\d+_|@)([A-Za-z0-9]+)(@\\d+)?")
 	var snapshot := func(wing: Node) -> Array:
 		var out := []
 		for n in wing.find_children("*", "", true, false):
-			if not (String(n.name).begins_with("Sound_") and n.has_signal("finished") and n.is_connected("finished", n.queue_free)):
-				out.append(plain.sub(str(wing.get_path_to(n)), "$2", true))
+			# A one-shot sound (a tube's random crackle) comes and goes with the clock.
+			if n is AudioStreamPlayer3D and n.finished.is_connected(n.queue_free):
+				continue
+			out.append(plain.sub(str(wing.get_path_to(n)), "$2", true))
 		for c in wing.find_children("KitCabinet*", "FirstAidCabinet", false, false):
 			out.append("%s@%s" % [c.name, c.position.snapped(Vector3.ONE * 0.01)])
 		out.sort()
