@@ -24,6 +24,7 @@ const EVIDENCE := "Evidence"
 const NOTHING_YET := "Nothing yet."
 const THE_QUERY := "The query"
 const EASY_SQL := "Easy SQL"
+const QUERY_READY := "That's the whole query. Type it at the %s exactly as it reads here."
 ## Pointing at a line nothing on the page needs: nothing is written down.
 const NOT_NEEDED := "Nothing the case needs. Nothing written down."
 ## On the work order: Field Notes, the floor's recap.
@@ -463,6 +464,13 @@ func case_page(game: Node, c: Dictionary) -> Array[Control]:
 		q.name = "QueryHead"
 		items.append(q)
 		items.append(_query_blocks(game, c))
+		# Every word in: say so, and that it's typed as it reads (approved 2026-12-06).
+		if not c.solved and c.get("assemble", true) and game.pieces_total(c.id) > 0 \
+				and game.pieces_found(c.id) == game.pieces_total(c.id):
+			var at_terminal: String = c.get("terminal", "")
+			var ready := NotebookArt.hand(QUERY_READY % (at_terminal if at_terminal != "" else "terminal"), 22, NotebookArt.PENCIL)
+			ready.name = "QueryReady"
+			items.append(ready)
 	if not end_of_level:
 		items.append(_easy_sql_button())
 	items.append_array(_route_items(game, c))
@@ -517,12 +525,13 @@ func _evidence_items(game: Node, c: Dictionary) -> Array[Control]:
 	if not b.is_empty() and str(b.get("filled", "")) != "":
 		items.append_array(_slot_items(b))
 		found += 1
+	var h := _huddling()
 	for k in c.get("clues", []):
-		items.append(_clue_item(k.text, k.from))
+		items.append(_clue_item(k.text, k.from, NotesHuddle.clue_item(c, k.text, k.from) if h else {}))
 		found += 1
 	for w in game.notebook_written:  # what the floor wrote in for it (a handwritten sticky's clue)
 		if str(w.get("case", "")) == str(c.id):
-			items.append(_clue_item(str(w.text), str(w.get("label", ""))))
+			items.append(_clue_item(str(w.text), str(w.get("label", "")), NotesHuddle.note_item(game, w) if h else {}))
 			found += 1
 	var tables := _case_tables(game, c)
 	found += tables.size()
@@ -697,7 +706,10 @@ func _route_items(game: Node, c: Dictionary) -> Array[Control]:
 	var routes: Array = c.get("routes", [])
 	if not routes.is_empty():
 		var found := routes.filter(func(r): return r.found or game.ever_found("route:%s:%s" % [c.id, r.id]))
-		items.append(NotebookArt.hand(OTHER_WAYS % found.size(), 24))
+		if found.is_empty():
+			routes = []  # nothing to show until one's found: no "0 found" and a row of ???
+		else:
+			items.append(NotebookArt.hand(OTHER_WAYS % found.size(), 24))
 		for r in routes:
 			items.append(NotebookArt.hand("   " + (r.name if found.has(r) else HIDDEN), 20, NotebookArt.INK if found.has(r) else NotebookArt.PENCIL))
 	var endings: Array = c.get("endings", [])

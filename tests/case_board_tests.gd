@@ -125,6 +125,7 @@ func test_endings_and_routes() -> void:
 	g.set_pieces("lab", [PIECES[0]])
 	g.set_endings("lab", [{"id": "lived", "name": "Rourke survived", "hint": "Not everyone has to fight"}, {"id": "died", "name": "Rourke died", "hint": ""}, {"id": "third", "name": "Something else", "hint": "Look closer"}])
 	g.set_routes("lab", [{"id": "vent", "name": "The vent"}, {"id": "badge", "name": "His badge"}])
+	check(not _case_text(g).contains("Other ways in"), "no other way in found yet: the page doesn't mention them")
 	check(g.find_route("lab", "vent") and not g.find_route("lab", "vent"), "another way in is found once a run")
 	check(g.ever_found("route:lab:vent") and not g.ever_found("route:lab:badge"), "and kept on the player's profile")
 	var pages := NotebookPages.new()
@@ -461,6 +462,7 @@ func test_one_case_at_a_time() -> void:
 	g.collect_piece("first", "table", "The scanner")
 	text = _case_text(g)
 	check(text.contains(NotebookPages.NEXT % "Run it") and text.contains(NotebookPages.LOOK_AT % "The front desk terminal"), "with every word in, Next is the step after, and which terminal takes it")
+	check(text.contains(NotebookPages.QUERY_READY % "terminal"), "and under the query, that it's whole and typed as it reads")
 	# A side case and the next case open; neither takes the page from the case in hand.
 	g.open_case("side", "Who signed in last?", [], "Find who signed in last")
 	g.set_pieces("side", [PIECES[0]], "SELECT * FROM {table};", [], true)

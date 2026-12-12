@@ -265,8 +265,8 @@ func test_second_desk() -> void:
 	ui.terminal = desk
 	ui.run("SELECT * FROM memo_fragments ORDER BY piece_no;")
 	check(level.memo_puzzle.solved and game.case_info("memo_order").get("solved", false), "and the memo is put straight from the front desk: the two take turns on one case")
-	check(game.case_info("memo").get("terminal", "x") == "" and game.case_info("memo_order").get("terminal", "x") == "",
-		"the memo's two case pages name no one screen")
+	check(game.case_info("memo").get("terminal", "x") == "" and game.case_info("memo_order").get("terminal", "x") == "" and NotebookPages.QUERY_READY % "terminal" == "That's the whole query. Type it at the terminal exactly as it reads here.",
+		"the memo's two case pages end \"Type it at the terminal exactly as it reads here.\": no page names one screen")
 	# He asks who called: SYSOP's opening lines for it come up on both screens.
 	level._ask_caller()
 	await _frames(3)
