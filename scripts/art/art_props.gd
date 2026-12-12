@@ -141,9 +141,10 @@ static func filing_cabinet(parent: Node, pos: Vector3, facing_deg: float = 0.0) 
 		_piece(d.part, Vector3(0.43, 0.3, 0.012), Vector3(0, 0, -0.016), metal)  # its front
 		_piece(d.part, Vector3(0.43, 0.005, 0.01), Vector3(0, 0.165, -0.021), handle)  # the gap above it
 		_piece(d.part, Vector3(0.12, 0.025, 0.02), Vector3(0, 0.075, -0.03), handle)  # its pull
-		_piece(d.part, Vector3(0.4, 0.01, 0.44), Vector3(0, -0.12, 0.22), inner)  # its bottom, in the cabinet while shut
+		# Its box starts a centimetre behind the front, clear of the cabinet's face.
+		_piece(d.part, Vector3(0.4, 0.01, 0.43), Vector3(0, -0.12, 0.225), inner)  # its bottom, in the cabinet while shut
 		for sx in [-1.0, 1.0]:
-			_piece(d.part, Vector3(0.008, 0.2, 0.44), Vector3(sx * 0.196, -0.03, 0.22), inner)
+			_piece(d.part, Vector3(0.008, 0.2, 0.43), Vector3(sx * 0.196, -0.03, 0.225), inner)
 		_piece(d.part, Vector3(0.4, 0.2, 0.008), Vector3(0, -0.03, 0.44), inner)  # its back
 	return body
 
