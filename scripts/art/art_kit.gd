@@ -178,7 +178,7 @@ static func banner(parent: Node, pos: Vector3, facing_deg: float, text := "BYTE-
 	ArtProps._piece(root, Vector3(width, 0.6, 0.004), Vector3.ZERO, ArtPalette.flat(ArtPalette.BYTERIGHT_BLUE, 0.7))
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
-			ArtProps._piece(root, Vector3(0.025, 0.025, 0.008), Vector3(sx * (width / 2 - 0.05), sy * 0.25, -0.002), ArtPalette.flat(Color(0.75, 0.75, 0.72), 0.3, 0.8))
+			ArtProps._piece(root, Vector3(0.025, 0.025, 0.008), Vector3(sx * (width / 2 - 0.05), sy * 0.25, -0.005), ArtPalette.flat(Color(0.75, 0.75, 0.72), 0.3, 0.8))
 	var l := _stencil(root, text, 110, Vector3(0, 0.02, -0.004))
 	l.pixel_size = 0.0022
 	l.modulate = Color(1, 1, 1)
