@@ -24,7 +24,8 @@ func _frames(n: int) -> void:
 
 
 ## Every paper on every floor that opens a case, read on its own: the corner then
-## shows that case, whether or not it has pieces to find. Floor 22 opens its cases
+## shows that case, whether or not it has pieces to find (a side case opens, but
+## the corner keeps to the case in hand). Floor 22 opens its cases
 ## from the story rather than from a paper, so its first case is opened directly.
 func test_every_floor_shows_its_case() -> void:
 	print("Every floor's cases show in the corner")
@@ -52,7 +53,8 @@ func test_every_floor_shows_its_case() -> void:
 			cases += 1
 			if not (chip.chip.visible and chip.case_id in opens and chip.title.text != ""):
 				missing.append("level %d \"%s\" (%s)" % [i, d.title, ", ".join(opens)])
-		# Floor 14's side cases open from their papers once the pacing minute is up (M5).
+		# Floor 14's side cases wait for the floor's case, then open from their papers
+		# once the pacing minute is up (M5); a side case never takes the corner.
 		if level.has_method("_side_case_read"):
 			level.pace_s = 0.0
 			for pair in [["Fire interlock", "hot_rack"], ["FACILITIES - LIGHTING CIRCUITS", "dark_room"]]:
@@ -64,8 +66,16 @@ func test_every_floor_shows_its_case() -> void:
 					continue
 				paper[0].open_reader(level.player).close()
 				await _frames(4)
+				if _game().case_info(pair[1]).get("open", false):
+					missing.append("level %d \"%s\" (%s opened before the floor's case was done)" % [i, pair[0], pair[1]])
+				_game().set_pieces("hot_rack", level.hot_pieces(), level.HOT_QUERY, level.HOT_STEPS, true)  # side cases, as the floor set them
+				_game().set_pieces("dark_room", level.DARK_PIECES, level.DARK_QUERY, level.DARK_STEPS, true)
+				_game().open_case("controller", "Which controller?")
+				_game().solve_case("controller", "done.")
+				level._open_waiting_side_cases()
+				await _frames(4)
 				cases += 1
-				if not (chip.chip.visible and chip.case_id == pair[1] and chip.title.text != ""):
+				if not (_game().case_info(pair[1]).get("open", false) and chip.case_id != pair[1]):
 					missing.append("level %d \"%s\" (%s)" % [i, pair[0], pair[1]])
 				level._side_waiting.clear()
 		if openers.is_empty() and level.get("CASES") != null:

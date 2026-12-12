@@ -1,11 +1,9 @@
 class_name CaseChip
 extends Control
-## The main case on screen (top right): what to do about it, how many of its pieces are
-## in ("3/4"), a bar of one segment per piece, and what to do next. Only the main
-## case counts (Game.main_case): side cases and other ways in stay off the screen.
-## Built by the HUD; follows Game.notebook_changed and Game.piece_found. The
-## next step shows only briefly: after a piece is found and after the notebook
-## closes (brief_next), then the chip is just the case and its count.
+## The case on screen (top right): its question, and the notebook page's Next
+## line word for word, all the time (the guidance ramp's R3: Game.next_line).
+## With no case it's just the task on the work order. Built by the HUD; follows
+## Game.notebook_changed and Game.piece_found.
 ##
 ## Under it, the selected case's query with blanks (Game.case_query, colored by
 ## kind: PieceKind), while a paper of that case is held (hold_query) and for a
@@ -19,9 +17,9 @@ extends Control
 ## The words on screen (drafts for Augustine's word-for-word OK).
 const HEADER := "CURRENT CASE"
 const NEXT := "Next: %s"
-const FOUND := "PIECE FOUND  ·  %d OF %d"
+const FOUND := "PIECE FOUND"
 const FOUND_SIDE := "PIECE FOUND  ·  SIDE CASE"
-const ADDED := "Added to the case. Checklist updated (Tab)."
+const ADDED := "Added to your notebook (Tab)"
 ## How long the slide-up stays up, and how long it takes to slide.
 const TOAST_TIME := 3.0
 const SLIDE_TIME := 0.35
@@ -29,8 +27,6 @@ const SLIDE_TIME := 0.35
 const FOUND_BY := "Found by %s"
 ## How long the query stays under the chip after a piece of it is found.
 const QUERY_TIME := 4.0
-## How long the next step stays up.
-const NEXT_TIME := 6.0
 ## Widths: the chip and its wrapped lines, then narrower at a terminal, so it
 ## fits in the margin beside the glass (TerminalScreen fills 85% of the height).
 const WIDE := 340
@@ -70,12 +66,7 @@ var case_id := ""
 ## Off while a terminal fills the view: the chip narrows to sit beside the
 ## glass, and the query under it gives way to the one above the typing line.
 var allowed := true
-## The next step is up for now (brief_next).
-var next_up := false
-## The task just put on the list, shown as the next step instead (brief_task): its title.
-var task := ""
 var _head: Label
-var _next_turn := 0
 
 
 func _ready() -> void:
@@ -242,43 +233,19 @@ static func _panel(bg: Color, edge: Color) -> PanelContainer:
 	return p
 
 
-## Show (or hide) the main case as it stands now.
+## Show the page's case and its Next line as they stand now (Game.next_line).
 func refresh() -> void:
 	var game := get_node_or_null("/root/Game")
-	case_id = game.main_case() if game else ""
-	# With no case open, a new task still shows its title for a moment, on its own.
-	var task_only := case_id == "" and next_up and task != ""
-	chip.visible = case_id != "" or task_only
+	var line: Dictionary = game.next_line() if game else {}
+	case_id = game.page_case() if game else ""
+	chip.visible = case_id != "" or not line.is_empty()
 	_head.visible = case_id != ""
 	title.visible = case_id != ""
-	if case_id == "":
-		count.visible = false
-		bar.visible = false
-		next.text = NEXT % task if task_only else ""
-		next.visible = task_only
-		if query:
-			_draw_query()
-		return
-	var c: Dictionary = game.case_info(case_id)
-	var found: int = game.pieces_found(case_id)
-	var total: int = game.pieces_total(case_id)
-	# What to do about it, which is what the case page's top line says too.
-	title.text = str(c.get("objective", "")) if str(c.get("objective", "")) != "" else c.title
-	count.text = "%d/%d" % [found, total]
-	count.visible = total > 0  # a case with no pieces to find: just what to do
-	bar.visible = total > 0
-	for s in bar.get_children():
-		bar.remove_child(s)
-		s.queue_free()
-	for i in total:
-		var seg := ColorRect.new()
-		seg.color = AMBER if i < found else EMPTY
-		seg.custom_minimum_size = Vector2(0, 10)
-		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.add_child(seg)
-	var step: String = task if task != "" else game.case_next(case_id)
-	next.text = NEXT % step if step != "" else ""
-	next.visible = next_up and step != ""
+	title.text = str(game.case_info(case_id).title) if case_id != "" else ""
+	count.visible = false
+	bar.visible = false
+	next.text = NEXT % str(line.text) if not line.is_empty() else ""
+	next.visible = next.text != ""
 	if query:
 		_draw_query()
 
@@ -297,8 +264,7 @@ func show_found(id: String, piece_id: String) -> void:
 			piece = p
 	if piece.is_empty():
 		return
-	brief_next()
-	var head: String = FOUND_SIDE if c.get("optional", false) else FOUND % [game.pieces_found(id), game.pieces_total(id)]
+	var head: String = FOUND_SIDE if c.get("optional", false) else FOUND
 	_slide_up(head, "%s: %s" % [str(piece.label).replace("[", "[lb]"), PieceKind.bbcode(str(piece.value), PieceKind.of_piece(piece))], str(piece.get("by", "")))
 	if id == game.case_selected():
 		_fresh_piece = piece_id
@@ -430,27 +396,6 @@ func set_allowed(on: bool) -> void:
 	_set_query(_query_on)
 
 
-## A task just went on the list (HUD.todo): "Next: <its title>" for NEXT_TIME seconds.
-func brief_task(task_title: String) -> void:
-	brief_next(task_title)
-
-
-## Show the next step for NEXT_TIME seconds, then just the case and its count.
-## `task_title`: a new task's title to show as the next step instead.
-func brief_next(task_title := "") -> void:
-	task = task_title
-	next_up = true
-	_next_turn += 1
+## A task just went on the list (HUD.todo): the chip already says it.
+func brief_task(_task_title: String) -> void:
 	refresh()
-	if not is_inside_tree():
-		return
-	var turn := _next_turn
-	get_tree().create_timer(NEXT_TIME).timeout.connect(_end_next.bind(turn))
-
-
-## The next step's time is up, unless a newer one has started since.
-func _end_next(turn: int) -> void:
-	if turn == _next_turn:
-		next_up = false
-		task = ""
-		refresh()

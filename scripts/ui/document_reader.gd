@@ -290,12 +290,12 @@ func write_note(index: int, label: String = "") -> bool:
 		return false
 	if answer(index):
 		return true
-	var name_it := label.strip_edges()
-	get_node("/root/Game").write_note(name_it if name_it != "" else document.title, str(all[index].text).strip_edges(), "document")
+	# Nothing on the page needs it: nothing is written down, and why not is said.
+	var why: String = get_node("/root/Game").point_at(str(all[index].text).strip_edges(), "document")
 	var level: Node = document._level()
 	if level and level.get("hud"):
-		level.hud.notice("Added to your notebook (Tab)", 3.0)
-	return true
+		level.hud.notice(why if why != "" else NotebookPages.NOT_NEEDED, 4.0)
+	return false
 
 
 func _index_of(text: String) -> int:
@@ -327,16 +327,7 @@ func take(index: int) -> bool:
 func _start_note(index: int) -> void:
 	if index < 0:
 		return
-	if answer(index):
-		return
-	_note_index = index
-	if _chip:
-		_chip.visible = false
-	_note_label.text = ""
-	_note_label.visible = true
-	_note_label.grab_focus()
-	if held and "input_locked" in player:
-		player.input_locked = true  # stand still while you name it
+	write_note(index)  # it goes in a blank, or nothing is written down
 
 
 func _finish_note(label: String) -> void:

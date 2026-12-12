@@ -333,11 +333,7 @@ func _found(game: Node) -> Dictionary:
 
 
 func _left_page(game: Node) -> void:
-	var id := ""
-	if game:
-		id = ui.terminal.hint_case() if ui.terminal and ui.terminal.has_method("hint_case") else ""
-		if id == "" or not game.case_info(id).get("open", false):
-			id = game.current_case()
+	var id: String = game.page_case() if game else ""  # the same page as the notebook's
 	if id == "":
 		view.left.add_child(NotebookArt.heading(CASE_HEAD))
 		view.left.add_child(NotebookArt.hand(NO_CASE, 28, NotebookArt.PENCIL))
@@ -359,8 +355,10 @@ func _left_page(game: Node) -> void:
 	holder.add_child(page)
 	var c: Dictionary = game.case_info(id)
 	for item in _pages.case_page(game, c):
-		if item.name == "QuerySoFar" and not _shows_query():
+		if (item.name == "QueryHead" or item.name == "QueryBlocks") and not _shows_query():
 			item.free()  # Normal on a pad: the query isn't written out for you
+		elif item.name == "EasySQL":
+			item.free()  # the books are in the notebook away from the screen
 		else:
 			page.add_child(item)
 	var q: String = game.case_query(id)

@@ -1265,6 +1265,8 @@ func _page_line(id: String, pages: Dictionary) -> void:
 	if c.get("solved", false) or not c.get("assemble", true) or game.pieces_total(id) == 0 or game.pieces_found(id) < game.pieces_total(id):
 		return
 	var notebook := NotebookPages.new()
+	if c.get("optional", false):
+		notebook.mark = id  # a side case's page: picked from its line under the case in hand
 	var items := notebook._case_items(game)
 	var text := NotebookPages.text_of(items)
 	for i in items:

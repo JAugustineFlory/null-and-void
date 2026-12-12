@@ -1,31 +1,32 @@
 class_name NotebookPages
 extends Control
-## What goes on which page of the player's notebook. Three tabs: the crew's work
-## order (with a link to Field Notes, the floor's recap), the Cases (a bookmark
-## down the left edge for each case on the floor, in the order they opened, and a
-## last one for Floor notes: notes with no case, sticky notes and every table
-## found), and the crew's books: the chapters they've had so far (Huddle), each
-## with a "Test yourself" quiz (BookQuiz). A case page has everything found about
-## it in one place: its name and objective top left, its tables top right, the
-## query being built, its pieces and the notes taken on it. The notebook itself is
-## drawn by NotebookView and NotebookArt (scripts/art/).
-## Each section fills the left page, then the right; "next" turns to the next spread.
-## In a co-op notes huddle (NotesHuddle), each line and sticky note has a "+ share"
-## chip, and each case a button to share the whole page.
+## What's on the player's notebook. It's one page (Augustine, 2026-12-11, and the
+## one-page mock-up he OK'd to build on 2026-12-12): the case being worked on, with
+## its question, the Next line (what to find or do now, and where to look), the
+## evidence found and the query being built. With no case it's the crew's work
+## order. One button opens the crew's books (Easy SQL and the rest: the chapters
+## they've had, each with a "Test yourself" quiz, and the sticky notes found).
+## The notebook itself is drawn by NotebookView and NotebookArt (scripts/art/).
+## Items fill the left page, then the right; "next" turns to the next spread.
+## In a co-op notes huddle (NotesHuddle), the page has who's in it and a button
+## to share the case.
 
-## "+ write a note" on the Cases page: the player wants to write something of their own.
-signal write_requested
-
-## TABLES is Floor notes on the Cases tab (where the sticky notes and tables went);
-## FIELD_NOTES has no tab: the work order links to it, and a floor's end opens on it.
+## The page is CASES (the case, or the work order with none); WORK_ORDER and
+## TABLES open it too (they were tabs). FIELD_NOTES: the work order links to it,
+## and a floor's end opens on it. BOOK: the crew's books, from the Easy SQL button.
 enum Page { WORK_ORDER, CASES, TABLES, FIELD_NOTES, BOOK }
 
-## The tabs, in order, and the page each opens.
-const TAB_NAMES := ["Work order", "Cases", "Books"]
-const TABS := [Page.WORK_ORDER, Page.CASES, Page.BOOK]
-## The Cases tab's last bookmark: notes with no case (spec J), and its id.
-const FLOOR_NOTES := "Floor notes"
-const NOTES_MARK := "floor_notes"
+## The page's words (Playtest fixes' one-page mock-up; drafts for Augustine's
+## word-for-word OK with the PR that builds it).
+const NEXT := "Next: %s"
+const LOOK_AT := "Look at: %s"
+const EVIDENCE := "Evidence"
+const NOTHING_YET := "Nothing yet."
+const THE_QUERY := "The query"
+const EASY_SQL := "Easy SQL"
+const QUERY_READY := "That's the whole query. Type it at the %s exactly as it reads here."
+## Pointing at a line nothing on the page needs: nothing is written down.
+const NOT_NEEDED := "Nothing the case needs. Nothing written down."
 ## On the work order: Field Notes, the floor's recap.
 const FIELD_NOTES_LINK := "Field Notes  >"
 ## Under a filled blank: the player's own query that put it on screen (draft,
@@ -57,42 +58,17 @@ const SUBTITLES := {
 }
 ## How long the pen takes to write an answer into its blank.
 const ANSWER_WRITE_TIME := 1.4
-## An empty answer blank on a case page, and how to fill it.
-const BLANK := "______________"
-const BLANK_HOW := "Found it? Point at the line that answers it, on a screen or a paper, and click + add to notebook."
-## The Cases tab's words (drafts for Augustine's word-for-word OK).
-const CASE_LABEL := "CASE"
-const SIDE_CASE := "SIDE CASE"
-const PIECES_COUNT := "%d/%d pieces"
-const PIECE_MISSING := "????"
-const FROM := "From: %s"
-const QUERY_SO_FAR := "The query so far"
-## Above a case's query blocks (Augustine's words, playtest 2026-10-22), then once
-## every word of it is in hand.
-const MAKE_QUERY := "Create a query in SQL to pull it up in the terminal."
-const QUERY_READY := "That's the whole query. Type it at the %s exactly as it reads here."
-const CHECKLIST := "Checklist"
-const NOTES := "Notes"
 const OTHER_WAYS := "Other ways in: %d found"
 const ENDINGS := "Endings"
 const HIDDEN := "???"
 const ENDING := "%s  -  Ending %d of %d"
-const COMPLETED := "Archive (%d)  >"
-const COMPLETED_TITLE := "Archive"
-const ARCHIVE_HOW := "Cases you've closed. The newest is first."
 const BACK_TO_CASE := "< Back to your case"
-const BACK_TO_COMPLETED := "< Archive"
 ## Shown once on a case just solved, before the next one takes the page.
-const FILED := "Filed in the archive. Your next case is on this page."
-const NO_CASE := "No case right now. When the job turns up something to work out, it lands here."
+const FILED := "Case closed. Your next case is on this page."
 ## A side case, as one line under the case being worked on.
 const ALSO := "Also looking into: %s  >"
-const ENDINGS_FOUND := "Ending %d of %d found"
-const ROUTES_FOUND := "%d of %d other ways in"
 const PIECE_FOUND_COLOR := Color(0.91, 0.69, 0.29)
-const PIECE_MISSING_COLOR := Color(0.78, 0.74, 0.62)
 const HIGHLIGHTER := Color(1.0, 0.93, 0.35, 0.55)  # the step to do now
-const KIND_LABELS := {"result": "Query result", "hint": "Hint", "error": "Error", "schema": "Table shape", "echo": "I typed", "document": "From a document"}
 
 ## At the end of a level the notebook opens on Field Notes with buttons to carry on.
 var end_of_level := false
@@ -119,13 +95,9 @@ var _fresh_slot: Dictionary = {}
 ## testing yourself.
 var book_chapter := ""
 var quiz: BookQuiz
-## The Cases tab: showing the archive, or one case in it ("" for none).
-var showing_completed := false
-var completed_case := ""
-## The bookmark picked on the Cases tab: a case on this floor (solved ones too),
-## NOTES_MARK, or "" for the selected case (Game.selected_case, else the current one).
+## A side case picked from its line under the case in hand ("" for the page case).
 var mark := ""
-## The bookmark the Cases tab is showing (after section_items).
+## The case the page is showing (after section_items), "" for the work order.
 var _shown_mark := ""
 ## Just-solved cases shown on screen this time: filed when the notebook closes.
 var _solved_seen := {}
@@ -140,12 +112,6 @@ func _ready() -> void:
 		add_child(shade)
 	book = NotebookView.new()
 	add_child(book)
-	for t in TAB_NAMES:
-		book.add_tab(t)
-	book.tab_pressed.connect(func(t):
-		mark = ""
-		show_page(TABS[TAB_NAMES.find(t)]))
-	book.bookmark_pressed.connect(pick_bookmark)
 	_turn = NotebookArt.write_button("next page  >")
 	_turn.tooltip_text = "Turn the page"
 	_turn.pressed.connect(func(): book.turn_page(func(): _show_spread(_spread + 1)))
@@ -197,65 +163,16 @@ func _free_spreads() -> void:
 	_spreads = []
 
 
+## Show `page`: WORK_ORDER and TABLES (once tabs) are the one page now.
 func show_page(page: int) -> void:
-	if page == Page.TABLES:  # the sticky notes and tables are on Floor notes now
+	if page == Page.WORK_ORDER or page == Page.TABLES:
 		page = Page.CASES
-		mark = NOTES_MARK
 	_page = page as Page
-	if book:
-		book.select_tab(TAB_NAMES[current_tab()])
 	refresh()
 
 
 func current_page() -> Page:
 	return _page
-
-
-## The tab showing (its index in TABS): Field Notes is under the work order.
-func current_tab() -> int:
-	return maxi(0, TABS.find(_page))
-
-
-## Show tab `i` (0 for the first), as a click on it would.
-func show_tab(i: int) -> void:
-	mark = ""
-	show_page(TABS[posmod(i, TABS.size())])
-
-
-## A bookmark was picked: show its case (an open one becomes the selected case,
-## so the query on screen follows it), or Floor notes.
-func pick_bookmark(id: String) -> void:
-	var game := get_node("/root/Game")
-	mark = id
-	showing_completed = false
-	completed_case = ""
-	if id != NOTES_MARK:
-		var c: Dictionary = game.case_info(id)
-		if c.get("open", false) and not c.get("solved", false):
-			game.selected_case = id
-			game.notebook_changed.emit()  # the on-screen query and the typing line follow it
-	if _page != Page.CASES:
-		show_page(Page.CASES)
-	else:
-		refresh()
-
-
-## The Cases tab's bookmarks: each case opened on this floor, in the order they
-## opened, then Floor notes. [{id, label, state, tooltip}] for NotebookView.
-func bookmarks(game: Node) -> Array:
-	var here := str(game.floor_start.get("key", ""))
-	var out: Array = []
-	for i in range(game.notebook_cases.size() - 1, -1, -1):  # newest first: oldest is last
-		var c: Dictionary = game.notebook_cases[i]
-		# A solved case keeps its bookmark for the floor it was opened on.
-		if not c.open or (c.solved and str(c.get("floor", "")) != here):
-			continue
-		var state := "solved" if c.solved else ("side" if c.get("optional", false) else "open")
-		var objective := str(c.get("objective", ""))
-		out.append({"id": c.id, "label": ("[x] " if c.solved else "") + c.title, "state": state,
-				"tooltip": objective if objective != "" else c.title})
-	out.append({"id": NOTES_MARK, "label": FLOOR_NOTES, "state": "notes", "tooltip": FLOOR_NOTES})
-	return out
 
 
 ## Rebuild the open section from the notebook data, back to its first spread.
@@ -269,8 +186,6 @@ func refresh() -> void:
 	_free_spreads()
 	_fresh_blank = null
 	_spreads = _paginate(section_items(_page))
-	var cases: bool = _page == Page.CASES and not end_of_level and not showing_completed and completed_case == ""
-	book.set_bookmarks(bookmarks(get_node("/root/Game")) if cases else [], _shown_mark)
 	_show_spread(0)
 
 
@@ -278,15 +193,8 @@ func refresh() -> void:
 func section_items(page: int) -> Array[Control]:
 	var game := get_node("/root/Game")
 	match page:
-		Page.WORK_ORDER:
-			var order: Array[Control] = WorkOrderForm.build(game.ticket(), book.left.size.y if book else 0.0)
-			if not end_of_level:
-				order.append(_book_button(FIELD_NOTES_LINK, "FieldNotesLink", func(): _page = Page.FIELD_NOTES))
-			return order
-		Page.CASES:
+		Page.CASES, Page.WORK_ORDER, Page.TABLES:
 			return _case_items(game)
-		Page.TABLES:
-			return _floor_notes_items(game, _huddling())
 		Page.BOOK:
 			return _book_items(game)
 		_:
@@ -337,8 +245,10 @@ func _book_items(game: Node) -> Array[Control]:
 		items.append(_book_button(BOOK_CONTENTS, "BookContents", func(): book_chapter = ""))
 		return items
 	var have := _chapters_had(game)
+	if not end_of_level:
+		items.append(_book_button(BACK_TO_CASE, "BackToCase", func(): _page = Page.CASES))
 	if have.is_empty():
-		items.append(NotebookArt.heading(TAB_NAMES[TABS.find(Page.BOOK)]))
+		items.append(NotebookArt.heading("Books"))
 		items.append(NotebookArt.hand(BOOK_EMPTY, 24, NotebookArt.PENCIL))
 	for book_id in Books.BOOKS:
 		var had: Array = Books.book_chapter_ids(book_id).filter(func(c): return have.has(c))
@@ -347,6 +257,7 @@ func _book_items(game: Node) -> Array[Control]:
 		for id in had:
 			var ch := Books.chapter(id)
 			items.append(_book_button("Ch. %d: %s" % [ch.number, ch.title], "Chapter_" + id, func(): book_chapter = id))
+	items.append_array(_notes_items(game.notebook_notes, _huddling()))
 	return items
 
 
@@ -476,156 +387,164 @@ func _share_chip(h: NotesHuddle, item: Dictionary) -> Button:
 	return chip
 
 
-## "+ write a note": it goes on the case being worked on.
-func _write_button() -> Array[Control]:
-	if end_of_level:
-		return []
-	var write := NotebookArt.write_button("+ write a note")
-	write.name = "WriteMine"
-	write.tooltip_text = "Write your own note on this case's page"
-	write.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	write.pressed.connect(func(): write_requested.emit())
-	return [write]
-
-
-func _notes_items(ids: Array, h: NotesHuddle = null) -> Array[Control]:
-	var items: Array[Control] = [NotebookArt.heading("Sticky notes")]
-	if ids.is_empty():
-		items.append(NotebookArt.hand("None yet. Look on desks and terminals: the staff leave themselves reminders.", 24, NotebookArt.PENCIL))
-	for id in ids:
-		var n := StickyNotes.get_note(id)
-		items.append(NotebookArt.sticky(n.title, n.syntax, n.example))
-		items.append(NotebookArt.hand(n.what, 22))
-		if h:
-			items.append(_share_chip(h, NotesHuddle.sticky_item(id)))
-	return items
-
-
-## A note the player wrote or copied, as a clue: their label, then the lines.
-func _written_item(w: Dictionary, share: Dictionary = {}) -> Control:
-	var label: String = "My note" if w.kind == "mine" else (w.label if w.label != "" else KIND_LABELS.get(w.kind, "From the terminal"))
-	var lines: PackedStringArray = w.text.split("\n")
-	return _clue_item("\n".join(lines.slice(0, 12)), label, share)
-
-
-## The Cases tab shows one case at a time: the selected one (Game.selected_case,
-## picked from its bookmark), else the one being worked on (Augustine, 2026-10-26:
-## "I want a single case to exist until a puzzle is solved, then it will be archived
-## and the single case will be the next puzzle"). A case with pieces (Game.set_pieces)
-## gets a spread: the case on the left, its tables, checklist and notes on the right.
-## One without pieces is its question and blank, then its tables and notes. Solved
-## cases keep their bookmark for the floor and are filed under Archive, except one
-## just solved, which keeps the page once as its reward. Floor notes is its own
-## bookmark (_floor_notes_items), and the page when there's no case.
+## The notebook is one page (Augustine, 2026-12-11: "Players don't need all the
+## tabs. They don't need the notes anymore. Just find pieces of evidence, find
+## clues to the puzzle they're solving, and find pieces of queries"). The page is
+## the case being worked on (Game.page_case): its question, the Next line (the one
+## thing to find or do now, and where to look), the evidence found, and the query
+## being built. Steps not reached yet stay hidden. With no case, the page is the
+## work order. A case just solved keeps the page once, as its reward, and a side
+## case is one line under the case in hand, until the floor's main case is done.
 func _case_items(game: Node) -> Array[Control]:
-	if completed_case != "":
-		return _completed_case_items(game)
-	if showing_completed:
-		return _completed_items(game)
 	var items: Array[Control] = []
-	var current: String = game.current_case()
 	var h := _huddling()
 	if h:
 		items.append_array(_huddle_items(h, game))
 	var showing_id := shown_case(game)
-	_shown_mark = showing_id if showing_id != "" else NOTES_MARK
-	var filed: Array = game.completed_cases().filter(func(c): return c.id != showing_id)
-	if not filed.is_empty() and not end_of_level:
-		items.append(_case_button(COMPLETED % filed.size(), "CompletedCases", func(): showing_completed = true))
+	_shown_mark = showing_id
 	if showing_id == "":
-		if current == "" and mark != NOTES_MARK:
-			items.append(NotebookArt.heading("Cases"))
-			items.append(NotebookArt.hand(NO_CASE, 24, NotebookArt.PENCIL))
-		items.append_array(_floor_notes_items(game, h, current == "" and mark != NOTES_MARK))
-		return items
-	var c: Dictionary = game.case_info(showing_id)
-	if c.get("fresh_solve", false) and showing:
-		_solved_seen[c.id] = true
-	var on: bool = not c.solved
-	if not c.get("pieces", []).is_empty():
-		var board := _board_items(game, c, on)
-		board.pop_front().free()  # the one case starts here, not on a spread of its own
-		items.append_array(board)
+		items.append_array(_work_order_items(game))
 	else:
-		items.append_array(_plain_case_items(game, c, on, h))
+		var c: Dictionary = game.case_info(showing_id)
+		if c.get("fresh_solve", false) and showing:
+			_solved_seen[c.id] = true
+		items.append_array(case_page(game, c))
+		if h and not c.clues.is_empty():
+			items.append(_share_case_button(h, game, c.id))
+	for side in game.notebook_cases:
+		if side.open and not side.solved and side.get("optional", false) and side.id != showing_id:
+			var id: String = side.id
+			items.append(_case_button(ALSO % side.title, "Side_" + id, func(): mark = id))
+	if mark != "":
+		items.append(_case_button(BACK_TO_CASE, "BackToCase", func(): mark = ""))
 	return items
 
 
-## The case the Cases tab shows ("" for Floor notes): the bookmark picked, else
-## one just solved while the crew is looking at it (its reward, filed when the
-## notebook closes), else the selected case, else the one being worked on.
+## The work order, with the Easy SQL button under it: the page while there's no case.
+func _work_order_items(game: Node) -> Array[Control]:
+	var order: Array[Control] = WorkOrderForm.build(game.ticket(), book.left.size.y if book else 0.0)
+	if not end_of_level:
+		order.append(_easy_sql_button())
+		order.append(_book_button(FIELD_NOTES_LINK, "FieldNotesLink", func(): _page = Page.FIELD_NOTES))
+	return order
+
+
+## The case the page shows ("" for the work order): the one picked from a side
+## case's line, else one just solved while the crew is looking at it (its reward,
+## filed when the notebook closes), else the page case (Game.page_case).
 func shown_case(game: Node) -> String:
-	if mark == NOTES_MARK:
-		return ""
 	if mark != "" and game.case_info(mark).get("open", false):
 		return mark
 	mark = ""
-	var current: String = game.current_case()
+	var current: String = game.page_case()
 	for c in game.notebook_cases:
 		if c.open and c.get("fresh_solve", false) and (showing or current == ""):
 			return c.id
-	var picked: String = game.selected_case
-	if picked != "" and game.case_info(picked).get("open", false) and not game.case_info(picked).solved:
-		return picked
 	return current
 
 
-## Floor notes: the notes with no case (or on a case that isn't open yet: they
-## move to its page when it opens), the sticky notes found, and every table found.
-## `bare`: there's no case at all, so the page already has its heading.
-func _floor_notes_items(game: Node, h: NotesHuddle, bare := false) -> Array[Control]:
+## A case's page, top to bottom: its question; the Next line (under the task's
+## title) and where to look, or once solved what was found; the evidence; the
+## query; the Easy SQL button. The notebook held at a terminal shows the same.
+func case_page(game: Node, c: Dictionary) -> Array[Control]:
 	var items: Array[Control] = []
-	if not bare:
-		items.append(NotebookArt.heading(FLOOR_NOTES))
-	var other: Array = game.notebook_written.filter(func(w):
-		var on: String = str(w.get("case", ""))
-		return on == "" or not game.case_info(on).get("open", false))
-	# What's been read for a case that hasn't opened yet waits here, and moves to
-	# its page when it does.
-	var waiting: Array = []
-	for c in game.notebook_cases:
-		if not c.get("open", false):
-			waiting.append_array(c.get("clues", []))
-	if bare:
-		items.append(NotebookArt.hand("Other notes", 26))
-	if other.is_empty() and waiting.is_empty():
-		items.append(NotebookArt.hand("At a terminal or on a paper, point at any line and add it to your notebook.", 22, NotebookArt.PENCIL))
-	for k in waiting:
-		items.append(_clue_item(k.text, k.from))
-	for w in other:
-		items.append(_written_item(w, NotesHuddle.note_item(game, w) if h else {}))
-	if game.current_case() == "":
-		items.append_array(_write_button())
-	items.append_array(_notes_items(game.notebook_notes, h))
-	items.append_array(_table_items(game.notebook_tables))
+	var head := NotebookArt.heading(("[x]  " if c.solved else "") + str(c.title))
+	head.name = "Question"
+	items.append(head)
+	if c.solved:
+		items.append_array(_ending_items(game, c))
+		items.append(NotebookArt.hand("Solved: " + str(c.how), 22))
+		if c.get("fresh_solve", false):
+			items.append(NotebookArt.hand(FILED, 22, NotebookArt.PENCIL))
+	else:
+		items.append_array(next_items(game, c.id))
+	items.append_array(_evidence_items(game, c))
+	if str(c.get("query", "")) != "":
+		var q := NotebookArt.hand(THE_QUERY, 26)
+		q.name = "QueryHead"
+		items.append(q)
+		items.append(_query_blocks(game, c))
+		# Every word in: say so, and that it's typed as it reads (approved 2026-12-06).
+		if not c.solved and c.get("assemble", true) and game.pieces_total(c.id) > 0 \
+				and game.pieces_found(c.id) == game.pieces_total(c.id):
+			var at_terminal: String = c.get("terminal", "")
+			var ready := NotebookArt.hand(QUERY_READY % (at_terminal if at_terminal != "" else "terminal"), 22, NotebookArt.PENCIL)
+			ready.name = "QueryReady"
+			items.append(ready)
+	if not end_of_level:
+		items.append(_easy_sql_button())
+	items.append_array(_route_items(game, c))
 	return items
 
 
-## A case without pieces: its question and blank, its tables, then "+ write a
-## note" over its clues and notes.
-func _plain_case_items(game: Node, c: Dictionary, is_current: bool, h: NotesHuddle) -> Array[Control]:
+## The Next line for case `id`: the task's title in pencil over it, if it has
+## one, then "Next: ..." marked over in highlighter, then where to look, and
+## under it why the last thing pointed at wasn't the one (the slot's pencil note).
+static func next_items(game: Node, id: String) -> Array[Control]:
 	var items: Array[Control] = []
-	var notes: Array = game.notebook_written.filter(func(w): return w.get("case", "") == c.id)
-	items.append_array(_case_heading(c))
-	if h and not (c.clues.is_empty() and notes.is_empty()):
-		items.append(_share_case_button(h, game, c.id))
-	if c.has("blank"):
-		items.append_array(_blank_items(c))
-	if c.solved:
-		items.append(NotebookArt.hand("Solved: " + c.how, 22))
-		if c.get("fresh_solve", false):
-			items.append(NotebookArt.hand(FILED, 22, NotebookArt.PENCIL))
-	items.append_array(_case_tables(game, c))
-	if c.clues.is_empty() and notes.is_empty():
-		items.append(NotebookArt.hand("Nothing yet. Read what's around: papers, plates on the doors, the terminal.", 22, NotebookArt.PENCIL))
-	if is_current:
-		items.append_array(_write_button())
-	items.append_array(_case_notes(game, c, notes, h))
+	var line: Dictionary = game.next_line() if game.page_case() == id else {}
+	if line.is_empty():
+		var step: Dictionary = game.case_step(id)
+		if step.is_empty():
+			return items
+		line = step
+	if str(line.get("title", "")) != "":
+		var t := NotebookArt.hand(str(line.title), 22, NotebookArt.PENCIL)
+		t.name = "TaskTitle"
+		items.append(t)
+	var next := NotebookArt.hand(NEXT % str(line.text), 26)
+	next.name = "Next"
+	next.set_meta("now", true)  # the step to do now
+	next.add_theme_stylebox_override("normal", _highlighter())
+	items.append(next)
+	if str(line.get("where", "")) != "":
+		var where := NotebookArt.hand(LOOK_AT % str(line.where), 22, NotebookArt.PENCIL)
+		where.name = "LookAt"
+		items.append(where)
+	var b: Dictionary = game.case_info(id).get("blank", {})
+	if b.get("filled", "") == "" and str(b.get("miss", "")) != "":
+		var miss := NotebookArt.hand(str(b.miss), 20, NotebookArt.PENCIL)
+		miss.name = "Miss"
+		items.append(miss)
+	return items
+
+
+## Evidence: what's been found that the case needs. Each answer pointed at (with
+## the query that put it on screen), each clue the case's papers gave, and the
+## tables it needs that have turned up, with their columns.
+func _evidence_items(game: Node, c: Dictionary) -> Array[Control]:
+	var items: Array[Control] = []
+	var head := NotebookArt.hand(EVIDENCE, 26)
+	head.name = "EvidenceHead"
+	items.append(head)
+	var found := 0
+	for b in c.get("answered", []):
+		items.append_array(_slot_items(b))
+		found += 1
+	var b: Dictionary = c.get("blank", {})
+	if not b.is_empty() and str(b.get("filled", "")) != "":
+		items.append_array(_slot_items(b))
+		found += 1
+	var h := _huddling()
+	for k in c.get("clues", []):
+		items.append(_clue_item(k.text, k.from, NotesHuddle.clue_item(c, k.text, k.from) if h else {}))
+		found += 1
+	for w in game.notebook_written:  # what the floor wrote in for it (a handwritten sticky's clue)
+		if str(w.get("case", "")) == str(c.id):
+			items.append(_clue_item(str(w.text), str(w.get("label", "")), NotesHuddle.note_item(game, w) if h else {}))
+			found += 1
+	var tables := _case_tables(game, c)
+	found += tables.size()
+	items.append_array(tables)
+	if found == 0:
+		var none := NotebookArt.hand(NOTHING_YET, 22, NotebookArt.PENCIL)
+		none.name = "NothingYet"
+		items.append(none)
 	return items
 
 
 ## The tables a case needs that this player has found, each with the columns
-## found so far (top right of its page).
+## found so far.
 func _case_tables(game: Node, c: Dictionary) -> Array[Control]:
 	var items: Array[Control] = []
 	for t in c.get("tables", []):
@@ -636,126 +555,11 @@ func _case_tables(game: Node, c: Dictionary) -> Array[Control]:
 	return items
 
 
-## The top of a case: what to do about it, with the question it answers under
-## that. Solved, the question is the heading with its tick, since the thing to do
-## is done. A case made before objectives existed is just its question.
-static func _case_heading(c: Dictionary) -> Array[Control]:
-	var items: Array[Control] = []
-	var objective := str(c.get("objective", ""))
-	if c.solved or objective == "":
-		items.append(NotebookArt.heading(("[x]  " if c.solved else "") + c.title))
-		return items
-	items.append(NotebookArt.heading(objective))
-	items.append(NotebookArt.hand(c.title, 22, NotebookArt.PENCIL))
-	if str(c.get("note", "")) != "":
-		items.append(NotebookArt.hand(str(c.note), 20, NotebookArt.PENCIL))
-	return items
-
-
-## A case's clues and the notes written on it.
-func _case_notes(game: Node, c: Dictionary, notes: Array, h: NotesHuddle) -> Array[Control]:
-	var items: Array[Control] = []
-	for k in c.clues:
-		items.append(_clue_item(k.text, k.from, NotesHuddle.clue_item(c, k.text, k.from) if h else {}))
-	for w in notes:
-		items.append(_written_item(w, NotesHuddle.note_item(game, w) if h else {}))
-	return items
-
-
-## A case with pieces, on a spread of its own. Left: the question, how many
-## pieces are in, the query so far, each piece (found, or ???? with where to
-## look) and the blank for the answer; solved, its ending. Right: its tables,
-## the checklist, the other ways in and endings still hidden, then the clues and
-## notes.
-func _board_items(game: Node, c: Dictionary, is_current: bool) -> Array[Control]:
-	var h := _huddling()
-	var items: Array[Control] = [_break("spread")]
-	var found: int = game.pieces_found(c.id)
-	var total: int = game.pieces_total(c.id)
-	items.append(NotebookArt.hand(SIDE_CASE if c.get("optional", false) else CASE_LABEL, 18, NotebookArt.PENCIL))
-	items.append_array(_case_heading(c))
-	if c.solved:
-		items.append_array(_ending_items(game, c))
-	items.append(_progress(found, total))
-	if c.get("query", "") != "":
-		items.append(_query_blocks(game, c))
-	var n := 1
-	for p in c.pieces:
-		items.append(_piece_item(n, p))
-		n += 1
-	if found == 0 and not c.solved and c.get("hunt", "") != "":
-		var hunt := NotebookArt.hand(c.hunt, 20, NotebookArt.PENCIL)
-		hunt.name = "Hunt"
-		items.append(hunt)
-	if c.has("blank"):
-		items.append_array(_blank_items(c))
-	if c.solved:
-		items.append(NotebookArt.hand("Solved: " + c.how, 22))
-		if c.get("fresh_solve", false):
-			items.append(NotebookArt.hand(FILED, 22, NotebookArt.PENCIL))
-	items.append(_break("page"))
-	items.append_array(_case_tables(game, c))
-	items.append(NotebookArt.hand(CHECKLIST, 30))
-	items.append_array(checklist_items(game, c))
-	items.append_array(_route_items(game, c))
-	var notes: Array = game.notebook_written.filter(func(w): return w.get("case", "") == c.id)
-	if h and not (c.clues.is_empty() and notes.is_empty()):
-		items.append(_share_case_button(h, game, c.id))
-	if not (c.clues.is_empty() and notes.is_empty()):
-		items.append(NotebookArt.hand(NOTES, 26))
-	if is_current:
-		items.append_array(_write_button())
-	items.append_array(_case_notes(game, c, notes, h))
-	return items
-
-
-## A case's page for the notebook held at a terminal, one page tall: the same
-## lines as the full notebook's, so the two never disagree. Its question, then
-## its checklist with the step to do now (seen first, where the eye lands), then
-## with pieces the rest of its spread's left page (the count, the query so far,
-## the pieces, the blank), or without them its blank.
-func case_page(game: Node, c: Dictionary) -> Array[Control]:
-	var items: Array[Control] = []
-	var steps := checklist_items(game, c)
-	if c.get("pieces", []).is_empty():
-		items.append_array(_case_heading(c))
-		items.append_array(steps)
-		if c.has("blank"):
-			items.append_array(_blank_items(c))
-		return items
-	var left := true
-	for item in _board_items(game, c, false):
-		if item.has_meta("break"):
-			left = left and item.get_meta("break") != "page"
-			item.free()
-		elif not left:
-			item.free()
-		else:
-			if item.name == "Progress" and not steps.is_empty():
-				items.append_array(steps)
-				steps.clear()
-			items.append(item)
-	items.append_array(steps)
-	return items
-
-
-## A case's checklist: each line ticked once it's done, and the first one not
-## done, the one to do now, marked over in highlighter.
-static func checklist_items(game: Node, c: Dictionary) -> Array[Control]:
-	var items: Array[Control] = []
-	var now: bool = not c.get("solved", false)
-	for line in game.case_checklist(c.id):
-		var titled: String = line.get("title", "")
-		var l := NotebookArt.hand(("[x]  " if line.done else "[  ]  ") + (titled if titled != "" else line.text), 22 if line.done else 24, NotebookArt.PENCIL if line.done else NotebookArt.INK)
-		l.name = "Check"
-		if now and not line.done:
-			now = false
-			l.set_meta("now", true)
-			l.add_theme_stylebox_override("normal", _highlighter())
-		items.append(l)
-		if titled != "" and not line.done:
-			items.append(task_details(line.text))
-	return items
+## The one button that opens the crew's books (Easy SQL and the rest).
+func _easy_sql_button() -> Button:
+	var b := _book_button(EASY_SQL, "EasySQL", func(): _page = Page.BOOK)
+	b.tooltip_text = "Open the crew's books"
+	return b
 
 
 ## A stroke of yellow highlighter behind a line.
@@ -769,7 +573,7 @@ static func _highlighter() -> StyleBoxFlat:
 
 
 ## A task's details, in pencil under its title until it's ticked (the work order's
-## crew notes too): what to do, where the title says how it feels.
+## crew notes): what to do, where the title says how it feels.
 static func task_details(text: String) -> Label:
 	var l := NotebookArt.hand("      " + text, 20, NotebookArt.PENCIL)
 	l.name = "Details"
@@ -777,20 +581,10 @@ static func task_details(text: String) -> Label:
 
 
 ## The case's query as blocks put together: its fixed words outlined, and each
-## piece a numbered block, filled in once found (gray with its hint's name for
-## the blank until then). A case that doesn't assemble (Game.set_assemble)
-## keeps every piece gray. The whole query so far is the blocks' "query" meta.
+## piece a filled block once found, or a dashed blank named for what goes there
+## ("table", "number") until then. A case that doesn't assemble (Game.set_assemble)
+## keeps every piece blank. The whole query so far is the blocks' "query" meta.
 func _query_blocks(game: Node, c: Dictionary) -> Control:
-	var box := VBoxContainer.new()
-	box.name = "QuerySoFar"
-	box.add_theme_constant_override("separation", 6)
-	# Every word in and nothing left to work out: say so, and that it's typed as it reads.
-	var whole: bool = not c.solved and c.get("assemble", true) and game.pieces_total(c.id) > 0 \
-			and game.pieces_found(c.id) == game.pieces_total(c.id)
-	var at_terminal: String = c.get("terminal", "")
-	var goal := NotebookArt.hand(QUERY_READY % (at_terminal if at_terminal != "" else "terminal") if whole else MAKE_QUERY, 22)
-	goal.name = "Goal"
-	box.add_child(goal)
 	var flow := HFlowContainer.new()
 	flow.name = "QueryBlocks"
 	flow.add_theme_constant_override("h_separation", 6)
@@ -803,56 +597,70 @@ func _query_blocks(game: Node, c: Dictionary) -> Control:
 		var lit := q.substr(at, m.get_start() - at)
 		var quoted := lit.ends_with("'") and q.substr(m.get_end(), 1) == "'"
 		_literal_blocks(flow, lit.left(-1) if quoted else lit)
-		var n := 0
 		for i in c.pieces.size():
 			if c.pieces[i].id == m.get_string(1):
-				n = i + 1
-		if n > 0:
-			flow.add_child(_piece_block(n, c.pieces[n - 1], quoted, assemble))
+				flow.add_child(_piece_block(i + 1, c.pieces[i], quoted, assemble))
 		at = m.get_end() + (1 if quoted else 0)
 	_literal_blocks(flow, q.substr(at))
-	box.add_child(flow)
-	return box
+	return flow
 
 
 ## A query's fixed words as outlined blocks; a hint's own blank in them
-## (enter_column_name) is a gray block with no number: nothing to find for it.
+## (enter_column_name) is a dashed blank: nothing to find for it.
 func _literal_blocks(flow: Control, text: String) -> void:
 	var at := 0
 	for m in RegEx.create_from_string("\\benter_[a-z_]+").search_all(text):
-		_add_block(flow, text.substr(at, m.get_start() - at), false, Color(0, 0, 0, 0))
-		_add_block(flow, m.get_string(), false, PIECE_MISSING_COLOR)
+		_add_block(flow, text.substr(at, m.get_start() - at))
+		flow.add_child(_blank_block(blank_name(m.get_string())))
 		at = m.get_end()
-	_add_block(flow, text.substr(at), false, Color(0, 0, 0, 0))
+	_add_block(flow, text.substr(at))
 
 
-func _add_block(flow: Control, text: String, bold: bool, fill: Color) -> void:
+func _add_block(flow: Control, text: String) -> void:
 	text = text.strip_edges()
 	if text != "":
-		flow.add_child(_block(NotebookArt.code(text, 18), fill, bold))
+		flow.add_child(_block(NotebookArt.code(text, 18), Color(0, 0, 0, 0), false))
 
 
-## Piece `n`'s block: its value once found, else its hint's name for it. Its
-## number matches the piece list, except on a case that doesn't assemble.
+## What a missing piece's blank is called on the page: its hint's name for the
+## blank without "enter_" or "_name" ("table" for enter_table_name), else a word.
+static func blank_name(blank: String) -> String:
+	if not blank.begins_with("enter_"):
+		return "word"
+	return blank.trim_prefix("enter_").trim_suffix("_name").replace("_", " ")
+
+
+## Piece `n`'s block: its value once found, else a dashed blank. No number on
+## it: a found piece shows only its value (Augustine, 2026-12-12).
 func _piece_block(n: int, p: Dictionary, quoted: bool, assemble: bool) -> Control:
 	var shown: bool = p.found and assemble
-	var text := str(p.value) if shown else str(p.get("blank", PIECE_MISSING))
-	if quoted:
-		text = "'%s'" % text
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	if assemble:  # under pressure, no number says which piece goes where
-		var num := NotebookArt.hand(str(n), 16, NotebookArt.INK if shown else NotebookArt.PENCIL)
-		num.name = "Number"
-		num.autowrap_mode = TextServer.AUTOWRAP_OFF
-		row.add_child(num)
-	var value := NotebookArt.code(text, 18, Color(0.1, 0.1, 0.12) if shown else NotebookArt.PENCIL)
-	value.autowrap_mode = TextServer.AUTOWRAP_OFF
-	row.add_child(value)
-	var block := _block(row, PIECE_FOUND_COLOR if shown else PIECE_MISSING_COLOR, true)
+	var block: Control
+	if shown:
+		var value := NotebookArt.code("'%s'" % str(p.value) if quoted else str(p.value), 18, Color(0.1, 0.1, 0.12))
+		block = _block(value, PIECE_FOUND_COLOR, true)
+	else:
+		block = _blank_block(blank_name(str(p.get("blank", ""))), quoted)
 	block.name = "Piece%d" % n
 	block.set_meta("found", shown)
 	return block
+
+
+## A blank in the query: a dashed outline round what goes there, in pencil.
+static func _blank_block(what: String, quoted := false) -> PanelContainer:
+	var p := _block(NotebookArt.hand("'%s'" % what if quoted else what, 20, NotebookArt.PENCIL), Color(0, 0, 0, 0), true)
+	p.name = "Blank"
+	p.set_meta("dashed", true)
+	p.draw.connect(_dash.bind(p))
+	return p
+
+
+## Draw a dashed outline round `p`.
+static func _dash(p: Control) -> void:
+	var r := Rect2(Vector2(1, 1), p.size - Vector2(2, 2))
+	var color := Color(NotebookArt.PENCIL, 0.9)
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4:
+		p.draw_dashed_line(corners[i], corners[(i + 1) % 4], color, 2.0, 6.0)
 
 
 ## One block: `inner` on a rounded card, filled with `fill` (a piece) or just
@@ -876,48 +684,6 @@ static func _block(inner: Control, fill: Color, solid: bool) -> PanelContainer:
 	return p
 
 
-## "3/4 pieces" and a bar of one segment per piece, the found ones filled.
-static func _progress(found: int, total: int) -> Control:
-	var row := HBoxContainer.new()
-	row.name = "Progress"
-	row.add_theme_constant_override("separation", 6)
-	for i in total:
-		var seg := ColorRect.new()
-		seg.color = PIECE_FOUND_COLOR if i < found else PIECE_MISSING_COLOR
-		seg.custom_minimum_size = Vector2(0, 10)
-		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(seg)
-	var count := NotebookArt.hand(PIECES_COUNT % [found, total], 24)
-	count.autowrap_mode = TextServer.AUTOWRAP_OFF
-	row.add_child(count)
-	return row
-
-
-## One piece: its number and what kind of piece it is, then what it is (or ????)
-## and where it came from (or a vague nudge where to look).
-static func _piece_item(n: int, p: Dictionary) -> Control:
-	var row := HBoxContainer.new()
-	row.name = "Piece"
-	row.add_theme_constant_override("separation", 10)
-	var num := NotebookArt.hand("%d." % n, 26, NotebookArt.INK if p.found else NotebookArt.PENCIL)
-	num.autowrap_mode = TextServer.AUTOWRAP_OFF
-	num.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(num)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", -4)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(NotebookArt.hand(str(p.label), 17, NotebookArt.PENCIL))
-	var value := NotebookArt.hand(str(p.value) if p.found else str(p.get("blank", PIECE_MISSING)), 28, NotebookArt.INK if p.found else NotebookArt.PENCIL)
-	value.name = "Value"
-	box.add_child(value)
-	var source := str(p.get("from", "")) if p.found else str(p.get("where", ""))
-	if source != "":
-		box.add_child(NotebookArt.hand((FROM % source) if p.found else source, 17, NotebookArt.PENCIL))
-	row.add_child(box)
-	return row
-
-
 ## A solved case's ending: "Rourke survived  -  Ending 1 of 3", in red pen. None
 ## if the case has only the one way to end.
 func _ending_items(game: Node, c: Dictionary) -> Array[Control]:
@@ -933,14 +699,17 @@ func _ending_items(game: Node, c: Dictionary) -> Array[Control]:
 	return [l]
 
 
-## The right page's other ways in and endings: each one found (this run, or on
-## an earlier one) by name, the rest as ???.
+## The other ways in and endings: each one found (this run, or on an earlier
+## one) by name, the rest as ???.
 func _route_items(game: Node, c: Dictionary) -> Array[Control]:
 	var items: Array[Control] = []
 	var routes: Array = c.get("routes", [])
 	if not routes.is_empty():
 		var found := routes.filter(func(r): return r.found or game.ever_found("route:%s:%s" % [c.id, r.id]))
-		items.append(NotebookArt.hand(OTHER_WAYS % found.size(), 24))
+		if found.is_empty():
+			routes = []  # nothing to show until one's found: no "0 found" and a row of ???
+		else:
+			items.append(NotebookArt.hand(OTHER_WAYS % found.size(), 24))
 		for r in routes:
 			items.append(NotebookArt.hand("   " + (r.name if found.has(r) else HIDDEN), 20, NotebookArt.INK if found.has(r) else NotebookArt.PENCIL))
 	var endings: Array = c.get("endings", [])
@@ -952,44 +721,7 @@ func _route_items(game: Node, c: Dictionary) -> Array[Control]:
 	return items
 
 
-## Completed cases: each solved case, with its pieces, ending and other ways in
-## found. Pressing one opens it.
-func _completed_items(game: Node) -> Array[Control]:
-	var items: Array[Control] = [NotebookArt.heading(COMPLETED_TITLE)]
-	items.append(_case_button(BACK_TO_CASE, "BackToCase", func(): showing_completed = false))
-	items.append(NotebookArt.hand(ARCHIVE_HOW, 20, NotebookArt.PENCIL))
-	for c in game.completed_cases():
-		items.append(_case_button("[x]  " + c.title, "Completed_" + c.id, func(): completed_case = c.id))
-		var parts: Array = []
-		if not c.get("pieces", []).is_empty():
-			parts.append(PIECES_COUNT % [game.pieces_found(c.id), game.pieces_total(c.id)])
-		var endings: Array = c.get("endings", [])
-		if not endings.is_empty():
-			parts.append(ENDINGS_FOUND % [endings.filter(func(e): return c.ending == e.id or game.ever_found("ending:%s:%s" % [c.id, e.id])).size(), endings.size()])
-		var routes: Array = c.get("routes", [])
-		if not routes.is_empty():
-			parts.append(ROUTES_FOUND % [routes.filter(func(r): return r.found or game.ever_found("route:%s:%s" % [c.id, r.id])).size(), routes.size()])
-		parts.append(c.how)
-		items.append(NotebookArt.hand("   " + "  -  ".join(parts), 20, NotebookArt.PENCIL))
-	return items
-
-
-## One completed case, opened from the list.
-func _completed_case_items(game: Node) -> Array[Control]:
-	var c: Dictionary = game.case_info(completed_case)
-	var items: Array[Control] = [_case_button(BACK_TO_COMPLETED, "BackToCompleted", func(): completed_case = "")]
-	if c.is_empty():
-		return items
-	if c.get("pieces", []).is_empty():
-		items.append_array(_plain_case_items(game, c, false, null))
-	else:
-		var board := _board_items(game, c, false)
-		board.pop_front().free()  # straight under the button, not on a spread of its own
-		items.append_array(board)
-	return items
-
-
-## A press on the Cases tab (completed cases, back): do it, then redraw the tab.
+## A press on the page (a side case's line, back): do it, then redraw the page.
 func _case_button(caption: String, node_name: String, action: Callable) -> Button:
 	return _book_button(caption, node_name, action)
 
@@ -1012,33 +744,19 @@ func file_solved() -> void:
 		_solved_seen.clear()
 
 
-## A case's blank for its answer, under the question: empty, with how to fill it
-## in pencil, or filled in in pen. One just filled is written in as you watch.
-## A case whose slot moved on step by step (Game.set_blank) shows the answers
-## already in above the one it wants now.
-func _blank_items(c: Dictionary) -> Array[Control]:
-	var items: Array[Control] = []
-	for b in c.get("answered", []):
-		items.append_array(_slot_items(b))
-	items.append_array(_slot_items(c.blank))
-	return items
-
-
+## An answer pointed at, as evidence: the slot's question and what was written
+## in, with the query that put it on screen and, in co-op, who found it. One just
+## filled is written in as you watch.
 func _slot_items(b: Dictionary) -> Array[Control]:
 	var line := HFlowContainer.new()  # the answer drops under the question if it won't fit beside it
 	line.name = "Blank"
 	line.add_theme_constant_override("h_separation", 10)
-	var question := NotebookArt.hand(b.prompt if str(b.prompt).ends_with(":") else b.prompt + ":", 26)
-	var answer := NotebookArt.hand(b.filled if b.filled != "" else BLANK, 26)
+	var question := NotebookArt.hand(b.prompt if str(b.prompt).ends_with(":") else b.prompt + ":", 24)
+	var answer := NotebookArt.hand(b.filled, 24)
 	answer.name = "Answer"
 	for l in [question, answer]:
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		line.add_child(l)
-	if b.filled == "":
-		var how: Array[Control] = [line, NotebookArt.hand(BLANK_HOW, 20, NotebookArt.PENCIL)]
-		if b.has("miss"):
-			how.append(NotebookArt.hand(b.miss, 20, NotebookArt.PENCIL))
-		return how
 	if b.get("fresh", false):
 		_fresh_blank = answer
 		_fresh_slot = b
@@ -1055,27 +773,35 @@ func _slot_items(b: Dictionary) -> Array[Control]:
 	return out
 
 
-## One clue: where it came from in pencil, then the clue itself, wrapped to the
-## page. A hint keeps its lines, in typewriter text like the screen it came from.
+## One clue: the clue itself, wrapped to the page, with where it came from in
+## pencil. A hint keeps its lines, in typewriter text like the screen it came from.
 ## In a huddle, `share` is what its "+ share" chip sends.
 func _clue_item(text: String, from: String, share: Dictionary = {}) -> Control:
 	var box := VBoxContainer.new()
+	box.name = "Clue"
 	box.add_theme_constant_override("separation", 0)
-	box.add_child(NotebookArt.hand(from, 18, NotebookArt.PENCIL))
 	var line: Label = NotebookArt.code(text, 15) if text.contains("\n") else NotebookArt.hand(text, 22)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(line)
+	if from != "":
+		box.add_child(NotebookArt.hand(from, 18, NotebookArt.PENCIL))
 	if not share.is_empty():
 		box.add_child(_share_chip(_huddling(), share))
 	return box
 
 
-func _table_items(tables: Dictionary) -> Array[Control]:
-	var items: Array[Control] = [NotebookArt.heading("Tables")]
-	if tables.is_empty():
-		items.append(NotebookArt.hand("None yet. At a terminal, type .tables to list them, or run a query.", 24, NotebookArt.PENCIL))
-	for t in tables:
-		items.append(NotebookArt.table_card(t, tables[t]))
+## The sticky notes found, with what each teaches: kept with the books.
+func _notes_items(ids: Array, h: NotesHuddle = null) -> Array[Control]:
+	var items: Array[Control] = []
+	if ids.is_empty():
+		return items
+	items.append(NotebookArt.heading("Sticky notes"))
+	for id in ids:
+		var n := StickyNotes.get_note(id)
+		items.append(NotebookArt.sticky(n.title, n.syntax, n.example))
+		items.append(NotebookArt.hand(n.what, 22))
+		if h:
+			items.append(_share_chip(h, NotesHuddle.sticky_item(id)))
 	return items
 
 
