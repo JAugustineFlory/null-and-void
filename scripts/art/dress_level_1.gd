@@ -172,7 +172,7 @@ static func _noc(geo: Node3D, dress: Node3D) -> void:
 	for row in F.NOC_ROWS:
 		for x in F.NOC_SEATS:
 			ArtProps.crt_monitor(dress, Vector3(x, 0.76, row - 0.12), 180, "off", false)
-	ArtProps.binder(dress, Vector3(noc.x - 2.0, 0.76, F.NOC_ROWS[0] + 0.2), 15, "NOC RUNBOOK", false)
+	ArtProps.binder(dress, Vector3(noc.x - 2.0, 0.76, F.NOC_ROWS[0] + 0.2), 80, "NOC RUNBOOK", false)
 	ArtProps.poster(dress, Vector3(F.NOC.end.x - 3.0, 1.6, F.south(F.NOC) - 0.11), 0,
 		"ON-CALL\n\nNetwork: page 2210\nFacilities: ext. 4410\nSecurity desk: ext. 4000", Vector2(0.45, 0.6))
 	ArtProps.potted_plant(geo, Vector3(F.NOC.position.x + 0.6, 0, F.south(F.NOC) - 0.6))
@@ -236,8 +236,8 @@ static func _break_room(geo: Node3D, dress: Node3D) -> void:
 	var line := ArtPalette.flat(Color(0.45, 0.43, 0.4), 0.6)
 	for z in [-1.0, 0.0, 1.0]:
 		ArtDress.trim(dress, Vector3(face, 0.45, brk.z + z), Vector3(0.01, 0.8, 0.01), line)  # cupboard door gaps
-	ArtDress.trim(dress, Vector3(face, 0.8, brk.z + 2.0), Vector3(0.01, 0.01, 0.78), line)  # fridge door
-	ArtDress.trim(dress, Vector3(face - 0.01, 1.2, brk.z + 2.3), Vector3(0.02, 0.4, 0.03), ArtPalette.flat(Color(0.7, 0.7, 0.72), 0.3, 0.8))  # handle
+	ArtDress.trim(dress, Vector3(face, 0.8, brk.z + 2.45), Vector3(0.01, 0.01, 0.78), line)  # fridge door
+	ArtDress.trim(dress, Vector3(face - 0.01, 1.2, brk.z + 2.75), Vector3(0.02, 0.4, 0.03), ArtPalette.flat(Color(0.7, 0.7, 0.72), 0.3, 0.8))  # handle
 	ArtProps.microwave(dress, Vector3(F.BREAK_ROOM.end.x - 0.55, 0.9, brk.z + 1.0), 90)
 	ArtProps.poster(dress, Vector3(F.BREAK_ROOM.position.x + 0.11, 1.6, brk.z), -90,
 		"SAFETY FIRST\n\n214 days\nwithout a lost-time incident", Vector2(0.45, 0.6))

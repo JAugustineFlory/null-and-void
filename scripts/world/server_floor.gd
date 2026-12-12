@@ -124,7 +124,7 @@ const PLACES := {
 	# Furniture and things to use.
 	"terminal_desk": [Vector3(-4.5, 0, 13.4), 180.0],  # the desk's foot, middle; the terminal faces into the room
 	"noc_walkies": [Vector3(-28.5, 0.8, 2.2), 0.0],  # the spare walkie charger on a NOC desk
-	"cable_coils": [Vector3(-32.5, 1.25, -21.3), 0.0],  # the spare coils' shelf in the cable vault
+	"cable_coils": [Vector3(-32.5, 1.25, -20.84), 0.0],  # the spare coils, hung on the front of a cable vault shelf
 	"light_reset": [Vector3(27.3, 1.3, -21.86), 180.0],  # the break room's lighting circuit reset
 	"syslog_desk": [Vector3(-31, 0, -43.2), 0.0],
 	"break_table": [Vector3(32.5, 0, -13.5), 0.0],

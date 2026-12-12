@@ -653,7 +653,13 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	shift_log.spot = "shift_log"
 	shift_log.read_by.connect(func(_p): _book_found("easy_sql_5"))  # Keeping only some rows: it waits for Rourke (M1)
 	# A charger of spare walkie-talkies on the front desk.
-	Greybox.box(geo, F.at("noc_walkies") - Vector3(0, 0.02, 0), Vector3(0.9, 0.04, 0.26), Color(0.12, 0.12, 0.13), "ChargingDock")
+	# (drawn only: the dock itself is what you bump into)
+	var charger := MeshInstance3D.new()
+	charger.name = "ChargingDock"
+	charger.mesh = Greybox.box_mesh(Vector3(0.9, 0.04, 0.26))
+	charger.material_override = Greybox.mat(Color(0.12, 0.12, 0.13))
+	charger.position = F.at("noc_walkies") - Vector3(0, 0.02, 0)
+	geo.add_child(charger)
 	spare_walkies = ItemDock.walkies(geo, F.at("noc_walkies"))
 	spare_walkies.prompt = "Take a spare walkie-talkie"
 	spare_walkies.stock(6)
@@ -736,7 +742,7 @@ func _build_floor(c: Dictionary, machine: Dictionary, office: Color) -> void:
 	Greybox.box(geo, F.at("break_table") + Vector3(0, 0.38, 0), Vector3(3.0, 0.76, 1.4), desk_c, "BreakTable")
 	Greybox.box(geo, F.at("break_table_2") + Vector3(0, 0.38, 0), Vector3(3.0, 0.76, 1.4), desk_c, "BreakTable")
 	Greybox.box(geo, Vector3(east - 0.6, 0.45, brk.z), Vector3(0.8, 0.9, 4.0), Color(0.55, 0.55, 0.5), "Counter")
-	Greybox.box(geo, Vector3(east - 0.7, 0.95, brk.z + 2.0), Vector3(0.6, 1.9, 0.8), Color(0.85, 0.85, 0.82), "Fridge")
+	Greybox.box(geo, Vector3(east - 0.7, 0.95, brk.z + 2.45), Vector3(0.6, 1.9, 0.8), Color(0.85, 0.85, 0.82), "Fridge")  # beside the counter, not in it
 	Greybox.box(geo, Vector3(east - 0.5, 1.15, brk.z - 1.0), Vector3(0.4, 0.5, 0.4), Color(0.15, 0.15, 0.15), "CoffeeMachine")
 	Document.place(geo, F.at("coffee_fund"), F.yaw("coffee_fund"), "Coffee fund", [
 		{"text": "Coffee fund is EMPTY. You know who you are.", "hand": true},
