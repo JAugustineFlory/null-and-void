@@ -3497,6 +3497,7 @@ func test_coop_grille() -> void:
 	hp.global_position = yard + Vector3(-4, 0.05, -4)
 	cp.global_position = yard + Vector3(1.5, 0.05, 1.2)  # below the grilles' level
 	cp.inventory.add(VentGrille.SCREWDRIVER)
+	cp.inventory.use_slot(cp.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 	await _frames(30)
 	gs[1][0].interact(cp)
 	gs[1][1].interact(cp)
