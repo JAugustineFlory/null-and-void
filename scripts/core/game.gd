@@ -195,6 +195,7 @@ func _ready() -> void:
 func new_run(seed_value: int = -1) -> void:
 	run_seed = seed_value if seed_value >= 0 else randi()
 	spots_found.clear()
+	hinted_pieces.clear()
 	cell_rule = Callable()
 	policy_explained = ""
 	open_at_home = false
@@ -342,6 +343,18 @@ func write_note(label: String, text: String, kind: String, case_id: String = "")
 	notebook_written.append({"label": label, "text": text, "kind": kind, "case": case_id})
 	notebook_changed.emit()
 	line_noted.emit(text, kind)
+
+
+## This player pointed at line `text` (`kind`: "document", "row", ...) and it
+## answers nothing the page needs: nothing is written down (Augustine, 2026-12-12:
+## "the only things that will actually be added to the notebook should be things
+## that will matter"), but a level listening to line_noted can still say why it
+## isn't the one (blank_miss). Returns that pencil note, or "" if none was given.
+func point_at(text: String, kind: String) -> String:
+	var b: Dictionary = case_info(page_case()).get("blank", {})
+	b.erase("miss")  # a new point: the last one's note no longer applies
+	line_noted.emit(text, kind)
+	return str(b.get("miss", ""))
 
 
 ## Keep a note under Other notes on the Cases page, whatever case is open: a fact
@@ -810,7 +823,7 @@ func set_pieces(id: String, pieces: Array, query: String = "", steps: Array = []
 		c.pieces.append(piece)
 	c.query = query
 	var ticked: Array = c.steps.filter(func(st): return st.done).map(func(st): return st.id)
-	c.steps = steps.map(func(st): return {"id": st.id, "text": st.text, "done": c.solved or ticked.has(st.id)})
+	c.steps = steps.map(func(st): return {"id": st.id, "text": st.text, "where": str(st.get("where", "")), "done": c.solved or ticked.has(st.id)})
 	c.optional = optional
 	_seen_tables()
 	notebook_changed.emit()
@@ -966,6 +979,77 @@ func case_next(id: String) -> String:
 		if not line.done:
 			return line.get("title", "") if line.get("title", "") != "" else line.text
 	return ""
+
+
+## The one thing to do now on case `id`, as its page's Next line says it: the
+## first piece not found yet (its task, and where to look), else the first step
+## not ticked, else (once the job is over) its task. {text, where, piece | step}.
+## {} when there's nothing left to do on it.
+func case_step(id: String) -> Dictionary:
+	var c := case_info(id)
+	if c.is_empty() or c.get("solved", false):
+		return {}
+	for p in c.get("pieces", []):
+		if not p.found:
+			return {"text": str(p.get("task", p.label)), "where": str(p.get("where", "")), "piece": str(p.id)}
+	for st in c.get("steps", []):
+		if not st.done:
+			return {"text": str(st.text), "where": str(st.get("where", "")), "step": str(st.id)}
+	for t in notebook_todo:
+		if t.get("case", "") == id and not t.done:
+			return {"text": str(t.text), "where": ""}
+	return {}
+
+
+## The case the notebook's page is on: the one the player picked (selected_case)
+## while it's open and unsolved, else the newest open, unsolved main case. A side
+## case never takes the page by itself: with only side cases open, the page is
+## the work order, with a line for each. "" for none.
+func page_case() -> String:
+	var picked := case_info(selected_case) if selected_case != "" else {}
+	if picked.get("open", false) and not picked.get("solved", false):
+		return selected_case
+	for c in notebook_cases:
+		if c.open and not c.solved and not c.get("optional", false):
+			return c.id
+	return ""
+
+
+## Floors where the Next line keeps where to look to itself until .hint has said
+## it (the guidance ramp's "On your own" stage: floors 9, B1 and B2).
+const WHERE_UNTIL_HINTED := ["level_5", "level_6", "level_7"]
+## Pieces whose place .hint has given ("case:piece"): their where shows from then on.
+var hinted_pieces: Array = []
+
+
+## .hint has just pointed at the place for case `id`'s piece `piece_id`.
+func hint_given(id: String, piece_id: String) -> void:
+	var key := "%s:%s" % [id, piece_id]
+	if piece_id != "" and not hinted_pieces.has(key):
+		hinted_pieces.append(key)
+		notebook_changed.emit()
+
+
+## What the notebook's page and the case chip say to do now (Augustine, 2026-12-11:
+## "they should be told what to find, what their next step is"): the page case's
+## step, under the task's title (how the crew feels about it), or with no case the
+## task on the work order. {text, where, title, case, piece | step}; {} for nothing.
+## `where` is "" on a floor that keeps it until .hint has given it.
+func next_line() -> Dictionary:
+	var todo: Dictionary = notebook_todo[-1] if not notebook_todo.is_empty() and not notebook_todo[-1].done else {}
+	var id := page_case()
+	var out := case_step(id) if id != "" else {}
+	if out.is_empty():
+		if id != "" or todo.is_empty():
+			return {}
+		out = {"text": str(todo.text), "where": ""}
+	else:
+		out["case"] = id
+	out["title"] = str(todo.get("title", ""))
+	if out.has("piece") and WHERE_UNTIL_HINTED.has(str(floor_start.get("key", ""))) \
+			and not hinted_pieces.has("%s:%s" % [id, out.piece]):
+		out.where = ""
+	return out
 
 
 ## The main case being worked on: the newest open, unsolved, not optional one

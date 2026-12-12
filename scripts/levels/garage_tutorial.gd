@@ -14,7 +14,7 @@ extends Node
 ## Approved by Augustine word for word, 2026-11-21 (plan/approvals/garage-tutorial-text.md:
 ## M lines are Maddison's, in VoiceLines; T1 is the first to-do. L lines are Teaching's,
 ## plan/teaching/garage-lab-cases-draft.md).
-const INTRO_CASE := "This is a case. Each one gets its own bookmark on the left. Read it, find the pieces it needs, run the query at a terminal, then point at the answer and add it to your notebook."  # L1
+## L1 (the first case's note) was dropped 2026-12-12 (W5): the notebook's Next line gives its steps one at a time.
 const PC_NAME := "lab computer"  # L2
 const SIT := "Use a computer in the lab"  # T1, under the first case's question
 
@@ -38,7 +38,7 @@ const KIT_PIECES := [  # L8
 const KIT_QUERY := "SELECT * FROM {table};"
 const KIT_STEPS := [  # L9
 	{"id": "run", "text": "Run it at a lab computer"},
-	{"id": "point", "text": "Point at the item there's none of and add it to your notebook"},
+	{"id": "point", "text": "Point at the item there's none of and click + add to notebook"},  # W1
 ]
 const KIT_SLOT := "None left in the van"  # L10 (the page adds the colon)
 const KIT_ROW_MISS := "That's the right row. The blank wants the item's name."  # L11
@@ -79,7 +79,7 @@ const JOBS_PIECES := [  # L22
 ]
 const JOBS_STEPS := [  # L23
 	{"id": "run", "text": "Run it at a lab computer"},
-	{"id": "point", "text": "Point at the open job's client and add it to your notebook"},
+	{"id": "point", "text": "Point at the open job's client and click + add to notebook"},  # W2
 ]
 const JOBS_SLOT := "Still open"  # L24
 const JOBS_ROW_MISS := "That's the right job. The blank wants the client's name."  # L25
@@ -306,7 +306,7 @@ func _open_kit() -> void:
 	home.hud.todo(KIT_CASE, KIT_OBJ)
 	game.open_case("lab_kit", KIT_CASE, ["van_kit"], KIT_OBJ)
 	game.set_pieces("lab_kit", KIT_PIECES, KIT_QUERY, KIT_STEPS)
-	game.set_case_note("lab_kit", INTRO_CASE, "", PC_NAME)
+	game.set_case_note("lab_kit", "", "", PC_NAME)
 	game.set_blank("lab_kit", KIT_SLOT, ["duct tape"], "duct tape", {"column": "item", "values": ["duct tape"], "rows": [{"qty": 0}]})
 	label.shine()  # the crew's first paper with a piece on it: what to do with one (_on_shine_seen)
 

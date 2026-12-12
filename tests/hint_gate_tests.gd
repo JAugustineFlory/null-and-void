@@ -203,14 +203,14 @@ func test_floor_g_package() -> void:
 	check(g.case_info("caller").blank.get("miss", "") == k.CALLER_NUMBER, "pointing at the right row's extension: the blank wants the name beside it (G11)")
 	g.add_cell("name", "Iris Vale", {"name": "Iris Vale", "extension": "2301"})
 	check(g.case_info("caller").blank.get("miss", "") == k.CALLER_OTHER % level.data.extension, "any other row: not that one")
-	# The visitor book read before the caller's solved waits in Floor notes (M3).
+	# The visitor book read before the caller's solved waits for its case (M3).
 	var book: Document = null
 	for d in level.find_children("*", "Document", true, false):
 		if d.title == "Visitor book":
 			book = d
 	book._note_clues(true)
 	book.report_open(level.player)
-	check(not g.case_info("last_visitor").get("open", false) and level.notebook.pages.section_text(NotebookPages.Page.TABLES).contains("every visitor is also logged"), "the visitor book read before the caller's solved: no case yet, its note in Floor notes (M3)")
+	check(not g.case_info("last_visitor").get("open", false) and not level.notebook.pages.section_text(NotebookPages.Page.CASES).contains("every visitor is also logged"), "the visitor book read before the caller's solved: no case yet, and nothing on the page (M3)")
 	level._on_caller_found()
 	await _frames(2)
 	check(g.case_info("last_visitor").get("open", false) and g.case_info("last_visitor").title == k.BOOK_CASE, "the caller solved, the visitor case opens (G13)")
@@ -294,7 +294,7 @@ func test_floor_14_package() -> void:
 	await _frames(5)
 	check(not g.case_info("hot_rack").get("open", false), "the fire interlock read just after a step: its case waits (M5)")
 	await _tree.create_timer(1.3).timeout
-	check(g.case_info("hot_rack").get("open", false) and g.case_info("hot_rack").title == k.HOT_CASE, "and opens when the minute is up")
+	check(not g.case_info("hot_rack").get("open", false) and level._side_waiting.has("hot_rack"), "and with the floor's own case still on, it waits for that too (the one-page notebook)")
 	# The zone found: commentary moves on, AND's chapter, then the reset's walk (M6).
 	level.sync.event("_on_stuck_doors_found")
 	check(level.commentary.case_id == "controller" and level.slot == "controller", "the zone found: the controller's commentary and slot")

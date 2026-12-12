@@ -110,9 +110,8 @@ func test_terminal(level: Node, p: Node) -> void:
 	check(ui.picking == lines.size() - 2 and ui._hover_band.visible, "d-pad up picks the line above, still lit as the screen scrolls to it")
 	var notes: int = t.call("_game").notebook_written.size()
 	await tap(JOY_BUTTON_A)
-	check(ui._note_label.visible and ui.picking == -1, "A takes it: the note asks for a name")
-	await tap(JOY_BUTTON_Y)
-	check(not ui._note_label.visible and t.call("_game").notebook_written.size() == notes + 1, "Y writes it into the notebook")
+	check(not ui._note_label.visible and ui.picking == -1 and t.call("_game").notebook_written.size() == notes, "A takes it: no name to give, and a line no case needs isn't written down")
+	check(t.call("screen_text", ui).contains(NotebookPages.NOT_NEEDED), "and the screen says so")
 	await tap(JOY_BUTTON_X)
 	await tap(JOY_BUTTON_B)
 	check(ui.picking == -1 and ui.visible and not ui._hover_band.visible, "B stops picking without leaving the screen")
@@ -134,18 +133,18 @@ func test_notebook(level: Node, p: Node) -> void:
 	var close_hint: Label = pages.find_child("CloseHint", true, false)
 	check(close_hint != null and close_hint.text == "View to close", "its corner says View closes it (%s)" % (close_hint.text if close_hint else "none"))
 	var light: bool = p.flashlight.visible
-	var at := pages.current_tab()
+	var at := pages.current_page()
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
-	check(pages.current_tab() == (at + 1) % NotebookPages.TAB_NAMES.size(), "RB turns to the next tab")
+	check(pages.current_page() == at, "RB turns no tab: the notebook is one page")
 	await tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(pages.current_tab() == at and p.flashlight.visible == light, "LB back to the one before, and the flashlight stays as it was")
+	check(pages.current_page() == at and p.flashlight.visible == light, "nor does LB, and the flashlight stays as it was")
 	await frames(5)
 	check(p.seat == null and p.state == p.Move.WALK, "RB doesn't sit you down while you read")
 	# A button on the pages, picked and pressed with the d-pad and A.
 	pages.show_page(NotebookPages.Page.CASES)
 	await frames(2)
 	var all := pages.pad_buttons()
-	check(not all.is_empty() and all.any(func(b): return b.name == "WriteMine"), "the case page has buttons a pad can pick, \"+ write a note\" among them")
+	check(not all.is_empty() and all.any(func(b): return b.name == "EasySQL"), "the page has buttons a pad can pick, Easy SQL among them")
 	await tap(JOY_BUTTON_DPAD_RIGHT)
 	check(pages.picked_button() == all[0] and all[0].get_node_or_null("PadRing") != null, "d-pad right picks the first, outlined")
 	if all.size() > 1:
@@ -153,17 +152,14 @@ func test_notebook(level: Node, p: Node) -> void:
 		check(pages.picked_button() == all[1], "and right again the next")
 	await tap(JOY_BUTTON_DPAD_LEFT)
 	check(pages.picked_button() == all[0] and not level.inventory_screen.is_open(), "left goes back (and doesn't open the inventory)")
-	while pages.picked_button() and pages.picked_button().name != "WriteMine":
+	while pages.picked_button() and pages.picked_button().name != "EasySQL":
 		await tap(JOY_BUTTON_DPAD_RIGHT)
 	await tap(JOY_BUTTON_A)
-	check(nb.is_writing(), "A presses it: the pen comes out to write a note")
-	nb.writer.text = "PIN 4471"
+	check(pages.current_page() == NotebookPages.Page.BOOK, "A presses it: the books open")
 	await tap(JOY_BUTTON_Y)
-	check(not nb.is_writing() and t.call("_game").notebook_written.any(func(w): return w.text == "PIN 4471"), "Y writes the note in")
-	await tap(JOY_BUTTON_Y)
-	check(nb.is_writing(), "Y on the pages starts a note straight away")
-	await tap(JOY_BUTTON_B)
-	check(not nb.is_writing() and nb.is_open(), "B puts the pen down, the notebook still up")
+	check(nb.is_open() and t.call("_game").notebook_written.is_empty(), "Y writes nothing: there are no notes of your own")
+	pages.show_page(NotebookPages.Page.CASES)
+	await frames(2)
 	# The right stick turns the page when there's more than one spread.
 	var spreads: int = pages._spreads.size()
 	if spreads > 1:

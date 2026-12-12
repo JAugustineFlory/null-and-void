@@ -117,17 +117,33 @@ func _unique(rows: Array) -> Array:
 	return seen.keys()
 
 
-## The world's tier: the first spot the crew still needs, or "" when every one is
-## found. `game` is the Game autoload.
+## The world's tier: the spot for the piece the notebook's Next line names, else
+## the first spot the crew still needs, or "" when every one is found. `game` is
+## the Game autoload. A spot it gives counts as .hint having said where that
+## piece is (Game.hint_given), so the page shows it from then on.
 func spot_hint(game: Node) -> String:
+	var want := ""
+	if game.has_method("next_line"):
+		var line: Dictionary = game.next_line()
+		if str(line.get("case", "")) == case_id:
+			want = str(line.get("piece", ""))
+	var first := {}
 	for s in spots:
 		if game.spot_found(str(s.id)):
 			continue
 		var piece := str(s.get("piece", ""))
 		if piece != "" and game.has_piece(case_id, piece):
 			continue
-		return str(s.text)
-	return ""
+		if first.is_empty():
+			first = s
+		if want != "" and piece == want:
+			first = s
+			break
+	if first.is_empty():
+		return ""
+	if game.has_method("hint_given"):
+		game.hint_given(case_id, str(first.get("piece", "")))
+	return str(first.text)
 
 
 func next_hint() -> String:

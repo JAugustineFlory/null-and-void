@@ -90,8 +90,6 @@ var lift_sign: Document
 ## What the floor's case is for, the same words on its page, the chip on screen and
 ## the to-do list once the stuck doors' zone is known.
 const OBJ_CONTROLLER := "Find the door controller that keeps faulting, and reset it"
-## The case's first step (S6), and the to-do while it's on.
-const STEP_ZONE := "Find which zone the stuck doors are in"
 const TODO_ZONE := "Find which zone the stuck doors are in, at the terminal"
 ## The to-do once the controller is found: the sign-off's count comes first.
 const COUNT_TODO := "Count the faulted controllers for the reset sign-off, at the terminal"
@@ -111,11 +109,16 @@ const STUCK_PIECES := [
 	{"id": "locked", "label": "What locked reads for a stuck door", "value": "1", "task": "Find the number a door that won't release shows", "where": "The NOC shift log", "blank": "enter_number"},
 ]
 const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout on the desk"}
+## The case's steps after its pieces, each the notebook page's Next line in its
+## turn, with where to do it (Playtest fixes' one-page mock-up; Teaching's walk,
+## plan/teaching/guidance-walks.md, adds the count's line, W8). Drafts for
+## Augustine's word-for-word OK.
 const CONTROLLER_STEPS := [
-	{"id": "zone", "text": STEP_ZONE},
-	{"id": "run", "text": "Run it to find the faulting controller"},
-	{"id": "count", "text": "Count the faulted units for the sign-off form"},
-	{"id": "reset", "text": "Reset the faulted controller at its rack"},
+	{"id": "run_doors", "text": "Type the query at the terminal in Server Room A", "where": "Server Room A"},
+	{"id": "zone", "text": "Point at the stuck doors' zone", "where": "The answer list on the screen"},
+	{"id": "run", "text": "Type it at the terminal, then point at the controller", "where": "Server Room A"},
+	{"id": "count", "text": "Type it at the terminal, then point at the count", "where": "Server Room A"},
+	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The controller's rack, with the sign-off form on it"},
 ]
 const DARK_PIECES := [
 	{"id": "table", "label": "The table", "value": "lights", "task": "Find the table the lights are in", "where": "Someone's grumbling, near the break room", "seen_in": "lights", "blank": "enter_table_name"},
@@ -452,7 +455,7 @@ static func controller_pieces(z: String) -> Array:
 static func hot_pieces() -> Array:
 	return [
 		{"id": "table", "label": "The table", "value": "racks", "task": "Find where rack temperatures are logged", "where": "Server Room B's monitoring card", "seen_in": "racks", "blank": "enter_table_name"},
-		{"id": "more", "label": "More than", "value": ">", "task": "Find how to keep only the hot ones", "where": "Also on the monitoring card"},
+		{"id": "more", "label": "More than", "value": ">", "task": "Find how to keep only the hot ones", "where": "Server Room B's monitoring card"},  # W11
 		{"id": "limit", "label": "The limit", "value": str(Level1Data.INTERLOCK_C), "task": "Find how hot is too hot", "where": "The sealed door itself", "blank": "enter_limit"},
 	]
 
@@ -880,6 +883,7 @@ func _on_stuck_doors_listed() -> void:
 	if stuck_listed:
 		return
 	stuck_listed = true
+	get_node("/root/Game").tick_step("controller", "run_doors")
 	terminal.print_line("")
 	terminal.print_line(TerminalUI.sysop("those are the doors that won't release. the three on the shift log share one zone: the faulting controller is in it."))
 
@@ -899,7 +903,7 @@ func _on_stuck_doors_found() -> void:
 		return
 	stuck_doors_puzzle.solved = true
 	var game := get_node("/root/Game")
-	game.add_clue("controller", "The stuck doors on this floor are all in zone %s." % zone, "Query result")
+	game.tick_step("controller", "run_doors")  # pointed at straight from a crewmate's screen
 	game.tick_step("controller", "zone")
 	game.set_pieces("controller", controller_pieces(zone), CONTROLLER_QUERY, CONTROLLER_STEPS)
 	game.collect_piece("controller", "zone", "the doors query")
@@ -995,11 +999,23 @@ func _side_case_read(id: String) -> void:
 	if not sync.is_host() or _side_waiting.has(id) or get_node("/root/Game").case_info(id).get("open", false):
 		return
 	_side_waiting[id] = true
+	if not get_node("/root/Game").case_info("controller").get("solved", false):
+		return  # it waits for the floor's case to be done (_open_waiting_side_cases)
 	if _beat_ms >= 0:
 		var wait := pace_s - (Time.get_ticks_msec() - _beat_ms) / 1000.0
 		if wait > 0.0:
 			await get_tree().create_timer(wait, false).timeout
 	sync.event("_open_side_case", [id])
+
+
+## Host: the floor's case is done: side cases whose papers were read open now
+## (the one-page mock-up: they never open while the main case is on).
+func _open_waiting_side_cases() -> void:
+	if not sync.is_host():
+		return
+	for id in _side_waiting:
+		if not get_node("/root/Game").case_info(id).get("open", false):
+			sync.event("_open_side_case", [id])
 
 
 ## Every machine: a side case opens.
@@ -1273,6 +1289,7 @@ func _on_reset(id: String) -> void:
 	_mark_beat()
 	hud.notice("> CONTROLLER %s: RESET OK\n> ZONE %s DOORS: OK\n> LIFT 1: IN SERVICE" % [id, zone], 4.0, ThemeUtil.GREEN)
 	get_node("/root/Game").solve_case("controller", "%s, reset at its rack. Its log says VALE_I kept resetting it from Secure Lab B." % id)
+	_open_waiting_side_cases()
 	terminal.print_line("")
 	for line in _controller_log(id):
 		terminal.print_line(line)

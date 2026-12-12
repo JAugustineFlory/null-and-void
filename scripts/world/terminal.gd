@@ -302,6 +302,10 @@ func hint_case() -> String:
 	if hint_station.is_valid():
 		var picked = hint_station.call()
 		return picked.case_id if picked else ""
+	var want: String = get_node("/root/Game").page_case()
+	for p in puzzles:
+		if want != "" and p.case_id == want and not p.solved:
+			return want
 	for p in puzzles:
 		if not p.solved:
 			return p.case_id
@@ -327,8 +331,23 @@ func next_hint() -> String:
 			return "Nothing left to solve here. Keep moving."
 		var at: String = picked.spot_hint(get_node("/root/Game"))
 		return at if at != "" else picked.next_hint()
+	# The case on the notebook's page first (the guidance ramp's R4), then the rest.
+	var game := get_node("/root/Game")
+	var want: String = game.page_case()
+	var serves := false
+	for p in puzzles:
+		if want != "" and p.case_id == want:
+			serves = true
+			if not p.solved:
+				var at: String = p.spot_hint(game)
+				return at if at != "" else p.next_hint()
+	# Its queries are all run, but the page still has a step (a reset at a rack):
+	# where to do it, as the page says.
+	var line: Dictionary = game.next_line()
+	if serves and str(line.get("where", "")) != "":
+		return str(line.where)
 	for p in puzzles:
 		if not p.solved:
-			var spot: String = p.spot_hint(get_node("/root/Game"))
+			var spot: String = p.spot_hint(game)
 			return spot if spot != "" else p.next_hint()
 	return "Nothing left to solve here. Keep moving."

@@ -1767,14 +1767,14 @@ func test_caller_answer() -> void:
 		var c: Dictionary = _game().case_info("caller")
 		check(c.has("blank") and c.blank.filled == "" and c.blank.prompt.contains(ext), "%s: the caller's case page has a blank for the name beside ext. %s" % [route, ext])
 		var page: String = level.notebook.pages.section_text(NotebookPages.Page.CASES)
-		check(page.contains("Ext. %s belongs to:" % ext) and page.contains(NotebookPages.BLANK) and page.contains(NotebookPages.BLANK_HOW), "%s: the page shows the empty blank, and in pencil how to fill it" % route)
+		check(not page.contains("Ext. %s belongs to:" % ext) and page.contains(NotebookPages.EVIDENCE), "%s: the empty blank isn't on the page yet: Evidence holds only what's found" % route)
 		check(_game().main_case() == "caller" and _game().pieces_found("caller") == 1 and not _game().has_piece("caller", "table") and page.contains("A note by the front desk phone"), "%s: only the work order's number is in: the table's on a note by the front desk phone (G4)" % route)
 		level.phone_note.report_open(p)  # the night desk's sticky by the phone (G2)
 		page = level.notebook.pages.section_text(NotebookPages.Page.CASES)
 		check(_game().main_case() == "caller" and _game().pieces_found("caller") == 2 and _game().pieces_total("caller") == 3 and not _game().has_piece("caller", "column"), "%s: the phone's sticky brings the table: 2 of 3 pieces, the column still to find" % route)
-		check(page.contains(NotebookPages.PIECES_COUNT % [2, 3]) and page.contains("ext. %s" % ext) and page.contains(NotebookPages.MAKE_QUERY) and page.contains("enter_column_name") and _game().case_query("caller") == "SELECT name, enter_column_name FROM staff_directory;" and page.contains("Type .schema and the table's name at the terminal"), "%s: the case page shows the pieces, the query so far with the missing column named as the hint names it, and where to look" % route)
+		check(page.contains(NotebookPages.NEXT % "Find the column that holds extensions") and page.contains(NotebookPages.LOOK_AT % "Type .schema and the table's name at the terminal") and page.contains(NotebookPages.THE_QUERY) and page.contains("column") and not page.contains("enter_column_name") and _game().case_query("caller") == "SELECT name, enter_column_name FROM staff_directory;", "%s: the case page says what's next and where, and the query so far with the missing column a blank named column" % route)
 		var chip: CaseChip = level.hud.case_chip
-		check(chip.chip.visible and chip.count.text == "2/3" and chip.next.text == CaseChip.NEXT % "Find the column that holds extensions", "%s: the HUD counts 2/3 and says what's next" % route)
+		check(chip.chip.visible and not chip.count.visible and chip.next.text == CaseChip.NEXT % "Find the column that holds extensions", "%s: the HUD says what's next, with no count" % route)
 		if route == "terminal":
 			var ui: TerminalUI = level.terminal_ui
 			ui.open(level.desk_terminal, p)
@@ -1787,7 +1787,7 @@ func test_caller_answer() -> void:
 			check(screen_text(ui).contains("enter_name is the blank from the hint"), "terminal: and so does a quoted one, which finds nothing")
 			ui.run("SELECT name, extension FROM staff_directory WHERE extension != %s;" % ext)
 			await process_frame
-			check(_game().has_piece("caller", "column") and _game().case_query("caller") == "SELECT name, extension FROM staff_directory;" and chip.count.text == "3/3", "terminal: the directory's columns turn up, so the column piece is found: 3/3 and the query whole (%s)" % _game().case_query("caller"))
+			check(_game().has_piece("caller", "column") and _game().case_query("caller") == "SELECT name, extension FROM staff_directory;" and chip.toast.visible, "terminal: the directory's columns turn up, so the column piece is found and the query whole (%s)" % _game().case_query("caller"))
 			check(chip.toast.visible, "terminal: and it slides up, with the terminal still open")
 			check(not level.caller_listed and not screen_text(ui).contains("there it is"), "terminal: a list without the caller's row gets no \"there it is\" from SYSOP")
 			ui.run("SELECT name, extension FROM staff_directory;")
@@ -1811,13 +1811,11 @@ func test_caller_answer() -> void:
 			ui.run(".hint")
 			check(TerminalUI._plain(level.desk_terminal.transcript[-1]).contains("point at the row with ext. %s and click + add to notebook" % ext), "terminal: once the row has shown, .hint gives the add step, not the query again")
 			ui._start_note(wrong)
-			check(ui._note_label.visible and not level.caller_puzzle.solved, "terminal: someone else's row is an ordinary note, and asks for a name")
-			ui._finish_note("")
+			check(not ui._note_label.visible and not level.caller_puzzle.solved, "terminal: someone else's row isn't it, and asks for no name")
 			await process_frame
 			var wrong_ext: String = Array(lines[wrong].text.split("\n")[1].split("|"))[1].strip_edges()
 			check(screen_text(ui).contains("that's ext. %s's row. the blank wants whoever has ext. %s." % [wrong_ext, ext]), "terminal: SYSOP says why the blank stayed empty, without naming the answer")
 			ui._start_note(wrong + 1 if wrong + 1 != right else wrong + 2)
-			ui._finish_note("")
 			await process_frame
 			check(screen_text(ui).count("the blank wants whoever") == 1, "terminal: once per run")
 			# Click to solve: the name cell in Mercer's row is the answer; the row's
@@ -1827,7 +1825,7 @@ func test_caller_answer() -> void:
 			var ext_at: int = cells.map(func(x): return x.column).find("extension")
 			check(name_at >= 0 and ext_at >= 0 and cells[name_at].value == "Harold Mercer" and cells[ext_at].value == ext, "terminal: Mercer's row is read as cells, by its header's columns")
 			ui._start_note(right)
-			check(ui._note_label.visible and _game().case_info("caller").blank.filled == "", "terminal: the whole row isn't the answer: it's an ordinary note")
+			check(not ui._note_label.visible and _game().case_info("caller").blank.filled == "", "terminal: the whole row isn't the answer")
 			ui._cancel_note()
 			check(not ui.use_cell(right, ext_at) and _game().case_info("caller").blank.filled == "", "terminal: nor is the row's extension")
 			ui._cancel_note()
@@ -1880,7 +1878,7 @@ func test_caller_answer() -> void:
 			await physics_frame
 		c = _game().case_info("caller")
 		check(level.caller_puzzle.solved and c.solved and c.blank.filled == "Harold Mercer", "%s: Mercer is written into the blank, and that solves the case" % route)
-		check(_game().pieces_found("caller") == 3 and _game().main_case() == "" and not level.hud.case_chip.chip.visible, "%s: solved, the board is complete and the HUD lets it go" % route)
+		check(_game().pieces_found("caller") == 3 and _game().main_case() == "" and level.hud.case_chip.case_id == "" and level.hud.case_chip.next.text == CaseChip.NEXT % level.GET_WALKIES, "%s: solved, the board is complete, and the HUD lets it go for Rourke's next ask (W13)" % route)
 		var other_way: bool = c.routes.any(func(r): return r.id == "printout" and r.found)
 		check(other_way == (route == "printout"), "%s: the mailroom's printout counts as another way in only when it's what answered it" % route)
 		for i in 30:
@@ -2382,13 +2380,13 @@ func test_level_1_scene() -> void:
 	check(not _point_at(ui, "zone", cold, "Cold Lab") and miss.call("controller") == level.ZONE_OTHER_FLOOR, "the Cold Lab's zone: another floor's door (S15)")
 	check(_point_at(ui, "zone", z, "Server Room C") and level.stuck_doors_puzzle.solved and not level.controller_puzzle.solved, "a stuck door's zone answers the first slot (S13): a step, not the answer")
 	check(g.has_piece("controller", "zone") and g.case_query("controller").contains("zone = '%s' AND status = 'fault'" % z) and g.case_query("controller").begins_with("SELECT id FROM"), "the case's query moves on to the controller's, with the zone written in")
-	check(g.current_todo() == "Find the door controller that keeps faulting, and reset it" and g.case_info("controller").clues.any(func(k): return k.text == "The stuck doors on this floor are all in zone %s." % z), "their zone goes on the case page, and the to-do moves on to the controller")
+	check(g.current_todo() == "Find the door controller that keeps faulting, and reset it" and g.case_checklist("controller").filter(func(l): return l.done and l.text in [level.CONTROLLER_STEPS[0].text, level.CONTROLLER_STEPS[1].text]).size() == 2, "running the doors and pointing at the zone are ticked, and the to-do moves on to the controller")
 	check(g.case_info("controller").get("answered", []).size() == 1 and g.case_info("controller").answered[0].filled == z and g.case_info("controller").blank.prompt == level.SLOT_CONTROLLER, "the zone stays written on the page, over the controller's slot (S17)")
 	ui.run("SELECT * FROM door_controllers WHERE zone = '%s'" % z)
 	check(not level.controller_listed, "zone alone isn't enough")
 	var offline: String = level.db.run_silent("SELECT id FROM door_controllers WHERE zone = '%s' AND status = 'offline'" % z)[0]["id"]
 	check(not _point_at(ui, "id", offline) and miss.call("controller") == level.CTRL_OFFLINE, "the zone's 'offline' controller: switched off on purpose (S19)")
-	check(g.pieces_found("controller") == 3 and g.case_next("controller") == level.CONTROLLER_STEPS[1].text, "with all three pieces in, next is running the query, not counting")
+	check(g.pieces_found("controller") == 3 and g.case_next("controller") == level.CONTROLLER_STEPS[2].text, "with all three pieces in, next is running the query, not counting")
 	ui.run("SELECT * FROM door_controllers WHERE status = 'fault'")
 	var elsewhere: String = level.db.run_silent("SELECT id FROM door_controllers WHERE zone != '%s' AND status = 'fault'" % z)[0]["id"]
 	check(not _point_at(ui, "id", elsewhere) and miss.call("controller") == level.CTRL_ELSEWHERE, "a faulted controller in another zone: the pencil says so (S20)")
@@ -2396,7 +2394,7 @@ func test_level_1_scene() -> void:
 	check(level.controller_listed and not level.controller_puzzle.solved, "WHERE + AND puts the controller on screen")
 	check(not _point_at(ui, "zone", z, level.answer) and miss.call("controller") == level.CTRL_ROW, "its row's zone: the blank wants its id (S18)")
 	check(_point_at(ui, "id", level.answer) and level.controller_puzzle.solved, "pointing at its id finds the controller")
-	check(g.case_checklist("controller").any(func(l): return l.text == level.CONTROLLER_STEPS[1].text and l.done), "and running it is ticked on the case's checklist")
+	check(g.case_checklist("controller").any(func(l): return l.text == level.CONTROLLER_STEPS[2].text and l.done), "and running it is ticked on the case's checklist")
 	# The reset's sign-off wants the floor's faulted count first.
 	check(g.current_todo() == level.COUNT_TODO and not level.count_puzzle.solved and g.case_info("controller").blank.prompt == level.SLOT_COUNT, "next, the sign-off wants the faults counted, in the slot 'Units faulted:' (S22)")
 	check(g.case_query("controller").begins_with("SELECT ") and g.case_query("controller").contains("FROM door_controllers WHERE status = 'fault';"), "the case's query becomes the count's, the table and status carried over (S11)")
@@ -2420,7 +2418,7 @@ func test_level_1_scene() -> void:
 	check(level.counted and not level.count_puzzle.solved, "COUNT with WHERE status = 'fault' gives the count: it waits to be pointed at")
 	check(_point_at(ui, "n", str(level.faulted)) and level.count_puzzle.solved and g.current_todo() == "Reset the faulted controller at its rack", "pointing at the number logs the count, and the to-do moves on to the reset")
 	check(g.notebook_todo.any(func(t): return t.text == level.COUNT_TODO and t.filled == "units faulted: %d" % level.faulted), "the count is written on the job ticket")
-	check(g.case_checklist("controller").any(func(l): return l.text == level.CONTROLLER_STEPS[2].text and l.done) and g.case_next("controller") == level.CONTROLLER_STEPS[3].text, "the count is ticked on the case's checklist, and next is the reset")
+	check(g.case_checklist("controller").any(func(l): return l.text == level.CONTROLLER_STEPS[3].text and l.done) and g.case_next("controller") == level.CONTROLLER_STEPS[4].text, "the count is ticked on the case's checklist, and next is the reset")
 	check(g.case_info("controller").answered.map(func(b): return b.filled) == [z, level.answer] and g.case_info("controller").blank.filled == str(level.faulted), "the page keeps all three answers: the zone, the controller and the count")
 	_check_l1_documents(level)
 	var rack_card: Document = _doc(level, "RACK MONITORING")
@@ -6190,16 +6188,11 @@ func _check_l0_documents(level: Node) -> void:
 	var i: int = brochure.lines().map(func(l): return l.get("filled", "")).find("memo_fragments")
 	check(i >= 0, "the table name is handwritten in the brochure's blank")
 	var before: int = _game().notebook_written.size()
-	check(reader.write_note(i), "a document line can be copied")
-	var w: Dictionary = _game().notebook_written.back()
-	check(_game().notebook_written.size() == before + 1 and w.text.contains("table of your choice: memo_fragments") and w.label == brochure.title and w.kind == "document", "an unnamed copy is labeled with the document's title")
+	check(not reader.write_note(i) and _game().notebook_written.size() == before, "a document line no case needs isn't written down")
+	check(level.hud._notice.text == NotebookPages.NOT_NEEDED, "and the notice says so: %s" % level.hud._notice.text)
 	check(reader.view.kind == "brochure" and reader.view.body.get_child_count() >= brochure.lines().size(), "the reader shows it on a brochure page, line by line")
 	reader.view.copy_requested.emit(brochure.lines()[i].text)
-	check(reader._note_label.visible and reader._note_index == i, "pressing + note on the page asks for a name")
-	reader._finish_note("")
-	check(_game().notebook_written.size() == before + 2, "Enter copies it, name optional")
-	reader.write_note(i, "scraps table")
-	check(_game().notebook_written.back().label == "scraps table", "a copy can be given its own name")
+	check(not reader._note_label.visible and _game().notebook_written.size() == before, "pressing + note on the page asks for no name, and writes nothing down")
 	check(not reader.write_note(brochure.lines().size()) and not reader.write_note(brochure.lines().map(func(l): return l.text).find("")), "blank or missing lines can't be copied")
 	reader.close()
 	check(not level.player.input_locked, "putting the document down gives the controls back")
@@ -6811,13 +6804,7 @@ func test_case_pages() -> void:
 	pages.file_solved()
 	items = pages._case_items(g)
 	text = NotebookPages.text_of(items)
-	check(not text.contains("What does the memo say?") and items.any(func(i): return i is Button and i.text == NotebookPages.COMPLETED % 1) and text.contains("Who called?"), "once seen, it's filed in the archive and the next case has the page to itself")
-	for i in items:
-		i.free()
-	pages.showing_completed = true
-	items = pages._case_items(g)
-	text = NotebookPages.text_of(items)
-	check(items.any(func(i): return i is Button and i.text == "[x]  What does the memo say?") and text.contains("sorted by piece_no.") and not text.contains("Who called?"), "the archive lists it with how it was solved")
+	check(not text.contains("What does the memo say?") and text.contains("Who called?"), "once seen, it's filed and the next case has the page to itself")
 	for i in items:
 		i.free()
 	pages.free()
@@ -7043,7 +7030,7 @@ func test_notebook() -> void:
 	var nb: Notebook = level.notebook
 	level.player.input_locked = false
 	check(nb.open() and nb.is_open() and level.player.input_locked, "Tab opens the notebook and holds the player")
-	check(nb.pages.current_page() == NotebookPages.Page.WORK_ORDER and NotebookPages.TAB_NAMES == ["Work order", "Cases", "Books"], "it opens on the work order, then Cases and the crew's book: three tabs")
+	check(nb.pages.current_page() == NotebookPages.Page.CASES and nb.pages.book.find_child("WorkOrder", true, false) != null, "it opens on its one page: the work order while there's no case")
 	nb.close()
 	check(not nb.is_open() and not level.player.input_locked, "and closes again")
 	level.terminal_ui.open(level.desk_terminal, level.player)
@@ -7063,7 +7050,7 @@ func test_notebook() -> void:
 	check(TerminalUI.is_complete(".tables") and TerminalUI.is_complete("GET /doors") and not TerminalUI.is_complete("SELECT 1"), "dot-commands and requests need no ;")
 	level.terminal_ui.run(".tables")
 	check(_game().notebook_tables.has("visitors") and _game().notebook_tables.has("doors"), ".tables writes down every table")
-	# Write note: any line on the terminal can go in the notebook, with a label.
+	# Pointing at a line: only what a case needs is written down.
 	var ui: TerminalUI = level.terminal_ui
 	ui.run("SELEC * FROM memo_fragments")
 	ui.run(".hint")
@@ -7079,7 +7066,8 @@ func test_notebook() -> void:
 	for i in lines.size():
 		if lines[i].kind == "result" and lines[i].text.contains("piece_no"):
 			result_i = i
-	check(ui.write_note(result_i, "memo scraps") and _game().notebook_written[-1].label == "memo scraps" and _game().notebook_written[-1].kind == "result", "write note copies a query result under the player's own label")
+	var written_before: int = _game().notebook_written.size()
+	check(not ui.write_note(result_i, "memo scraps") and _game().notebook_written.size() == written_before and screen_text(ui).contains(NotebookPages.NOT_NEEDED), "a line no case needs isn't written down, and the screen says so")
 	var taught_i: int = lines.find(taught[0])
 	var probe: float = ui._para_top(lines[taught_i].from) + 2.0 - ui._output.get_v_scroll_bar().value
 	check(ui._line_at(probe) == taught_i, "the pointer's height finds the line under it")
@@ -7087,11 +7075,7 @@ func test_notebook() -> void:
 	check(ui._hover_band.visible and ui._add_chip.visible and ui._add_chip.text.contains("add to notebook"), "pointing at a line lights it up and offers to add it to the notebook")
 	check(not ui._output.get_parsed_text().contains("+ note"), "lines carry no + note buttons of their own")
 	ui._add_chip.pressed.emit()
-	check(ui._note_label.visible and ui._note_index == taught_i, "clicking add asks for a label")
-	ui._finish_note("")
-	check(_game().notebook_written.size() == 2 and not ui._note_label.visible, "Enter writes it down, label optional")
-	ui.run(".note schema")
-	check(_game().notebook_written[-1].kind == "schema" and _game().notebook_written[-1].label == "schema", ".note writes the last line down")
+	check(not ui._note_label.visible and _game().notebook_written.size() == written_before, "clicking add asks for no label, and writes nothing the case doesn't need")
 	level.terminal_ui.close()
 	var stickies: Array = level.find_children("*", "StickyNote", true, false)
 	var on_screen: StickyNote
@@ -7114,13 +7098,14 @@ func test_notebook() -> void:
 	_game().add_note("order_by")
 	check(not _game().add_note("order_by") and _game().notebook_notes.size() == 2, "a note is only written down once")
 	nb.open(NotebookPages.Page.TABLES)
-	var on_pages: Array = nb.pages.book.left.get_children() + nb.pages.book.right.get_children()
-	check(nb.pages.current_page() == NotebookPages.Page.CASES and nb.pages.mark == NotebookPages.NOTES_MARK and NotebookPages.text_of(on_pages).contains("memo_fragments"), "Floor notes lists the tables found")
-	var notes_text := nb.pages.section_text(NotebookPages.Page.TABLES)
-	check(notes_text.contains("ORDER BY") and notes_text.contains("FROM lights") and notes_text.contains("Sticky notes"), "sticky notes go on Floor notes too, each with its example")
+	check(nb.pages.current_page() == NotebookPages.Page.CASES, "the old Tables tab is the one page now")
+	var notes_text := nb.pages.section_text(NotebookPages.Page.BOOK)
+	check(notes_text.contains("ORDER BY") and notes_text.contains("FROM lights") and notes_text.contains("Sticky notes"), "sticky notes are kept with the books, each with its example")
 	_game().set_todo("Find the exit")
 	_game().set_todo("Open the exit door")
 	check(not _game().set_todo("Open the exit door"), "the same task isn't written twice")
+	var kept_cases: Array = _game().notebook_cases.duplicate(true)
+	_game().notebook_cases.clear()  # the work order is the page while there's no case
 	nb.pages.show_page(NotebookPages.Page.WORK_ORDER)
 	for i in 4:
 		await process_frame
@@ -7137,37 +7122,32 @@ func test_notebook() -> void:
 	for word in ["Vale", "trap", "WARDEN", "escape", "lock"]:
 		check(not order_text.contains(word), "nothing on the work order hints at foul play (%s)" % word)
 	check(order_text.contains("[x]  Find the exit") and order_text.contains("[  ]  Open the exit door\n"), "the crew's tasks are written under it and ticked off as they're done")
-	check(not nb.pages.section_text(NotebookPages.Page.CASES).contains("Find the exit"), "the tasks aren't on the Cases page")
 	check(_game().ticket_fill("Find the exit", "stairwell, east side") and nb.pages.section_text(NotebookPages.Page.WORK_ORDER).contains("[x]  Find the exit  - stairwell, east side"), "a done task can be filled in")
+	_game().notebook_cases.assign(kept_cases)
+	check(not nb.pages.section_text(NotebookPages.Page.CASES).contains("Find the exit"), "with a case open, the tasks aren't on its page")
 	check(_game().ticket().tasks.any(func(t): return t.filled == "stairwell, east side") and _game().ticket().customer == "Halcyon Data Systems", "later levels can read the ticket back")
 	level.hud.todo("")
 	check(_game().current_todo() == "" and _game().notebook_todo.all(func(t): return t.done), "an empty task ticks off the last one")
 	check(_game().notebook_data().todo.map(func(t): return t.text).has("Open the exit door"), "the to-do list is saved with the notebook")
-	# .tables wrote down every lobby table; keep two for a short section.
-	for k in _game().notebook_tables.keys():
-		if not k in ["memo_fragments", "doors"]:
-			_game().notebook_tables.erase(k)
-	nb.pages.show_page(NotebookPages.Page.TABLES)
-	check(nb.pages._spreads.size() == 1 and not nb.pages._turn.visible, "a short section fits on one spread")
+	# A case that needs two tables fits on one spread; one that needs twenty turns over.
+	var extras: Array = []
 	for t in 20:
-		_game().discover_table("extra_%d" % t, ["a", "b", "c", "d"])
+		extras.append("extra_%d" % t)
+	_game().open_case("long_case", "Which table is it?", extras.slice(0, 2))
+	_game().discover_table("extra_0", ["a", "b", "c", "d"])
+	_game().discover_table("extra_1", ["a", "b", "c", "d"])
+	nb.pages.show_page(NotebookPages.Page.CASES)
+	check(nb.pages._spreads.size() == 1 and not nb.pages._turn.visible, "a short page fits on one spread")
+	_game().case_info("long_case").tables = extras
+	for t in extras:
+		_game().discover_table(t, ["a", "b", "c", "d"])
 	nb.pages.refresh()
 	check(nb.pages._spreads.size() > 1 and nb.pages._turn.visible, "a long section turns onto more pages")
 	var first_page: Array = nb.pages.book.left.get_children()
 	for i in nb.pages._spreads.size():
 		nb.pages._show_spread(nb.pages._spread + 1)
 	check(nb.pages._spread == 0 and nb.pages.book.left.get_children() == first_page and first_page.all(func(c): return is_instance_valid(c) and not c.is_queued_for_deletion()), "turning all the way round comes back to the first spread intact")
-	nb.pages.mark = ""  # back from Floor notes to the case
-	var written_text := nb.pages.section_text(NotebookPages.Page.CASES)
-	check(written_text.contains("memo scraps") and written_text.contains("piece_no"), "a line copied while a case is open goes on that case's page, under the player's label")
-	# With nothing open, copied lines are under Other notes instead.
-	var cases_kept: Array = _game().notebook_cases.duplicate(true)
-	_game().notebook_cases.clear()
-	for w in _game().notebook_written:
-		w.case = ""
-	written_text = nb.pages.section_text(NotebookPages.Page.CASES)
-	check(written_text.contains("Other notes") and written_text.contains("memo scraps") and written_text.contains("piece_no"), "lines copied with no case open go under Other notes on the Cases page (Floor notes), with their labels")
-	_game().notebook_cases.assign(cases_kept)
+	_game().notebook_cases.assign(_game().notebook_cases.filter(func(c): return c.id != "long_case"))
 	# A long case title wraps on its own page: nothing pushes the pages out over the spine.
 	_game().open_case("long_title", "Who signed in last? The book's last page is gone, and nobody owns up to it.")
 	_game().add_clue("long_title", "Rourke: the front desk scanner \"ate\" one of Vale's memos. The scanner's card might say where it went.", "Rourke")
@@ -7183,8 +7163,8 @@ func test_notebook() -> void:
 	_game().new_run(4)
 	check(_game().notebook_notes.is_empty(), "a new run starts with an empty notebook")
 	_game().load_notebook(saved)
-	check(_game().notebook_notes.size() == 2 and _game().notebook_tables.has("memo_fragments") and _game().notebook_written.size() == 3, "a saved notebook loads back")
-	# Your own notes: "+ write a note" on the Cases page, typed at the foot of the screen.
+	check(_game().notebook_notes.size() == 2 and _game().notebook_tables.has("memo_fragments"), "a saved notebook loads back")
+	# The case solved in the lobby has the page once.
 	level.player.input_locked = false
 	_game().open_case("memo", "What does the memo say?", ["memo_fragments"])
 	nb.open(NotebookPages.Page.CASES)
@@ -7192,33 +7172,11 @@ func test_notebook() -> void:
 	nb.close()  # the case solved in the lobby has had its page: it's filed now
 	nb.open(NotebookPages.Page.CASES)
 	var on_page := nb.pages.section_text(NotebookPages.Page.CASES)
-	check(reward.contains("[x]  What does the memo say?") and not on_page.contains("What does the memo say?") and on_page.contains(_game().case_objective(_game().current_case())),
+	check(reward.contains("[x]  What does the memo say?") and not on_page.contains("What does the memo say?") and on_page.contains(str(_game().case_info(_game().page_case()).get("title", "?"))),
 		"the case solved in the lobby has the page once, then the next one takes it")
-	var write_btn: Button = nb.pages.book.find_child("WriteMine", true, false)
-	check(write_btn != null and write_btn.text.contains("write a note"), "the Cases page has a button to write your own note")
-	write_btn.pressed.emit()
-	check(nb.is_writing() and nb.writer.has_focus() and level.player.input_locked, "it opens a line to type on, and you stand still while you write")
-	nb.finish_writing("  PIN for HARDY: 2751 ")
-	check(not nb.is_writing() and level.player.input_locked and nb.is_open(), "Enter writes it in and the notebook stays open")
-	check(_game().notebook_written[-1].text == "PIN for HARDY: 2751" and _game().notebook_written[-1].kind == "mine", "the note is written as typed")
-	var mine_text := nb.pages.section_text(NotebookPages.Page.CASES)
-	check(_game().notebook_written[-1].case == _game().current_case() and mine_text.contains("My note") and mine_text.contains("PIN for HARDY: 2751"), "your note goes on the page of the case you're working on")
-	check(mine_text.count("PIN for HARDY") == 1 and not nb.pages.section_text(NotebookPages.Page.TABLES).contains("PIN for HARDY"), "and isn't listed again under Floor notes")
-	while _game().current_case() != "":
-		_game().solve_case(_game().current_case(), "done")
-	_game().write_note("Query result", "a line copied after", "result")
-	check(_game().notebook_written[-1].case == "" and nb.pages.section_text(NotebookPages.Page.TABLES).contains("a line copied after"), "with every case solved, new notes go on Floor notes")
-	_game().open_case("caller", "Who called?")
-	_game().open_case("last_visitor", "Who signed in last?")
-	_game().write_note("Query result", "copied at the desk", "result", "caller")
-	check(_game().notebook_written[-1].case == "caller", "a line copied at a terminal goes on the case its hints are for, not just the newest one")
-	var count_before: int = _game().notebook_written.size()
-	nb.start_writing()
-	nb.finish_writing("   ")
-	check(_game().notebook_written.size() == count_before and not nb.is_writing(), "a blank note writes nothing")
-	nb.start_writing()
+	check(nb.pages.book.find_child("WriteMine", true, false) == null, "there's no writing notes of your own: the page keeps only what the case needs")
 	nb.close()
-	check(not nb.is_writing() and not level.player.input_locked, "closing the notebook puts the pen down and frees you")
+	check(not level.player.input_locked, "closing the notebook frees you")
 	level.queue_free()
 	await process_frame
 
@@ -7237,7 +7195,7 @@ func test_in_world_ui() -> void:
 	level._release_camera(p)  # out of the van intro
 	check(nb.held != null and p.held_notebook == nb.held and nb.pages.get_parent() == nb.held.viewport, "the notebook is held in your hands, its pages drawn on it")
 	check(nb.open() and p.is_holding_notebook() and not p.input_locked, "Tab raises it without freezing you in place")
-	check(nb.pages.current_page() == NotebookPages.Page.WORK_ORDER, "it opens on the work order")
+	check(nb.pages.current_page() == NotebookPages.Page.CASES, "it opens on its one page")
 	for i in 90:
 		await process_frame  # raised all the way
 	var shown := p.reading_rect()
@@ -7402,9 +7360,8 @@ func test_pick_up_papers() -> void:
 	check(reader.page_point(centre).x >= 0.0 and reader.page_point(Vector2(2, 2)).x < 0.0, "the pointer in the middle of the view is on the page, and the corner isn't")
 	var line: String = card.lines()[4].text
 	(reader.page_viewport.get_child(0) as DocumentView).copy_requested.emit(line)
-	check(reader._note_label.visible and p.input_locked, "a line's \"+ note\" on the page asks for a name, standing still to type it")
-	reader._finish_note("scanner")
-	check(_game().notebook_written.any(func(n): return n.text == line.strip_edges() and n.label == "scanner") and not p.input_locked, "and goes in the notebook")
+	check(not reader._note_label.visible and not p.input_locked, "a line's \"+ note\" on the page asks for no name")
+	check(not _game().notebook_written.any(func(n): return n.text == line.strip_edges()), "and a line no case needs isn't written down")
 	reader.close()
 	for i in 120:
 		if not is_instance_valid(reader):
@@ -7431,9 +7388,8 @@ func test_pick_up_papers() -> void:
 	big_reader._hover(on_two)
 	check(big_reader._chip.visible and big_reader._chip_index == 1, "and a \"+ note\" chip shows beside it")
 	big_reader._chip.pressed.emit()
-	check(big_reader._note_label.visible and not big_reader._chip.visible, "the chip asks for the note's name")
-	big_reader._finish_note("")
-	check(_game().notebook_written.any(func(n): return n.text == "two" and n.label == "Wall test"), "and copies the line")
+	check(not big_reader._note_label.visible and not _game().notebook_written.any(func(n): return n.text == "two"), "the chip asks for no name, and writes nothing no case needs")
+	check(level.hud._notice.text == NotebookPages.NOT_NEEDED, "it says so: %s" % level.hud._notice.text)
 	var tab := InputEventKey.new()
 	tab.keycode = KEY_TAB
 	tab.physical_keycode = KEY_TAB
@@ -7472,14 +7428,14 @@ func test_pick_up_papers() -> void:
 	check(stickies.any(func(d): return d.plain_text().contains("ORDER BY ... DESC") and d.position.distance_to(G.on_desk(-2.25, 0.28)) < 0.5), "and the night desk's DESC reminder sits by the visitor book")
 	var desk_sticky: StickyNote = level.find_children("*", "StickyNote", true, false).filter(func(n): return not n.on_terminal)[0]
 	check(desk_sticky.find_child("StickyNote", false, false).scale.x > 1.2, "stickies lying on the desk are drawn big enough to read standing up")
-	# The notebook: 1-3 turn to its tabs; Tab closes it.
+	# The notebook: one page, no tabs to turn with the number keys; Tab closes it.
 	level.notebook.open()
 	var three := InputEventKey.new()
 	three.keycode = KEY_3
 	three.physical_keycode = KEY_3
 	three.pressed = true
 	level.notebook._unhandled_input(three)
-	check(level.notebook.pages.current_page() == NotebookPages.Page.BOOK, "3 turns the notebook to its third tab, the books")
+	check(level.notebook.pages.current_page() == NotebookPages.Page.CASES, "3 turns no tab: the notebook is one page")
 	level.notebook._unhandled_input(tab)
 	check(not level.notebook.is_open(), "and Tab puts it away")
 	for i in 40:
@@ -7502,7 +7458,7 @@ func test_pick_up_papers() -> void:
 			break
 		await physics_frame
 	level.notebook.close()
-	check(level.hud.case_chip.next_up, "closing the notebook shows the case's next step for a moment")
+	check(level.hud.case_chip.next.visible == (level.hud.case_chip.next.text != ""), "closing the notebook leaves the chip's Next line as it was")
 	for i in 60:
 		await physics_frame
 	order._on_used(p)
@@ -7513,10 +7469,13 @@ func test_pick_up_papers() -> void:
 		await physics_frame
 	var noted: Array = _game().notebook_written.filter(func(w): return w.text.contains("ORDER matters."))
 	check(noted.size() == 1 and noted[0].case == "memo_order" and not is_instance_valid(order), "once it lands its clue is in the notebook for the case the sort belongs to, and it's gone from the desk")
-	check(level.notebook.pages.section_text(NotebookPages.Page.CASES).contains("ORDER matters."), "kept under Other notes (Floor notes) until the memo case opens")
 	_game().open_case("memo", "What does Dr. Vale's shredded memo say?")
 	var memo_page: String = level.notebook.pages.section_text(NotebookPages.Page.CASES)
-	check(memo_page.contains("shredded memo") and not memo_page.contains("ORDER matters.") and level.notebook.pages.section_text(NotebookPages.Page.TABLES).contains("ORDER matters."), "and stays on Floor notes, not the memo's page, until the sort's own case opens")
+	check(memo_page.contains("shredded memo") and not memo_page.contains("ORDER matters."), "it isn't on the memo's page")
+	_game().solve_case("memo", "read.")
+	_game().case_info("memo").erase("fresh_solve")
+	_game().open_case("memo_order", "Which scrap comes first?")
+	check(level.notebook.pages.section_text(NotebookPages.Page.CASES).contains("ORDER matters."), "it's evidence on the sort's own page once that case opens")
 	# One stuck on a wall stays there; each player copies it.
 	var wall := Document.place(level.geo, G.by_desk(1.0, -2.2, 1.5), 180.0, "Sticky note", [{"text": "Bulb's dead.", "hand": true}], false, "sticky")
 	check(wall.prompt == "Copy the sticky note into your notebook", "a sticky on a wall is copied")
