@@ -42,6 +42,14 @@ const W := {
 	"hatch_open": "Push the hatch open",
 	"door_release": "Pull the door release",
 	"buttons_dead": "The buttons do nothing.",
+	# Cabinets, drawers, lids (Openable). "Open the door" is approved (garage office);
+	# the rest are drafts in plan/approvals/cabinets-chairs-words.md.
+	"door_open": "Open the door",
+	"door_close": "Close the door",
+	"drawer_open": "Open the drawer",
+	"drawer_close": "Close the drawer",
+	"lid_open": "Open the lid",
+	"lid_close": "Close the lid",
 }
 
 

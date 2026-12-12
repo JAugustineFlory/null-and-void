@@ -1973,8 +1973,8 @@ func test_ground_floor() -> void:
 	var post: AABB = G.box(G.SECURITY, 2.5)
 	var badge_seats: Array = all_seats.filter(func(s): return badges.has_point(level.to_local(s.global_position)))
 	var waiting: int = badge_seats.filter(func(s): return s.get_parent().name.begins_with("CafeChair")).size()
-	check(badge_seats.size() == 7 and waiting == 5 and level.geo.has_node("BadgeCounter") and level.geo.has_node("IdCamera"),
-		"visitor badges has its counter, the ID camera, the clerk's two chairs and five to wait on (%d seats, %d waiting)" % [badge_seats.size(), waiting])
+	check(badge_seats.size() == 8 and waiting == 5 and level.geo.has_node("BadgeCounter") and level.geo.has_node("IdCamera"),
+		"visitor badges has its counter, the ID camera and its stool, the clerk's two chairs and five to wait on (%d seats, %d waiting)" % [badge_seats.size(), waiting])
 	var post_seats: Array = all_seats.filter(func(s): return post.has_point(level.to_local(s.global_position)))
 	var monitors: Array = level.find_children("CameraMonitors", "Node3D", true, false)
 	check(post_seats.size() == 1 and post_seats[0].get_parent().has_node("Jacket"), "the security post has one chair, empty, a jacket over its back (%d)" % post_seats.size())
@@ -2057,8 +2057,8 @@ func test_ground_floor() -> void:
 		"the janitor's closet has its sink, shelves, cart and bucket, and room to step inside the door")
 	var plant: AABB = G.box(G.BUILDING_SERVICES, 2.5)
 	var plant_seats: int = all_seats.filter(func(s): return plant.has_point(level.to_local(s.global_position))).size()
-	check(plant_seats == 1 and ["AirHandler", "Plenum", "WaterTank", "EngineersBench", "PartsRack", "PipeRack"].all(func(n): return level.geo.has_node(n)),
-		"Building Services has the air handler, the engineer's bench, his racks and his desk (%d seat)" % plant_seats)
+	check(plant_seats == 2 and ["AirHandler", "Plenum", "WaterTank", "EngineersBench", "PartsRack", "PipeRack"].all(func(n): return level.geo.has_node(n)),
+		"Building Services has the air handler, the engineer's bench and stool, his racks and his desk (%d seats)" % plant_seats)
 	var handler: Rect2 = G.AIR_HANDLER
 	check(room_for.call(Vector3(handler.position.x + 0.6, G.AIR_HANDLER_H + 0.52, handler.end.y - 0.7), Vector3(1.0, 1.0, 1.0))
 			and room_for.call(Vector3(G.PLENUM.x, 0.9, G.PLENUM.z + G.PLENUM_SIZE.z / 2.0 + 0.6), Vector3(1.0, 1.6, 1.0)),

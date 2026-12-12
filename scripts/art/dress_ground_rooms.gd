@@ -63,7 +63,7 @@ static func visitor_badges(geo: Node3D, dress: Node3D) -> void:
 	var photo_e := 7.9
 	ArtDress.trim(dress, GroundFloor.at(room, photo_e, 1.55, 0.115), Vector3(1.3, 1.3, 0.02), ArtPalette.flat(Color(0.62, 0.72, 0.8), 0.9))
 	ArtDress.trim(dress, GroundFloor.at(room, photo_e, 2.22, 0.12), Vector3(1.36, 0.04, 0.04), ArtPalette.flat(Color(0.3, 0.31, 0.33), 0.5, 0.4))  # its roller
-	ArtProps.bar_stool(dress, GroundFloor.at(room, photo_e, 0, 0.8), 0.6, Color(0.14, 0.15, 0.18))
+	ArtProps.bar_stool(dress, GroundFloor.at(room, photo_e, 0, 0.8), 0.6, Color(0.14, 0.15, 0.18)).rotation_degrees.y = 180.0  # whoever sits faces the camera
 	_id_camera(geo, GroundFloor.at(room, photo_e, 0, 2.7))
 	# Waiting: three chairs under the window, two against the south wall.
 	var shells := [Color(0.28, 0.42, 0.55), Color(0.28, 0.42, 0.55), Color(0.72, 0.45, 0.2)]
@@ -296,11 +296,22 @@ static func _jacket(chair: Node3D) -> void:
 static func _key_cabinet(parent: Node3D, pos: Vector3) -> void:
 	var m := ArtMesh.new()
 	m.box(Vector3(-0.05, 0, 0), Vector3(0.1, 0.7, 0.55), STEEL)
-	m.box(Vector3(-0.103, 0, 0), Vector3(0.006, 0.64, 0.49), STEEL.lightened(0.08))  # the door
-	m.rod(Vector3(-0.106, 0, -0.2), Vector3(-0.115, 0, -0.2), 0.014, Color(0.75, 0.65, 0.3), 8, true)  # its lock
+	for row in 3:  # hooks inside, a few with keys still on them
+		for i in 5:
+			var at := Vector3(-0.1, 0.2 - row * 0.2, -0.18 + i * 0.09)
+			m.rod(at, at + Vector3(-0.02, 0, 0), 0.004, STEEL.darkened(0.2), 4)
+			if (row * 5 + i) % 3 != 1:
+				m.box(at + Vector3(-0.024, -0.035, 0), Vector3(0.004, 0.05, 0.018), Color(0.75, 0.65, 0.3))
 	for y in [-0.24, 0.24]:
 		m.box(Vector3(-0.104, y, 0.262), Vector3(0.012, 0.06, 0.014), STEEL.darkened(0.3))  # hinges
-	m.commit(ArtProps._node(parent, pos, 0, "KeyCabinet"), "KeyCabinet", false, 0.5, 0.5)
+	var root := ArtProps._node(parent, pos, 0, "KeyCabinet")
+	m.commit(root, "KeyCabinet", false, 0.5, 0.5)
+	# Its door, hinged on the south edge, swings out to the west.
+	var door := Openable.make(root, "door", "door", Vector3(-0.1, 0, 0), Vector3(0.03, 0.64, 0.49), Vector3(-0.103, 0, 0.245))
+	var dm := ArtMesh.new()
+	dm.box(Vector3(0, 0, -0.245), Vector3(0.006, 0.64, 0.49), STEEL.lightened(0.08))
+	dm.rod(Vector3(-0.003, 0, -0.445), Vector3(-0.012, 0, -0.445), 0.014, Color(0.75, 0.65, 0.3), 8, true)  # its lock
+	dm.commit(door.part, "Door", false, 0.5, 0.5)
 
 
 ## A tall steel locker, its door to the south. `pos` is the floor under it.
@@ -312,12 +323,21 @@ static func _locker(geo: Node3D, pos: Vector3) -> void:
 	var m := ArtMesh.new()
 	var paint := Color(0.36, 0.42, 0.44)
 	m.box(Vector3(0, h / 2.0, 0), Vector3(w, h, d), paint)
-	m.box(Vector3(0, h / 2.0, d / 2.0 + 0.003), Vector3(w - 0.04, h - 0.06, 0.006), paint.lightened(0.06))  # the door
-	for i in 4:  # louvres top and bottom
-		m.box(Vector3(0, h - 0.16 - i * 0.03, d / 2.0 + 0.007), Vector3(w - 0.14, 0.008, 0.004), paint.darkened(0.4))
-		m.box(Vector3(0, 0.16 + i * 0.03, d / 2.0 + 0.007), Vector3(w - 0.14, 0.008, 0.004), paint.darkened(0.4))
-	m.box(Vector3(w / 2.0 - 0.07, h / 2.0, d / 2.0 + 0.012), Vector3(0.025, 0.1, 0.014), STEEL)  # the handle
+	m.box(Vector3(0, h / 2.0, d / 2.0 - 0.002), Vector3(w - 0.06, h - 0.08, 0.004), paint.darkened(0.35))  # inside, behind the door
+	m.box(Vector3(0, h - 0.3, d / 2.0 - 0.006), Vector3(w - 0.08, 0.012, 0.01), paint.darkened(0.2))  # its shelf
 	m.commit(body, "Locker", true, 0.55, 0.4)
+	# The door, hinged on its west edge, swings out to the south.
+	var door := Openable.make(body, "door", "door", Vector3(0, h / 2.0, d / 2.0), Vector3(w - 0.04, h - 0.06, 0.04), Vector3(-(w - 0.04) / 2.0, 0, d / 2.0 + 0.003))
+	door.swing = -100.0
+	door.kind = "locker"
+	var x0 := (w - 0.04) / 2.0
+	var dm := ArtMesh.new()
+	dm.box(Vector3(x0, h / 2.0, 0), Vector3(w - 0.04, h - 0.06, 0.006), paint.lightened(0.06))
+	for i in 4:  # louvres top and bottom
+		dm.box(Vector3(x0, h - 0.16 - i * 0.03, 0.004), Vector3(w - 0.14, 0.008, 0.004), paint.darkened(0.4))
+		dm.box(Vector3(x0, 0.16 + i * 0.03, 0.004), Vector3(w - 0.14, 0.008, 0.004), paint.darkened(0.4))
+	dm.box(Vector3(x0 + w / 2.0 - 0.09, h / 2.0, 0.009), Vector3(0.025, 0.1, 0.014), STEEL)  # the handle
+	dm.commit(door.part, "Door", true, 0.55, 0.4)
 
 
 ## Facilities, north of the hall: Rourke's department. The counter inside the door
@@ -398,7 +418,6 @@ static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> voi
 		lamp.name = "KnockedLamp"
 		_cash_box(dress, desk + Vector3(0.0, 0.762, -0.1))
 		ArtProps.office_chair(geo, desk + Vector3(-0.45, 0, -1.55), 131).name = "ShovedChair"
-		_open_drawer(dress, GroundFloor.at(room, room.size.x - 0.42, 0, 1.6))
 	else:
 		_desk_lamp(dress, desk + Vector3(0.62, 0.76, 0.12), true)
 		ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(0.05, 0, -0.85), 180), ArtProps.OFFICE_SEAT)
@@ -406,7 +425,9 @@ static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> voi
 		ArtProps.sittable(ArtProps.cafe_chair(geo, desk + Vector3(sx, 0, 0.95), sx * 10.0, Color(0.3, 0.3, 0.34)), ArtProps.CAFE_SEAT)
 	# Behind him, along the north wall: shelves of binders, and filing.
 	_binder_shelves(geo, GroundFloor.at(room, 3.3, 0, 0.3))
-	ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 1.6), 90)
+	var filing := ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 1.6), 90)
+	if hurried:
+		_open_drawer(filing)
 	ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 2.1), 90)
 	ArtProps.potted_plant(geo, GroundFloor.at(room, room.size.x - 0.6, 0, room.size.y - 0.6))
 	_coat_stand(dress, GroundFloor.at(room, 0.5, 0, 0.5))
@@ -435,25 +456,15 @@ static func _cash_box(parent: Node3D, pos: Vector3) -> void:
 	ArtProps._piece(root, Vector3(0.012, 0.012, 0.03), Vector3(0, h - 0.02, -d / 2.0 - 0.022), ArtPalette.flat(Color(0.75, 0.65, 0.3), 0.3, 0.8))
 
 
-## A filing cabinet's second drawer, pulled right out, a few folders shoved aside
-## in it. `pos` is the floor under the cabinet (ArtProps.filing_cabinet, facing 90:
-## its front to the west).
-static func _open_drawer(parent: Node3D, pos: Vector3) -> void:
-	var root := ArtProps._node(parent, pos, 90, "OpenDrawer")
+## A filing cabinet's second drawer, left pulled right out, a few folders shoved
+## aside in it (it shuts and opens like any other: ArtProps.filing_cabinet).
+static func _open_drawer(cabinet: Node3D) -> void:
+	var drawer: Openable = ArtProps.drawers_of(cabinet)[1]
 	var m := ArtMesh.new()
-	var metal := Color(0.55, 0.56, 0.52)
-	var y := 0.33 * 2 + 0.165
-	var out := 0.5
-	var z := -0.31 - out / 2.0
-	m.box(Vector3(0, y - 0.13, z), Vector3(0.41, 0.01, out), metal.darkened(0.15))  # its bottom
-	for sx in [-1.0, 1.0]:
-		m.box(Vector3(sx * 0.205, y - 0.02, z), Vector3(0.008, 0.22, out), metal.darkened(0.1))
-	m.box(Vector3(0, y, -0.31 - out), Vector3(0.43, 0.3, 0.012), metal)  # its front
-	m.box(Vector3(0, y + 0.07, -0.31 - out - 0.012), Vector3(0.12, 0.025, 0.02), Color(0.2, 0.2, 0.2))  # the handle
-	m.box(Vector3(0, y - 0.02, -0.31 - 0.002), Vector3(0.4, 0.26, 0.004), BLACK)  # the hole it came out of
 	for i in 5:  # folders, leaning where a hand pushed them apart
-		m.box(Vector3(-0.02 + i * 0.004, y - 0.02, -0.38 - i * 0.03 - (0.16 if i > 2 else 0.0)), Vector3(0.36, 0.2, 0.006), [Color(0.82, 0.74, 0.5), Color(0.78, 0.7, 0.48)][i % 2])
-	m.commit(root, "OpenDrawer", true, 0.6, 0.3)
+		m.box(Vector3(-0.02 + i * 0.004, -0.02, 0.06 + i * 0.03 + (0.16 if i > 2 else 0.0)), Vector3(0.36, 0.2, 0.006), [Color(0.82, 0.74, 0.5), Color(0.78, 0.7, 0.48)][i % 2])
+	m.commit(drawer.part, "Folders", false, 0.6, 0.3)
+	drawer.set_open(true, true)
 
 
 ## The conference room, south of the hall: a long table and ten chairs, a
@@ -536,11 +547,19 @@ static func _plan_drawers(geo: Node3D, pos: Vector3) -> void:
 	var m := ArtMesh.new()
 	var paint := Color(0.5, 0.52, 0.5)
 	m.box(Vector3(0, h / 2.0, 0), Vector3(w, h, long), paint)
+	m.commit(body, "Drawers", true, 0.55, 0.4)
 	for i in 8:
 		var y := 0.1 + i * 0.105
-		m.box(Vector3(-w / 2.0 - 0.003, y, 0), Vector3(0.006, 0.09, long - 0.06), paint.lightened(0.08))
-		m.box(Vector3(-w / 2.0 - 0.012, y, 0), Vector3(0.012, 0.015, 0.2), Color(0.25, 0.26, 0.28))
-	m.commit(body, "Drawers", true, 0.55, 0.4)
+		# Turned so its local -Z is the chest's front (west): each drawer slides out that way.
+		var d := Openable.make(body, "plan%d" % i, "drawer", Vector3(0, y, -w / 2.0), Vector3(long - 0.06, 0.09, 0.03), Vector3(0, y, -w / 2.0))
+		d.rotation_degrees.y = 90.0
+		d.travel = -0.55
+		var dm := ArtMesh.new()
+		dm.box(Vector3(0, 0, -0.003), Vector3(long - 0.06, 0.09, 0.006), paint.lightened(0.08))
+		dm.box(Vector3(0, 0, -0.012), Vector3(0.2, 0.015, 0.012), Color(0.25, 0.26, 0.28))
+		dm.box(Vector3(0, -0.035, 0.3), Vector3(long - 0.1, 0.006, 0.6), paint.darkened(0.15))  # its tray, in the chest while shut
+		dm.box(Vector3(0, -0.03, 0.29), Vector3(long - 0.3, 0.002, 0.5), Color(0.88, 0.9, 0.92))  # a plan sheet
+		dm.commit(d.part, "Drawer", false, 0.55, 0.4)
 
 
 ## Hooks on the west wall (facing east) with three hard hats and a hi-vis vest.

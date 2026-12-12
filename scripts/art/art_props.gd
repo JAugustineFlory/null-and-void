@@ -28,9 +28,30 @@ const CAFE_SEAT := 0.465
 
 
 ## Makes `chair` sittable (a Seat on its seat at height `top`, facing the way
-## the chair faces) and returns the chair.
+## the chair faces) and returns the chair. Every chair these helpers build is
+## sittable already (Augustine 2026-12-11: every chair can be sat in); calling it
+## again changes nothing.
 static func sittable(chair: Node3D, top: float, size := Vector2(0.42, 0.4)) -> Node3D:
-	Seat.create_at(chair, Vector3(0, top, 0), 0.0, size)
+	if seat_of(chair) == null:
+		Seat.create_at(chair, Vector3(0, top, 0), 0.0, size)
+	return chair
+
+
+## The Seat on `chair`, or null.
+static func seat_of(chair: Node) -> Seat:
+	for c in chair.get_children():
+		if c is Seat:
+			return c
+	return null
+
+
+## Nobody sits on `chair` (knocked over, or another Seat stands in for it).
+## Returns the chair.
+static func not_sittable(chair: Node) -> Node:
+	var s := seat_of(chair)
+	if s:
+		chair.remove_child(s)
+		s.queue_free()
 	return chair
 
 
@@ -44,6 +65,7 @@ static func office_chair(parent: Node, pos: Vector3, facing_deg: float = 0.0) ->
 	_piece(body, Vector3(0.05, 0.38, 0.05), Vector3(0, 0.25, 0), black)
 	_piece(body, Vector3(0.6, 0.04, 0.06), Vector3(0, 0.05, 0), black)
 	_piece(body, Vector3(0.06, 0.04, 0.6), Vector3(0, 0.05, 0), black)
+	sittable(body, OFFICE_SEAT)
 	return body
 
 
@@ -103,16 +125,37 @@ static func server_rack(parent: Node, pos: Vector3, facing_deg: float = 0.0, lit
 	return body
 
 
-## Four-drawer metal filing cabinet.
+## Four-drawer metal filing cabinet. Each drawer opens on its own (Openable,
+## `drawers_of`); a floor can lock one, or put a paper in it.
 static func filing_cabinet(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> StaticBody3D:
 	var body := _body(parent, pos, facing_deg, "Cabinet", Vector3(0.47, 1.32, 0.62), Vector3(0, 0.66, 0))
 	var metal := ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)
-	_piece(body, Vector3(0.47, 1.32, 0.62), Vector3(0, 0.66, 0), metal, true)
+	var inner := ArtPalette.flat(Color(0.42, 0.43, 0.4), 0.7, 0.4)
+	_piece(body, Vector3(0.47, 1.32, 0.6), Vector3(0, 0.66, 0.01), metal, true)
 	var handle := ArtPalette.flat(Color(0.2, 0.2, 0.2), 0.4, 0.8)
 	for i in 4:
-		_piece(body, Vector3(0.43, 0.005, 0.01), Vector3(0, 0.33 * i + 0.33, -0.311), handle)
-		_piece(body, Vector3(0.12, 0.025, 0.02), Vector3(0, 0.33 * i + 0.24, -0.32), handle)
+		var y := 0.33 * i + 0.165
+		# Its front faces -Z: the drawer slides out that way.
+		var d := Openable.make(body, "drawer%d" % i, "drawer", Vector3(0, y, -0.3), Vector3(0.43, 0.3, 0.04), Vector3(0, y, -0.29))
+		d.travel = -0.42
+		_piece(d.part, Vector3(0.43, 0.3, 0.012), Vector3(0, 0, -0.016), metal)  # its front
+		_piece(d.part, Vector3(0.43, 0.005, 0.01), Vector3(0, 0.165, -0.021), handle)  # the gap above it
+		_piece(d.part, Vector3(0.12, 0.025, 0.02), Vector3(0, 0.075, -0.03), handle)  # its pull
+		# Its box starts a centimetre behind the front, clear of the cabinet's face.
+		_piece(d.part, Vector3(0.4, 0.01, 0.43), Vector3(0, -0.12, 0.225), inner)  # its bottom, in the cabinet while shut
+		for sx in [-1.0, 1.0]:
+			_piece(d.part, Vector3(0.008, 0.2, 0.43), Vector3(sx * 0.196, -0.03, 0.225), inner)
+		_piece(d.part, Vector3(0.4, 0.2, 0.008), Vector3(0, -0.03, 0.44), inner)  # its back
 	return body
+
+
+## The Openable drawers (or doors) of a cabinet these helpers built, top to bottom.
+static func drawers_of(cabinet: Node) -> Array[Openable]:
+	var out: Array[Openable] = []
+	for c in cabinet.get_children():
+		if c is Openable:
+			out.push_front(c)
+	return out
 
 
 ## Potted office plant: a pot and a few leafy blobs.
@@ -366,6 +409,7 @@ static func cafe_chair(parent: Node, pos: Vector3, facing_deg: float = 0.0, shel
 	for sx in [-0.18, 0.18]:
 		for sz in [-0.17, 0.17]:
 			_piece(body, Vector3(0.022, 0.45, 0.022), Vector3(sx, 0.225, sz), tube)
+	sittable(body, CAFE_SEAT)
 	return body
 
 
@@ -992,8 +1036,9 @@ static func sofa(parent: Node, pos: Vector3, facing_deg: float, length := 3.2, d
 
 ## A diner counter stool: a chrome base, post and foot ring, a padded vinyl seat
 ## with a chrome band and its top at `height`. `taped` patches a split in the
-## vinyl with duct tape. `pos` is the floor under it; visual only.
-static func bar_stool(parent: Node, pos: Vector3, height := 0.75, vinyl := Color(0.55, 0.12, 0.1), taped := false) -> Node3D:
+## vinyl with duct tape. `pos` is the floor under it; visual only, but sittable
+## (a Seat on its top) unless `sit` is false (a floor that seats it itself).
+static func bar_stool(parent: Node, pos: Vector3, height := 0.75, vinyl := Color(0.55, 0.12, 0.1), taped := false, sit := true) -> Node3D:
 	var root := _node(parent, pos, 0.0, "BarStool")
 	var chrome := ArtMesh.new()
 	var steel := Color(0.8, 0.81, 0.82)
@@ -1019,6 +1064,8 @@ static func bar_stool(parent: Node, pos: Vector3, height := 0.75, vinyl := Color
 		seat.box(Vector3(0.03, height + 0.0008, 0.02), Vector3(0.2, 0.0015, 0.045), tape, 35.0)
 		seat.box(Vector3(0.02, height + 0.0012, 0.03), Vector3(0.16, 0.0015, 0.045), tape, -40.0)
 	seat.commit(root, "Seat", true, 0.4)
+	if sit:
+		sittable(root, height, Vector2(0.36, 0.36))
 	return root
 
 

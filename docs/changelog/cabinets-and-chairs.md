@@ -1,0 +1,2 @@
+- **Added:** every office, cafe and folding chair and every stool can be sat in.
+- **Added:** filing cabinets, fridges, freezers, lockers and plan drawers open and shut with E.

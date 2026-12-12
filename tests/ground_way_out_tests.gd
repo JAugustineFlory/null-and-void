@@ -186,7 +186,7 @@ func test_way_out() -> void:
 	check(others.all(func(id): return level.g_root.get_node("Door_G-" + id).locked), "every other staff room is still locked")
 	var dressing: Node = level.find_child("GroundDressing", true, false)
 	var lamp: Node3D = dressing.find_child("KnockedLamp", true, false)
-	check(level.g_geo.find_child("ShovedChair", true, false) != null and dressing.find_child("CashBox", true, false) != null and dressing.find_child("OpenDrawer", true, false) != null
+	check(level.g_geo.find_child("ShovedChair", true, false) != null and dressing.find_child("CashBox", true, false) != null and level.g_geo.find_children("*", "Openable", true, false).any(func(o): return o.is_open and o.style == "drawer")
 		and lamp != null and absf(lamp.rotation_degrees.z - 90.0) < 0.1 and lamp.find_child("LampLight", true, false) != null,
 		"his office was left in a hurry: the chair shoved back, a drawer hanging open, an empty cash box, the lamp on its side and still lit")
 	var words: Array = dressing.find_children("*", "Label3D", true, false).filter(func(l): return G.MANAGER.has_point(Vector2(level.g_geo.to_local(l.global_position).x, level.g_geo.to_local(l.global_position).z)))
