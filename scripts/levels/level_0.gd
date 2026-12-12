@@ -586,7 +586,7 @@ func _build_van(center: Vector3) -> void:
 	glass.add_child(glass_shape)
 	geo.add_child(glass)
 	Greybox.box(geo, center + Vector3(0, 0.2, 0), Vector3(2.7, 0.2, 4.7), Color(0.15, 0.15, 0.15), "Chassis")
-	Greybox.box(geo, center + Vector3(0, 0.95, -2.65), Vector3(2.6, 0.9, 0.9), white, "Bonnet")
+	Greybox.box(geo, center + Vector3(0, 0.95, -2.7), Vector3(2.6, 0.9, 0.8), white, "Bonnet")  # flush against the cab's front wall
 	for dx in [-1.0, 1.0]:
 		for dz in [-1.7, 1.5]:
 			Greybox.box(geo, center + Vector3(dx * 1.15, 0.25, dz), Vector3(0.3, 0.5, 0.7), Color(0.05, 0.05, 0.05), "Wheel")
@@ -594,8 +594,8 @@ func _build_van(center: Vector3) -> void:
 	Greybox.label(geo, center + Vector3(1.42, 1.7, 1.5), "BYTE-RIGHT\nIT SERVICES", 50, Color(0.1, 0.3, 0.6), 90.0)
 	# Inside: dashboard, the job ticket on the equipment rack, a dome light.
 	Greybox.panel(geo, cab + Vector3(0, 0.75, -2.05), Vector3(2.4, 0.2, 0.3), Color(0.12, 0.12, 0.13))
-	Greybox.box(geo, cab + Vector3(-0.6, 0.6, 1.85), Vector3(1.0, 1.2, 0.6), Color(0.3, 0.3, 0.32), "Rack")
-	Greybox.label(geo, cab + Vector3(-0.6, 0.9, 1.54),
+	Greybox.box(geo, cab + Vector3(-0.6, 0.6, 1.8), Vector3(1.0, 1.2, 0.6), Color(0.3, 0.3, 0.32), "Rack")  # against the back wall, not in it
+	Greybox.label(geo, cab + Vector3(-0.6, 0.9, 1.49),
 		"WORK ORDER %s\nHalcyon Data Systems\nAfter hours, 23:00\nReported: database problem.\nContact: D. Rourke, facilities.\nCaller: %s" % [get_node("/root/Game").ticket_number(), Level0Data.caller_line(get_node("/root/Game").run_seed)], 22, Color(0.95, 0.95, 0.9), 180)
 	var dome := OmniLight3D.new()
 	dome.position = cab + Vector3(0, 1.9, 0)

@@ -24,9 +24,13 @@ static func window_frames(dress: Node3D) -> void:
 		var deep := 0.24  # a little proud of the wall, both sides
 		for y in [sill, head]:
 			ArtDress.trim(dress, Vector3(mid.x, y, mid.z), along * (wide + 0.08) + through * deep + Vector3(0, 0.05, 0), frame)
-		for side in [-1.0, 0.0, 1.0]:  # the jambs, and a mullion up the middle
-			var bar := 0.05 if side != 0.0 else 0.035
-			ArtDress.trim(dress, mid + along * side * wide / 2.0, along * bar + through * (deep if side != 0.0 else 0.06) + Vector3(0, head - sill, 0), frame)
+		# The uprights run a little into the sill and the head, so none of them ends
+		# on the pane's own top edge.
+		var tall := head - sill + 0.03
+		for side in [-1.0, 1.0]:  # the jambs
+			ArtDress.trim(dress, mid + along * side * wide / 2.0, along * 0.05 + through * deep + Vector3(0, tall, 0), frame)
+		for face in [-1.0, 1.0]:  # a mullion up the middle: a bar on each face of the glass, not through it
+			ArtDress.trim(dress, mid + through * face * 0.03, along * 0.035 + through * 0.02 + Vector3(0, tall, 0), frame)
 
 
 ## Visitor badges, off the lobby beside the front desk: where daytime visitors are
@@ -39,7 +43,7 @@ static func visitor_badges(geo: Node3D, dress: Node3D) -> void:
 	var counter_e := 4.6
 	var counter_long := 6.4
 	var top := 1.05
-	_counter(geo, GroundFloor.at(room, counter_e, 0, counter_long / 2.0), counter_long, top)
+	_counter(geo, GroundFloor.at(room, counter_e, 0, 0.1 + counter_long / 2.0), counter_long, top)  # from the north wall's face
 	var on := func(south: float, east := 0.0) -> Vector3: return GroundFloor.at(room, counter_e + east, top, south)
 	_laminator(dress, on.call(2.1, -0.08))
 	_badge_tray(dress, on.call(3.1, -0.05))
@@ -260,8 +264,12 @@ static func _monitor_bank(parent: Node3D, pos: Vector3) -> void:
 			# The picture: a floor, a far wall, a doorway. No two alike.
 			var glass := at + Vector3(0, 0.01, -0.201)
 			ArtProps._piece(root, Vector3(wide - 0.08, tall - 0.1, 0.004), glass, ArtPalette.glow(views[n], 0.7))
-			ArtProps._piece(root, Vector3(wide - 0.08, 0.09 + 0.02 * (n % 2), 0.005), glass + Vector3(0, -0.1 + 0.01 * (n % 2), -0.001), ArtPalette.glow(views[n].darkened(0.45), 0.5))
-			ArtProps._piece(root, Vector3(0.07, 0.12, 0.005), glass + Vector3(-0.1 + n * 0.07, 0.01, -0.001), ArtPalette.glow(views[n].darkened(0.7), 0.4))
+			# The floor and the doorway are 4 mm proud of the glass (and behind the live
+			# picture), and the doorway stands on the floor's far edge, not across it.
+			var floor_tall := 0.09 + 0.02 * (n % 2)
+			var floor_top := -0.1 + 0.01 * (n % 2) + floor_tall / 2.0
+			ArtProps._piece(root, Vector3(wide - 0.08, floor_tall, 0.003), glass + Vector3(0, floor_top - floor_tall / 2.0, -0.0045), ArtPalette.glow(views[n].darkened(0.45), 0.5))
+			ArtProps._piece(root, Vector3(0.07, 0.12, 0.003), glass + Vector3(-0.1 + n * 0.07, floor_top + 0.06, -0.0045), ArtPalette.glow(views[n].darkened(0.7), 0.4))
 			m.box(at + Vector3(wide / 2.0 - 0.04, -tall / 2.0 + 0.03, -0.201), Vector3(0.012, 0.012, 0.004), Color(0.9, 0.2, 0.1))  # power lamp
 			n += 1
 	m.box(Vector3(0, 0.02, -0.3), Vector3(0.34, 0.04, 0.14), shell)  # the switcher, with its row of buttons
@@ -394,7 +402,7 @@ static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> voi
 	_blotter(dress, desk + Vector3(0.05, 0.76, -0.08))
 	if hurried:
 		var lamp := _desk_lamp(dress, desk + Vector3(0.52, 0.76 + 0.08, 0.16), true)
-		lamp.rotation_degrees = Vector3(0, 35, 90)  # on its side, the shade toward the door
+		lamp.rotation_degrees = Vector3(90, 35, 90)  # on its side, the shade toward the door and lying flat, not through the desk
 		lamp.name = "KnockedLamp"
 		_cash_box(dress, desk + Vector3(0.0, 0.762, -0.1))
 		ArtProps.office_chair(geo, desk + Vector3(-0.45, 0, -1.55), 131).name = "ShovedChair"
