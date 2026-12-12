@@ -2308,6 +2308,12 @@ func test_server_floor_places() -> void:
 	for rid in sf.rooms():
 		var r: Rect2 = sf.rooms()[rid]
 		check(r.size.x > 0 and r.size.y > 0, "room %s has a size" % rid)
+	for name in ["bank_card", "bank_clipboard", "print_room_printer"]:
+		var at: Vector3 = sf.at(name)
+		var inside := false
+		for r in sf.rooms().values() + sf.staff_rooms().values():
+			inside = inside or (r as Rect2).has_point(Vector2(at.x, at.z))
+		check(inside and sf.anchor(name).origin == at, "the spot %s, waiting for its paper, is inside a room" % name)
 	level.free()
 
 
@@ -2437,7 +2443,7 @@ func test_level_1_scene() -> void:
 	check(level.hud._notice.text.contains("'offline'") and level.hud._notice.text.contains("off on purpose"), "the rack's readout shows why it was the wrong one, where the player is standing")
 	level.panels_locked_until = 0.0
 	level._on_panel(null, level.answer)
-	for i in 1500:
+	for i in 3000:
 		if level.doors["SRA-EXIT"].is_open:
 			break
 		await physics_frame
@@ -2505,12 +2511,12 @@ func test_level_1_scene() -> void:
 		if level.sync._gates.has("rourke_at_lift"):
 			break
 		await physics_frame
-	check(level.sync._gates.has("rourke_at_lift") and level.rourke.global_position.distance_to(level.to_global(Vector3(1.8, 0, -11))) < 0.5, "Rourke walks the crew through Server Room A to the elevator")
+	check(level.sync._gates.has("rourke_at_lift") and level.rourke.global_position.distance_to(level.to_global(sf.WALK_OUT[-1])) < 0.5, "Rourke walks the crew through Server Room A to the elevator")
 	check(level.elevator.open_amount == 0.0, "the elevator waits for the crew")
 	check(not level._pivot_done, "Rourke's lines about Vale's login wait for the walk out (M6)")
-	level.player.global_position = level.to_global(Vector3(0, 0.1, -9.4))  # through the rear exit
+	level.player.global_position = level.to_global(sf.door("SRA-EXIT") + Vector3(0, 0.1, -0.4))  # through the rear exit
 	check(await _until(func(): return level._pivot_done, 5.0), "and come as the crew goes through Server Room A's rear exit")
-	level.player.global_position = level.to_global(Vector3(-1.5, 0.1, -11))
+	level.player.global_position = level.to_global(sf.at("lift_1") + Vector3(-1.5, 0.1, 2.0))
 	for i in 3000:  # his lines about Vale's login finish first
 		if level.sync._gates.has("rourke_in_lift"):
 			break
@@ -2519,7 +2525,7 @@ func test_level_1_scene() -> void:
 	level.player.global_position = level.elevator.to_global(Vector3(-0.6, 0.1, 1.2))
 	await physics_frame
 	check(level.elevator.button.get_prompt(level.player).contains("Press 22"), "inside, the button says where it goes")
-	level.player.global_position = level.to_global(Vector3(0, 0.1, -10.5))
+	level.player.global_position = level.to_global(sf.at("lift_1") + Vector3(0, 0.1, 2.5))
 	await physics_frame
 	check(not level.elevator.press() and not level.elevator.is_closing and level.elevator.refusal != "", "the button does nothing while someone is still outside")
 	level.queue_free()

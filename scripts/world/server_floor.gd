@@ -10,33 +10,63 @@ extends RefCounted
 ## The rebuild (plan/floor-14/layout-plan.md) changes the numbers here.
 
 # --- The rooms --------------------------------------------------------------------
+# The rebuild (Augustine 2026-12-12): twice each length, 88 x 78 m, with the rooms a
+# real data floor needs around Server Room A. North band, north corridor, the middle
+# (Server Room A between the NOC and cable vault and Server Room B and the break
+# room), south corridor, south band.
 
 ## The data hall, in the middle of the floor: the controller bank DC-1 to DC-8.
-const SERVER_ROOM_A := Rect2(-7, -9, 14, 18)
+const SERVER_ROOM_A := Rect2(-14, -22, 28, 36)
 const SERVER_ROOM_A_H := 3.6
-## The corridor along the south, where the crew arrives from the ground floor.
-const SOUTH_CORRIDOR := Rect2(-22, 9, 44, 4)
-## The corridor along the north: Lift 1 up, the stairs, Server Room C.
-const NORTH_CORRIDOR := Rect2(-22, -13, 44, 4)
+## The corridor along the south, from the arrival lobby past the NOC to Server Room A.
+const SOUTH_CORRIDOR := Rect2(-44, 14, 88, 4)
+## The corridor along the north, from Server Room A's rear exit to the lift hall.
+const NORTH_CORRIDOR := Rect2(-44, -26, 88, 4)
 const CORRIDOR_H := 3.0
 ## Network operations: the night shift's consoles facing the status wall.
-const NOC := Rect2(-22, -3, 14, 12)
+const NOC := Rect2(-44, -6, 28, 20)
 ## The cable vault, behind the NOC (its back door is on the fire interlock).
-const CABLE_VAULT := Rect2(-22, -9, 14, 6)
-const SERVER_ROOM_B := Rect2(8, -3, 14, 12)
-const BREAK_ROOM := Rect2(8, -9, 14, 6)
+const CABLE_VAULT := Rect2(-44, -22, 28, 16)
+const SERVER_ROOM_B := Rect2(16, -6, 28, 20)
+const BREAK_ROOM := Rect2(16, -22, 28, 16)
 ## Behind one of the stuck doors, off the north corridor.
-const SERVER_ROOM_C := Rect2(-17, -24, 10, 11)
+const SERVER_ROOM_C := Rect2(-40, -44, 18, 18)
 const ROOM_H := 3.0
+## Where the car up from the ground floor opens.
+const ARRIVAL_LOBBY := Rect2(-36, 18, 12, 10)
+## Lift 1 (up to 22) and STAIR 1.
+const LIFT_HALL := Rect2(16, -36, 14, 10)
+## The rooms the rebuild adds around the floor's work. Each stands bare behind its
+## locked door until its own PR furnishes it (plan/floor-14/layout-plan.md):
+## name -> [room, its door's id]. The doors are in DOORS.
+const STAFF_ROOMS := {
+	"men": [Rect2(-22, 18, 6, 9), "MEN"],
+	"janitor": [Rect2(-16, 18, 3, 9), "JANITOR"],
+	"women": [Rect2(-13, 18, 6, 9), "WOMEN"],
+	"print_room": [Rect2(-5, 18, 12, 8), "PRINT"],
+	"engineering": [Rect2(9, 18, 22, 12), "ENGINEERING"],
+	"staging": [Rect2(33, 18, 11, 12), "STAGING"],
+	"tape_library": [Rect2(-20, -44, 14, 18), "TAPE"],
+	"electrical": [Rect2(-4, -44, 18, 18), "ELECTRICAL"],
+	"cooling_plant": [Rect2(32, -48, 12, 22), "COOLING"],
+}
 
 
-## Every room by name, for sweeps and tests.
+## Every room you can walk into tonight, by name, for sweeps and tests.
 static func rooms() -> Dictionary:
 	return {
 		"server_room_a": SERVER_ROOM_A, "south_corridor": SOUTH_CORRIDOR, "north_corridor": NORTH_CORRIDOR,
 		"noc": NOC, "cable_vault": CABLE_VAULT, "server_room_b": SERVER_ROOM_B, "break_room": BREAK_ROOM,
-		"server_room_c": SERVER_ROOM_C,
+		"server_room_c": SERVER_ROOM_C, "arrival_lobby": ARRIVAL_LOBBY, "lift_hall": LIFT_HALL,
 	}
+
+
+## Every staff room's Rect2, by name.
+static func staff_rooms() -> Dictionary:
+	var out := {}
+	for k in STAFF_ROOMS:
+		out[k] = STAFF_ROOMS[k][0]
+	return out
 
 
 ## The middle of a room's floor (at height `y`).
@@ -75,39 +105,60 @@ static func box(r: Rect2, h: float) -> AABB:
 
 const PLACES := {
 	# Papers. Each moves with the furniture under it.
-	"shift_log": [Vector3(-15, 0.762, 4.6), 180.0],  # on a NOC desk
-	"controllers_card": [Vector3(-5.25, 0.902, 8.35), 175.0],  # on the terminal desk
-	"reminders": [Vector3(-3.55, 0.902, 8.3), -170.0],  # by the terminal's keyboard
-	"warden_printout": [Vector3(-3.55, 0.902, 8.62), 174.0],  # on the terminal desk
-	"signoff": [Vector3(-3.9, 0.902, 8.6), -176.0],  # on the terminal desk
-	"interlock_plate": [Vector3(-10.85, 1.5, -2.89), 180.0],  # by the cable vault's back door, NOC side
-	"rack_card": [Vector3(12.6, 1.5, 8.89), 0.0],  # inside Server Room B's door
-	"facilities_card": [Vector3(14.1, 1.45, -8.89), 180.0],  # inside the break room's door
-	"bulb_sticky": [Vector3(13.0, 1.15, -9.12), 180.0],  # on the break room's door frame, corridor side
-	"coffee_fund": [Vector3(21.0, 0.902, -6.0), -90.0],  # on the break room counter
-	"syslog": [Vector3(-12, 0.762, -23.1), 0.0],  # on Server Room C's printer desk
-	"lift_sign": [Vector3(0, 1.45, -13.06), 180.0],  # on Lift 1's doors
+	"shift_log": [Vector3(-30, 0.762, 5.6), 180.0],  # on a NOC desk
+	"controllers_card": [Vector3(-5.25, 0.902, 13.35), 175.0],  # on the terminal desk
+	"reminders": [Vector3(-3.55, 0.902, 13.3), -170.0],  # by the terminal's keyboard
+	"warden_printout": [Vector3(-3.55, 0.902, 13.62), 174.0],  # on the terminal desk
+	"signoff": [Vector3(-3.9, 0.902, 13.6), -176.0],  # on the terminal desk
+	"interlock_plate": [Vector3(-18.85, 1.5, -5.89), 180.0],  # by the cable vault's back door, NOC side
+	"rack_card": [Vector3(28.1, 1.5, 13.89), 0.0],  # inside Server Room B's door
+	"facilities_card": [Vector3(28.1, 1.45, -21.89), 180.0],  # inside the break room's door
+	"bulb_sticky": [Vector3(27.0, 1.15, -22.12), 180.0],  # on the break room's door frame, corridor side
+	"coffee_fund": [Vector3(43.0, 0.902, -14.0), -90.0],  # on the break room counter
+	"syslog": [Vector3(-31, 0.762, -43.1), 0.0],  # on Server Room C's printer desk
+	"lift_sign": [Vector3(21, 1.45, -36.06), 180.0],  # on Lift 1's doors
+	# Spots waiting for papers: Playtest fixes' one-page notebook moves them here.
+	"bank_card": [Vector3(-2.6, 1.45, -6.54), 180.0],  # on the bank's nearest rack, west of the aisle, facing the way in
+	"bank_clipboard": [Vector3(2.6, 1.3, -6.54), 180.0],  # on the bank's nearest rack, east of the aisle
+	"print_room_printer": [Vector3(1.0, 1.12, 25.0), 180.0],  # on the print room's line printer (the room opens with its furniture)
 	# Furniture and things to use.
-	"terminal_desk": [Vector3(-4.5, 0, 8.4), 180.0],  # the desk's foot, middle; the terminal faces into the room
-	"noc_walkies": [Vector3(-13.5, 0.8, 1.2), 0.0],  # the spare walkie charger on a NOC desk
-	"cable_coils": [Vector3(-17.5, 1.25, -8.3), 0.0],  # the spare coils' shelf in the cable vault
-	"light_reset": [Vector3(13.3, 1.3, -8.86), 180.0],  # the break room's lighting circuit reset
-	"syslog_desk": [Vector3(-12, 0, -23.2), 0.0],
+	"terminal_desk": [Vector3(-4.5, 0, 13.4), 180.0],  # the desk's foot, middle; the terminal faces into the room
+	"noc_walkies": [Vector3(-28.5, 0.8, 2.2), 0.0],  # the spare walkie charger on a NOC desk
+	"cable_coils": [Vector3(-32.5, 1.25, -21.3), 0.0],  # the spare coils' shelf in the cable vault
+	"light_reset": [Vector3(27.3, 1.3, -21.86), 180.0],  # the break room's lighting circuit reset
+	"syslog_desk": [Vector3(-31, 0, -43.2), 0.0],
+	"break_table": [Vector3(32.5, 0, -13.5), 0.0],
+	"break_table_2": [Vector3(24.5, 0, -13.5), 0.0],  # the second table, nearer the door
 	# Lifts and stairs.
-	"arrival_lift": [Vector3(0, 0, 13), 0.0],  # the car up from the ground floor, opening north
-	"lift_1": [Vector3(0, 0, -13), 180.0],  # Lift 1, up to 22
-	"stair_1": [Vector3(5, 0, -13), 0.0],
+	"arrival_lift": [Vector3(-30, 0, 28), 0.0],  # the car up from the ground floor, opening north into its lobby
+	"lift_1": [Vector3(21, 0, -36), 180.0],  # Lift 1, up to 22
+	"stair_1": [Vector3(27, 0, -36), 0.0],
 	# Where a fallen player gets up again.
-	"respawn": [Vector3(0, 0.1, 11.0), 0.0],
+	"respawn": [Vector3(0, 0.1, 16.0), 0.0],
 }
 
 ## Rourke's walks: from the arrival car to the terminal desk, and from the rear exit
 ## to Lift 1 (the first point of that one is where he stands, so it's left out).
-const WALK_IN := [Vector3(0, 0, 13.6), Vector3(0, 0, 11), Vector3(0, 0, 7.8), Vector3(-2.4, 0, 6.4)]
-const WALK_OUT := [Vector3(0, 0, -7.8), Vector3(0, 0, -10.5), Vector3(1.8, 0, -11)]
+const WALK_IN := [Vector3(-30, 0, 28.6), Vector3(-30, 0, 26), Vector3(-30, 0, 16), Vector3(-2, 0, 16), Vector3(0, 0, 12.8), Vector3(-2.4, 0, 11.4)]
+const WALK_OUT := [Vector3(0, 0, -20.8), Vector3(0, 0, -24), Vector3(23, 0, -24), Vector3(23, 0, -31), Vector3(22.8, 0, -34)]
 ## Where Rourke waits, and where he steps back to before he badges a rack.
-const ROURKE_AT_DESK := Vector3(-2.4, 0, 6.4)
-const ROURKE_AISLE := Vector3(0, 0, 5)
+const ROURKE_AT_DESK := Vector3(-2.4, 0, 11.4)
+const ROURKE_AISLE := Vector3(0, 0, 10)
+
+
+## `points` with steps no longer than `most` metres between them: Rourke's straight
+## walks give up after a few seconds, so a long walk goes in short legs.
+static func steps(points: Array, most := 10.0) -> Array:
+	var out := []
+	for i in points.size():
+		if i > 0:
+			var a: Vector3 = points[i - 1]
+			var b: Vector3 = points[i]
+			var n := int(ceil(a.distance_to(b) / most))
+			for k in range(1, n):
+				out.append(a.lerp(b, float(k) / n))
+		out.append(points[i])
+	return out
 
 
 ## Whether `name` is a named place.
@@ -140,16 +191,30 @@ static func names() -> Array:
 ## Each doorway's middle, on the floor, in the wall it's in. Greybox gaps, the doors
 ## and their signs are placed from these.
 const DOORS := {
-	"SRA-ENTRY": Vector3(0, 0, 9),
-	"SRA-EXIT": Vector3(0, 0, -9),
-	"NOC": Vector3(-14.5, 0, 9),
-	"CABLE-VAULT": Vector3(-12, 0, -9),
-	"VAULT-BACK": Vector3(-12, 0, -3),  # cable vault to the NOC, on the fire interlock
-	"SRB": Vector3(14.5, 0, 9),
-	"BREAK": Vector3(12, 0, -9),
-	"BREAK-SRB": Vector3(12, 0, -3),  # an open doorway from Server Room B to the break room
-	"SRC": Vector3(-12, 0, -13),
+	"SRA-ENTRY": Vector3(0, 0, 14),
+	"SRA-EXIT": Vector3(0, 0, -22),
+	"NOC": Vector3(-24, 0, 14),
+	"CABLE-VAULT": Vector3(-30, 0, -22),
+	"VAULT-BACK": Vector3(-20, 0, -6),  # cable vault to the NOC, on the fire interlock
+	"SRB": Vector3(30, 0, 14),
+	"BREAK": Vector3(26, 0, -22),
+	"BREAK-SRB": Vector3(24, 0, -6),  # an open doorway from Server Room B to the break room
+	"SRC": Vector3(-31, 0, -26),
+	"ARRIVAL": Vector3(-30, 0, 18),  # an open way from the arrival lobby into the south corridor
+	"LIFT-HALL": Vector3(23, 0, -26),  # an open way from the north corridor into the lift hall
+	# The staff rooms' doors (STAFF_ROOMS), locked until each room is furnished.
+	"MEN": Vector3(-19, 0, 18),
+	"JANITOR": Vector3(-14.5, 0, 18),
+	"WOMEN": Vector3(-10, 0, 18),
+	"PRINT": Vector3(1, 0, 18),
+	"ENGINEERING": Vector3(14, 0, 18),
+	"STAGING": Vector3(38.5, 0, 18),
+	"TAPE": Vector3(-13, 0, -26),
+	"ELECTRICAL": Vector3(5, 0, -26),
+	"COOLING": Vector3(38, 0, -26),
 }
+## How wide the open ways (no door) are.
+const OPEN_W := 4.0
 
 
 ## A doorway's middle, on the floor.
@@ -160,20 +225,29 @@ static func door(id: String) -> Vector3:
 ## The plate beside each door with its id and a light: red while it won't release.
 ## [door id, plate position (on the corridor side), facing]
 const PLATES := [
-	["SRA-ENTRY", Vector3(1.3, 1.6, 9.11), 0.0],
-	["SRA-EXIT", Vector3(-1.3, 1.6, -9.11), 180.0],
-	["SRC", Vector3(-10.95, 1.6, -12.89), 0.0],
-	["LIFT-1", Vector3(-1.75, 1.6, -12.89), 0.0],
-	["NOC", Vector3(-13.45, 1.6, 9.11), 0.0],
-	["CABLE-VAULT", Vector3(-10.95, 1.6, -9.11), 180.0],
-	["BREAK", Vector3(13.05, 1.6, -9.11), 180.0],
-	["SRB", Vector3(15.55, 1.6, 9.11), 0.0],
+	["SRA-ENTRY", Vector3(1.3, 1.6, 14.11), 0.0],
+	["SRA-EXIT", Vector3(-1.3, 1.6, -22.11), 180.0],
+	["SRC", Vector3(-29.95, 1.6, -25.89), 0.0],
+	["LIFT-1", Vector3(19.25, 1.6, -35.89), 0.0],
+	["NOC", Vector3(-22.95, 1.6, 14.11), 0.0],
+	["CABLE-VAULT", Vector3(-28.95, 1.6, -22.11), 180.0],
+	["BREAK", Vector3(27.05, 1.6, -22.11), 180.0],
+	["SRB", Vector3(31.05, 1.6, 14.11), 0.0],
 ]
 
 ## Server Room A's controller bank, DC-1 to DC-8: four rows (their z), two racks a
 ## row either side of the center aisle (its x), ids on the aisle end.
-const BANK_ROWS := [-6.0, -3.0, 0.0, 3.0]
+const BANK_ROWS := [-16.0, -13.0, -10.0, -7.0]
 const BANK_AISLE_X := 0.0
 ## Server Room B's racks, RB-1 on: rows (their z) by columns (their x).
-const SRB_ROWS := [-1.0, 2.0, 5.0]
-const SRB_COLUMNS := [11.0, 19.0]
+const SRB_ROWS := [-1.0, 4.0, 9.0]
+const SRB_COLUMNS := [25.0, 35.0]
+## Server Room A's compute racks south of the bank (their z), and the air-handling
+## units along both side walls.
+const COMPUTE_ROWS := [-2.5, 1.0, 4.5]
+const CRAC_ROWS := [-17.0, -9.0, -1.0, 7.0]
+## The NOC's console rows (their z) and the seats along each (their x).
+const NOC_ROWS := [2.0, 5.5, 9.0]
+const NOC_SEATS := [-33.0, -30.0, -27.0]
+## The cable vault's shelves along its north wall (their x).
+const VAULT_SHELVES := [-41.5, -38.5, -35.5, -32.5]
