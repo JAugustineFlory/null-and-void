@@ -56,6 +56,10 @@ var _hover_index := -1
 ## The cell lit up in that line (an index into its "cells"), or -1 for the line.
 ## A result row's cells are its columns; a request's answer has one per field line.
 var _hover_cell := -1
+## Where the left button went down on the screen's text (x < 0: it isn't down),
+## and whether that press was the second of a double-click.
+var _press_at := Vector2(-1, -1)
+var _press_double := false
 ## The query (or request) behind the lines printed after it: what found a cell.
 var _last_query := ""
 ## How long an open case's answer has sat on this screen with nobody pointing at
@@ -100,6 +104,9 @@ const NUDGE_LINE := "cc_point_at_it"
 ## The typing line's grey example with no case selected (policy P8). With one,
 ## it's that case's query (Game.case_query).
 const EXAMPLE := "Type a query   (.help for commands)"
+## How far (px) the pointer may move between pressing and letting go on the
+## screen's text and still count as a click on a cell rather than a selection.
+const CLICK_SLOP := 8.0
 const FOOT := "Enter: run (a query ends with ;)    Up/Down: previous queries    point at a line: add it to your notebook    Esc: step away"
 ## The foot line while a pad is in use (draft for Augustine's word-for-word OK).
 const PAD_FOOT := "%s: run    D-pad up/down: previous queries    %s: pick a line for your notebook    Right stick: scroll    %s: step away"
@@ -687,9 +694,23 @@ func _on_output_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var index := _line_at(event.position.y)
 		_hover_line(index, _cell_at(index, event.position.x))
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed \
-			and _hover_index >= 0 and _hover_cell >= 0 and _output.get_selected_text() == "":
-		use_cell(_hover_index, _hover_cell)  # a click on a cell, not a drag to select
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press_at = event.position
+			_press_double = event.double_click
+			return
+		# A click on a cell, not a drag to select. A hand moves a little while it
+		# clicks (a touchpad tap most of all), and the text takes that as a tiny
+		# selection: a press and release this close together is still a click.
+		var click: bool = _press_at.x >= 0.0 and event.position.distance_to(_press_at) <= CLICK_SLOP and not _press_double
+		_press_at = Vector2(-1, -1)
+		if not click:
+			return
+		var index := _line_at(event.position.y)
+		_hover_line(index, _cell_at(index, event.position.x))
+		if _hover_index >= 0 and _hover_cell >= 0:
+			_output.deselect()
+			use_cell(_hover_index, _hover_cell)
 	elif event is InputEventKey and event.pressed:
 		if event.is_action("ui_copy", true):
 			_input.grab_focus.call_deferred()

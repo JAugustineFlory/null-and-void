@@ -1829,7 +1829,26 @@ func test_caller_answer() -> void:
 			ui._cancel_note()
 			check(not ui.use_cell(wrong, lines[wrong].cells.map(func(x): return x.column).find("name")) and _game().case_info("caller").blank.filled == "", "terminal: nor someone else's name")
 			ui._cancel_note()
-			check(ui.use_cell(right, name_at), "terminal: Mercer's name, in his row, is")
+			# Clicking the cell itself: a hand that moves a few pixels while it clicks
+			# still clicks; a real drag selects text, and a double-click selects a word.
+			var at := Vector2(ui._text_left() + (cells[name_at].start + 0.5) * ui._char_width(), ui._para_top(lines[right].from) + ui._line_height() * 0.5 - ui._output.get_v_scroll_bar().value)
+			var click := func(from: Vector2, to: Vector2, twice := false) -> void:
+				var down := InputEventMouseButton.new()
+				down.button_index = MOUSE_BUTTON_LEFT
+				down.pressed = true
+				down.position = from
+				down.double_click = twice
+				ui._on_output_input(down)
+				var up := InputEventMouseButton.new()
+				up.button_index = MOUSE_BUTTON_LEFT
+				up.position = to
+				ui._on_output_input(up)
+			check(ui._cell_at(right, at.x) == name_at and ui._line_at(at.y) == right, "terminal: the pointer finds Mercer's name cell")
+			click.call(at + Vector2(-60, 0), at)
+			click.call(at, at, true)
+			check(_game().case_info("caller").blank.filled == "" and not ui._note_label.visible, "terminal: dragging across it, or double-clicking it, only selects the text")
+			click.call(at, at + Vector2(4, 3))
+			check(_game().case_info("caller").blank.filled == "Harold Mercer", "terminal: Mercer's name, in his row, is: a click goes in even if the hand moves a little")
 			check(ui.visible and not ui._note_label.visible and level.hud.case_chip.toast.visible and level.hud.case_chip.toast_value.get_parsed_text() == "Harold Mercer", "terminal: Mercer's name goes straight in and slides up, and you stay at the screen")
 			check(c.blank.get("query", "") == "SELECT name, extension FROM staff_directory;", "terminal: the case keeps the query that found it (%s)" % c.blank.get("query", ""))
 		else:
