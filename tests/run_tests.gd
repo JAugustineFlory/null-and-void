@@ -118,7 +118,9 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_spare_terminal_tests.gd")
 			await _run_file("res://tests/ground_dock_tests.gd")
 			await _run_file("res://tests/ground_cameras_tests.gd")
-		"floor_g_carry": await _run_file("res://tests/ground_carry_tests.gd")
+		"floor_g_carry":
+			await _run_file("res://tests/ground_carry_tests.gd")
+			await _run_file("res://tests/ground_scale_tests.gd")
 
 
 ## A run as a whole: its rules, restarting a floor or the run, and joining one
@@ -2066,6 +2068,27 @@ func test_ground_floor() -> void:
 	check(dock_seats == 1 and decks.size() == 2 and level.dock.door.gap() == 0.0 and level.geo.has_node("ParcelScale")
 			and room_for.call(Vector3(rack.get_center().x, G.RACK_DECKS[1] + 0.53, rack.get_center().y), Vector3(0.9, 1.0, 0.9)),
 		"receiving has its roll-up door (down), the receiving desk, the scale, and racking with a top deck clear to crawl along")
+	# What's stored on the racking: on the floor or on a board, inside the beams,
+	# lower than the beam over it, and clear of the upright frames.
+	var levels: Array = [0.0] + G.RACK_DECKS
+	var stored: Array = level.geo.get_children().filter(func(n): return n is StaticBody3D and (str(n.name).begins_with("Boxes") or str(n.name).begins_with("WoodCrate")) and rack.has_point(Vector2(n.position.x, n.position.z)))
+	var badly: Array = []
+	for s in stored:
+		var shape: CollisionShape3D = s.find_children("*", "CollisionShape3D", false, false)[0]
+		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
+		var across: float = absf(cos(s.rotation.y)) * half.x + absf(sin(s.rotation.y)) * half.z
+		var along: float = absf(sin(s.rotation.y)) * half.x + absf(cos(s.rotation.y)) * half.z
+		var on := -1
+		for i in levels.size():
+			if absf(s.position.y - levels[i]) < 0.002:
+				on = i
+		var under: float = INF if on < 0 or on == G.RACK_DECKS.size() else G.RACK_DECKS[on] - G.RACK_BEAMS[on]
+		var from_frame: float = INF
+		for k in 3:
+			from_frame = minf(from_frame, absf(s.position.z - (rack.position.y + 0.04 + k * (rack.size.y - 0.08) / 2.0)) - along)
+		if on < 0 or s.position.y + half.y * 2.0 > under - 0.02 or absf(s.position.x - rack.get_center().x) + across > rack.size.x / 2.0 - 0.1 or from_frame < 0.1:
+			badly.append("%s at %s" % [s.name, s.position])
+	check(stored.size() >= 14 and badly.is_empty(), "everything on the racking (%d) stands on a board or the floor, inside the beams, under the beam above and clear of the uprights %s" % [stored.size(), badly])
 	var dock_lit: int = level.lights["mailroom"].filter(func(l): return dock.has_point(level.to_local(l.global_position) - Vector3(0, 1.0, 0))).size()
 	check(dock_lit == 2 and not shut.any(func(room): return room.has_point(G.mid(G.RECEIVING, 1.0))), "it's open like the mailroom in front of it, and lit off the mailroom's switch (%d lights)" % dock_lit)
 	var cage: Rect2 = G.PARCEL_CAGE
