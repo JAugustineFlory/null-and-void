@@ -141,13 +141,13 @@ const WAITING: Array[String] = [
 	"level_0: the VendingFront has two pieces drawn on the same side face at (3.2, 0.8, -23.1) (they flicker)",
 	"level_0: the Wall_n at (0.8, 1.5, 14.4) runs into the Van at (2.0, 0.0, 16.6)",
 	"level_0: the Wall_n at (3.2, 1.5, 14.4) runs into the Van at (2.0, 0.0, 16.6)",
-	"level_1: the ChargingDock at (-13.5, 0.8, 1.2) runs into the n879_StaticBody3D at (-13.5, 0.8, 1.2)",
+	"level_1: the ChargingDock at (-13.5, 0.8, 1.2) runs into the StaticBody3D at (-13.5, 0.8, 1.2)",
 	"level_1: the Fridge at (21.3, 0.9, -4.0) runs into the Counter at (21.4, 0.4, -6.0)",
-	"level_1: the n948_StaticBody3D at (-17.5, 1.2, -8.3) runs into the CableShelf at (-17.5, 1.0, -8.400001)",
+	"level_1: the StaticBody3D at (-17.5, 1.2, -8.3) runs into the CableShelf at (-17.5, 1.0, -8.400001)",
 	"level_1: the Binder has two pieces drawn on the same side face at (-17.0, 0.9, 1.2) (they flicker)",
-	"level_1: the CableShelf and the n948_StaticBody3D are drawn on the same side face at (-18.0, 1.1, -8.400001) (they flicker)",
+	"level_1: the CableShelf and the StaticBody3D are drawn on the same side face at (-18.0, 1.1, -8.400001) (they flicker)",
 	"level_1: the Counter and the Fridge are drawn on the same side face at (21.3, 0.7, -5.0) (they flicker)",
-	"level_1: the n879_StaticBody3D at (-13.5, 0.8, 1.2) runs into the ChargingDock at (-13.5, 0.8, 1.2)",
+	"level_1: the StaticBody3D at (-13.5, 0.8, 1.2) runs into the ChargingDock at (-13.5, 0.8, 1.2)",
 	"level_2: the MonitorDesk at (-5.6, 0.4, -3.0) runs into the Wall_w at (-6.0, 1.6, -3.0)",
 	"level_2: the Geometry and the VentWall are drawn on the same side face at (-6.9, 2.8, -3.0) (they flicker)",
 	"level_2: the OfficeGlass and the Wall_n are drawn on the same top face at (-3.0, 2.4, 2.0) (they flicker)",
@@ -515,6 +515,10 @@ static func _label(b: Node) -> String:
 	var n := String(b.name)
 	if n.begins_with("@"):
 		n = n.get_slice("@", 1)
+	# LevelSync.name_nodes names unnamed nodes "n<running count>_<class>", and the
+	# count moves whenever an earlier floor builds more or fewer nodes: keep the class.
+	var numbered := RegEx.create_from_string("^n\\d+_")
+	n = numbered.sub(n, "")
 	while n.length() > 1 and n.right(1).is_valid_int():
 		n = n.left(-1)
 	return n
