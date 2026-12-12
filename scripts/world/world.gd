@@ -88,12 +88,13 @@ func route_index(key: String) -> int:
 
 
 ## Build a wing in place, if it isn't already. Its door stays shut until its story opens it.
-func load_wing(index: int) -> LevelBase:
+func load_wing(index: int, staged := false) -> LevelBase:
 	var entry: Dictionary = ROUTE[index]
 	if wings.has(entry.key):
 		return wings[entry.key]
-	var wing: LevelBase = load(entry.scene).instantiate()
+	var wing: LevelBase = _scene(entry.scene).instantiate()
 	wing.wing_id = entry.key
+	wing.staged_build = staged
 	wing.transform = entry.at
 	add_child(wing)  # builds its geometry and adds its seed data to the shared database
 	wings[entry.key] = wing
@@ -101,23 +102,47 @@ func load_wing(index: int) -> LevelBase:
 	return wing
 
 
-## Load the wing after `wing`, behind its closed door.
+## The wing's scene: the one read ahead on another thread if it was (prefetch), so
+## the frame that builds the wing doesn't also read and compile its scripts.
+func _scene(path: String) -> PackedScene:
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var got := ResourceLoader.load_threaded_get(path) as PackedScene  # waits, if it isn't done
+		if got:
+			return got
+	return load(path)
+
+
+## Start reading the scene of the wing at `index` on another thread, so it's ready
+## by the time the story builds that wing (it does that while the crew plays).
+func prefetch(index: int) -> void:
+	if index < 0 or index >= ROUTE.size() or wings.has(ROUTE[index].key):
+		return
+	var path: String = ROUTE[index].scene
+	if ResourceLoader.has_cached(path) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
+	ResourceLoader.load_threaded_request(path)
+
+
+## Load the wing after `wing`, behind its closed door. The crew is playing, so it's
+## built a step a frame (LevelBase.staged_build): no one frame holds all of it.
 func load_next(wing: LevelBase) -> void:
 	var i := route_index(wing.wing_id) + 1
 	if i > 0 and i < ROUTE.size():
-		load_wing(i)
+		load_wing(i, true)
 
 
 ## Hand play to a wing: its lighting mood and story take over.
 func enter_wing(index: int) -> void:
 	var arriving := current == null  # the building opens here: nobody walked in
 	current = load_wing(index)
+	current.finish_build()  # whatever's left of a build spread over frames, before anyone plays it
 	get_node("/root/Game").mark_floor_start(ROUTE[index].key)  # where a restart of this floor goes back to
 	sync.clear_history()  # someone joining from here starts on this floor
 	if index == 0 or arriving:
 		players.place_all(current)
 	current.activate()
 	_unload_behind(index)
+	prefetch(index + 1)
 	wing_entered.emit(current)
 
 

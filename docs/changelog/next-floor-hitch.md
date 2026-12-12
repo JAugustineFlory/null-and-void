@@ -1,0 +1,1 @@
+- **Fixed:** the short freeze while the next floor gets ready behind its door is much shorter, so the game no longer stalls for a second mid-scene on slower computers.

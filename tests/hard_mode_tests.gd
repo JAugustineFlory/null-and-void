@@ -13,6 +13,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	_tree = tree
 	_check = check
 	await test_kit_cabinets()
+	await test_kit_search_index()
 	await test_kit_on_yourself()
 	await test_solo()
 	await test_fall_net()
@@ -138,6 +139,64 @@ func test_kit_cabinets() -> void:
 	p.inventory.remove(FirstAidCabinet.ITEM)
 	level.queue_free()
 	await _frames(5)
+
+
+## The cabinet search runs while the crew plays (the next floor is built then), so
+## it looks things up by where they are (KitCabinets._NavIndex, _Grid). Those must
+## answer exactly as checking every polygon and every box would.
+func test_kit_search_index() -> void:
+	print("First-aid cabinets: the indexed search answers as a full search would")
+	_game().new_run(44)
+	var level = load("res://scenes/level_4.tscn").instantiate()
+	_tree.root.add_child(level)
+	await _frames(3)
+	var nav := KitCabinets.floor_nav(level, level.geo)
+	var walk := KitCabinets._NavIndex.new(nav)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var bounds := AABB(nav[0][0], Vector3.ZERO)
+	for poly in nav:
+		for v in poly:
+			bounds = bounds.expand(v)
+	var wrong := 0
+	var on := 0
+	for i in 4000:
+		var p := bounds.position + Vector3(rng.randf() * bounds.size.x, rng.randf() * bounds.size.y, rng.randf() * bounds.size.z)
+		if i % 2 == 0:  # half of them right on a polygon's height, inside or near it
+			var poly: Array = nav[rng.randi_range(0, nav.size() - 1)]
+			var c := Vector3.ZERO
+			for v in poly:
+				c += v
+			c /= poly.size()
+			p = c + Vector3(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.7, 0.7), rng.randf_range(-1.5, 1.5))
+		var brute := false
+		for poly in nav:
+			var pts := PackedVector2Array()
+			var y := 0.0
+			for v in poly:
+				pts.append(Vector2(v.x, v.z))
+				y += v.y
+			if absf(y / poly.size() - p.y) < 0.6 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), pts):
+				brute = true
+				break
+		on += int(brute)
+		wrong += int(walk.has(p) != brute)
+	_check.call(wrong == 0 and on > 500, "on the walkable floor or not: the index agrees with every polygon on 4,000 points (%d differ; %d on it)" % [wrong, on])
+	var boxes := KitCabinets._boxes(level, level)
+	var grid := KitCabinets._Grid.new()
+	for b in boxes:
+		grid.add(AABB(b.center - b.size / 2.0, b.size), b)
+	var missed := 0
+	for i in 2000:
+		var at := bounds.position + Vector3(rng.randf() * bounds.size.x, rng.randf() * bounds.size.y, rng.randf() * bounds.size.z)
+		var q := AABB(at, Vector3(rng.randf_range(0.0, 3.0), rng.randf_range(0.0, 2.0), rng.randf_range(0.0, 3.0)))
+		var near := grid.near(q)
+		for b in boxes:
+			if AABB(b.center - b.size / 2.0, b.size).intersects(q) and not near.has(b):
+				missed += 1
+	_check.call(missed == 0, "every box that overlaps a search is among the boxes the grid gives it (%d missed)" % missed)
+	level.queue_free()
+	await _frames(3)
 
 
 ## Both modes: a kit on yourself takes a few seconds, holding still; a hit stops it.

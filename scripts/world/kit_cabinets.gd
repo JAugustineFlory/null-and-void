@@ -36,12 +36,14 @@ static func count_for(area: float, hard: bool) -> int:
 
 ## Put this floor's cabinets up. Call after its geometry and navigation are built,
 ## before node names are fixed. Returns the cabinets.
-static func place(level: Node3D, key: String) -> Array:
+## `seen` is survey(level) taken when the floor was built; the floor's own walls
+## and stairwells are read now (they're its geometry, which doesn't change).
+static func place(level: Node3D, key: String, seen := {}) -> Array:
 	var geo: NavigationRegion3D = level.get("geo")
 	if geo == null or geo.navigation_mesh == null or geo.navigation_mesh.get_polygon_count() == 0:
 		return []
 	var nav := floor_nav(level, geo)
-	var spots := spots_in(level, geo, nav)
+	var spots := spots_in(level, geo, nav, seen if not seen.is_empty() else survey(level))
 	if spots.is_empty():
 		return []
 	var g := _game()
@@ -74,12 +76,32 @@ static func _game() -> Node:
 
 ## Every place a cabinet could go: {"pos": centre in level space, "facing": degrees
 ## turning its front (+Z) out from the wall}.
-static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array) -> Array:
+## What a cabinet must keep clear of, as the floor stands right after it's built:
+## everything solid, the doors, and what's hung on the walls. Taken then, so the
+## cabinets go in the same places however many frames later they're put up (on
+## every co-op machine alike, whatever else has come and gone in between).
+static func survey(level: Node3D) -> Dictionary:
+	return {"solid": _boxes(level, level),
+		"doors": level.find_children("*", "Door", true, false).map(func(d): return level.to_local(d.global_position)),
+		"hung": _wall_dressing(level)}
+
+
+static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array, seen := {}) -> Array:
+	if seen.is_empty():
+		seen = survey(level)
 	var boxes := _boxes(level, geo)
 	# Anything solid on the floor, not just its walls: furniture, terminals, papers.
-	var solid := _boxes(level, level)
-	var doors := level.find_children("*", "Door", true, false).map(func(d): return level.to_local(d.global_position))
-	var hung := _wall_dressing(level)
+	# Indexed by where they stand, so each spot only checks what's near it: a floor
+	# has hundreds of candidate spots and a thousand solid boxes, and this runs while
+	# the crew plays (the next floor is built behind its door).
+	var solid := _Grid.new()
+	for b in seen.solid:
+		solid.add(AABB(b.center - b.size / 2.0, b.size), b)
+	var doors: Array = seen.doors
+	var hung := _Grid.new()
+	for a in seen.hung:
+		hung.add(a, a)
+	var walk := _NavIndex.new(nav)
 	var out := []
 	for b in boxes:
 		var size: Vector3 = b.size
@@ -100,7 +122,7 @@ static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array) -> Arra
 				var face: Vector3 = b.center + axis * t + normal * (thick / 2.0)
 				var pos := Vector3(face.x, floor_y + MOUNT_Y, face.z) + normal * (FirstAidCabinet.SIZE.z / 2.0 + 0.005)
 				var stand := Vector3(face.x, floor_y, face.z) + normal * 0.8
-				if not _on_nav(nav, stand):
+				if not walk.has(stand):
 					continue
 				if doors.any(func(d): return Vector2(d.x - pos.x, d.z - pos.z).length() < DOOR_GAP and absf(d.y - floor_y) < 2.5):
 					continue
@@ -110,7 +132,7 @@ static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array) -> Arra
 				var across := (Vector3.RIGHT if along_x else Vector3.BACK) * (FirstAidCabinet.SIZE.x / 2.0 + HUNG_GAP)
 				var own := AABB(pos - across - Vector3(0, FirstAidCabinet.SIZE.y / 2.0 + HUNG_GAP, 0) - normal.abs() * FirstAidCabinet.SIZE.z, Vector3.ZERO)
 				own = own.expand(pos + across + Vector3(0, FirstAidCabinet.SIZE.y / 2.0 + HUNG_GAP, 0) + normal.abs() * FirstAidCabinet.SIZE.z)
-				if hung.any(func(h: AABB): return h.intersects(own)):
+				if hung.near(own).any(func(h: AABB): return h.intersects(own)):
 					continue
 				# Room to stand in front of it: nothing from knee height up, an arm's length out.
 				var reach := Vector3(face.x, floor_y + 1.2, face.z) + normal * 0.55
@@ -215,8 +237,8 @@ static func _boxes(level: Node3D, geo: Node, stairs := false) -> Array:
 	return out
 
 
-static func _blocked(boxes: Array, wall: Dictionary, at: Vector3, half: Vector3) -> bool:
-	for b in boxes:
+static func _blocked(grid: _Grid, wall: Dictionary, at: Vector3, half: Vector3) -> bool:
+	for b in grid.near(AABB(at - half, half * 2.0)):
 		if b == wall:
 			continue
 		var d: Vector3 = (at - b.center).abs()
@@ -240,18 +262,59 @@ static func _nav_polys(level: Node3D, geo: NavigationRegion3D) -> Array:
 	return out
 
 
-static func _on_nav(nav: Array, p: Vector3) -> bool:
-	var q := Vector2(p.x, p.z)
-	for poly in nav:
-		var pts := PackedVector2Array()
-		var y := 0.0
-		for v in poly:
-			pts.append(Vector2(v.x, v.z))
-			y += v.y
-		y /= poly.size()
-		if absf(y - p.y) < 0.6 and Geometry2D.is_point_in_polygon(q, pts):
-			return true
-	return false
+## Whether `p` stands on the walkable floor: within 0.6 m of a polygon's height and
+## inside it, seen from above. Each polygon's outline and height are worked out once.
+class _NavIndex:
+	var grid := _Grid.new()  # {"pts", "y", "rect"} per polygon, filed by where it lies
+
+	func _init(nav: Array) -> void:
+		for poly in nav:
+			var pts := PackedVector2Array()
+			var y := 0.0
+			for v in poly:
+				pts.append(Vector2(v.x, v.z))
+				y += v.y
+			var rect := Rect2(pts[0], Vector2.ZERO)
+			for q in pts:
+				rect = rect.expand(q)
+			rect = rect.grow(0.001)
+			grid.add(AABB(Vector3(rect.position.x, 0, rect.position.y), Vector3(rect.size.x, 0, rect.size.y)), {"pts": pts, "y": y / poly.size(), "rect": rect})
+
+	func has(p: Vector3) -> bool:
+		var q := Vector2(p.x, p.z)
+		for e in grid.near(AABB(Vector3(p.x, 0, p.z), Vector3.ZERO)):
+			if absf(e.y - p.y) < 0.6 and e.rect.has_point(q) and Geometry2D.is_point_in_polygon(q, e.pts):
+				return true
+		return false
+
+
+## Boxes filed by the CELL-metre squares they cover (seen from above), so a search
+## only looks at the boxes near it. `near` may give a box more than once.
+class _Grid:
+	const CELL := 4.0
+	var cells := {}
+
+	func add(box: AABB, item: Variant) -> void:
+		for c in _cells(box):
+			if not cells.has(c):
+				cells[c] = []
+			cells[c].append(item)
+
+	func near(box: AABB) -> Array:
+		var out := []
+		for c in _cells(box):
+			if cells.has(c):
+				out.append_array(cells[c])
+		return out
+
+	func _cells(box: AABB) -> Array:
+		var out := []
+		var lo := Vector2i(floori(box.position.x / CELL), floori(box.position.z / CELL))
+		var hi := Vector2i(floori(box.end.x / CELL), floori(box.end.z / CELL))
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				out.append(Vector2i(x, z))
+		return out
 
 
 ## Which storey a height is on (a floor's own levels are within a few metres).
