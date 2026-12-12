@@ -543,6 +543,7 @@ class NetLink:
 
 
 func build() -> void:
+	Greybox.share_walls(geo)  # rooms side by side build one wall between them, not two
 	data = Level6Data.build(Game.run_seed)
 	load_level_seed(data.sql)
 	db.read_only = true  # Epsilon (floor 10 on): the database only reads

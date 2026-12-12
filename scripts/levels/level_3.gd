@@ -520,8 +520,9 @@ func build() -> void:
 	])
 	Greybox.label(geo, Vector3(0, 2.75, 4.12), "18   RECORDS ARCHIVE", 56, Color(0.75, 0.75, 0.7))
 	for x in [-1.5, 1.5]:
-		Greybox.panel(geo, Vector3(x, 1.1, 7.88), Vector3(1.3, 2.2, 0.04), Color(0.5, 0.52, 0.55), 0.0)
-		Greybox.label(geo, Vector3(x, 2.5, 7.86), "ELEVATOR  18", 32, Color(1.0, 0.45, 0.1), 180)
+		# Its back runs just into the wall, so it never shares a face with the skirting.
+		Greybox.panel(geo, Vector3(x, 1.1, 7.88), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
+		Greybox.label(geo, Vector3(x, 2.5, 7.85), "ELEVATOR  18", 32, Color(1.0, 0.45, 0.1), 180)
 	# Facilities memo by the lifts: day staff use the stairs until the lifts are fixed.
 	Document.place(geo, Vector3(0, 1.5, 7.87), 0, "Facilities memo", [
 		"HALCYON DATA SYSTEMS  -  FACILITIES",

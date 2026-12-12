@@ -5,6 +5,8 @@ extends RefCounted
 
 static var _materials := {}
 static var _box_meshes := {}
+## Meta on a parent whose rooms share walls (see share_walls).
+const SHARED_WALLS := "greybox_shared_walls"
 
 
 static func mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> StandardMaterial3D:
@@ -79,10 +81,58 @@ static func room(parent: Node, center: Vector3, size: Vector3, colors: Dictionar
 	box(parent, center + Vector3(0, size.y + t / 2, 0), Vector3(size.x, t, size.z), ceil_c, "Ceiling")
 	for wall in ["n", "s", "e", "w"]:
 		var wall_gaps := gaps.filter(func(g): return g.wall == wall)
-		_wall(parent, center, size, wall, wall_c, wall_gaps, t)
+		if not parent.has_meta(SHARED_WALLS):
+			_wall(parent, center, size, wall, wall_c, wall_gaps, t)
+			continue
+		var built := {"center": center, "size": size, "wall": wall, "color": wall_c, "gaps": wall_gaps, "half": false, "nodes": []}
+		var walls: Array = parent.get_meta(SHARED_WALLS)
+		for other: Dictionary in walls:
+			if _wall_twins(built, other):
+				built.half = true
+				if not other.half:
+					other.half = true
+					for n: Node in other.nodes:
+						if is_instance_valid(n):
+							n.free()
+					other.nodes = _wall(parent, other.center, other.size, other.wall, other.color, other.gaps.duplicate(), t, true)
+		built.nodes = _wall(parent, center, size, wall, wall_c, wall_gaps.duplicate(), t, built.half)
+		walls.append(built)
 
 
-static func _wall(parent: Node, center: Vector3, size: Vector3, wall: String, color: Color, gaps: Array, t: float) -> void:
+## Rooms built under `parent` from now on share the wall between them: where a
+## room's wall lies on an earlier room's wall (two rooms side by side), each
+## builds only its own half of it, painted its own colour, instead of both
+## building the whole wall in the same place (which flickers).
+static func share_walls(parent: Node) -> void:
+	if not parent.has_meta(SHARED_WALLS):
+		parent.set_meta(SHARED_WALLS, [])
+
+
+## Whether two rooms' walls are one wall seen from both sides: on the same line,
+## facing each other, and side by side for more than a doorway's jamb.
+static func _wall_twins(a: Dictionary, b: Dictionary) -> bool:
+	var pa := _wall_line(a)
+	var pb := _wall_line(b)
+	if pa[0] != pb[0] or pa[4] == pb[4] or absf(pa[1] - pb[1]) > 0.003:
+		return false
+	return minf(pa[3], pb[3]) - maxf(pa[2], pb[2]) > 0.3
+
+
+## [axis, where, from, to, inward]: which way the wall runs, where its line is,
+## how far along it goes, and which way its room lies.
+static func _wall_line(w: Dictionary) -> Array:
+	var c: Vector3 = w.center
+	var s: Vector3 = w.size
+	match w.wall:
+		"n": return ["z", c.z - s.z / 2, c.x - s.x / 2, c.x + s.x / 2, 1]
+		"s": return ["z", c.z + s.z / 2, c.x - s.x / 2, c.x + s.x / 2, -1]
+		"e": return ["x", c.x + s.x / 2, c.z - s.z / 2, c.z + s.z / 2, -1]
+	return ["x", c.x - s.x / 2, c.z - s.z / 2, c.z + s.z / 2, 1]
+
+
+## Build one wall in solid pieces around its gaps; `half` builds only the room's
+## own half of its thickness (the wall's other half is the next room's).
+static func _wall(parent: Node, center: Vector3, size: Vector3, wall: String, color: Color, gaps: Array, t: float, half: bool = false) -> Array:
 	var along_x := wall == "n" or wall == "s"
 	var length := size.x if along_x else size.z
 	var offset := Vector3.ZERO
@@ -110,21 +160,27 @@ static func _wall(parent: Node, center: Vector3, size: Vector3, wall: String, co
 		cursor = g_end
 	if cursor < length / 2:
 		segments.append([cursor, length / 2, 0.0, size.y])
+	var depth := t / 2.0 if half else t
+	var inward := Vector3.ZERO
+	if half:
+		inward = -offset.normalized() * (t / 4.0)
+	var built := []
 	for s in segments:
 		var seg_len: float = s[1] - s[0]
 		var seg_h: float = s[3] - s[2]
 		if seg_len <= 0.01 or seg_h <= 0.01:
 			continue
 		var mid: float = (s[0] + s[1]) / 2.0
-		var pos := center + offset + Vector3(0, s[2] + seg_h / 2.0, 0)
+		var pos := center + offset + inward + Vector3(0, s[2] + seg_h / 2.0, 0)
 		var dims := Vector3.ZERO
 		if along_x:
 			pos.x += mid
-			dims = Vector3(seg_len, seg_h, t)
+			dims = Vector3(seg_len, seg_h, depth)
 		else:
 			pos.z += mid
-			dims = Vector3(t, seg_h, seg_len)
-		box(parent, pos, dims, color, "Wall_" + wall)
+			dims = Vector3(depth, seg_h, seg_len)
+		built.append(box(parent, pos, dims, color, "Wall_" + wall))
+	return built
 
 
 ## A ceiling fluorescent fixture with a real light.

@@ -444,6 +444,7 @@ var hr_answered := false
 
 
 func build() -> void:
+	Greybox.share_walls(geo)  # rooms side by side build one wall between them, not two
 	data = Level5Data.build(Game.run_seed)
 	load_level_seed(data.sql)
 	for c in data.circuits:
@@ -861,7 +862,8 @@ func _build_dock(colors: Dictionary) -> void:
 	Document.place(geo, Vector3(DOCK_DOOR_AT.x + 1.4, 1.5, -28.12), 0, "Dock sign", DOCK_SIGN_LINES, false, "laminated", Vector2(0.26, 0.2))
 	dock_door = add_door("PERS-DOCK", DOCK_DOOR_AT, Vector3(1.6, 2.5, 0.12))
 	# A landing, then nothing: the dock stairs are a black drop.
-	Greybox.box(geo, Vector3(6, -0.05, -29.0), Vector3(5.6, 0.1, 1.8), Color(0.3, 0.3, 0.3), "DockLanding")
+	# It stands a centimetre proud of the floor so the two tops are not drawn in one place.
+	Greybox.box(geo, Vector3(6, -0.04, -29.0), Vector3(5.6, 0.1, 1.8), Color(0.3, 0.3, 0.3), "DockLanding")
 	Greybox.label(geo, Vector3(6, 2.2, -33.88), "DOCK STAIRS", 28, Color(0.5, 0.1, 0.1), 0)
 	# The drop itself is checked per machine in _process (a Trigger only fires on the host).
 
