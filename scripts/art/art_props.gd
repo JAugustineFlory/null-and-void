@@ -49,7 +49,9 @@ static func office_chair(parent: Node, pos: Vector3, facing_deg: float = 0.0) ->
 
 ## A beige 90s CRT monitor and keyboard. Sits on a desk top: pass the desk-top
 ## height in pos.y. `screen` is "off", "green" (terminal) or "blue" (desktop).
-static func crt_monitor(parent: Node, pos: Vector3, facing_deg: float = 0.0, screen: String = "green") -> Node3D:
+## `with_keyboard` false leaves its slab keyboard off, for a desk that has a
+## `keyboard()` of its own.
+static func crt_monitor(parent: Node, pos: Vector3, facing_deg: float = 0.0, screen: String = "green", with_keyboard := true) -> Node3D:
 	var root := _node(parent, pos, facing_deg, "CRT")
 	var shell := ArtPalette.surface("plastic")
 	_piece(root, Vector3(0.4, 0.36, 0.38), Vector3(0, 0.22, 0.04), shell, true)
@@ -61,7 +63,8 @@ static func crt_monitor(parent: Node, pos: Vector3, facing_deg: float = 0.0, scr
 		"blue": glass_mat = ArtPalette.glow(Color(0.15, 0.3, 0.6), 1.0)
 		_: glass_mat = ArtPalette.flat(Color(0.08, 0.1, 0.09), 0.15)
 	_piece(root, Vector3(0.32, 0.26, 0.01), Vector3(0, 0.23, -0.151), glass_mat)
-	_piece(root, Vector3(0.44, 0.03, 0.15), Vector3(0, 0.015, -0.3), shell)  # keyboard
+	if with_keyboard:
+		_piece(root, Vector3(0.44, 0.03, 0.15), Vector3(0, 0.015, -0.3), shell)  # keyboard
 	return root
 
 
