@@ -403,6 +403,7 @@ func _ready() -> void:
 	_ray.target_position = Vector3(0, 0, -2.4)
 	_ray.add_exception(self)
 	_ray.collide_with_areas = false
+	_ray.set_collision_mask_value(VentGrille.AIM_LAYER, true)  # an open vent grille: aimed at, walked through
 	camera.add_child(_ray)
 
 	if local_control:

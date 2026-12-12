@@ -431,13 +431,13 @@ func test_landing_extras() -> void:
 	cab.interact(p)
 	await _frames(2)
 	_check.call(p.inventory.has(FirstAidCabinet.ITEM) and Inventory.item_name(FirstAidCabinet.ITEM) == "First-aid kit" and Inventory.ITEMS[FirstAidCabinet.ITEM].about == "Bandages, gauze, smelling salts. One use: you, or a teammate who's down.", "E again takes the first-aid kit")
-	_check.call(cab.get_prompt(p) == "Empty. Someone's already taken the kit." and not cab._kit.visible, "and then it's empty")
+	_check.call(cab.get_prompt(p) == "[E] " + FirstAidCabinet.CLOSE_PROMPT and not cab._kit.visible, "and then it's empty, and stands open to be shut")
 	# The way back up from G passes the same cabinet, on G's stairs.
 	var g_well: Node3D = Stairwell.of(level.g_stair)
 	var g_cab: FirstAidCabinet = g_well.get_node("FirstAidCabinet")
 	Stairwell.count_storeys(g_well, 4)
 	await _frames(2)
-	_check.call(g_cab.visible and g_cab.get_prompt(p) == "Empty. Someone's already taken the kit." and not g_cab._kit.visible and not g_cab._seal.visible, "on the way back up from G, it's the same cabinet: open and empty")
+	_check.call(g_cab.visible and g_cab.get_prompt(p) == "[E] " + FirstAidCabinet.CLOSE_PROMPT and not g_cab._kit.visible and not g_cab._seal.visible, "on the way back up from G, it's the same cabinet: open and empty")
 	# The kit in your hands: attack patches you up, once.
 	_hold(p, FirstAidCabinet.ITEM)
 	p.health = PlayerCombat.MAX_HEALTH

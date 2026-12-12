@@ -1307,9 +1307,17 @@ func walk_garage(seed_value: int) -> void:
 	p.global_position = pc.stand_point.global_position
 	pc.interact(p)
 	check(await _until(func(): return game.case_info("lab_kit").get("open", false), 40.0), "garage: sitting down opens the kit's case")
+	# "Open your notebook": at the lab computer that's Tab, and it's the notebook's
+	# own page for the case, the step to do now marked. They keep it open while lost.
+	check(await _look_down(ui, true), "garage: Tab at the lab computer looks down at the notebook")
+	await check_case_page(ui, "garage, the kit's case just open")
 
 	# The kit: the crate's label, then the shape, which is already the answer's query.
 	var hints := await _garage_lost(home, ui, tut.kit_puzzle, "item", "duct tape")
+	check(await _until(func(): return game.case_next("lab_kit") == GarageTutorial.KIT_STEPS[1].text, 60.0),
+		"garage: with the kit on screen, the step to do now is pointing at the answer (%s)" % game.case_next("lab_kit"))
+	await check_case_page(ui, "garage, the kit on screen")
+	await _look_down(ui, false)
 	check(hints >= 0 and hints <= 2, "garage: a new player finds the van's kit with the label and one shape (hints %d)" % hints)
 	check(not point_cell(ui, "qty", "0", "duct tape") and game.case_info("lab_kit").blank.get("miss", "") == GarageTutorial.KIT_ROW_MISS,
 		"garage: the right row's qty doesn't answer it, and the page says the blank wants the item's name")
@@ -1323,7 +1331,13 @@ func walk_garage(seed_value: int) -> void:
 	if not ui.visible:
 		pc.interact(p)
 		await t.physics_frame
+	check(await _look_down(ui, true), "garage: Tab looks down at the jobs' case")
+	await check_case_page(ui, "garage, the jobs' case just open")
 	hints = await _garage_lost(home, ui, tut.jobs_puzzle, "client", GarageTutorial.OPEN_JOB)
+	check(await _until(func(): return game.case_next("lab_jobs") == GarageTutorial.JOBS_STEPS[1].text, 60.0),
+		"garage: with the jobs on screen, the step to do now is pointing at the answer (%s)" % game.case_next("lab_jobs"))
+	await check_case_page(ui, "garage, the jobs on screen")
+	await _look_down(ui, false)
 	check(hints >= 0 and hints <= 3, "garage: a new player finds the open job with the board and the hints (hints %d)" % hints)
 	check(not point_cell(ui, "status", "open", GarageTutorial.OPEN_JOB) and game.case_info("lab_jobs").blank.get("miss", "") == GarageTutorial.JOBS_ROW_MISS,
 		"garage: the open job's status doesn't answer it, and the page says the blank wants the client's name")
@@ -1344,6 +1358,71 @@ func walk_garage(seed_value: int) -> void:
 	world.queue_free()
 	await t.process_frame
 	net.profile = real_profile
+
+
+## Tab at a terminal: look down at the notebook held under the screen (`on`), or
+## back up at the screen. False if there's no notebook to look at.
+func _look_down(ui: TerminalUI, on: bool) -> bool:
+	var book: TerminalNotebook = ui.book
+	if book == null or not book.is_open():
+		return false
+	if book.down != on:
+		var tab := InputEventKey.new()
+		tab.keycode = KEY_TAB
+		tab.pressed = true
+		ui._on_input_key(tab)
+	return await _until(func(): return book.down == on and (book.amount >= 1.0 if on else book.amount <= 0.0), 4.0)
+
+
+## Looked down at a terminal, the notebook shows the page the full notebook has
+## for the case being worked on (guidance ramp R1, plan/teaching/guidance-ramp.md):
+## the left page of its spread (the question, the pieces, the query so far, the
+## blank) and its checklist, and nothing else. The step to do now, the first one
+## not done, is marked (R2), and only it. Checked while it's open, so a page that
+## stops following the case as it moves on shows here too.
+func check_case_page(ui: TerminalUI, where: String) -> void:
+	var game := _game()
+	var book: TerminalNotebook = ui.book
+	await _frames_of(2)
+	check(book != null and book.is_open() and book.down, "%s: the notebook is open, looked down at" % where)
+	if book == null:
+		return
+	var full := NotebookPages.new()
+	var id: String = full.shown_case(game)
+	var items := full._case_items(game)
+	var want: Array[String] = []
+	var left := true
+	for item in items:
+		if item.has_meta("break") and item.get_meta("break") == "page":
+			left = false
+		elif left or item.name in ["Check", "Details"]:
+			want.append_array(_lines_of(item))
+		item.free()
+	full.free()
+	var held: Array[String] = []
+	var page: Node = book.view.left.find_child("CasePage", true, false)
+	if page:
+		held = _lines_of(page)
+	var missing := want.filter(func(l): return not held.has(l))
+	var extra := held.filter(func(l): return not want.has(l))
+	check(id != "" and game.pieces_total(id) > 0 and page != null and missing.is_empty() and extra.is_empty() and held.size() == want.size(),
+		"%s: the notebook at the terminal is the case's own page (%s; missing %s, extra %s)" % [where, id, missing, extra])
+	var next: String = game.case_next(id)
+	var now: Array = book.view.left.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("now"))
+	check(next != "" and now.size() == 1 and (now[0] as Label).text.ends_with(next),
+		"%s: the step to do now is marked, and no other (%s; marked %s)" % [where, next, now.map(func(l): return l.text)])
+
+
+## Every line of writing in `n` and under it, in order.
+func _lines_of(n: Node) -> Array[String]:
+	var out: Array[String] = []
+	var labels: Array = n.find_children("*", "Label", true, false)
+	if n is Label:
+		labels.push_front(n)
+	for l in labels:
+		if (l as Label).text.strip_edges() != "":
+			out.append((l as Label).text)
+	return out
 
 
 ## The lost player at a lab computer, until `column` holding `value` is on screen:

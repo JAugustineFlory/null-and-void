@@ -56,6 +56,10 @@ var _hover_index := -1
 ## The cell lit up in that line (an index into its "cells"), or -1 for the line.
 ## A result row's cells are its columns; a request's answer has one per field line.
 var _hover_cell := -1
+## Where the left button went down on the screen's text (x < 0: it isn't down),
+## and whether that press was the second of a double-click.
+var _press_at := Vector2(-1, -1)
+var _press_double := false
 ## The query (or request) behind the lines printed after it: what found a cell.
 var _last_query := ""
 ## How long an open case's answer has sat on this screen with nobody pointing at
@@ -100,6 +104,9 @@ const NUDGE_LINE := "cc_point_at_it"
 ## The typing line's grey example with no case selected (policy P8). With one,
 ## it's that case's query (Game.case_query).
 const EXAMPLE := "Type a query   (.help for commands)"
+## How far (px) the pointer may move between pressing and letting go on the
+## screen's text and still count as a click on a cell rather than a selection.
+const CLICK_SLOP := 8.0
 const FOOT := "Enter: run (a query ends with ;)    Up/Down: previous queries    point at a line: add it to your notebook    Esc: step away"
 ## The foot line while a pad is in use (draft for Augustine's word-for-word OK).
 const PAD_FOOT := "%s: run    D-pad up/down: previous queries    %s: pick a line for your notebook    Right stick: scroll    %s: step away"
@@ -241,7 +248,7 @@ func open(from_terminal: Node, by_player: Player) -> void:
 	_history = _history_of(terminal)
 	_history_i = _history.size()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_title.text = "HALCYON DATA SYSTEMS  //  %s" % terminal.terminal_name
+	_title.text = "%s  //  %s" % [voice_or(terminal, "company", "HALCYON DATA SYSTEMS"), terminal.terminal_name]
 	visible = true
 	# Each terminal keeps its own screen; in co-op it shows everyone's queries.
 	terminal.ensure_booted()
@@ -687,9 +694,23 @@ func _on_output_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var index := _line_at(event.position.y)
 		_hover_line(index, _cell_at(index, event.position.x))
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed \
-			and _hover_index >= 0 and _hover_cell >= 0 and _output.get_selected_text() == "":
-		use_cell(_hover_index, _hover_cell)  # a click on a cell, not a drag to select
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press_at = event.position
+			_press_double = event.double_click
+			return
+		# A click on a cell, not a drag to select. A hand moves a little while it
+		# clicks (a touchpad tap most of all), and the text takes that as a tiny
+		# selection: a press and release this close together is still a click.
+		var click: bool = _press_at.x >= 0.0 and event.position.distance_to(_press_at) <= CLICK_SLOP and not _press_double
+		_press_at = Vector2(-1, -1)
+		if not click:
+			return
+		var index := _line_at(event.position.y)
+		_hover_line(index, _cell_at(index, event.position.x))
+		if _hover_index >= 0 and _hover_cell >= 0:
+			_output.deselect()
+			use_cell(_hover_index, _hover_cell)
 	elif event is InputEventKey and event.pressed:
 		if event.is_action("ui_copy", true):
 			_input.grab_focus.call_deferred()
@@ -839,8 +860,16 @@ static func _changes_rows(sql: String) -> bool:
 	return ["UPDATE", "INSERT", "DELETE", "REPLACE"].any(func(w): return head.begins_with(w))
 
 
-static func sysop(text: String) -> String:
-	return "[color=%s][lb]SYSOP[rb]: %s[/color]" % [HINT, _words(text)]
+static func sysop(text: String, voice := "SYSOP") -> String:
+	if voice == "":
+		return "[color=%s]%s[/color]" % [HINT, _words(text)]
+	return "[color=%s][lb]%s[rb]: %s[/color]" % [HINT, voice, _words(text)]
+
+
+## A terminal's `key` (tip_voice, company), or `fallback` for one without it.
+static func voice_or(on_terminal: Node, key := "tip_voice", fallback := "SYSOP") -> String:
+	var v: Variant = on_terminal.get(key) if on_terminal else null
+	return str(v) if v != null else fallback
 
 
 ## Keywords gold and snake_case names amber, leaving BBCode tags alone.
@@ -1216,7 +1245,7 @@ func show_query(on_terminal: Node, sql: String, result: Dictionary, from_peer: i
 		return
 	if not result.ok:
 		out.append(["[color=#ff6655]ERROR: %s[/color]" % _esc(result.error), "error"])
-		out.append([sysop(_explain(on_terminal, sql, result.error)), "hint"])
+		out.append([sysop(_explain(on_terminal, sql, result.error), voice_or(on_terminal)), "hint"])
 	else:
 		if mine:
 			get_node("/root/Game").log_query(sql)
@@ -1240,11 +1269,11 @@ func show_query(on_terminal: Node, sql: String, result: Dictionary, from_peer: i
 	# (an unquoted one is an error, explained above). So is ?, which SQLite takes
 	# as an empty value.
 	if result.ok and hint_blank_in(sql) != "":
-		out.append([sysop(BLANK_TYPED % hint_blank_in(sql)), "hint"])
+		out.append([sysop(BLANK_TYPED % hint_blank_in(sql), voice_or(on_terminal)), "hint"])
 	elif sql.contains("????"):
-		out.append([sysop(PIECE_TYPED), "hint"])
+		out.append([sysop(PIECE_TYPED, voice_or(on_terminal)), "hint"])
 	elif sql.contains("?"):
-		out.append([sysop("? is the blank from the hint. Type the real value in its place."), "hint"])
+		out.append([sysop("? is the blank from the hint. Type the real value in its place.", voice_or(on_terminal)), "hint"])
 	for line in out:
 		on_terminal.print_line(line[0], line[1])
 	if on_terminal.has_method("sound"):
@@ -1293,7 +1322,7 @@ func _command(cmd: String) -> void:
 			if not terminal.policy:
 				print_line("  .tables          list every table")
 				print_line("  .schema NAME     show the columns of a table")
-			print_line("  .hint            ask SYSOP for a hint")
+			print_line("  .hint            ask SYSOP for a hint" if voice_or(terminal) == "SYSOP" else "  .hint            get a hint")
 			print_line("  .clear           clear the screen")
 			print_line("  .note LABEL      write the last line into your notebook (or point at a line)")
 			print_line("  .reset           restore this terminal's data from backup")
@@ -1337,7 +1366,7 @@ func _command(cmd: String) -> void:
 		".hint":
 			var case_id: String = terminal.hint_case()
 			var policy_hint := _policy_hint(terminal)
-			print_line(sysop(_noted_hint(case_id, policy_hint if policy_hint != "" else terminal.next_hint())), "hint")
+			print_line(sysop(_noted_hint(case_id, policy_hint if policy_hint != "" else terminal.next_hint()), voice_or(terminal)), "hint")
 			if is_inside_tree():
 				get_tree().call_group(Commentary.GROUP, "hinted")
 		".clear":

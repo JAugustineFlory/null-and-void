@@ -14,8 +14,24 @@ extends RefCounted
 ## How tall each body type's model is at height 1.0 (CharacterLooks.CREW_BODIES).
 const BODY_TALL := {1: 1.81, 2: 1.77}
 
+## What each body type weighs for its height at build 1.0 (kg per square metre of
+## height), and how much of a body's weight sits in each region of its flesh
+## (CharacterLooks "shape"): what a scale reads when they step on it.
+const BMI := {1: 24.0, 2: 22.5}
+const FLESH := {"belly": 0.3, "legs": 0.25, "chest": 0.2, "hips": 0.1, "arms": 0.1, "neck": 0.05}
+const POUNDS_PER_KG := 2.2046
+
 ## Scale on the standard body: 1.0 is 1.8 m tall standing.
 var size := 1.0
+## Body type (CharacterLooks "body"), and how heavy they are for their height
+## and type: 1.0 as modelled, more for a wider build and fuller flesh.
+var type := 1
+var heft := 1.0
+## Their weight in pounds, to the nearest one.
+var pounds: int:
+	get:
+		var tall := Player.STAND_HEIGHT * size
+		return roundi(float(BMI.get(type, BMI[1])) * tall * tall * heft * POUNDS_PER_KG)
 
 ## Standing, crouching, crawling and sitting heights, and the body's radius.
 var stand: float:
@@ -42,7 +58,16 @@ func _init(body_size: float = 1.0) -> void:
 ## The body for a CharacterLooks look (NetPlayers.look_for).
 static func from_look(look: Dictionary) -> CrewBody:
 	var tall: float = BODY_TALL.get(int(look.get("body", 1)), BODY_TALL[1])
-	return CrewBody.new(float(look.get("height", 1.0)) * tall / Player.STAND_HEIGHT)
+	var out := CrewBody.new(float(look.get("height", 1.0)) * tall / Player.STAND_HEIGHT)
+	out.type = int(look.get("body", 1))
+	# Wider is heavier (a build is the width of the shoulders and waist, not the
+	# depth), and so is more flesh on any region.
+	var flesh := 1.0
+	var shape: Dictionary = look.get("shape", {})
+	for region in FLESH:
+		flesh += FLESH[region] * (float(shape.get(region, 1.0)) - 1.0)
+	out.heft = pow(float(look.get("build", 1.0)), 1.6) * flesh
+	return out
 
 
 ## A playable crew member's body (PlayableCrew slug).

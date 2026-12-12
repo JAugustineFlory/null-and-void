@@ -90,9 +90,9 @@ static func _front_office(geo: Node3D, dress: Node3D) -> void:
 	for i in GroundFloor.BACK_DESKS.size():
 		var at: Vector3 = GroundFloor.BACK_DESKS[i]
 		ArtProps.desk(geo, at, 0, 1.6)
-		ArtProps.crt_monitor(dress, at + Vector3(-0.3, 0.76, 0.15), [8.0, -6.0][i], "off")
+		ArtProps.crt_monitor(dress, at + Vector3(-0.3, 0.76, 0.0), [6.0, -6.0][i], "off")
 		_in_tray(dress, at + Vector3(0.48, 0.76, 0.05), 3 - i * 2)
-		ArtProps.sittable(ArtProps.office_chair(geo, at + Vector3(-0.25, 0, -0.8), turns[i]), ArtProps.OFFICE_SEAT)
+		ArtProps.sittable(ArtProps.office_chair(geo, at + Vector3(-0.25, 0, -0.92), turns[i]), ArtProps.OFFICE_SEAT)
 		_bin(dress, at + Vector3(0.62, 0, -0.55))
 	# The machines' table, against the east partition.
 	var table := GroundFloor.MACHINES_TABLE
@@ -427,7 +427,7 @@ static func _ground_floor(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	var it := GroundFloor.IT_CLOSET
 	for y in [0.4, 0.9, 1.4, 1.9]:
 		ArtDress.trim(dress, GroundFloor.at(it, 0.71, y, 3.0), Vector3(0.02, 0.03, 3.4), shelf)
-	ArtProps.crt_monitor(dress, GroundFloor.at(it, 0.4, 2.0, 4.0), -90, "off")
+	ArtProps.crt_monitor(dress, GroundFloor.at(it, 0.4, 2.0, 4.0), 0, "off")  # side on: the shelf is shallower than a tube is deep
 	ArtProps.boxes(dress, GroundFloor.at(it, 0.4, 2.0, 2.4), -90, 1)
 	var panel := it.size.x - 0.455  # the patch panel's face
 	for y in [1.0, 1.2, 1.4, 1.6]:

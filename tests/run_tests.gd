@@ -118,7 +118,9 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_spare_terminal_tests.gd")
 			await _run_file("res://tests/ground_dock_tests.gd")
 			await _run_file("res://tests/ground_cameras_tests.gd")
-		"floor_g_carry": await _run_file("res://tests/ground_carry_tests.gd")
+		"floor_g_carry":
+			await _run_file("res://tests/ground_carry_tests.gd")
+			await _run_file("res://tests/ground_scale_tests.gd")
 		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 
@@ -183,6 +185,8 @@ func _group_core() -> void:
 	test_reset_keeps_earlier_wings()
 	await test_world()
 	await test_floor_polish()
+	await test_world_prefetch()
+	await test_world_staged_build()
 	test_sticky_notes_never_give_answers()
 	test_visitor_badge()
 	await test_elevator()
@@ -1828,7 +1832,26 @@ func test_caller_answer() -> void:
 			ui._cancel_note()
 			check(not ui.use_cell(wrong, lines[wrong].cells.map(func(x): return x.column).find("name")) and _game().case_info("caller").blank.filled == "", "terminal: nor someone else's name")
 			ui._cancel_note()
-			check(ui.use_cell(right, name_at), "terminal: Mercer's name, in his row, is")
+			# Clicking the cell itself: a hand that moves a few pixels while it clicks
+			# still clicks; a real drag selects text, and a double-click selects a word.
+			var at := Vector2(ui._text_left() + (cells[name_at].start + 0.5) * ui._char_width(), ui._para_top(lines[right].from) + ui._line_height() * 0.5 - ui._output.get_v_scroll_bar().value)
+			var click := func(from: Vector2, to: Vector2, twice := false) -> void:
+				var down := InputEventMouseButton.new()
+				down.button_index = MOUSE_BUTTON_LEFT
+				down.pressed = true
+				down.position = from
+				down.double_click = twice
+				ui._on_output_input(down)
+				var up := InputEventMouseButton.new()
+				up.button_index = MOUSE_BUTTON_LEFT
+				up.position = to
+				ui._on_output_input(up)
+			check(ui._cell_at(right, at.x) == name_at and ui._line_at(at.y) == right, "terminal: the pointer finds Mercer's name cell")
+			click.call(at + Vector2(-60, 0), at)
+			click.call(at, at, true)
+			check(_game().case_info("caller").blank.filled == "" and not ui._note_label.visible, "terminal: dragging across it, or double-clicking it, only selects the text")
+			click.call(at, at + Vector2(4, 3))
+			check(_game().case_info("caller").blank.filled == "Harold Mercer", "terminal: Mercer's name, in his row, is: a click goes in even if the hand moves a little")
 			check(ui.visible and not ui._note_label.visible and level.hud.case_chip.toast.visible and level.hud.case_chip.toast_value.get_parsed_text() == "Harold Mercer", "terminal: Mercer's name goes straight in and slides up, and you stay at the screen")
 			check(c.blank.get("query", "") == "SELECT name, extension FROM staff_directory;", "terminal: the case keeps the query that found it (%s)" % c.blank.get("query", ""))
 		else:
@@ -2046,6 +2069,27 @@ func test_ground_floor() -> void:
 	check(dock_seats == 1 and decks.size() == 2 and level.dock.door.gap() == 0.0 and level.geo.has_node("ParcelScale")
 			and room_for.call(Vector3(rack.get_center().x, G.RACK_DECKS[1] + 0.53, rack.get_center().y), Vector3(0.9, 1.0, 0.9)),
 		"receiving has its roll-up door (down), the receiving desk, the scale, and racking with a top deck clear to crawl along")
+	# What's stored on the racking: on the floor or on a board, inside the beams,
+	# lower than the beam over it, and clear of the upright frames.
+	var levels: Array = [0.0] + G.RACK_DECKS
+	var stored: Array = level.geo.get_children().filter(func(n): return n is StaticBody3D and (str(n.name).begins_with("Boxes") or str(n.name).begins_with("WoodCrate")) and rack.has_point(Vector2(n.position.x, n.position.z)))
+	var badly: Array = []
+	for s in stored:
+		var shape: CollisionShape3D = s.find_children("*", "CollisionShape3D", false, false)[0]
+		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
+		var across: float = absf(cos(s.rotation.y)) * half.x + absf(sin(s.rotation.y)) * half.z
+		var along: float = absf(sin(s.rotation.y)) * half.x + absf(cos(s.rotation.y)) * half.z
+		var on := -1
+		for i in levels.size():
+			if absf(s.position.y - levels[i]) < 0.002:
+				on = i
+		var under: float = INF if on < 0 or on == G.RACK_DECKS.size() else G.RACK_DECKS[on] - G.RACK_BEAMS[on]
+		var from_frame: float = INF
+		for k in 3:
+			from_frame = minf(from_frame, absf(s.position.z - (rack.position.y + 0.04 + k * (rack.size.y - 0.08) / 2.0)) - along)
+		if on < 0 or s.position.y + half.y * 2.0 > under - 0.02 or absf(s.position.x - rack.get_center().x) + across > rack.size.x / 2.0 - 0.1 or from_frame < 0.1:
+			badly.append("%s at %s" % [s.name, s.position])
+	check(stored.size() >= 14 and badly.is_empty(), "everything on the racking (%d) stands on a board or the floor, inside the beams, under the beam above and clear of the uprights %s" % [stored.size(), badly])
 	var dock_lit: int = level.lights["mailroom"].filter(func(l): return dock.has_point(level.to_local(l.global_position) - Vector3(0, 1.0, 0))).size()
 	check(dock_lit == 2 and not shut.any(func(room): return room.has_point(G.mid(G.RECEIVING, 1.0))), "it's open like the mailroom in front of it, and lit off the mailroom's switch (%d lights)" % dock_lit)
 	var cage: Rect2 = G.PARCEL_CAGE
@@ -3477,6 +3521,7 @@ func test_coop_grille() -> void:
 	hp.global_position = yard + Vector3(-4, 0.05, -4)
 	cp.global_position = yard + Vector3(1.5, 0.05, 1.2)  # below the grilles' level
 	cp.inventory.add(VentGrille.SCREWDRIVER)
+	cp.inventory.use_slot(cp.inventory.hotbar.find(VentGrille.SCREWDRIVER))
 	await _frames(30)
 	gs[1][0].interact(cp)
 	gs[1][1].interact(cp)
@@ -3774,6 +3819,16 @@ func test_lobby_rules() -> void:
 	wipe.button_pressed = true
 	await process_frame
 	check(net.rules == {"mode": "hard", "dead_muted": false, "wipe_new_seed": true}, "ticking it sets the rule")
+	check(note.text == "If you die, you watch. If everyone dies, the whole run starts over.", "and the note says so, so the two never disagree")
+	var icons := ["unchecked", "checked", "unchecked_disabled", "checked_disabled"]
+	check(icons.all(func(i): return wipe.has_theme_icon_override(i) and muted.has_theme_icon_override(i)), "both options are boxes you can see, ticked or not")
+	var box_off: Image = wipe.get_theme_icon("unchecked").get_image()
+	var box_on: Image = wipe.get_theme_icon("checked").get_image()
+	check(box_off.get_pixel(0, 0).v > 0.8 and box_on.get_pixel(box_on.get_width() / 2, 5).g > 0.8 and box_off.get_pixel(box_off.get_width() / 2, 5).g < 0.3,
+		"a bright outline, filled green when ticked")
+	wipe.button_pressed = false
+	await process_frame
+	check(note.text == "If you die, you watch. If everyone dies, the floor starts over.", "unticked, the note's back to the floor")
 	# In co-op: the host can change it all; a client sees the host's pick and can't.
 	net.rules = {"mode": "hard", "dead_muted": true, "wipe_new_seed": false}
 	lobby._refresh_rules(true, false)
@@ -6216,6 +6271,94 @@ func test_floor_polish() -> void:
 	await process_frame
 
 
+## The next floor's scene is read on another thread once players reach a floor, so
+## building it mid-play (prepare_next) doesn't also wait on the disk and the script
+## compiler; the request is taken up when the floor is built, not left behind.
+func test_world_prefetch() -> void:
+	print("The next floor's scene is read ahead")
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	var route: Array = load("res://scripts/world/world.gd").ROUTE
+	var last: int = route.size() - 1
+	var path: String = route[last].scene
+	world.prefetch(last)
+	var asked := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	check(asked or ResourceLoader.has_cached(path), "reading a floor ahead starts it on another thread (or it's already read)")
+	var wing = world.load_wing(last)
+	check(wing != null and wing.wing_id == route[last].key and wing.scene_file_path == path, "the floor read ahead builds as usual")
+	check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "and the read-ahead is taken up, not left waiting")
+	world.prefetch(last)
+	check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "a floor already built isn't read again")
+	world.queue_free()
+	await process_frame
+
+
+## Building the next floor mid-play (prepare_next -> load_next) spreads it over
+## frames: the geometry in the first, then one step a frame (occluders, navigation,
+## first-aid cabinets). It ends with the same floor as one built at once, the
+## cabinets in the same places, and a floor players walk into is finished first.
+## (Godot's own "@Node@12" names are left out of the comparison: they never match.)
+func test_world_staged_build() -> void:
+	print("The next floor builds a step a frame")
+	var plain := RegEx.create_from_string("(n\\d+_|@)([A-Za-z0-9]+)(@\\d+)?")
+	var snapshot := func(wing: Node) -> Array:
+		var out := []
+		for n in wing.find_children("*", "", true, false):
+			out.append(plain.sub(str(wing.get_path_to(n)), "$2", true))
+		for c in wing.find_children("KitCabinet*", "FirstAidCabinet", false, false):
+			out.append("%s@%s" % [c.name, c.position.snapped(Vector3.ONE * 0.01)])
+		out.sort()
+		return out
+	_game().new_run(5)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	world.load_next(world.current)
+	var wing = world.wings.get("level_1")
+	check(wing != null and not wing.is_built() and wing.geo.navigation_mesh == null and wing.find_children("KitCabinet*", "FirstAidCabinet", false, false).is_empty(),
+		"the frame that starts the next floor builds only its geometry (and fixes its names)")
+	var left: Array[int] = [wing._build_steps.size()]
+	while not wing.is_built() and left.size() < 20:
+		await process_frame
+		left.append(wing._build_steps.size())
+	var one_a_frame := true
+	for i in range(1, left.size()):
+		one_a_frame = one_a_frame and left[i - 1] - left[i] <= 1
+	check(wing.is_built() and one_a_frame and left.size() - 1 == left[0], "then one step a frame, %d in all (%s)" % [left[0], left])
+	check(wing.geo.navigation_mesh != null and not wing.find_children("KitCabinet*", "FirstAidCabinet", false, false).is_empty(), "with its navigation and first-aid cabinets in place")
+	await process_frame
+	var staged: Array = snapshot.call(wing)
+	world.queue_free()
+	await process_frame
+	# The same floor, the same run, built all at once.
+	_game().new_run(5)
+	world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	_lower_chapters_read([world])
+	for i in 5:
+		await physics_frame
+	wing = world.load_wing(1)
+	check(wing.is_built(), "a floor built at once is finished there and then")
+	for i in left.size() + 1:
+		await process_frame
+	var whole: Array = snapshot.call(wing)
+	if staged != whole:
+		print("    only spread: %s" % str(staged.filter(func(x): return not whole.has(x)).slice(0, 8)))
+		print("    only at once: %s" % str(whole.filter(func(x): return not staged.has(x)).slice(0, 8)))
+	check(staged == whole, "and it ends with the same floor: every node and every cabinet's place (%d nodes)" % whole.size())
+	world.load_next(wing)
+	world.enter_wing(2)
+	check(world.current.wing_id == "level_2" and world.current.is_built(), "walking into a floor still building finishes it first")
+	world.queue_free()
+	await process_frame
+
+
 func test_world() -> void:
 	print("World")
 	_game().new_run(5)
@@ -7099,6 +7242,16 @@ func test_in_world_ui() -> void:
 	var glass_right := cam.unproject_position(t.screen.glass.global_transform * Vector3(TerminalScreen.SCREEN_SIZE.x / 2.0, 0, 0)).x
 	check(chip.is_visible_in_tree() and chip.get_global_rect().position.x > glass_right and chip.get_global_rect().end.x <= 1600.0,
 		"the case in hand stays on screen at the terminal, beside the glass, not over it")
+	# Away from the glass the chip is wide, top right: a long notice wraps short of it.
+	level.hud.subtitles_on_top(false)
+	level.hud.notice("> DC-7: NO POWER TO THE RESET CIRCUIT.\n> It powers up once the terminal finds the faulted controller and logs the count for the sign-off.", 4.0, ThemeUtil.RED)
+	for i in 3:
+		await process_frame
+	var notice_rect: Rect2 = level.hud._notice.get_global_rect()
+	var wide_chip: Rect2 = level.hud.case_chip.chip.get_global_rect()
+	check(notice_rect.position.x >= 0.0 and notice_rect.end.x < wide_chip.position.x and not notice_rect.intersects(wide_chip),
+		"a long notice wraps short of the case chip instead of running under it or off the screen")
+	level.hud.subtitles_on_top(true)
 	root.size = window
 	ui.run("SELECT * FROM memo_fragments")
 	check(t.transcript.any(func(l): return l.contains("piece_no")), "queries typed on the glass run as usual")

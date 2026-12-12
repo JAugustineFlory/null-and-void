@@ -13,6 +13,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	_tree = tree
 	_check = check
 	await test_kit_cabinets()
+	await test_kit_search_index()
 	await test_kit_on_yourself()
 	await test_solo()
 	await test_fall_net()
@@ -122,6 +123,21 @@ func test_kit_cabinets() -> void:
 			level.queue_free()
 			await _frames(3)
 	_hard(false)
+	# Nor over a door drawn on a wall: floor 18's dead lifts (run 3 had one there).
+	var on_lift := []
+	for run in [1, 2, 3, 4, 5, 6]:
+		_game().new_run(run)
+		var l3 = load("res://scenes/level_3.tscn").instantiate()
+		_tree.root.add_child(l3)
+		await _frames(3)
+		for c in l3.find_children("KitCabinet*", "FirstAidCabinet", false, false):
+			var cb := _drawn(c, l3)
+			for x in [-1.5, 1.5]:
+				if cb.intersects(AABB(Vector3(x - 0.65, 0.0, 7.86), Vector3(1.3, 2.2, 0.04))):
+					on_lift.append("run %d: %s" % [run, c.cabinet_id])
+		l3.queue_free()
+		await _frames(3)
+	_check.call(on_lift.is_empty(), "no first-aid cabinet hangs on floor 18's lift doors (%s)" % [on_lift])
 	# Opening one leaves the others sealed, and taking its kit is this run's.
 	_game().new_run(50)
 	var level = await _solo_level()
@@ -135,9 +151,79 @@ func test_kit_cabinets() -> void:
 	_check.call(c.my_state() == FirstAidCabinet.TAKEN and p.inventory.has(FirstAidCabinet.ITEM) and cabs[1].my_state() == FirstAidCabinet.SEALED,
 		"open one and take its kit: the others stay sealed")
 	_check.call(FirstAidCabinet.state() == FirstAidCabinet.SEALED and cabs[1].get_prompt(p) == "[E] Open the first-aid cabinet", "and STAIR 1's cabinet is its own")
+	# Empty, it says nothing about being empty: its door just shuts and opens.
+	var door: Node3D = c.get_node("Door")
+	var says_open: String = c.get_prompt(p)
+	c.interact(p)
+	await _frames(3)
+	var says_shut: String = c.get_prompt(p)
+	_check.call(says_open == "[E] " + FirstAidCabinet.CLOSE_PROMPT and c.my_state() == FirstAidCabinet.TAKEN_SHUT and is_zero_approx(door.rotation_degrees.y) and not c.get_node("Kit").visible
+		and says_shut == "[E] " + FirstAidCabinet.OPEN_PROMPT, "the empty cabinet's door shuts (\"%s\", then \"%s\")" % [says_open, says_shut])
+	c.interact(p)
+	await _frames(3)
+	_check.call(c.my_state() == FirstAidCabinet.TAKEN and door.rotation_degrees.y < -90.0, "and opens again, still empty")
 	p.inventory.remove(FirstAidCabinet.ITEM)
+	_check.call(not p.inventory.has(FirstAidCabinet.ITEM), "no second kit came out of it")
 	level.queue_free()
 	await _frames(5)
+
+
+## The cabinet search runs while the crew plays (the next floor is built then), so
+## it looks things up by where they are (KitCabinets._NavIndex, _Grid). Those must
+## answer exactly as checking every polygon and every box would.
+func test_kit_search_index() -> void:
+	print("First-aid cabinets: the indexed search answers as a full search would")
+	_game().new_run(44)
+	var level = load("res://scenes/level_4.tscn").instantiate()
+	_tree.root.add_child(level)
+	await _frames(3)
+	var nav := KitCabinets.floor_nav(level, level.geo)
+	var walk := KitCabinets._NavIndex.new(nav)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var bounds := AABB(nav[0][0], Vector3.ZERO)
+	for poly in nav:
+		for v in poly:
+			bounds = bounds.expand(v)
+	var wrong := 0
+	var on := 0
+	for i in 4000:
+		var p := bounds.position + Vector3(rng.randf() * bounds.size.x, rng.randf() * bounds.size.y, rng.randf() * bounds.size.z)
+		if i % 2 == 0:  # half of them right on a polygon's height, inside or near it
+			var poly: Array = nav[rng.randi_range(0, nav.size() - 1)]
+			var c := Vector3.ZERO
+			for v in poly:
+				c += v
+			c /= poly.size()
+			p = c + Vector3(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.7, 0.7), rng.randf_range(-1.5, 1.5))
+		var brute := false
+		for poly in nav:
+			var pts := PackedVector2Array()
+			var y := 0.0
+			for v in poly:
+				pts.append(Vector2(v.x, v.z))
+				y += v.y
+			if absf(y / poly.size() - p.y) < 0.6 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), pts):
+				brute = true
+				break
+		on += int(brute)
+		wrong += int(walk.has(p) != brute)
+	_check.call(wrong == 0 and on > 500, "on the walkable floor or not: the index agrees with every polygon on 4,000 points (%d differ; %d on it)" % [wrong, on])
+	var boxes := KitCabinets._boxes(level, level)
+	var grid := KitCabinets._Grid.new()
+	for b in boxes:
+		grid.add(AABB(b.center - b.size / 2.0, b.size), b)
+	var missed := 0
+	for i in 2000:
+		var at := bounds.position + Vector3(rng.randf() * bounds.size.x, rng.randf() * bounds.size.y, rng.randf() * bounds.size.z)
+		var q := AABB(at, Vector3(rng.randf_range(0.0, 3.0), rng.randf_range(0.0, 2.0), rng.randf_range(0.0, 3.0)))
+		var near := grid.near(q)
+		for b in boxes:
+			if AABB(b.center - b.size / 2.0, b.size).intersects(q) and not near.has(b):
+				missed += 1
+	_check.call(missed == 0, "every box that overlaps a search is among the boxes the grid gives it (%d missed)" % missed)
+	level.queue_free()
+	await _frames(3)
 
 
 ## Both modes: a kit on yourself takes a few seconds, holding still; a hit stops it.

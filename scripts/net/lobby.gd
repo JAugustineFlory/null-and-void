@@ -37,6 +37,8 @@ const MODE_HARD := "Hard"
 const HARD_NOTE := "If you die, you watch. If everyone dies, the floor starts over."
 const DEAD_MUTED := "The dead watch in silence"
 const WIPE_NEW_SEED := "If everyone dies, the whole run starts over"
+## HARD_NOTE once the whole-run box is ticked, so the note never contradicts it.
+const HARD_NOTE_RUN := "If you die, you watch. If everyone dies, the whole run starts over."
 
 var stage: LobbyStage
 var picker: LookPicker
@@ -67,6 +69,7 @@ var _floor_note: Label
 var _rules_box: Control
 var _mode_btns := {}
 var _hard_box: Control
+var _hard_note: Label
 var _rule_checks := {}
 var _all_ready_for := 0.0
 ## Joining from your own garage (solo lobby): if it doesn't work out, or the
@@ -388,16 +391,17 @@ func _build_rules(parent: Control) -> void:
 	_hard_box.name = "HardRules"
 	_hard_box.add_theme_constant_override("separation", 4)
 	_rules_box.add_child(_hard_box)
-	var note := ThemeUtil.label(HARD_NOTE, 18, ThemeUtil.DIM)
-	note.name = "HardNote"
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hard_box.add_child(note)
+	_hard_note = ThemeUtil.label(HARD_NOTE, 18, ThemeUtil.DIM)
+	_hard_note.name = "HardNote"
+	_hard_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hard_box.add_child(_hard_note)
 	for rule in [["dead_muted", DEAD_MUTED], ["wipe_new_seed", WIPE_NEW_SEED]]:
 		var c := CheckBox.new()
 		c.name = "Rule_" + rule[0]
 		c.text = rule[1]
 		c.add_theme_font_size_override("font_size", 18)
 		c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ThemeUtil.tickbox(c)
 		c.toggled.connect(func(on): _net().set_rules({rule[0]: on}))
 		_hard_box.add_child(c)
 		_rule_checks[rule[0]] = c
@@ -417,6 +421,7 @@ func _refresh_rules(host: bool, solo: bool) -> void:
 		b.set_pressed_no_signal(rules.mode == mode)
 		b.disabled = not host
 	_hard_box.visible = rules.mode == "hard"
+	_hard_note.text = HARD_NOTE_RUN if rules.wipe_new_seed else HARD_NOTE
 	for k in _rule_checks:
 		var c: CheckBox = _rule_checks[k]
 		c.set_pressed_no_signal(bool(rules[k]))
