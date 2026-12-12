@@ -22,7 +22,7 @@ const WALL_MIN_H := 2.2
 const WALL_MAX_T := 0.6
 const WALL_MIN_L := 1.6
 ## Keep this far clear of anything already hung on the wall (KitCabinets._wall_dressing).
-const HUNG_GAP := 0.05
+const HUNG_GAP := 0.1  # its seal hangs off one side
 ## Keep this far from any door, and this far from the next cabinet.
 const DOOR_GAP := 1.6
 const MIN_APART := 6.0
@@ -184,9 +184,10 @@ static func _in_stairwell(body: Node, geo: Node) -> bool:
 
 
 ## What's hung flat on the floor's walls, in level space: the dressing's notices,
-## signs and the like (anything seen but not solid, no more than WALL_MAX_T deep and
-## no wider than a doorway or two), so a cabinet doesn't go up over one. Long trims
-## and rails along a wall are left out; solid things are in _boxes.
+## signs, a dead lift's doors drawn on the wall and the like (anything seen but not
+## solid, no more than WALL_MAX_T deep and no wider than a doorway or two), so a
+## cabinet doesn't go up over one. Long trims and rails along a wall are left out;
+## solid things are in _boxes.
 static func _wall_dressing(level: Node3D) -> Array:
 	var out := []
 	var inv := level.global_transform.affine_inverse()
@@ -196,7 +197,7 @@ static func _wall_dressing(level: Node3D) -> Array:
 		var a: AABB = (inv * (v as VisualInstance3D).global_transform) * (v as VisualInstance3D).get_aabb()
 		var flat := minf(a.size.x, a.size.z)
 		var wide := maxf(a.size.x, a.size.z)
-		if a.size.y <= 0.0 or wide <= 0.0 or flat > WALL_MAX_T or wide > 2.5 or a.size.y > 2.0:
+		if a.size.y <= 0.0 or wide <= 0.0 or flat > WALL_MAX_T or wide > 2.5:
 			continue
 		out.append(a)
 	return out
