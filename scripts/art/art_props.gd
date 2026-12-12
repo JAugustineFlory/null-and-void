@@ -1121,3 +1121,237 @@ static func coffee_maker(parent: Node, pos: Vector3, facing_deg: float = 0.0) ->
 	m.box(Vector3(0, 0.13, -0.14), Vector3(0.02, 0.12, 0.03), black)  # the jug's handle
 	m.commit(root, "Mesh", true, 0.35)
 	return root
+
+
+# --- Floor 14's machine room -----------------------------------------------------
+
+## A 1990s line printer on its steel stand: a box of fanfold green-bar paper on
+## the shelf underneath feeds up into it, and the printed web comes out of the
+## top and folds down into the catch basket behind. `pos` is the floor under its
+## middle; the control panel faces -Z (about 0.8 wide, 0.95 deep with the
+## basket, 1.1 tall). Solid: one box collider round the stand and the basket.
+static func line_printer(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "LinePrinter", Vector3(0.8, 1.1, 0.95), Vector3(0, 0.55, 0.1))
+	var m := ArtMesh.new()
+	var steel := Color(0.3, 0.31, 0.33)
+	var shell := Color(0.78, 0.76, 0.7)
+	var dark := Color(0.16, 0.16, 0.18)
+	var paper := Color(0.94, 0.95, 0.9)
+	var bar := Color(0.72, 0.87, 0.74)
+	# The stand: four legs, the top frame, the shelf for the paper box.
+	for x: float in [-0.36, 0.36]:
+		for z: float in [-0.26, 0.26]:
+			m.box(Vector3(x, 0.36, z), Vector3(0.035, 0.72, 0.035), steel)
+	m.box(Vector3(0, 0.705, 0), Vector3(0.76, 0.03, 0.56), steel)
+	m.box(Vector3(0, 0.12, 0), Vector3(0.72, 0.02, 0.52), steel)
+	# The fanfold carton on the shelf, open, with the stack inside.
+	m.box(Vector3(0, 0.25, -0.02), Vector3(0.44, 0.24, 0.32), Color(0.62, 0.5, 0.34), 0.0, ["bottom"])
+	m.box(Vector3(0, 0.372, -0.02), Vector3(0.4, 0.004, 0.28), paper)
+	for i in 3:
+		m.box(Vector3(0, 0.3745, -0.13 + i * 0.09), Vector3(0.38, 0.001, 0.03), bar)
+	# The printer: a low cabinet, the sloping lid, the control panel on the right.
+	m.box(Vector3(0, 0.84, 0.01), Vector3(0.78, 0.24, 0.5), shell, 0.0, ["bottom"])
+	var lid := Basis(Vector3.RIGHT, deg_to_rad(8.0))
+	m.oriented_box(Vector3(0, 0.985, 0.02), Vector3(0.74, 0.05, 0.46), shell.darkened(0.06), lid)
+	m.box(Vector3(0.27, 0.86, -0.242), Vector3(0.18, 0.12, 0.02), dark)  # the panel
+	for i in 3:
+		m.box(Vector3(0.21 + i * 0.045, 0.82, -0.254), Vector3(0.03, 0.018, 0.006), Color(0.55, 0.55, 0.52))
+	m.box(Vector3(-0.06, 0.78, -0.242), Vector3(0.42, 0.014, 0.02), Color(0.05, 0.05, 0.05))  # the paper slot
+	m.box(Vector3(-0.28, 0.9, -0.242), Vector3(0.08, 0.02, 0.006), Color(0.25, 0.4, 0.65))  # the maker's badge
+	# The web in: out of the carton, up past the front of the stand, into the slot.
+	_web(m, [Vector3(-0.06, 0.372, -0.15), Vector3(-0.06, 0.66, -0.31), Vector3(-0.06, 0.78, -0.255)], paper, bar, false)
+	# The web out: up from the top slot, over the back edge, and down to the basket.
+	_web(m, [Vector3(0, 1.01, 0.18), Vector3(0, 1.06, 0.28), Vector3(0, 1.0, 0.36), Vector3(0, 0.75, 0.42), Vector3(0, 0.48, 0.42)], paper, bar, true)
+	# The catch basket behind, hung off the stand, with the printout folded up in it.
+	for x: float in [-0.22, 0.22]:
+		m.rod(Vector3(x, 0.7, 0.28), Vector3(x, 0.3, 0.5), 0.006, steel, 4)
+		m.rod(Vector3(x, 0.3, 0.5), Vector3(x, 0.3, 0.3), 0.006, steel, 4)
+	m.rod(Vector3(-0.22, 0.3, 0.5), Vector3(0.22, 0.3, 0.5), 0.006, steel, 4)
+	for k in 5:
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(6.0 if k % 2 == 0 else -6.0))
+		m.oriented_box(Vector3(0, 0.312 + k * 0.012, 0.4), Vector3(0.38, 0.006, 0.17), paper, tilt)
+	m.commit(body, "Mesh", true, 0.6)
+	_piece(body, Vector3(0.06, 0.02, 0.004), Vector3(0.27, 0.9, -0.253), ArtPalette.glow(Color(0.5, 1.0, 0.3), 1.4))  # the display
+	_piece(body, Vector3(0.012, 0.012, 0.004), Vector3(0.34, 0.9, -0.253), ArtPalette.glow(Color(1.0, 0.7, 0.1), 1.2))  # on line
+	return body
+
+
+## A strip of fanfold paper along `path`, both sides drawn, with its green bars
+## on the printed side when `printed`.
+static func _web(m: ArtMesh, path: Array, paper: Color, bar: Color, printed: bool) -> void:
+	for i in path.size() - 1:
+		var a: Vector3 = path[i]
+		var b: Vector3 = path[i + 1]
+		var along := (b - a) / 2.0
+		var normal := Vector3(1, 0, 0).cross(along).normalized()
+		m.plate((a + b) / 2.0, Vector3(0.19, 0, 0), along, paper)
+		m.plate((a + b) / 2.0 - normal * 0.001, Vector3(-0.19, 0, 0), along, paper)
+		if printed and i >= 2:
+			m.plate((a + b) / 2.0 + normal * 0.003 + along * 0.3, Vector3(0.19, 0, 0), along * 0.15, bar)
+			m.plate((a + b) / 2.0 - normal * 0.004 + along * 0.3, Vector3(-0.19, 0, 0), along * 0.15, bar)
+
+
+## A robot tape library: a tall cabinet with a glass front, cartridges racked
+## down both inside walls, two drives at the back, and the picker on its gantry,
+## which wanders between the slots while the room has power (`working`). `pos`
+## is the floor under its middle; the glass faces -Z (1.2 wide, 0.9 deep, 2.0
+## tall). Solid: one box collider.
+static func tape_library(parent: Node, pos: Vector3, facing_deg: float = 0.0, working := true) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "TapeLibrary", Vector3(1.2, 2.0, 0.9), Vector3(0, 1.0, 0))
+	var m := ArtMesh.new()
+	var frame := Color(0.24, 0.25, 0.28)
+	var inside := Color(0.12, 0.12, 0.13)
+	var trim := Color(0.62, 0.63, 0.6)
+	# The cabinet: back, sides, roof, plinth, the frame round the window.
+	m.box(Vector3(0, 1.0, 0.43), Vector3(1.2, 2.0, 0.04), frame)
+	for x: float in [-0.58, 0.58]:
+		m.box(Vector3(x, 1.0, 0), Vector3(0.04, 2.0, 0.9), frame)
+	m.box(Vector3(0, 1.98, 0), Vector3(1.12, 0.04, 0.9), frame)
+	m.box(Vector3(0, 0.06, 0), Vector3(1.12, 0.12, 0.9), Color(0.08, 0.08, 0.09), 0.0, ["bottom"])
+	m.box(Vector3(0, 0.33, -0.43), Vector3(1.12, 0.42, 0.04), frame)  # under the window
+	m.box(Vector3(0, 1.91, -0.43), Vector3(1.12, 0.1, 0.04), frame)  # above it
+	m.box(Vector3(0, 0.125, 0), Vector3(1.12, 0.01, 0.82), inside)  # the floor inside
+	m.box(Vector3(0, 1.91, -0.454), Vector3(0.5, 0.03, 0.004), trim)  # the name strip
+	# Cartridge racks on both inside walls: ten rows, five deep, coloured labels.
+	var labels := [Color(0.9, 0.9, 0.85), Color(0.95, 0.8, 0.25), Color(0.4, 0.6, 0.9), Color(0.85, 0.35, 0.3)]
+	for side: float in [-1.0, 1.0]:
+		m.box(Vector3(side * 0.55, 1.1, 0.05), Vector3(0.01, 1.5, 0.66), inside)
+		for r in 10:
+			var y := 0.48 + r * 0.14
+			m.box(Vector3(side * 0.49, y - 0.055, 0.05), Vector3(0.12, 0.006, 0.66), trim.darkened(0.3))
+			for k in 5:
+				var z := -0.2 + k * 0.12
+				m.box(Vector3(side * 0.49, y, z), Vector3(0.11, 0.1, 0.1), Color(0.07, 0.07, 0.08))
+				m.box(Vector3(side * 0.433, y + 0.02, z), Vector3(0.002, 0.03, 0.07), labels[(r * 5 + k) % labels.size()])
+	# Two drives in the back wall, a light on each.
+	for x: float in [-0.13, 0.13]:
+		m.box(Vector3(x, 1.2, 0.38), Vector3(0.2, 0.1, 0.06), Color(0.2, 0.2, 0.22))
+		m.box(Vector3(x, 1.2, 0.349), Vector3(0.14, 0.02, 0.004), Color(0.03, 0.03, 0.03))
+	# The gantry's two uprights, front and back of the middle.
+	for z: float in [-0.3, 0.3]:
+		m.box(Vector3(0, 1.08, z), Vector3(0.05, 1.86, 0.04), trim)
+	# The control panel, beside the window on the plinth.
+	m.box(Vector3(0.38, 0.33, -0.455), Vector3(0.24, 0.16, 0.01), Color(0.1, 0.1, 0.11))
+	m.commit(body, "Mesh", true, 0.6)
+	_piece(body, Vector3(0.14, 0.05, 0.004), Vector3(0.38, 0.35, -0.465), ArtPalette.glow(Color(0.35, 0.8, 1.0), 1.2))  # the panel's screen
+	for x: float in [-0.13, 0.13]:
+		_piece(body, Vector3(0.015, 0.015, 0.004), Vector3(x + 0.08, 1.23, 0.348), ArtPalette.glow(Color(0.2, 1.0, 0.35), 1.5))
+	_piece(body, Vector3(0.9, 0.02, 0.6), Vector3(0, 1.955, 0), ArtPalette.glow(Color(0.85, 0.9, 1.0), 0.6))  # the light inside
+	# The window, then the picker: a beam between the uprights that rides up and
+	# down, and the hand on it that slides across to a rack.
+	var glass := _piece(body, Vector3(1.12, 1.32, 0.01), Vector3(0, 1.2, -0.43), ArtPalette.glass(Color(0.35, 0.45, 0.5)))
+	glass.name = "Glass"
+	var beam := Node3D.new()
+	beam.name = "Gantry"
+	beam.position = Vector3(0, 1.2, 0)
+	body.add_child(beam)
+	var g := ArtMesh.new()
+	g.box(Vector3(0, 0, 0), Vector3(0.06, 0.06, 0.58), Color(0.85, 0.55, 0.12))  # the beam, safety orange
+	g.commit(beam, "Beam", false, 0.5)
+	var hand := Node3D.new()
+	hand.name = "Picker"
+	beam.add_child(hand)
+	var h := ArtMesh.new()
+	h.box(Vector3(0, -0.07, 0), Vector3(0.16, 0.1, 0.14), Color(0.2, 0.2, 0.22))
+	h.box(Vector3(0, -0.07, 0), Vector3(0.24, 0.03, 0.06), trim)  # the gripper's fingers, both ways
+	h.commit(hand, "Hand", false, 0.5)
+	if working:
+		_tape_robot(beam, hand, absi(hash(pos)))
+	return body
+
+
+## The picker's errand, over and over: up or down to a row, across to a rack,
+## a pause while it grips, then back to the middle. `turn` starts each library
+## at a different stop and pace, so a row of them doesn't move in step.
+static func _tape_robot(beam: Node3D, hand: Node3D, turn: int) -> void:
+	var tw := beam.create_tween().set_loops()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var stops := [[1.6, 1.0], [0.62, -1.0], [1.18, -1.0], [0.9, 1.0], [1.46, -1.0]]
+	var first := turn % stops.size()
+	tw.tween_interval(0.2 + float(turn % 7) * 0.15)
+	for i in stops.size():
+		var stop: Array = stops[(first + i) % stops.size()]
+		tw.tween_property(beam, "position:y", stop[0], 1.6)
+		tw.tween_property(hand, "position:x", stop[1] * 0.3, 0.9)
+		tw.tween_interval(1.2)
+		tw.tween_property(hand, "position:x", 0.0, 0.9)
+		tw.tween_interval(0.6)
+
+
+## A computer-room air unit (a CRAC): a tall cream cabinet with louvred doors,
+## a return grille on top, a dark kick plate and the controller up front with
+## its readout. `pos` is the floor under its middle; the doors face -Z (1.0
+## wide, 0.9 deep, 2.0 tall). Solid: one box collider.
+static func crac_unit(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "CracUnit", Vector3(1.0, 2.0, 0.9), Vector3(0, 1.0, 0))
+	var m := ArtMesh.new()
+	var cream := Color(0.82, 0.8, 0.72)
+	var seam := Color(0.45, 0.44, 0.4)
+	var dark := Color(0.12, 0.12, 0.13)
+	m.box(Vector3(0, 1.04, 0), Vector3(1.0, 1.92, 0.9), cream)
+	m.box(Vector3(0, 0.04, 0), Vector3(0.98, 0.08, 0.88), dark, 0.0, ["bottom"])  # the kick plate
+	# Two doors, each with its louvres low down and a latch, and the seam between.
+	m.box(Vector3(0, 1.0, -0.452), Vector3(0.008, 1.76, 0.004), seam)
+	for side: float in [-1.0, 1.0]:
+		var x := side * 0.25
+		for k in 12:
+			m.oriented_box(Vector3(x, 0.24 + k * 0.045, -0.455), Vector3(0.4, 0.028, 0.012), Color(0.3, 0.3, 0.29), Basis(Vector3.RIGHT, deg_to_rad(-30.0)))
+		m.box(Vector3(side * 0.04, 1.1, -0.462), Vector3(0.02, 0.14, 0.02), Color(0.25, 0.25, 0.26))  # the latch
+	# The controller, top left: a recessed panel, its readout, a row of buttons.
+	m.box(Vector3(-0.25, 1.62, -0.452), Vector3(0.36, 0.26, 0.006), Color(0.18, 0.2, 0.22))
+	for i in 4:
+		m.box(Vector3(-0.37 + i * 0.08, 1.54, -0.457), Vector3(0.05, 0.03, 0.006), Color(0.6, 0.6, 0.58))
+	m.box(Vector3(0.25, 1.62, -0.452), Vector3(0.3, 0.12, 0.004), Color(0.95, 0.93, 0.86))  # the rating plate
+	# The return-air grille across the top.
+	m.box(Vector3(0, 2.0, 0), Vector3(0.9, 0.006, 0.8), Color(0.2, 0.2, 0.2))
+	for k in 9:
+		m.box(Vector3(0, 2.006, -0.36 + k * 0.09), Vector3(0.88, 0.008, 0.02), seam)
+	m.commit(body, "Mesh", true, 0.7)
+	_piece(body, Vector3(0.22, 0.07, 0.004), Vector3(-0.25, 1.66, -0.456), ArtPalette.glow(Color(0.4, 0.95, 0.5), 1.2))  # the readout
+	_piece(body, Vector3(0.015, 0.015, 0.004), Vector3(-0.07, 1.72, -0.456), ArtPalette.glow(Color(1.0, 0.55, 0.1), 1.4))  # alarm
+	return body
+
+
+## A UPS battery string: an open steel rack of sealed batteries, four tiers,
+## each battery's red and black posts linked to the next. `pos` is the floor
+## under its middle; the posts face -Z (`length` wide, 0.5 deep, 1.6 tall).
+## Solid: one box collider.
+static func ups_batteries(parent: Node, pos: Vector3, facing_deg: float = 0.0, length := 1.6, tiers := 4) -> StaticBody3D:
+	var tall := 0.15 + tiers * 0.36
+	var body := _body(parent, pos, facing_deg, "UpsBatteries", Vector3(length, tall, 0.5), Vector3(0, tall / 2.0, 0))
+	var m := ArtMesh.new()
+	var steel := Color(0.34, 0.4, 0.48)
+	var block := Color(0.13, 0.13, 0.14)
+	var lid := Color(0.2, 0.2, 0.22)
+	var link := Color(0.72, 0.45, 0.2)
+	# The rack: an upright at each end and between bays, a shelf per tier, and a
+	# rail across the top front.
+	var bays := maxi(1, ceili((length - 0.04) / 0.9))
+	var bay := (length - 0.04) / float(bays)
+	for i in bays + 1:
+		var x := -length / 2.0 + 0.02 + i * bay
+		for z: float in [-0.23, 0.23]:
+			m.box(Vector3(x, tall / 2.0, z), Vector3(0.04, tall, 0.04), steel)
+	m.box(Vector3(0, tall - 0.02, -0.23), Vector3(length - 0.02, 0.03, 0.03), steel)
+	var each := 0.18
+	var count := int((bay - 0.06) / each)
+	for t in tiers:
+		var shelf := 0.1 + t * 0.36
+		m.box(Vector3(0, shelf, 0), Vector3(length - 0.02, 0.025, 0.48), steel)
+		m.box(Vector3(0, shelf + 0.018, 0), Vector3(length - 0.08, 0.012, 0.42), Color(0.1, 0.1, 0.1))  # the acid tray
+		var top := shelf + 0.024 + 0.22
+		for k in bays:
+			var mid := -length / 2.0 + 0.02 + (k + 0.5) * bay
+			for b in count:
+				var x := mid - (count - 1) * each / 2.0 + b * each
+				m.box(Vector3(x, top - 0.11, 0.02), Vector3(0.165, 0.22, 0.33), block, 0.0, ["bottom"])
+				m.box(Vector3(x, top + 0.006, 0.02), Vector3(0.165, 0.012, 0.33), lid)
+				m.rod(Vector3(x - 0.05, top + 0.012, -0.11), Vector3(x - 0.05, top + 0.035, -0.11), 0.012, Color(0.75, 0.12, 0.1), 6, true)
+				m.rod(Vector3(x + 0.05, top + 0.012, -0.11), Vector3(x + 0.05, top + 0.035, -0.11), 0.012, Color(0.05, 0.05, 0.05), 6, true)
+				if b < count - 1:
+					m.box(Vector3(x + each / 2.0, top + 0.04, -0.11), Vector3(each - 0.1, 0.006, 0.025), link)
+				m.box(Vector3(x, top - 0.08, -0.1465), Vector3(0.1, 0.05, 0.003), Color(0.9, 0.88, 0.8))  # its label
+	# The warning sign, hung from the top rail at one end.
+	m.box(Vector3(-length / 2.0 + 0.16, tall - 0.085, -0.249), Vector3(0.2, 0.1, 0.004), Color(0.95, 0.78, 0.1))
+	m.commit(body, "Mesh", true, 0.6)
+	return body

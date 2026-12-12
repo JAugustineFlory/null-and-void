@@ -29,6 +29,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_unlockable_items()
 	test_hard_way_outfit()
 	await test_props()
+	await test_machine_room_props()
 	test_kits()
 	await test_held_items()
 	await test_gallery()
@@ -1488,6 +1489,44 @@ func test_props() -> void:
 	var w := PropWalkie.create(stage)
 	w.set_transmitting(true)
 	check((w.led.material_override as StandardMaterial3D).emission_enabled, "the walkie's LED lights while talking")
+	stage.free()
+
+
+## Floor 14's machine room: a line printer, a tape library, an air unit and a
+## battery string, each solid with one box, turned the way it's placed, cheap
+## to draw, and the tape library's picker at work.
+func test_machine_room_props() -> void:
+	var stage := _stage()
+	var made: Array[StaticBody3D] = [
+		ArtProps.line_printer(stage, Vector3(0, 0, 0), 90),
+		ArtProps.tape_library(stage, Vector3(3, 0, 0), 90),
+		ArtProps.crac_unit(stage, Vector3(6, 0, 0), 90),
+		ArtProps.ups_batteries(stage, Vector3(9, 0, 0), 90),
+	]
+	for body in made:
+		var shapes := body.find_children("*", "CollisionShape3D", true, false)
+		var meshes := body.find_children("*", "MeshInstance3D", true, false)
+		check(shapes.size() == 1 and body.has_meta("art_prop") and is_equal_approx(body.rotation_degrees.y, 90.0),
+			"the %s is solid with one box and faces the way it's placed" % body.name)
+		check(meshes.size() <= 10, "the %s is at most ten meshes (%d)" % [body.name, meshes.size()])
+	var lib: StaticBody3D = made[1]
+	var gantry: Node3D = lib.get_node("Gantry")
+	var picker: Node3D = gantry.get_node("Picker")
+	var start := Vector2(gantry.position.y, picker.position.x)
+	for i in 120:
+		await t.process_frame
+	check(Vector2(gantry.position.y, picker.position.x).distance_to(start) > 0.05, "the tape library's picker moves between the racks")
+	check(absf(picker.position.x) <= 0.31 and gantry.position.y > 0.5 and gantry.position.y < 1.7, "and stays inside the cabinet")
+	var row := [ArtProps.tape_library(stage, Vector3(3, 0, 2)), ArtProps.tape_library(stage, Vector3(4.3, 0, 2))]
+	for i in 90:
+		await t.process_frame
+	var ys := row.map(func(b): return Vector2(b.get_node("Gantry").position.y, b.get_node("Gantry/Picker").position.x))
+	check(ys[0].distance_to(ys[1]) > 0.01, "two libraries side by side don't move in step")
+	var still := ArtProps.tape_library(stage, Vector3(12, 0, 0), 0, false)
+	var y0: float = still.get_node("Gantry").position.y
+	for i in 30:
+		await t.process_frame
+	check(is_equal_approx(still.get_node("Gantry").position.y, y0), "with the power off, the picker stays put")
 	stage.free()
 
 
