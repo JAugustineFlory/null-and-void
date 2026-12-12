@@ -543,6 +543,7 @@ class NetLink:
 
 
 func build() -> void:
+	Greybox.share_walls(geo)  # rooms side by side build one wall between them, not two
 	data = Level6Data.build(Game.run_seed)
 	load_level_seed(data.sql)
 	db.read_only = true  # Epsilon (floor 10 on): the database only reads
@@ -739,9 +740,10 @@ func _build_office(colors: Dictionary) -> void:
 	office.requested.connect(_on_request.bind("office"))
 	# The policy's card (P5), beside the floor's first policy terminal.
 	TerminalPolicy.place_card(geo, Vector3(-7.55, 1.002, 1.35), 180, true).name = "PolicyCard"
-	# A space heater humming under the desk: why this room is warm.
-	Greybox.box(geo, Vector3(-6.8, 0.25, 1.6), Vector3(0.5, 0.5, 0.3), Color(0.6, 0.3, 0.2), "Heater")
-	Greybox.ceiling_light(geo, Vector3(-6.8, 0.6, 2.0), 2.0, 0.3, Color(1.0, 0.45, 0.2))
+	# A space heater humming at the end of the desk: why this room is warm. (The
+	# desk is solid to the floor, so it stands beside it, not under it.)
+	Greybox.box(geo, Vector3(-6.33, 0.25, 1.6), Vector3(0.5, 0.5, 0.3), Color(0.6, 0.3, 0.2), "Heater")
+	Greybox.ceiling_light(geo, Vector3(-6.33, 0.6, 2.0), 2.0, 0.3, Color(1.0, 0.45, 0.2))
 
 
 func _build_it_cage(colors: Dictionary) -> void:
@@ -785,7 +787,7 @@ func _build_it_cage(colors: Dictionary) -> void:
 	bench.name = "DeckBench"
 	bench.used.connect(func(p): sync.event("_bench_used", [players.id_of(p) if players else 1]))
 	# The book under a mug at the bench's far end.
-	Greybox.box(geo, Vector3(8.4, 1.08, -7.2), Vector3(0.09, 0.12, 0.09), Color(0.85, 0.85, 0.82), "Mug")
+	Greybox.box(geo, Vector3(8.4, 1.1, -7.2), Vector3(0.09, 0.12, 0.09), Color(0.85, 0.85, 0.82), "Mug")  # on the book's top (1.04)
 	book = Interactable.create(self, Vector3(8.4, 1.02, -7.2), Vector3(0.24, 0.04, 0.3), "Pick up: Journey through JavaScript", Color(0.95, 0.75, 0.1))
 	book.name = "Book"
 	book.used.connect(func(p): sync.event("_book_found", [players.id_of(p)]))

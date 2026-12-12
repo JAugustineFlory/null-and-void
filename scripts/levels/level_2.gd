@@ -311,7 +311,7 @@ func build() -> void:
 		{"wall": "n", "at": 0.0, "width": 1.6, "height": 2.4},
 	])
 	Greybox.label(geo, Vector3(0, 2.75, 2.12), "SECURITY OFFICE", 64, Color(0.75, 0.75, 0.7))
-	office_glass = _glass_pane(Vector3(-3, 2.1, 2), Vector3(2.4, 2.2, 0.05), false, "OfficeGlass")
+	office_glass = _glass_pane(Vector3(-3, 2.1, 2), Vector3(2.38, 2.18, 0.05), false, "OfficeGlass")  # a centimetre inside its opening
 	add_door("SEC-OFFICE", Vector3(0, 1.2, 2), Vector3(1.8, 2.4, 0.15))
 	office_pad = Level2Keypad.mount(geo, Vector3(1.3, 1.3, 2.13), 0, "office", "SEC-OFFICE\nENTER GUARD PIN")
 	office_pad.key_pressed.connect(_on_pad_key.bind("office"))
@@ -596,7 +596,7 @@ func _build_panel() -> void:
 
 func _build_office() -> void:
 	# Monitor wall (west) and desks.
-	Greybox.box(geo, Vector3(-5.6, 0.4, -3), Vector3(0.7, 0.8, 5), Color(0.3, 0.3, 0.32), "MonitorDesk")
+	Greybox.box(geo, Vector3(-5.53, 0.4, -3), Vector3(0.7, 0.8, 5), Color(0.3, 0.3, 0.32), "MonitorDesk")  # clear of the wall's face (-5.9)
 	for i in 5:
 		var z := -5.0 + i * 1.0
 		var id := "CAM-%d" % (i + 1)
@@ -643,8 +643,17 @@ func _build_vent() -> void:
 	vent_hatch.used.connect(func(_p): sync.event("set_hatch", [not hatch_open]))
 	MovementVolume.create(geo, Vector3(-6.6, 2.75, -3.0), Vector3(1.0, 1.5, 15.1), MovementVolume.Kind.VENT)
 	MovementVolume.create(geo, Vector3(-4.3, 2.75, -10.0), Vector3(3.6, 1.5, 1.0), MovementVolume.Kind.VENT)
-	var l := add_light("vent", Vector3(-6.6, 2.95, -3.0), 4.0, 0.25)
+	# The duct's lamp: on its ceiling, running along it (a room's 1.2 m panel across
+	# it would poke out through both its sides).
+	Greybox.panel(geo, Vector3(-6.6, 3.47, -3.0), Vector3(0.3, 0.05, 1.2), Color(0.92, 0.95, 1.0), 2.5)
+	var l := OmniLight3D.new()
+	l.position = Vector3(-6.6, 2.55, -3.0)
+	l.omni_range = 4.0
+	l.light_energy = 0.25
 	l.light_color = Color(0.6, 0.7, 0.9)
+	l.shadow_enabled = false
+	geo.add_child(l)
+	lights["vent"] = [l]
 
 
 func _build_ledge() -> void:

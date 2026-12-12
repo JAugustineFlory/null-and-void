@@ -444,6 +444,7 @@ var hr_answered := false
 
 
 func build() -> void:
+	Greybox.share_walls(geo)  # rooms side by side build one wall between them, not two
 	data = Level5Data.build(Game.run_seed)
 	load_level_seed(data.sql)
 	for c in data.circuits:
@@ -711,12 +712,19 @@ func _build_hr_front(colors: Dictionary) -> void:
 	var notice := Document.place(geo, Vector3(2.75, 1.45, 3.88), 0, "Security notice", NOTICE_LINES, false, "paper", Vector2(0.21, 0.28))
 	notice.name = "SecurityNotice"
 	notice.clues = [{"case": "people", "text": NOTICE_NOTE}]
-	# The training shelf by the west wall, with the book on it.
-	Greybox.box(geo, Vector3(-9.3, 0.9, 0.5), Vector3(1.2, 1.8, 0.4), Color(0.36, 0.3, 0.26), "TrainingShelf")
+	# The training shelf by the west wall, open at the front (+z): binders stand on
+	# its upper board, and the book lies on the lower one.
+	var wood := Color(0.36, 0.3, 0.26)
+	var shelf := Vector3(-9.3, 0, 0.5)  # the middle of its foot
+	Greybox.box(geo, shelf + Vector3(0, 0.9, -0.185), Vector3(1.2, 1.8, 0.03), wood, "TrainingShelfBack")
+	for sx: float in [-0.585, 0.585]:
+		Greybox.box(geo, shelf + Vector3(sx, 0.9, 0.015), Vector3(0.03, 1.8, 0.37), wood, "TrainingShelfSide")
+	for y: float in [0.05, 0.95, 1.4, 1.785]:
+		Greybox.box(geo, shelf + Vector3(0, y, 0.015), Vector3(1.14, 0.03, 0.37), wood, "TrainingShelfBoard")
 	Greybox.label(geo, Vector3(-9.2, 1.95, 0.5), "TRAINING", 24, Color(0.85, 0.85, 0.8), 90)
 	for i in 5:
-		Greybox.box(geo, Vector3(-9.3, 1.0, 0.32 + i * 0.09), Vector3(0.9, 0.05, 0.07), Color(0.3 + i * 0.1, 0.35, 0.5 - i * 0.05), "Binder")
-	book = Interactable.create(self, Vector3(-9.3, 1.1, 0.72), Vector3(0.6, 0.05, 0.2), "Pick up: Acceptable API's", Color(0.9, 0.5, 0.1))
+		Greybox.box(geo, shelf + Vector3(-0.5 + i * 0.075, 1.565, 0.02), Vector3(0.06, 0.3, 0.28), Color(0.3 + i * 0.1, 0.35, 0.5 - i * 0.05), "Binder")
+	book = Interactable.create(self, shelf + Vector3(0, 0.991, 0.08), Vector3(0.6, 0.05, 0.2), "Pick up: Acceptable API's", Color(0.9, 0.5, 0.1))
 	book.name = "Book"
 	book.used.connect(func(p): sync.event("_book_found", [players.id_of(p)]))
 	# The clock on the wall over the desk: the floor's time when the crew arrives.
@@ -854,7 +862,8 @@ func _build_dock(colors: Dictionary) -> void:
 	Document.place(geo, Vector3(DOCK_DOOR_AT.x + 1.4, 1.5, -28.12), 0, "Dock sign", DOCK_SIGN_LINES, false, "laminated", Vector2(0.26, 0.2))
 	dock_door = add_door("PERS-DOCK", DOCK_DOOR_AT, Vector3(1.6, 2.5, 0.12))
 	# A landing, then nothing: the dock stairs are a black drop.
-	Greybox.box(geo, Vector3(6, -0.05, -29.0), Vector3(5.6, 0.1, 1.8), Color(0.3, 0.3, 0.3), "DockLanding")
+	# It stands a centimetre proud of the floor so the two tops are not drawn in one place.
+	Greybox.box(geo, Vector3(6, -0.04, -29.0), Vector3(5.6, 0.1, 1.8), Color(0.3, 0.3, 0.3), "DockLanding")
 	Greybox.label(geo, Vector3(6, 2.2, -33.88), "DOCK STAIRS", 28, Color(0.5, 0.1, 0.1), 0)
 	# The drop itself is checked per machine in _process (a Trigger only fires on the host).
 
