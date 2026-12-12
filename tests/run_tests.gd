@@ -7241,6 +7241,16 @@ func test_in_world_ui() -> void:
 	var glass_right := cam.unproject_position(t.screen.glass.global_transform * Vector3(TerminalScreen.SCREEN_SIZE.x / 2.0, 0, 0)).x
 	check(chip.is_visible_in_tree() and chip.get_global_rect().position.x > glass_right and chip.get_global_rect().end.x <= 1600.0,
 		"the case in hand stays on screen at the terminal, beside the glass, not over it")
+	# Away from the glass the chip is wide, top right: a long notice wraps short of it.
+	level.hud.subtitles_on_top(false)
+	level.hud.notice("> DC-7: NO POWER TO THE RESET CIRCUIT.\n> It powers up once the terminal finds the faulted controller and logs the count for the sign-off.", 4.0, ThemeUtil.RED)
+	for i in 3:
+		await process_frame
+	var notice_rect: Rect2 = level.hud._notice.get_global_rect()
+	var wide_chip: Rect2 = level.hud.case_chip.chip.get_global_rect()
+	check(notice_rect.position.x >= 0.0 and notice_rect.end.x < wide_chip.position.x and not notice_rect.intersects(wide_chip),
+		"a long notice wraps short of the case chip instead of running under it or off the screen")
+	level.hud.subtitles_on_top(true)
 	root.size = window
 	ui.run("SELECT * FROM memo_fragments")
 	check(t.transcript.any(func(l): return l.contains("piece_no")), "queries typed on the glass run as usual")
