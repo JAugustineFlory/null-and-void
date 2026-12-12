@@ -1,0 +1,1 @@
+- **Fixed:** long on-screen messages wrap before the case box instead of running under it and off the screen.

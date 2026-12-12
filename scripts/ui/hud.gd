@@ -14,6 +14,9 @@ var _notice_tween: Tween
 ## Notices take turns too (plan/text-spacing-proposal.md): one at a time, each up at
 ## least NOTICE_MIN_UP before the next replaces it, in the order they came.
 const NOTICE_MIN_UP := 1.5
+## Half a notice's width. On the narrowest screen (16:9, 1600 wide) the case chip
+## starts at x 1236, so a centered notice this wide wraps short of it.
+const NOTICE_HALF := 420
 ## The same notice again within this long is dropped (B1's doors locking and
 ## unlocking show the first few times, then only make their sound).
 const NOTICE_REPEAT := 20.0
@@ -114,9 +117,9 @@ func _ready() -> void:
 	_notice = ThemeUtil.label("", 26, ThemeUtil.AMBER)
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.custom_minimum_size = Vector2(1200, 0)
+	_notice.custom_minimum_size = Vector2(NOTICE_HALF * 2, 0)
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notice.position = Vector2(-600, 70)
+	_notice.position = Vector2(-NOTICE_HALF, 70)
 	root.add_child(_notice)
 	_notebook_tag = ThemeUtil.label(NOTEBOOK_NOTICE, 20, ThemeUtil.AMBER)
 	_notebook_tag.name = "NotebookTag"
@@ -286,8 +289,8 @@ func subtitles_on_top(on: bool) -> void:
 	_subtitle.offset_top = 8 if on else -180
 	_subtitle.offset_bottom = _subtitle.offset_top
 	_notice.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if on else Control.PRESET_CENTER_TOP)
-	_notice.offset_left = -600
-	_notice.offset_right = 600
+	_notice.offset_left = -NOTICE_HALF
+	_notice.offset_right = NOTICE_HALF
 	_notice.offset_top = -46 if on else 70
 	_notice.offset_bottom = _notice.offset_top
 	_keys.visible = not on

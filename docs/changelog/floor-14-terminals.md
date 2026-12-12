@@ -1,0 +1,1 @@
+- **Fixed:** the operations room on floor 14 has real terminals on its desks instead of glowing green slabs.

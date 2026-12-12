@@ -16,6 +16,11 @@ const LOCKER_PROMPT := "Open your locker"
 const PC_PROMPT := GarageOffice.PC_PROMPT
 ## Each computer's screen title, numbered.
 const PC_TITLE := "LAB %d"
+## The crew's own computers, not Halcyon's: their title bar, first lines, and who
+## gives the practice's tips (SYSOP lives in Halcyon's system, not the garage's).
+const COMPANY := "BYTE-RIGHT IT SERVICES"
+const PC_BOOT := ["BYTE-RIGHT IT SERVICES  -  PRACTICE PC", "Type .help for commands."]
+const TIP_VOICE := "EASY SQL"
 
 ## The annex (garage-local): its floor's middle and its inside size. The garage's
 ## west wall (x -8) is its east wall; it stops short of the back office (z 2.6).
@@ -104,6 +109,9 @@ func _build() -> void:
 		pc.name = "LabPC%d" % i
 		pc.prompt = PC_PROMPT
 		pc.practice = true  # practice doesn't wear the word buttons down
+		pc.company = COMPANY
+		pc.boot_lines = PC_BOOT.duplicate()
+		pc.tip_voice = TIP_VOICE
 		pc.enabled = false  # the practice cases turn them on
 		computers.append(pc)
 		# The chair, pushed back for whoever stands to type (no collision: it's

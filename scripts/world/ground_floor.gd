@@ -914,7 +914,9 @@ static func _side_with_doorway(geo: Node3D, x: float, north: float, south: float
 ## lifts are out of service: their doors stay shut.
 static func _lift_hall(geo: Node3D) -> void:
 	for z in SPARE_LIFTS_Z:
-		Greybox.box(geo, Vector3(LIFT_AT.x - 0.07, Elevator.DOOR_H / 2.0, z), Vector3(0.06, Elevator.DOOR_H, Elevator.DOORWAY), Color(0.55, 0.56, 0.58), "LiftDoorsShut")
+		# Proud of the wall (its face is 0.1 this side of LIFT_AT.x): a door set in the
+		# wall with its face on the wall's face flickers.
+		Greybox.box(geo, Vector3(LIFT_AT.x - 0.135, Elevator.DOOR_H / 2.0, z), Vector3(0.06, Elevator.DOOR_H, Elevator.DOORWAY), Color(0.55, 0.56, 0.58), "LiftDoorsShut")
 
 
 ## The forgotten storage closet behind the lobby's air return, and the duct to it.
