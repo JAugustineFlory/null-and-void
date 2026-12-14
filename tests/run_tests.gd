@@ -5170,7 +5170,7 @@ func test_level_2_scene() -> void:
 		await physics_frame
 	check(level.doors["SEC-OFFICE"].is_open and w.active, "the PIN opens the office door, and it's free")
 	var before: float = w.global_position.distance_to(p.global_position)
-	for i in 90:
+	for i in 360:  # it's slow, and breaks out of its stasis in bursts first (plan/floor-22/watcher.md)
 		await physics_frame
 	var after: float = w.global_position.distance_to(p.global_position)
 	check(after < before - 1.5 and p.health > 0.0, "unseen, it comes for you, through the open door (%.1f m -> %.1f m)" % [before, after])
