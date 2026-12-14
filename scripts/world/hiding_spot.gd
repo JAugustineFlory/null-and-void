@@ -29,6 +29,7 @@ static func make(parent: Node, floor_point: Vector3, yaw: float, what := "locker
 	var h := HidingSpot.new()
 	h.spot_kind = what
 	h.see_out = what == "locker"
+	h.tucked = what == "desk"  # down in the kneehole, under the desktop
 	h.kind = "seat" if what == "desk" else what  # its sound (Sfx.KINDS)
 	h.transform = Transform3D(Basis(Vector3.UP, yaw), floor_point)  # before add_child
 	var shape := CollisionShape3D.new()

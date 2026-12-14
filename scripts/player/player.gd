@@ -169,6 +169,9 @@ const TERMINAL_FOCUS_DISTANCE := 0.55
 ## Sitting: your body's height above what you sit on (eyes about 1.25 m up on a
 ## chair, 0.8 m on the floor), and how long sitting down or getting up takes.
 const SIT_HEIGHT := 0.95
+## Tucked down low in a hiding spot under a desk (a Seat with `tucked`): knees up,
+## head down, so the biggest crew member (CrewBody.largest()) stays under 0.7 m.
+const TUCK_HEIGHT := 0.6
 const SIT_TIME := 0.4
 ## Looking around sitting down (on a chair, the floor or a van seat): how far
 ## (radians) you can turn your head from the way a seat faces, and how far up
@@ -1189,11 +1192,11 @@ func sit(on_seat: Node3D = null) -> bool:
 	sit_amount = 0.0
 	state = Move.SIT
 	velocity = Vector3.ZERO
-	_height = body.sit
+	_height = body.tuck if on_seat and on_seat.get("tucked") == true else body.sit
 	crouching = false
 	crawling = false
-	_capsule.height = body.sit
-	_collider.position.y = body.sit / 2
+	_capsule.height = _height
+	_collider.position.y = _height / 2
 	sat_down.emit(on_seat)
 	return true
 
