@@ -1521,6 +1521,14 @@ func test_gallery() -> void:
 
 
 ## Every prop the dressing added, as world-space boxes.
+## The shapes among `shapes` that something can bump into or see through: a
+## dressing chair's Seat or a drawer stays to aim at and press, on the aim layer
+## only (ArtDress.visual_only), which no body or sight line meets.
+func _solid(shapes: Array) -> Array:
+	var aim_only := 1 << (VentGrille.AIM_LAYER - 1)
+	return shapes.filter(func(c): return not (c.get_parent() is Interactable and (c.get_parent() as CollisionObject3D).collision_layer == aim_only))
+
+
 func _prop_boxes(level: Node) -> Array[AABB]:
 	var out: Array[AABB] = []
 	for body in level.geo.get_children():
@@ -1687,7 +1695,7 @@ func test_dressed_level_2() -> void:
 	check(unexplained.is_empty(), "Level 2: every dark patch has a cause you can see, a dead fitting (%s)" % str(unexplained.slice(0, 6)))
 	var dressing: Node = level.get_node("Dressing")
 	check(dressing.get_child_count() > 20, "the security floor is furnished")
-	check(_prop_boxes(level).is_empty() and dressing.find_children("*", "CollisionShape3D", true, false).is_empty(),
+	check(_prop_boxes(level).is_empty() and _solid(dressing.find_children("*", "CollisionShape3D", true, false)).is_empty(),
 		"nothing the security floor's dressing adds collides: the Watcher's sight lines and paths are unchanged")
 	var chair: Node = level.geo.get_node("NightDeskChair")
 	check(not (chair.get_child(0) as MeshInstance3D).visible and chair.find_children("*", "CollisionShape3D", false, false).size() == 1,
@@ -1719,7 +1727,7 @@ func test_dressed_level_3() -> void:
 	for unit in level.shelving.values().reduce(func(a, b): return a + b, []):
 		for look in unit.find_children("Look", "MeshInstance3D", false, false):
 			shapes.append_array(look.find_children("*", "CollisionShape3D", true, false))
-	check(_prop_boxes(level).is_empty() and shapes.is_empty(),
+	check(_prop_boxes(level).is_empty() and _solid(shapes).is_empty(),
 		"nothing the archive's dressing adds collides: the Shredder's paths and reach are unchanged")
 	var kept := []
 	for block in ["Shredder", "Conveyor", "Bin", "PaperBale", "FicheDesk", "FicheReader", "Generator", "Battery", "Cot", "MercerDesk", "RecordsCart", "SupplyShelf", "Climbable"]:
@@ -1768,7 +1776,7 @@ func test_dressed_level_4() -> void:
 	for look in [gantry_look, robot.get_node_or_null("Body/Shell")]:
 		if look:
 			shapes.append_array(look.find_children("*", "CollisionShape3D", true, false))
-	check(_prop_boxes(level).is_empty() and shapes.is_empty(),
+	check(_prop_boxes(level).is_empty() and _solid(shapes).is_empty(),
 		"nothing the plant's dressing adds collides: the Custodian's paths and the gantry's ride are unchanged")
 	var kept := []
 	for block in ["Transformer", "CableTray", "MaintDesk", "PanelBack", "Breaker", "GantryRail", "LiftController", "Corkboard", "Cradle", "Charger", "BayDesk", "NightGuard"]:

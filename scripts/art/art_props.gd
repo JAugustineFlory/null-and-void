@@ -33,7 +33,12 @@ const CAFE_SEAT := 0.465
 ## again changes nothing.
 static func sittable(chair: Node3D, top: float, size := Vector2(0.42, 0.4)) -> Node3D:
 	if seat_of(chair) == null:
-		Seat.create_at(chair, Vector3(0, top, 0), 0.0, size)
+		var seat := Seat.create_at(chair, Vector3(0, top, 0), 0.0, size)
+		if not chair is CollisionObject3D:
+			# A chair drawn as dressing has nothing solid: its seat is there to aim at
+			# only, so nobody bumps into it and no sight line stops at it.
+			seat.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)
+			seat.collision_mask = 0
 	return chair
 
 
