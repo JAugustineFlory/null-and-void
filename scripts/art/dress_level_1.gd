@@ -74,9 +74,11 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Wall_"], "zone": SERVER_C, "mat": machine_wall},
 		# ...the tape library on raised floor too, bare concrete in the plant rooms...
 		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_floor},
-		{"names": ["Wall_"], "zone": F.zone(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_wall},
-		{"names": ["Floor", "Wall_"], "zone": F.zone(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
-		{"names": ["Floor", "Wall_", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_wall},
+		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Floor", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
 		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.staging[0], 3.5), "mat": ArtPalette.surface("concrete", Color(0.9, 0.92, 0.95))},
 		# ...carpet in the operations room, bare concrete in the cable vault,
 		# lino in the break room...
@@ -348,3 +350,9 @@ static func _machine_rooms(geo: Node3D, dress: Node3D) -> void:
 		var d := F.door(F.STAFF_ROOMS[k][1])
 		var inside := 1.5 if is_equal_approx(d.z, F.north(r)) else -1.5
 		ArtProps.fire_extinguisher(dress, Vector3(r.position.x + 0.11, 1.1, d.z + inside), -90)
+
+
+## A north-side room's own walls for a reskin: its back and side walls, but not the
+## wall it shares with the north corridor (that side stays the corridor's).
+static func _back_walls(r: Rect2, top: float) -> AABB:
+	return AABB(Vector3(r.position.x - 0.2, -0.5, r.position.y - 0.2), Vector3(r.size.x + 0.4, top + 0.5, r.size.y))
