@@ -588,6 +588,21 @@ func test_heard_through_walls() -> void:
 	var near := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, 6))
 	var far := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, -8))
 	check(near.bus == Sfx.SFX and far.bus == Sfx.MUFFLED, "a step in this room plays clear; one behind the wall, muffled")
+	# Breaking out of a freeze: a crack per burst, heavy and low first, quick and light last.
+	var w := Watcher.new()
+	w.position = Vector3(0, 0, 8)
+	room.add_child(w)
+	var n: int = room.get_meta("sounds_played", []).size()
+	SfxMonster.burst(w, 1.0)
+	var first: AudioStreamPlayer3D = room.get_node_or_null("Sound_watcher_crack")
+	var first_db := first.volume_db if first else 0.0
+	var first_pitch := first.pitch_scale if first else 0.0
+	if first:
+		first.name = "Done"
+	SfxMonster.burst(w, 0.0)
+	var last: AudioStreamPlayer3D = room.get_node_or_null("Sound_watcher_crack")
+	check(room.get_meta("sounds_played").size() == n + 2 and first and last and first_db > last.volume_db and first_pitch < last.pitch_scale,
+		"breaking out, each burst cracks: the first heavy and low, the last quick and light")
 	mate.queue_free()
 	room.queue_free()
 	await t.process_frame

@@ -51,7 +51,22 @@ static func attach(n: Node3D) -> SfxMonster:
 	s.npc = n
 	s.kind = k
 	n.add_child(s)
+	if n.has_signal("burst"):
+		n.connect("burst", func(strength: float): SfxMonster.burst(n, strength))
 	return s
+
+
+## The Watcher breaking out of a freeze, one burst at a time, on every machine: a
+## crack and a glitch. `strength` runs from 1 (the first, heaviest lurch) down to 0
+## (the last, as it comes back to fluid motion): the early ones are louder and lower,
+## the later ones quicker and lighter. Through walls, muffled, like its steps.
+static func burst(n: Node3D, strength := 1.0) -> void:
+	if n == null or not n.is_inside_tree() or not n.get_parent() is Node3D:
+		return
+	strength = clampf(strength, 0.0, 1.0)
+	var p := Sfx.play_heard(n.get_parent(), "watcher_crack", n.position + Vector3(0, 1.4, 0), lerpf(-8.0, 0.0, strength), n as CollisionObject3D)
+	if p:
+		p.pitch_scale *= lerpf(1.25, 0.85, strength)
 
 
 static func kind_of(n: Node) -> String:

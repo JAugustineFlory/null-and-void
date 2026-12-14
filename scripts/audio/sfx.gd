@@ -130,6 +130,7 @@ const KINDS := {
 	# Heard from about 30 m, through walls, growing as it nears (Watcher, floor 22).
 	"watcher_step": {"unit": 3.0, "db": -6.0, "max": 30.0, "pitch": 0.1},
 	"watcher_creak": {"unit": 3.0, "db": -4.0, "pitch": 0.08},
+	"watcher_crack": {"unit": 4.0, "max": 30.0, "pitch": 0.06},
 	"echo_hum": {"unit": 1.5, "db": -10.0, "max": 10.0},
 	"echo_release": {"unit": 4.0, "db": -4.0},
 	"fluorescent_buzz": {"bus": AMBIENCE, "unit": 1.2, "db": -18.0, "max": 10.0},
