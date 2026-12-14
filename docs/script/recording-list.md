@@ -1,6 +1,6 @@
 # Recording list
 
-1158 recordings in all, 1346 lines.
+1182 recordings in all, 1370 lines.
 
 Generated from `scripts/audio/voice_lines.gd`. The full script with scene context is in [script.md](script.md).
 
@@ -565,3 +565,34 @@ What each crew member says when they use something in the building. Not everyone
 | [ ] | `crew_walt/prop_coffee.wav` | Cold. Seen worse. Drank worse. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Unimpressed. |
 | [ ] | `crew_walt/prop_phone.wav` | Phone works. Doesn't mean anybody's answering. | You pick up a desk phone and hear the dial tone, then hang it up. |
 | [ ] | `crew_walt/prop_radio.wav` | Hear that buzz? Ground's bad on this outlet. | You switch on a radio on a desk or shelf. A station comes in, or static. |
+
+## Crew idle lines (24 lines)
+
+Things each crew member says to themselves now and then, picked at random.
+
+| Done | File | Line | When it plays |
+|---|---|---|---|
+| [ ] | `crew_dana/idle_stepped_out_1.wav` | Lamp's on, coffee's out. Nobody leaves a desk like that. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Flat, looking it over like a job site. |
+| [ ] | `crew_dana/idle_stepped_out_2.wav` | Hey, chief? Where'd everybody go? | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Half to whoever's nearest. |
+| [ ] | `crew_priya/idle_stepped_out_1.wav` | Hello...! | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Bright and a bit too loud, then she regrets it. |
+| [ ] | `crew_priya/idle_stepped_out_2.wav` | Okay. People take breaks. Totally normal. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Talking herself into it. |
+| [ ] | `crew_rosa/idle_stepped_out_1.wav` | Coat on the chair, coffee poured. That's not a break, that's a fire drill. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Dry. |
+| [ ] | `crew_rosa/idle_stepped_out_2.wav` | Somebody's in trouble for leaving that lamp on. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Office-manager disapproval. |
+| [ ] | `crew_kit/idle_stepped_out_1.wav` | Ha. Ghost office. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Cocky, a beat too quick. |
+| [ ] | `crew_kit/idle_stepped_out_2.wav` | Kinda creepy. ...Kinda cool. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Means both. |
+| [ ] | `crew_june/idle_stepped_out_1.wav` | Hello? Anybody on this floor? ...Over. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Calm, radio habit. |
+| [ ] | `crew_june/idle_stepped_out_2.wav` | Chair's pushed back, lamp's on. They meant to come right back. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Quiet, precise. |
+| [ ] | `crew_mei/idle_stepped_out_1.wav` | Creepy. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. A whisper, then a nervous laugh. |
+| [ ] | `crew_mei/idle_stepped_out_2.wav` | That's a coat. On a chair. Just a coat. Hi, coat. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Narrating her own panic. |
+| [ ] | `crew_marcus/idle_stepped_out_1.wav` | It looks like someone was just here. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Low, already checking the corners. |
+| [ ] | `crew_marcus/idle_stepped_out_2.wav` | Nobody walks off a night shift and leaves the lamp on. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. A guard who knows. |
+| [ ] | `crew_theo/idle_stepped_out_1.wav` | Empty office, lights on. This is where something jumps out. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Gamer sarcasm, eyes on the door. |
+| [ ] | `crew_theo/idle_stepped_out_2.wav` | Oh, cool. An abandoned office. Love that for us. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Deadpan. |
+| [ ] | `crew_sam/idle_stepped_out_1.wav` | Quiet in here. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Low and calm. |
+| [ ] | `crew_sam/idle_stepped_out_2.wav` | They'll be back for that coat. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Gentle, reassuring the others, not quite sure himself. |
+| [ ] | `crew_luis/idle_stepped_out_1.wav` | Somebody left the lamp on. That's how you get a big electric bill. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Warm, chatty. |
+| [ ] | `crew_luis/idle_stepped_out_2.wav` | Hello? Don't mind us, just the computer guys! | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Friendly, to an empty room. |
+| [ ] | `crew_ike/idle_stepped_out_1.wav` | So this is, uh... a flexible working environment. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Bluffing. |
+| [ ] | `crew_ike/idle_stepped_out_2.wav` | Nobody panic. Statistically, they're on break. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. The most scared person in the room. |
+| [ ] | `crew_walt/idle_stepped_out_1.wav` | Half a coffee and a coat. Nobody walks out on half a coffee. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Unhurried, suspicious. |
+| [ ] | `crew_walt/idle_stepped_out_2.wav` | Great. Now the building's haunted. | You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Annoyed it's happening again. |

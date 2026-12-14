@@ -230,6 +230,12 @@ const CREW := {
 			"phone": {"text": "Dial tone. Nobody to call at this hour, chief.", "how": ""},
 			"snack_jam": {"text": "Come on, you. ...There.", "how": "A hip-check, then satisfied."},
 		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Lamp's on, coffee's out. Nobody leaves a desk like that.", "how": "Flat, looking it over like a job site."},
+				{"text": "Hey, chief? Where'd everybody go?", "how": "Half to whoever's nearest."},
+			],
+		},
 	},
 	"priya": {"name": "Priya Raman", "age": "20s", "body": "woman",
 		"bio": "Ran a phone-repair kiosk at the mall. Talks fast, fixes faster, and is relentlessly optimistic. Thinks this is the best night of her life, right up until it isn't.",
@@ -252,6 +258,12 @@ const CREW := {
 		"props": {
 			"coffee": {"text": "Free coffee! Cold, but free!", "how": "Delighted."},
 			"phone": {"text": "Dial tone! Who should we call?", "how": ""},
+		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Hello...!", "how": "Bright and a bit too loud, then she regrets it."},
+				{"text": "Okay. People take breaks. Totally normal.", "how": "Talking herself into it."},
+			],
 		},
 	},
 	"rosa": {"name": "Rosa Delgado", "age": "30s", "body": "woman",
@@ -276,6 +288,12 @@ const CREW := {
 			"coffee": {"refuses": true, "text": "I'm not going to drink that. Neither are you.", "how": "School office voice. She won't drink it."},
 			"phone": {"text": "Personal calls on company time? I don't think so.", "how": ""},
 		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Coat on the chair, coffee poured. That's not a break, that's a fire drill.", "how": "Dry."},
+				{"text": "Somebody's in trouble for leaving that lamp on.", "how": "Office-manager disapproval."},
+			],
+		},
 	},
 	"kit": {"name": "Kit Larsen", "age": "20s", "body": "woman",
 		"bio": "Bike courier and rooftop free-runner. Fearless and cocky, and climbs first and thinks later. The one most likely to say \"watch this\".",
@@ -298,6 +316,12 @@ const CREW := {
 		"props": {
 			"coffee": {"text": "Watch this. ... Okay. That was a mistake.", "how": "Chugs it, then regrets it. One take."},
 			"phone": {"text": "Prank call the front desk? ...Kidding.", "how": ""},
+		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Ha. Ghost office.", "how": "Cocky, a beat too quick."},
+				{"text": "Kinda creepy. ...Kinda cool.", "how": "Means both."},
+			],
 		},
 	},
 	"june": {"name": "June Whitaker", "age": "60s", "body": "woman",
@@ -323,6 +347,12 @@ const CREW := {
 			"phone": {"text": "Clear line. Nobody on it. Over.", "how": ""},
 			"radio": {"text": "Commercial FM. Too easy. Over.", "how": ""},
 		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Hello? Anybody on this floor? ...Over.", "how": "Calm, radio habit."},
+				{"text": "Chair's pushed back, lamp's on. They meant to come right back.", "how": "Quiet, precise."},
+			],
+		},
 	},
 	"mei": {"name": "Mei Tanaka", "age": "30s", "body": "woman",
 		"bio": "Ex-barista with a nervous laugh. Jumpy, very funny, and much braver than she thinks. Narrates her own panic.",
@@ -345,6 +375,12 @@ const CREW := {
 		"props": {
 			"coffee": {"refuses": true, "text": "Oh no. Who hurt this coffee?", "how": "The ex-barista, horrified, to the coffee. She won't drink it."},
 			"phone": {"text": "Hello? ...Oh, thank goodness. Nobody.", "how": ""},
+		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Creepy.", "how": "A whisper, then a nervous laugh."},
+				{"text": "That's a coat. On a chair. Just a coat. Hi, coat.", "how": "Narrating her own panic."},
+			],
 		},
 	},
 	"marcus": {"name": "Marcus Bell", "age": "40s", "body": "man",
@@ -370,6 +406,12 @@ const CREW := {
 			"phone": {"text": "Dial tone. Good. That's one way out.", "how": ""},
 			"punch_clock": {"text": "Ten years of these. Didn't miss it.", "how": ""},
 		},
+		"idle": {
+			"stepped_out": [
+				{"text": "It looks like someone was just here.", "how": "Low, already checking the corners."},
+				{"text": "Nobody walks off a night shift and leaves the lamp on.", "how": "A guard who knows."},
+			],
+		},
 	},
 	"theo": {"name": "Theo Brandt", "age": "20s", "body": "man",
 		"bio": "A gamer with a sarcastic streak who answered Maddison's ad. Quick, funny and convinced this is just like a video game. It isn't.",
@@ -392,6 +434,12 @@ const CREW := {
 		"props": {
 			"coffee": {"text": "Tastes like a health potion. An expired one.", "how": "Grimacing."},
 			"phone": {"text": "Dial tone. No side quest here.", "how": ""},
+		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Empty office, lights on. This is where something jumps out.", "how": "Gamer sarcasm, eyes on the door."},
+				{"text": "Oh, cool. An abandoned office. Love that for us.", "how": "Deadpan."},
+			],
 		},
 	},
 	"sam": {"name": "Sam Abara", "age": "30s", "body": "man",
@@ -417,6 +465,12 @@ const CREW := {
 			"phone": {"text": "Dial tone.", "how": "Hangs it up gently."},
 			"snack_jam": {"text": "Easy does it.", "how": "One gentle shove, like moving a fridge for a customer."},
 		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Quiet in here.", "how": "Low and calm."},
+				{"text": "They'll be back for that coat.", "how": "Gentle, reassuring the others, not quite sure himself."},
+			],
+		},
 	},
 	"luis": {"name": "Luis Ortega", "age": "50s", "body": "man",
 		"bio": "Handyman, and Maddison's oldest friend. Warm, chatty, and believes everything can be fixed by turning it off and on again. Mostly, he's right.",
@@ -439,6 +493,12 @@ const CREW := {
 		"props": {
 			"coffee": {"text": "Cold. And this machine needs descaling.", "how": "The handyman notices the machine first."},
 			"phone": {"text": "Line works. That's one thing in here that does.", "how": ""},
+		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Somebody left the lamp on. That's how you get a big electric bill.", "how": "Warm, chatty."},
+				{"text": "Hello? Don't mind us, just the computer guys!", "how": "Friendly, to an empty room."},
+			],
 		},
 	},
 	"ike": {"name": "Ike Novak", "age": "20s", "body": "man",
@@ -463,6 +523,12 @@ const CREW := {
 			"coffee": {"text": "Mm. Cold brew. Very... artisanal.", "how": "Bluffing that he likes it."},
 			"phone": {"text": "Yeah, hi, I'd like to escalate this. ...Nobody.", "how": ""},
 		},
+		"idle": {
+			"stepped_out": [
+				{"text": "So this is, uh... a flexible working environment.", "how": "Bluffing."},
+				{"text": "Nobody panic. Statistically, they're on break.", "how": "The most scared person in the room."},
+			],
+		},
 	},
 	"walt": {"name": "Walt Henley", "age": "30s", "body": "man",
 		"bio": "Power-company lineman between storm callouts. Grumpy, unhurried, and acts like he's seen everything twice. He came along \"to keep an eye on you idiots\".",
@@ -486,6 +552,12 @@ const CREW := {
 			"coffee": {"text": "Cold. Seen worse. Drank worse.", "how": "Unimpressed."},
 			"phone": {"text": "Phone works. Doesn't mean anybody's answering.", "how": ""},
 			"radio": {"text": "Hear that buzz? Ground's bad on this outlet.", "how": ""},
+		},
+		"idle": {
+			"stepped_out": [
+				{"text": "Half a coffee and a coat. Nobody walks out on half a coffee.", "how": "Unhurried, suspicious."},
+				{"text": "Great. Now the building's haunted.", "how": "Annoyed it's happening again."},
+			],
 		},
 	},
 }
@@ -522,6 +594,17 @@ const PROPS := {
 	# Props part 2, approved 2026-12-14 21:39Z (prop-reactions-2-draft.md): anyone
 	# can shove a jammed snack machine; only Sam and Dana say something.
 	"snack_jam": {"prompt": "Shove the machine", "when": "Your snack caught on the coil of a vending machine. You shove the machine to knock it free."},
+}
+
+## Idle lines a crew member says now and then, picked at random, in their own voice.
+## Each crew member's `idle` holds a list of {text, how} per kind. "stepped_out"
+## (Augustine approved all 24 word for word 2026-12-14 22:16Z,
+## plan/approvals/stepped-out-lines-draft.md) is for walking into a room on floors
+## 14, 22 and 18 whose night staff have stepped out: coat on the chair, coffee half
+## full, lamp on. SteppedOut decides when they play. Files are
+## crew_<slug>/idle_<kind>_<n>.wav, counting from 1.
+const IDLE := {
+	"stepped_out": {"when": "You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there."},
 }
 
 ## Scenes in story order. `wired` is false for lines written ahead of their level.
@@ -2207,6 +2290,17 @@ static func prop_id(prop: String) -> String:
 ## say nothing (only the sound plays).
 static func prop_line(slug: String, prop: String) -> Dictionary:
 	return CREW.get(slug, {}).get("props", {}).get(prop, {})
+
+
+## An idle line's file name without the extension, like "idle_stepped_out_1"
+## (`n` counts from 0).
+static func idle_id(kind: String, n: int) -> String:
+	return "idle_%s_%d" % [kind, n + 1]
+
+
+## A crew member's idle lines of one kind ([{text, how}, ...]; [] if none).
+static func idle_lines(slug: String, kind: String) -> Array:
+	return CREW.get(slug, {}).get("idle", {}).get(kind, [])
 
 
 ## What this crew member says for a bark ("" if there's no such bark).

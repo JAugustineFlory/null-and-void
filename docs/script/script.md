@@ -101,6 +101,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Cold and burnt. Still counts, chief." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Shrugs, finishes it anyway.)* `[prop_coffee]`
 - "Dial tone. Nobody to call at this hour, chief." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
 - "Come on, you. ...There." *(Your snack caught on the coil of a vending machine. You shove the machine to knock it free. A hip-check, then satisfied.)* `[prop_snack_jam]`
+- "Lamp's on, coffee's out. Nobody leaves a desk like that." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Flat, looking it over like a job site.)* `[idle_stepped_out_1]`
+- "Hey, chief? Where'd everybody go?" *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Half to whoever's nearest.)* `[idle_stepped_out_2]`
 
 **Priya Raman** (`priya`, 20s). Ran a phone-repair kiosk at the mall. Talks fast, fixes faster, and is relentlessly optimistic. Thinks this is the best night of her life, right up until it isn't.
 
@@ -117,6 +119,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Guys. Whisper. Something's moving." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Free coffee! Cold, but free!" *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Delighted.)* `[prop_coffee]`
 - "Dial tone! Who should we call?" *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Hello...!" *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Bright and a bit too loud, then she regrets it.)* `[idle_stepped_out_1]`
+- "Okay. People take breaks. Totally normal." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Talking herself into it.)* `[idle_stepped_out_2]`
 
 **Rosa Delgado** (`rosa`, 30s). A school office manager doing nights for extra cash. Organised, unflappable, dry as toast. Treats the crew like a class on a field trip.
 
@@ -133,6 +137,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Quiet. All of you." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "I'm not going to drink that. Neither are you." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. School office voice. She won't drink it.)* `[prop_coffee]`
 - "Personal calls on company time? I don't think so." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Coat on the chair, coffee poured. That's not a break, that's a fire drill." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Dry.)* `[idle_stepped_out_1]`
+- "Somebody's in trouble for leaving that lamp on." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Office-manager disapproval.)* `[idle_stepped_out_2]`
 
 **Kit Larsen** (`kit`, 20s). Bike courier and rooftop free-runner. Fearless and cocky, and climbs first and thinks later. The one most likely to say "watch this".
 
@@ -149,6 +155,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Stop. Don't move." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Watch this. ... Okay. That was a mistake." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Chugs it, then regrets it. One take.)* `[prop_coffee]`
 - "Prank call the front desk? ...Kidding." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Ha. Ghost office." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Cocky, a beat too quick.)* `[idle_stepped_out_1]`
+- "Kinda creepy. ...Kinda cool." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Means both.)* `[idle_stepped_out_2]`
 
 **June Whitaker** (`june`, 60s). Ham-radio operator for forty years, and Maddison's aunt. Calm and precise, and the only one who knows radio etiquette. Says "over" whether or not she's on the radio.
 
@@ -166,6 +174,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "No thank you. I'd never sleep. Over." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Polite, final. She won't drink it.)* `[prop_coffee]`
 - "Clear line. Nobody on it. Over." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
 - "Commercial FM. Too easy. Over." *(You switch on a radio on a desk or shelf. A station comes in, or static.)* `[prop_radio]`
+- "Hello? Anybody on this floor? ...Over." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Calm, radio habit.)* `[idle_stepped_out_1]`
+- "Chair's pushed back, lamp's on. They meant to come right back." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Quiet, precise.)* `[idle_stepped_out_2]`
 
 **Mei Tanaka** (`mei`, 30s). Ex-barista with a nervous laugh. Jumpy, very funny, and much braver than she thinks. Narrates her own panic.
 
@@ -182,6 +192,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Shh. Do you hear that?" *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Oh no. Who hurt this coffee?" *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. The ex-barista, horrified, to the coffee. She won't drink it.)* `[prop_coffee]`
 - "Hello? ...Oh, thank goodness. Nobody." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Creepy." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. A whisper, then a nervous laugh.)* `[idle_stepped_out_1]`
+- "That's a coat. On a chair. Just a coat. Hi, coat." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Narrating her own panic.)* `[idle_stepped_out_2]`
 
 **Marcus Bell** (`marcus`, 40s). Former mall security guard. Steady, cautious and observant. Checks corners. Knows exactly how night guards think, and hates it here.
 
@@ -199,6 +211,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Never drink the boss's coffee. Ten years taught me that." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Ten years of night patrols. He won't drink it.)* `[prop_coffee]`
 - "Dial tone. Good. That's one way out." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
 - "Ten years of these. Didn't miss it." *(You punch a card in a guard's time clock. It stamps the time.)* `[prop_punch_clock]`
+- "It looks like someone was just here." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Low, already checking the corners.)* `[idle_stepped_out_1]`
+- "Nobody walks off a night shift and leaves the lamp on." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. A guard who knows.)* `[idle_stepped_out_2]`
 
 **Theo Brandt** (`theo`, 20s). A gamer with a sarcastic streak who answered Maddison's ad. Quick, funny and convinced this is just like a video game. It isn't.
 
@@ -215,6 +229,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Stealth section. Shh." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Tastes like a health potion. An expired one." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Grimacing.)* `[prop_coffee]`
 - "Dial tone. No side quest here." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Empty office, lights on. This is where something jumps out." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Gamer sarcasm, eyes on the door.)* `[idle_stepped_out_1]`
+- "Oh, cool. An abandoned office. Love that for us." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Deadpan.)* `[idle_stepped_out_2]`
 
 **Sam Abara** (`sam`, 30s). Professional mover. Big, gentle and strong. The crew's boost and its heavy lifter, and the calmest voice in the room.
 
@@ -232,6 +248,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Nah. I don't want coffee." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Easy, no fuss. He won't drink it.)* `[prop_coffee]`
 - "Dial tone." *(You pick up a desk phone and hear the dial tone, then hang it up. Hangs it up gently.)* `[prop_phone]`
 - "Easy does it." *(Your snack caught on the coil of a vending machine. You shove the machine to knock it free. One gentle shove, like moving a fridge for a customer.)* `[prop_snack_jam]`
+- "Quiet in here." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Low and calm.)* `[idle_stepped_out_1]`
+- "They'll be back for that coat." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Gentle, reassuring the others, not quite sure himself.)* `[idle_stepped_out_2]`
 
 **Luis Ortega** (`luis`, 50s). Handyman, and Maddison's oldest friend. Warm, chatty, and believes everything can be fixed by turning it off and on again. Mostly, he's right.
 
@@ -248,6 +266,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Shh. Something's out there." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Cold. And this machine needs descaling." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. The handyman notices the machine first.)* `[prop_coffee]`
 - "Line works. That's one thing in here that does." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Somebody left the lamp on. That's how you get a big electric bill." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Warm, chatty.)* `[idle_stepped_out_1]`
+- "Hello? Don't mind us, just the computer guys!" *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Friendly, to an empty room.)* `[idle_stepped_out_2]`
 
 **Ike Novak** (`ike`, 20s). A startup dropout who talks in buzzwords. Overconfident, bluffs hardest of anyone, and is secretly the most scared.
 
@@ -264,6 +284,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Okay, nobody talk." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Mm. Cold brew. Very... artisanal." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Bluffing that he likes it.)* `[prop_coffee]`
 - "Yeah, hi, I'd like to escalate this. ...Nobody." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "So this is, uh... a flexible working environment." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Bluffing.)* `[idle_stepped_out_1]`
+- "Nobody panic. Statistically, they're on break." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. The most scared person in the room.)* `[idle_stepped_out_2]`
 
 **Walt Henley** (`walt`, 30s). Power-company lineman between storm callouts. Grumpy, unhurried, and acts like he's seen everything twice. He came along "to keep an eye on you idiots".
 
@@ -281,6 +303,8 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Cold. Seen worse. Drank worse." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Unimpressed.)* `[prop_coffee]`
 - "Phone works. Doesn't mean anybody's answering." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
 - "Hear that buzz? Ground's bad on this outlet." *(You switch on a radio on a desk or shelf. A station comes in, or static.)* `[prop_radio]`
+- "Half a coffee and a coat. Nobody walks out on half a coffee." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Unhurried, suspicious.)* `[idle_stepped_out_1]`
+- "Great. Now the building's haunted." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Annoyed it's happening again.)* `[idle_stepped_out_2]`
 
 ## Level 0
 

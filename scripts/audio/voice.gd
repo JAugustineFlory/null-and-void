@@ -86,6 +86,14 @@ func play_prop(slug: String, prop: String) -> float:
 	return play(VoiceLines.prop_id(prop), VoiceLines.crew_dir(slug))
 
 
+## Play a crew member's idle line `n` of `kind` (see VoiceLines.IDLE). Returns its
+## length, or 0.0 if there's no such line or no recording yet.
+func play_idle(slug: String, kind: String, n: int) -> float:
+	if n < 0 or n >= VoiceLines.idle_lines(slug, kind).size():
+		return 0.0
+	return play(VoiceLines.idle_id(kind, n), VoiceLines.crew_dir(slug))
+
+
 ## How long an unvoiced line stays up: 15 characters a second, the pace the teaching
 ## walks give a first-time reader (Teaching, 2026-11-17), up to 12 seconds.
 static func read_time(text: String) -> float:
