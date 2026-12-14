@@ -42,6 +42,7 @@ func _run_moves() -> void:
 	await test_hatch()
 	await test_footstep_loudness()
 	await test_desk_hide()
+	await test_pedestal_desk_hide()
 	await test_stuck_lift()
 	await test_ducts()
 	await test_vent_entries()
@@ -1126,6 +1127,33 @@ func test_desk_hide() -> void:
 				break
 		await frames(20)
 		check(not p.is_sitting() and p.global_position.z > -1.9 and p.stance_height > Player.CROUCH_HEIGHT - 0.01, "size %.2f: and you're back out on your feet (z %.2f)" % [b.size, p.global_position.z])
+		await done(a)
+
+
+## The same under the art's own pedestal desk (ArtProps.pedestal_desk), hidden
+## at its Kneehole marker the way a floor places it.
+func test_pedestal_desk_hide() -> void:
+	print("Movement: hiding under a pedestal desk")
+	for b in [CrewBody.smallest(), CrewBody.largest()]:
+		var a := arena()
+		var desk := ArtProps.pedestal_desk(a, Vector3(0, 0, -2.0), 180.0)  # its front, and kneehole, toward +Z
+		var mark: Node3D = desk.get_node("Kneehole")
+		var spot := HidingSpot.make(a, mark.global_position, mark.global_rotation.y, "desk", Vector3(0.8, 0.6, 0.6))
+		var p := _spawn_sized(a, Vector3(0, 0.05, -0.9), b)
+		await frames(10)
+		spot.interact(p)
+		await frames(40)
+		var top := p.global_position.y + p.stance_height * p.body.size
+		var under := Vector2(p.global_position.x, p.global_position.z).distance_to(Vector2(mark.global_position.x, mark.global_position.z)) < 0.05 and top < ArtProps.DESK_UNDERSIDE
+		check(p.is_sitting() and under and p.head.global_position.y < 0.66,
+			"size %.2f: tucked into the pedestal desk's kneehole, under its top (top %.2f m)" % [b.size, top])
+		p.stand_up()
+		for i in 90:
+			await frames(1)
+			if not p.is_sitting() and p.state == Player.Move.WALK:
+				break
+		await frames(20)
+		check(not p.is_sitting() and p.global_position.z > -1.6, "size %.2f: and back out in front of the desk (z %.2f)" % [b.size, p.global_position.z])
 		await done(a)
 
 

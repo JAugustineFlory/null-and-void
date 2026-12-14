@@ -30,6 +30,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	test_hard_way_outfit()
 	await test_props()
 	await test_machine_room_props()
+	await test_pedestal_desk()
 	test_kits()
 	await test_held_items()
 	await test_gallery()
@@ -1527,6 +1528,33 @@ func test_machine_room_props() -> void:
 	for i in 30:
 		await t.process_frame
 	check(is_equal_approx(still.get_node("Gantry").position.y, y0), "with the power off, the picker stays put")
+	stage.free()
+
+
+## The pedestal desk floor 22 hides people under: a kneehole at least 0.8 m
+## wide, 0.6 m deep and 0.70 m high with nothing solid in it, open to the front,
+## and its marker on the floor in the middle of it, facing out.
+func test_pedestal_desk() -> void:
+	var stage := _stage()
+	var desk := ArtProps.desk(stage, Vector3(3, 0, 1), 90.0, 1.5, true)
+	await _frames(2)
+	var mark: Node3D = desk.get_node_or_null("Kneehole")
+	check(desk.name.begins_with("PedestalDesk") and mark != null, "desk(kneehole) builds a pedestal desk with a Kneehole marker")
+	var local := desk.to_local(mark.global_position)
+	check(absf(mark.global_position.y) < 0.001 and absf(local.x) < 0.001 and is_equal_approx(mark.global_rotation_degrees.y, 90.0), "the marker is on the floor, mid-desk, facing the way the desk does")
+	var space := desk.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.79, 0.69, 0.6)
+	q.shape = box
+	q.transform = Transform3D(desk.global_basis, mark.global_position + Vector3(0, 0.355, 0))
+	check(space.intersect_shape(q).is_empty(), "nothing solid in the kneehole (0.79 x 0.69 x 0.6 m)")
+	q.transform = Transform3D(desk.global_basis, mark.global_position + desk.global_basis.z * -0.45 + Vector3(0, 0.355, 0))
+	check(space.intersect_shape(q).is_empty(), "and it's open to the front, where you crawl in")
+	q.transform = Transform3D(desk.global_basis, mark.global_position + Vector3(0, 0.75, 0))
+	check(not space.intersect_shape(q).is_empty(), "but the top is solid")
+	var meshes := desk.find_children("*", "MeshInstance3D", true, false).size()
+	check(meshes <= 3, "a pedestal desk is %d meshes" % meshes)
 	stage.free()
 
 
