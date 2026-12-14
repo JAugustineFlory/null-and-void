@@ -101,7 +101,7 @@ static func security_post(geo: Node3D, dress: Node3D) -> void:
 	_jacket(chair)
 	DressLevel0._bin(dress, bank + Vector3(1.45, 0, -0.2))
 	# The east wall: the key cabinet, and filing under it.
-	_key_cabinet(dress, GroundFloor.at(room, room.size.x - 0.11, 1.55, 3.4))
+	_key_cabinet(dress, GroundFloor.KEY_CABINET, true)
 	ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 5.9), 90)
 	ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 6.4), 90)
 	# By the door: a side table with the coffee maker, and a spare mug.
@@ -299,26 +299,37 @@ static func _jacket(chair: Node3D) -> void:
 	m.commit(chair, "Jacket", true)
 
 
-## The key cabinet on the east wall (its face to the west): a shallow steel box
-## with its door shut. `pos` is its middle.
-static func _key_cabinet(parent: Node3D, pos: Vector3) -> void:
+## The key cabinet on the east wall (its face to the west): a shallow steel box,
+## open at the front, with rows of hooks on its back and its door shut over them.
+## `pos` is the middle of its back. `staff_hook` leaves the middle hook of the
+## middle row bare and clears the hook under it: the staff keys hang there
+## (GroundKeys).
+static func _key_cabinet(parent: Node3D, pos: Vector3, staff_hook := false) -> void:
 	var m := ArtMesh.new()
-	m.box(Vector3(-0.05, 0, 0), Vector3(0.1, 0.7, 0.55), STEEL)
+	var deep := 0.1
+	var wall := 0.012
+	m.box(Vector3(-wall / 2.0, 0, 0), Vector3(wall, 0.7, 0.55), STEEL.darkened(0.12))  # its back
+	for side in [-1.0, 1.0]:
+		m.box(Vector3(-deep / 2.0, side * (0.35 - wall / 2.0), 0), Vector3(deep, wall, 0.55), STEEL)
+		m.box(Vector3(-deep / 2.0, 0, side * (0.275 - wall / 2.0)), Vector3(deep, 0.7 - wall * 2.0, wall), STEEL)
 	for row in 3:  # hooks inside, a few with keys still on them
 		for i in 5:
-			var at := Vector3(-0.1, 0.2 - row * 0.2, -0.18 + i * 0.09)
+			if staff_hook and row == 2 and i == 2:
+				continue
+			var at := Vector3(-wall, 0.2 - row * 0.2, -0.18 + i * 0.09)
 			m.rod(at, at + Vector3(-0.02, 0, 0), 0.004, STEEL.darkened(0.2), 4)
 			if (row * 5 + i) % 3 != 1:
 				m.box(at + Vector3(-0.024, -0.035, 0), Vector3(0.004, 0.05, 0.018), Color(0.75, 0.65, 0.3))
 	for y in [-0.24, 0.24]:
-		m.box(Vector3(-0.104, y, 0.262), Vector3(0.012, 0.06, 0.014), STEEL.darkened(0.3))  # hinges
+		m.box(Vector3(-0.104, y, 0.281), Vector3(0.012, 0.06, 0.012), STEEL.darkened(0.3))  # hinges
 	var root := ArtProps._node(parent, pos, 0, "KeyCabinet")
 	m.commit(root, "KeyCabinet", false, 0.5, 0.5)
-	# Its door, hinged on the south edge, swings out to the west.
-	var door := Openable.make(root, "door", "door", Vector3(-0.1, 0, 0), Vector3(0.03, 0.64, 0.49), Vector3(-0.103, 0, 0.245))
+	# Its door, hinged on the south edge, swings out to the west. It laps the box's
+	# rim all round, so nothing inside shows past it.
+	var door := Openable.make(root, "door", "door", Vector3(-0.1, 0, 0), Vector3(0.03, 0.64, 0.49), Vector3(-0.103, 0, 0.27))
 	var dm := ArtMesh.new()
-	dm.box(Vector3(0, 0, -0.245), Vector3(0.006, 0.64, 0.49), STEEL.lightened(0.08))
-	dm.rod(Vector3(-0.003, 0, -0.445), Vector3(-0.012, 0, -0.445), 0.014, Color(0.75, 0.65, 0.3), 8, true)  # its lock
+	dm.box(Vector3(0, 0, -0.27), Vector3(0.006, 0.69, 0.54), STEEL.lightened(0.08))
+	dm.rod(Vector3(-0.003, 0, -0.47), Vector3(-0.012, 0, -0.47), 0.014, Color(0.75, 0.65, 0.3), 8, true)  # its lock
 	dm.commit(door.part, "Door", false, 0.5, 0.5)
 
 

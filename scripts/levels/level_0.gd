@@ -63,6 +63,8 @@ var vents: GroundVents
 var dock: GroundDock
 ## The security post's patch panel, the four cameras and their live pictures (set piece S5).
 var cameras: GroundCameras
+## The staff keys in the security post's key cabinet (GroundKeys).
+var keys: GroundKeys
 ## Receiving's platform scale, which weighs whoever stands on it (GroundScale).
 var parcel_scale: GroundScale
 var cable_run: CableAnchor
@@ -410,6 +412,7 @@ func build() -> void:
 	vents = GroundVents.fit(self)
 	dock = GroundDock.fit(self)
 	cameras = GroundCameras.fit(self)
+	keys = GroundKeys.fit(self, doors)
 	parcel_scale = GroundScale.fit(self)
 	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it

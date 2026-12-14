@@ -146,6 +146,9 @@ const EXTINGUISHERS := [
 const EXTINGUISHER_FOOT := Vector3(0, -0.25, -0.09)
 ## The security post's locker, in the corner past its door (the floor under it;
 ## its door is to the south).
+## The key cabinet on the security post's east wall: the middle of its back, 1 cm
+## off the wall (the dressing hangs it, GroundKeys hangs the staff keys in it).
+const KEY_CABINET := Vector3(SECURITY.position.x + SECURITY.size.x - 0.11, 1.55, SECURITY.position.y + 3.4)
 const SECURITY_LOCKER := Vector3(SECURITY.position.x + SECURITY.size.x - 0.5, 0, SECURITY.position.y + 0.4)
 const SPARE_LIFTS_Z := [-5.0, -8.5]
 ## The doorways off the north corridor's north side, by their middle's x.
