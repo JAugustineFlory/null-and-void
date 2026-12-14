@@ -11,7 +11,8 @@ extends Node
 ## Each kind of monster: what its feet sound like and how far apart they fall
 ## (step, stride), what it says entering a state ("from>to" or just "to"), a sound
 ## it makes now and then in some states (idle: sound, seconds between, states), and
-## a loop it keeps up while in some states (and moving, if `loop_moving`).
+## a loop it keeps up while in some states (and moving, if `loop_moving`). With
+## `heard`, its steps are muffled through walls for each machine's player (Sfx.play_heard).
 const VOICES := {
 	"shredder": {"step": "heavy_step", "stride": 1.4,
 		"enter": {"dormant>listening": "shredder_roar", "turning": "shredder_snarl", "grabbing": "shredder_roar", "stunned": "shredder_roar", "recovering": "shredder_breath"},
@@ -19,7 +20,7 @@ const VOICES := {
 	"custodian": {"step": "robot_step", "stride": 1.1,
 		"enter": {"bay>hunting": "robot_boot", "hunting": "robot_alert", "dragging": "robot_alert", "stunned": "sparks", "recharging": "robot_down", "off": "robot_down", "caged": "clunk"},
 		"loop": ["servo", ["hunting", "dragging"]], "loop_moving": true},
-	"watcher": {"step": "watcher_step", "stride": 0.9, "enter": {"moving>still": "watcher_creak"}},
+	"watcher": {"step": "watcher_step", "stride": 0.9, "heard": true, "enter": {"moving>still": "watcher_creak"}},
 	"mimic": {"step": "step_carpet", "stride": 0.75, "step_db": -4.0, "enter": {"leaving": "vault"}},
 	"echo": {"enter": {"releasing": "echo_release"}, "loop": ["echo_hum", ["bound"]]},
 }
@@ -95,7 +96,11 @@ func _process(delta: float) -> void:
 		_walked += moved
 		if _walked >= voice.stride:
 			_walked = 0.0
-			Sfx.play(npc.get_parent(), voice.step, npc.position, voice.get("step_db", 0.0))
+			if voice.get("heard", false):
+				# Through walls, muffled, for this machine's player (Sfx.play_heard).
+				Sfx.play_heard(npc.get_parent(), voice.step, npc.position, voice.get("step_db", 0.0), npc as CollisionObject3D)
+			else:
+				Sfx.play(npc.get_parent(), voice.step, npc.position, voice.get("step_db", 0.0))
 	if voice.has("idle") and state in voice.idle[2]:
 		_idle_in -= delta
 		if _idle_in <= 0.0:

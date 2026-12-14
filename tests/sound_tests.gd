@@ -28,6 +28,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_supply_fan()
 	await test_dread_sounds()
 	await test_monster_sounds()
+	await test_heard_through_walls()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
 	await test_touch()
@@ -545,6 +546,49 @@ func test_supply_fan() -> void:
 	var s2 := SfxFan.attach(still, dead, "FAN")
 	await t.process_frame
 	check(not s2.running and not s2.hum.playing, "a fan whose fuse is blown from the start is silent")
+	room.queue_free()
+	await t.process_frame
+
+
+## The Watcher's steps (floor 22): heard from about 30 m, louder as it nears, and
+## muffled with a wall between it and this machine's player.
+func test_heard_through_walls() -> void:
+	Sfx.ensure_buses()
+	var m := AudioServer.get_bus_index(Sfx.MUFFLED)
+	var lp := AudioServer.get_bus_effect(m, 0) if m != -1 and AudioServer.get_bus_effect_count(m) > 0 else null
+	check(m != -1 and AudioServer.get_bus_send(m) == Sfx.SFX and lp is AudioEffectLowPassFilter and lp.cutoff_hz < 1000.0,
+		"a muffled bus: low-passed, and on through SFX (its slider, the room's reverb)")
+	Sfx.ensure_buses()
+	var count := 0
+	for i in AudioServer.bus_count:
+		if AudioServer.get_bus_name(i) == Sfx.MUFFLED:
+			count += 1
+	check(count == 1, "and only one")
+	check(Sfx.KINDS.watcher_step.get("max", 0.0) >= 30.0, "the Watcher's steps carry about 30 m")
+	var room := Node3D.new()
+	t.root.add_child(room)
+	Greybox.box(room, Vector3(0, -0.1, 0), Vector3(40, 0.2, 40), Color.GRAY, "Floor")
+	Greybox.box(room, Vector3(0, 1.5, -4), Vector3(10, 3, 0.2), Color.GRAY, "Wall")
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.6, 0)
+	room.add_child(cam)
+	cam.make_current()
+	var mate := PlayerPuppet.create(room, 7, "Mate", {}, Transform3D(Basis(), Vector3(0, 0, 3)))
+	await t.physics_frame
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(0, 1.0, 6)), "in the same room, no wall between (a teammate in the way doesn't count)")
+	check(Sfx.walled(Vector3(0, 1.0, -8)), "behind the wall, there is")
+	var door := Door.create(room, "TEST-SHUT", Vector3(6, 1.2, -4), Vector3(1.6, 2.4, 0.2))
+	await t.physics_frame
+	check(Sfx.walled(Vector3(12, 1.0, -8)), "and behind a shut door")
+	door.set_open(true, true)
+	await t.physics_frame
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(12, 1.0, -8)), "through the open door, it's clear")
+	var near := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, 6))
+	var far := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, -8))
+	check(near.bus == Sfx.SFX and far.bus == Sfx.MUFFLED, "a step in this room plays clear; one behind the wall, muffled")
+	mate.queue_free()
 	room.queue_free()
 	await t.process_frame
 

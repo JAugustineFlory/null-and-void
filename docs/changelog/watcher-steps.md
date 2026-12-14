@@ -1,0 +1,1 @@
+- **Changed:** some footsteps carry further and come through walls muffled, so you can tell the next room from this one.
