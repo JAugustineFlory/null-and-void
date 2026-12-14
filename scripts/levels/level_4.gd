@@ -477,8 +477,9 @@ func build() -> void:
 	])
 	Greybox.label(geo, Vector3(0, 2.75, 4.12), "10   PLANT", 56, Color(0.75, 0.75, 0.7))
 	for x in [-1.5, 1.5]:
-		Greybox.panel(geo, Vector3(x, 1.1, 7.88), Vector3(1.3, 2.2, 0.04), Color(0.5, 0.52, 0.55), 0.0)
-		Greybox.label(geo, Vector3(x, 2.5, 7.86), "ELEVATOR  10", 32, Color(1.0, 0.45, 0.1), 180)
+		# Its back runs just into the wall, so it never shares a face with the skirting.
+		Greybox.panel(geo, Vector3(x, 1.1, 7.88), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
+		Greybox.label(geo, Vector3(x, 2.5, 7.85), "ELEVATOR  10", 32, Color(1.0, 0.45, 0.1), 180)
 	# Stairs in from 18, on the west wall: the crew comes down them and opens the door
 	# once they're all on the landing (start()).
 	stair_in = Stairwell.build(self, geo, STAIR_IN_AT, 90.0, "10")
@@ -794,7 +795,8 @@ func _build_hall(colors: Dictionary) -> void:
 ## on the pegboard the building engineer's sticky about the cap (U69).
 func _build_workshop() -> void:
 	var at := WORKSHOP_AT
-	Greybox.box(geo, at + Vector3(0, 0.45, 0), Vector3(0.7, 0.9, 1.8), Color(0.4, 0.38, 0.34), "WorkshopBench")
+	# Pulled a few millimetres off the wall, clear of the skirting's face.
+	Greybox.box(geo, at + Vector3(-0.025, 0.45, 0), Vector3(0.65, 0.9, 1.8), Color(0.4, 0.38, 0.34), "WorkshopBench")
 	Greybox.box(geo, Vector3(9.87, 1.65, at.z), Vector3(0.03, 0.8, 1.4), Color(0.45, 0.34, 0.22), "WorkshopPegboard")
 	Document.place(geo, Vector3(9.84, 1.7, at.z + 0.3), -90, "Sticky note", RO_STICKY.map(func(l): return {"text": l, "hand": true}), false, "sticky").name = "EngineersSticky"
 

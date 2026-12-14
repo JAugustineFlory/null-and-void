@@ -1,0 +1,1 @@
+- **Fixed:** furniture and fittings no longer sink into walls or each other on floors 22, 18, 10, 9, B1 and B2, and walls between rooms no longer flicker.
