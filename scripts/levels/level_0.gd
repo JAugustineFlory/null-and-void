@@ -63,6 +63,8 @@ var vents: GroundVents
 var dock: GroundDock
 ## The security post's patch panel, the four cameras and their live pictures (set piece S5).
 var cameras: GroundCameras
+## The staff keys in the security post's key cabinet (GroundKeys).
+var keys: GroundKeys
 ## Receiving's platform scale, which weighs whoever stands on it (GroundScale).
 var parcel_scale: GroundScale
 var cable_run: CableAnchor
@@ -410,6 +412,7 @@ func build() -> void:
 	vents = GroundVents.fit(self)
 	dock = GroundDock.fit(self)
 	cameras = GroundCameras.fit(self)
+	keys = GroundKeys.fit(self, doors)
 	parcel_scale = GroundScale.fit(self)
 	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
@@ -1873,7 +1876,12 @@ func _on_coffee() -> void:
 	cup.mesh = cm
 	cup.material_override = Greybox.mat(Color(0.92, 0.9, 0.85))
 	cup.name = "CoffeeCup"
-	cup.position = GroundFloor.VENDING_AT + Vector3(0, -0.35, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.1)
+	# On the machine's fold-down cup ledge, which drops when it pours: the cup's
+	# foot on the ledge, the ledge clear of the machine's front.
+	var front: Vector3 = GroundFloor.VENDING_AT + Vector3(0, -0.35, -GroundFloor.VENDING_SIZE.z / 2.0)
+	var ledge := Greybox.panel(geo, front + Vector3(0, -cm.height / 2.0 - 0.01, -0.11), Vector3(0.16, 0.02, 0.12), Color(0.12, 0.12, 0.13))
+	ledge.name = "CoffeeLedge"
+	cup.position = front + Vector3(0, 0, -0.11)
 	geo.add_child(cup)
 	if sync.is_host():
 		_rourke_back_to_desk(TO_CAFETERIA)

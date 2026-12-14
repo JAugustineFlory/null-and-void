@@ -28,6 +28,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_supply_fan()
 	await test_dread_sounds()
 	await test_monster_sounds()
+	await test_heard_through_walls()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
 	await test_touch()
@@ -549,6 +550,64 @@ func test_supply_fan() -> void:
 	await t.process_frame
 
 
+## The Watcher's steps (floor 22): heard from about 30 m, louder as it nears, and
+## muffled with a wall between it and this machine's player.
+func test_heard_through_walls() -> void:
+	Sfx.ensure_buses()
+	var m := AudioServer.get_bus_index(Sfx.MUFFLED)
+	var lp := AudioServer.get_bus_effect(m, 0) if m != -1 and AudioServer.get_bus_effect_count(m) > 0 else null
+	check(m != -1 and AudioServer.get_bus_send(m) == Sfx.SFX and lp is AudioEffectLowPassFilter and lp.cutoff_hz < 1000.0,
+		"a muffled bus: low-passed, and on through SFX (its slider, the room's reverb)")
+	Sfx.ensure_buses()
+	var count := 0
+	for i in AudioServer.bus_count:
+		if AudioServer.get_bus_name(i) == Sfx.MUFFLED:
+			count += 1
+	check(count == 1, "and only one")
+	check(Sfx.KINDS.watcher_step.get("max", 0.0) >= 30.0, "the Watcher's steps carry about 30 m")
+	var room := Node3D.new()
+	t.root.add_child(room)
+	Greybox.box(room, Vector3(0, -0.1, 0), Vector3(40, 0.2, 40), Color.GRAY, "Floor")
+	Greybox.box(room, Vector3(0, 1.5, -4), Vector3(10, 3, 0.2), Color.GRAY, "Wall")
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.6, 0)
+	room.add_child(cam)
+	cam.make_current()
+	var mate := PlayerPuppet.create(room, 7, "Mate", {}, Transform3D(Basis(), Vector3(0, 0, 3)))
+	await t.physics_frame
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(0, 1.0, 6)), "in the same room, no wall between (a teammate in the way doesn't count)")
+	check(Sfx.walled(Vector3(0, 1.0, -8)), "behind the wall, there is")
+	var door := Door.create(room, "TEST-SHUT", Vector3(6, 1.2, -4), Vector3(1.6, 2.4, 0.2))
+	await t.physics_frame
+	check(Sfx.walled(Vector3(12, 1.0, -8)), "and behind a shut door")
+	door.set_open(true, true)
+	await t.physics_frame
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(12, 1.0, -8)), "through the open door, it's clear")
+	var near := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, 6))
+	var far := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, -8))
+	check(near.bus == Sfx.SFX and far.bus == Sfx.MUFFLED, "a step in this room plays clear; one behind the wall, muffled")
+	# Breaking out of a freeze: a crack per burst, heavy and low first, quick and light last.
+	var w := Watcher.new()
+	w.position = Vector3(0, 0, 8)
+	room.add_child(w)
+	var n: int = room.get_meta("sounds_played", []).size()
+	SfxMonster.burst(w, 1.0)
+	var first: AudioStreamPlayer3D = room.get_node_or_null("Sound_watcher_crack")
+	var first_db := first.volume_db if first else 0.0
+	var first_pitch := first.pitch_scale if first else 0.0
+	if first:
+		first.name = "Done"
+	SfxMonster.burst(w, 0.0)
+	var last: AudioStreamPlayer3D = room.get_node_or_null("Sound_watcher_crack")
+	check(room.get_meta("sounds_played").size() == n + 2 and first and last and first_db > last.volume_db and first_pitch < last.pitch_scale,
+		"breaking out, each burst cracks: the first heavy and low, the last quick and light")
+	mate.queue_free()
+	room.queue_free()
+	await t.process_frame
+
+
 ## Floor G's dread pass: hall lights striking ahead of the crew, the lift's counter
 ## ticking down, and the car arriving. (A stand-in with GroundDread's signals.)
 func test_dread_sounds() -> void:
@@ -641,6 +700,16 @@ func test_monster_sounds() -> void:
 	await t.process_frame
 	await walk.call(wa, 2.5)
 	check(heard.call().has("watcher_step"), "the Watcher's feet drag as it comes, unseen")
+	# At its own slow pace (0.5 m/s, floor 22), still a step every second and a half or so.
+	var before: int = heard.call().size()
+	var slow := 0.0
+	while slow < 3.2:
+		var d := 1.0 / 60.0
+		wa.global_position.z += 0.5 * d
+		slow += d
+		await t.physics_frame
+	var steps: int = heard.call().slice(before).count("watcher_step")
+	check(steps >= 2 and steps <= 3, "searching slowly, at half a metre a second, its feet still drag every stride (%d in 3 s)" % steps)
 	await t.create_timer(1.0).timeout
 	check(heard.call().back() == "watcher_creak", "seen, it stops dead and its joints creak")
 	var mi := Mimic.new()

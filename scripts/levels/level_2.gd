@@ -381,6 +381,8 @@ func build() -> void:
 	watcher.position = watcher_home
 	watcher.holders.append(_camera_holds)
 	watcher.see_through = _glass
+	watcher.stasis_rule = true  # watching only buys time (Augustine 2026-12-14, plan/floor-22/watcher.md)
+	watcher.speed = Watcher.HEARD_SPEED  # slow: heard coming long before it arrives
 	watcher.caught.connect(_on_caught)
 	watcher.started_moving.connect(_on_watcher_moving)
 	spawn = SecurityFloor.anchor("spawn")  # in the arrival car, facing out

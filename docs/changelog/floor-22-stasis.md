@@ -1,0 +1,1 @@
+- **Changed:** On the security floor, keeping your eyes on what hunts you only buys time now: every extra pair of eyes buys more, the cameras flicker as they restart, and hiding works if it didn't hear you get in.

@@ -1,0 +1,1 @@
+- **Fixed:** on the ground floor, the coffee from the vending machine now stands on the machine's cup ledge instead of floating in front of it.

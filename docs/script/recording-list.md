@@ -1,6 +1,6 @@
 # Recording list
 
-1129 recordings in all, 1317 lines.
+1156 recordings in all, 1344 lines.
 
 Generated from `scripts/audio/voice_lines.gd`. The full script with scene context is in [script.md](script.md).
 
@@ -529,3 +529,37 @@ Each crew member's own short lines, in their own folder.
 | [ ] | `crew_walt/crew_thanks.wav` | Mm. Thanks. | A teammate just helped you up, or boosted you up to a ledge. |
 | [ ] | `crew_walt/crew_no_way.wav` | That's not opening. | You hit a locked door or a blocked path. |
 | [ ] | `crew_walt/crew_quiet.wav` | Shut it. Listen. | Something is close. You warn the others to keep their voices down. |
+
+## Crew prop lines (27 lines)
+
+What each crew member says when they use something in the building. Not everyone has a line for every prop.
+
+| Done | File | Line | When it plays |
+|---|---|---|---|
+| [ ] | `crew_dana/prop_coffee.wav` | Cold and burnt. Still counts, chief. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Shrugs, finishes it anyway. |
+| [ ] | `crew_dana/prop_phone.wav` | Dial tone. Nobody to call at this hour, chief. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_priya/prop_coffee.wav` | Free coffee! Cold, but free! | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Delighted. |
+| [ ] | `crew_priya/prop_phone.wav` | Dial tone! Who should we call? | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_rosa/prop_coffee.wav` | I'm not going to drink that. Neither are you. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. School office voice. She won't drink it. |
+| [ ] | `crew_rosa/prop_phone.wav` | Personal calls on company time? I don't think so. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_kit/prop_coffee.wav` | Watch this. ... Okay. That was a mistake. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Chugs it, then regrets it. One take. |
+| [ ] | `crew_kit/prop_phone.wav` | Prank call the front desk? ...Kidding. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_june/prop_coffee.wav` | No thank you. I'd never sleep. Over. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Polite, final. She won't drink it. |
+| [ ] | `crew_june/prop_phone.wav` | Clear line. Nobody on it. Over. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_june/prop_radio.wav` | Commercial FM. Too easy. Over. | You switch on a radio on a desk or shelf. A station comes in, or static. |
+| [ ] | `crew_mei/prop_coffee.wav` | Oh no. Who hurt this coffee? | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. The ex-barista, horrified, to the coffee. She won't drink it. |
+| [ ] | `crew_mei/prop_phone.wav` | Hello? ...Oh, thank goodness. Nobody. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_marcus/prop_coffee.wav` | Never drink the boss's coffee. Ten years taught me that. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Ten years of night patrols. He won't drink it. |
+| [ ] | `crew_marcus/prop_phone.wav` | Dial tone. Good. That's one way out. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_marcus/prop_punch_clock.wav` | Ten years of these. Didn't miss it. | You punch a card in a guard's time clock. It stamps the time. |
+| [ ] | `crew_theo/prop_coffee.wav` | Tastes like a health potion. An expired one. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Grimacing. |
+| [ ] | `crew_theo/prop_phone.wav` | Dial tone. No side quest here. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_sam/prop_coffee.wav` | Nah. I don't want coffee. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Easy, no fuss. He won't drink it. |
+| [ ] | `crew_sam/prop_phone.wav` | Dial tone. | You pick up a desk phone and hear the dial tone, then hang it up. Hangs it up gently. |
+| [ ] | `crew_luis/prop_coffee.wav` | Cold. And this machine needs descaling. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. The handyman notices the machine first. |
+| [ ] | `crew_luis/prop_phone.wav` | Line works. That's one thing in here that does. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_ike/prop_coffee.wav` | Mm. Cold brew. Very... artisanal. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Bluffing that he likes it. |
+| [ ] | `crew_ike/prop_phone.wav` | Yeah, hi, I'd like to escalate this. ...Nobody. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_walt/prop_coffee.wav` | Cold. Seen worse. Drank worse. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Unimpressed. |
+| [ ] | `crew_walt/prop_phone.wav` | Phone works. Doesn't mean anybody's answering. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_walt/prop_radio.wav` | Hear that buzz? Ground's bad on this outlet. | You switch on a radio on a desk or shelf. A station comes in, or static. |

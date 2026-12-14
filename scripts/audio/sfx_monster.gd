@@ -11,7 +11,8 @@ extends Node
 ## Each kind of monster: what its feet sound like and how far apart they fall
 ## (step, stride), what it says entering a state ("from>to" or just "to"), a sound
 ## it makes now and then in some states (idle: sound, seconds between, states), and
-## a loop it keeps up while in some states (and moving, if `loop_moving`).
+## a loop it keeps up while in some states (and moving, if `loop_moving`). With
+## `heard`, its steps are muffled through walls for each machine's player (Sfx.play_heard).
 const VOICES := {
 	"shredder": {"step": "heavy_step", "stride": 1.4,
 		"enter": {"dormant>listening": "shredder_roar", "turning": "shredder_snarl", "grabbing": "shredder_roar", "stunned": "shredder_roar", "recovering": "shredder_breath"},
@@ -19,7 +20,7 @@ const VOICES := {
 	"custodian": {"step": "robot_step", "stride": 1.1,
 		"enter": {"bay>hunting": "robot_boot", "hunting": "robot_alert", "dragging": "robot_alert", "stunned": "sparks", "recharging": "robot_down", "off": "robot_down", "caged": "clunk"},
 		"loop": ["servo", ["hunting", "dragging"]], "loop_moving": true},
-	"watcher": {"step": "watcher_step", "stride": 0.9, "enter": {"moving>still": "watcher_creak"}},
+	"watcher": {"step": "watcher_step", "stride": 0.75, "heard": true, "enter": {"moving>still": "watcher_creak"}},
 	"mimic": {"step": "step_carpet", "stride": 0.75, "step_db": -4.0, "enter": {"leaving": "vault"}},
 	"echo": {"enter": {"releasing": "echo_release"}, "loop": ["echo_hum", ["bound"]]},
 }
@@ -50,7 +51,22 @@ static func attach(n: Node3D) -> SfxMonster:
 	s.npc = n
 	s.kind = k
 	n.add_child(s)
+	if n.has_signal("burst"):
+		n.connect("burst", func(strength: float): SfxMonster.burst(n, strength))
 	return s
+
+
+## The Watcher breaking out of a freeze, one burst at a time, on every machine: a
+## crack and a glitch. `strength` runs from 1 (the first, heaviest lurch) down to 0
+## (the last, as it comes back to fluid motion): the early ones are louder and lower,
+## the later ones quicker and lighter. Through walls, muffled, like its steps.
+static func burst(n: Node3D, strength := 1.0) -> void:
+	if n == null or not n.is_inside_tree() or not n.get_parent() is Node3D:
+		return
+	strength = clampf(strength, 0.0, 1.0)
+	var p := Sfx.play_heard(n.get_parent(), "watcher_crack", n.position + Vector3(0, 1.4, 0), lerpf(-8.0, 0.0, strength), n as CollisionObject3D)
+	if p:
+		p.pitch_scale *= lerpf(1.25, 0.85, strength)
 
 
 static func kind_of(n: Node) -> String:
@@ -95,7 +111,11 @@ func _process(delta: float) -> void:
 		_walked += moved
 		if _walked >= voice.stride:
 			_walked = 0.0
-			Sfx.play(npc.get_parent(), voice.step, npc.position, voice.get("step_db", 0.0))
+			if voice.get("heard", false):
+				# Through walls, muffled, for this machine's player (Sfx.play_heard).
+				Sfx.play_heard(npc.get_parent(), voice.step, npc.position, voice.get("step_db", 0.0), npc as CollisionObject3D)
+			else:
+				Sfx.play(npc.get_parent(), voice.step, npc.position, voice.get("step_db", 0.0))
 	if voice.has("idle") and state in voice.idle[2]:
 		_idle_in -= delta
 		if _idle_in <= 0.0:

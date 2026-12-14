@@ -10,12 +10,28 @@ extends CharacterBody3D
 ## cloud blocks your view of it, so it moves. Any shut door between you holds it.
 ## Hiding: from a locker you can see out (staring keeps it frozen); under a desk or
 ## in a cabinet you can't, and if it was coming for you, it comes to the spot.
+##
+## Stasis (floor 22, Augustine 2026-12-14, plan/floor-22/watcher.md; a level opts
+## in with `stasis_rule`): being watched doesn't hold it for ever. Each player who
+## starts watching adds STASIS_PER_PLAYER seconds (once per freeze); each watcher who
+## looks away takes that much off. At zero it breaks out over BREAKOUT_TIME in short,
+## jerky bursts, then moves fluidly, watched or not, until someone adds time again. A
+## holder (a working camera) holds it too, but restarts every HOLDER_CYCLE seconds and
+## lets it lurch for HOLDER_GAP: it creeps, and can slip out of the camera's view.
 
 signal caught(player: Node)
 ## Fired the first time it moves after being seen, so levels can warn players.
 signal started_moving
+## Every machine (`stasis_rule`): a lurch while it breaks out, or as a camera restarts.
+## `strength` runs from 1.0 (the first, heaviest) to 0.0 (the last before it's fluid).
+## SfxMonster plays its crack from this.
+signal burst(strength: float)
 
 const SPEED := 1.7
+## Floor 22 (Augustine 2026-12-14, call b): slow. Searching or drifting toward the
+## crew, and heading for a sound it heard.
+const SEARCH_SPEED := 0.5
+const HEARD_SPEED := 0.8
 const CATCH_RANGE := 1.15
 const HEIGHT := 2.35
 ## What it collides with: shorter than it looks, so it fits under an open door
@@ -26,6 +42,17 @@ const CATCH_COOLDOWN := 3.0
 const PUPPET_VIEW_HALF_ANGLE := 50.0
 ## Counterplay: a strobe keeps it frozen this long after everyone looks away.
 const STROBE_FREEZE := 3.0
+## Stasis (`stasis_rule`): what each watching player adds, and takes off by looking away.
+const STASIS_PER_PLAYER := 15.0
+## From the timer running out to full, fluid speed: short bursts, each longer and faster.
+const BREAKOUT_TIME := 5.0
+## One burst and the stop after it, at the start of a breakout.
+const BURST_CYCLE := 0.5
+## A holder (camera) restarts its hold this often, and is off this long while it does.
+const HOLDER_CYCLE := 15.0
+const HOLDER_GAP := 0.5
+## `stasis_rule`: a hiding place's door shutting is heard this close (Shredder.HIDE_HEARD).
+const HIDE_HEARD := 3.0
 
 ## Off until the level lets it loose.
 var active := false
@@ -46,6 +73,32 @@ var _strobed := false
 var _freeze := 0.0
 ## A hiding place the one it was coming for got into: it goes there (host).
 var _search: Node3D
+## Stasis (host): on for floor 22. Off, it's held for as long as anything watches it.
+var stasis_rule := false
+## How fast it walks when it's fluid (a level slows it: floor 22 uses HEARD_SPEED
+## while it hunts, SEARCH_SPEED while it searches or drifts).
+var speed := SPEED
+## Seconds of stasis left. Counts down while it's frozen, watched or not.
+var stasis := 0.0
+## Seconds of breaking out left (0: free and fluid, or frozen).
+var breakout := 0.0
+var _frozen := false
+## Players watching it right now, and those whose time is already in this freeze.
+var _watching := {}
+var _spent := {}
+## A holder's hold: how long it has held, and the gap it's in (seconds left).
+var _held_for := 0.0
+var _gap := 0.0
+var _t := 0.0
+## A holder has it this frame (outside a restart's gap).
+var _hold_now := false
+## Between two bursts of a breakout: stopped, but not held.
+var _paused := false
+## Lurches so far and the last one's strength: set on the host, mirrored to clients,
+## and every machine fires `burst` when the count moves on.
+var burst_n := 0
+var burst_strength := 0.0
+var _burst_seen := 0
 
 
 func _ready() -> void:
@@ -102,7 +155,13 @@ func _part(mesh: PrimitiveMesh, pos: Vector3, color: Color, scale_v: Vector3) ->
 ## Co-op: what clients mirror from the host, which runs it. Its pose changes
 ## while nobody looks, so the arms and body go too.
 func sync_properties() -> Array:
-	return [".:position", ".:rotation", ".:seen", "Body:rotation", "Body/ArmL:rotation", "Body/ArmR:rotation"]
+	return [".:position", ".:rotation", ".:seen", ".:burst_n", ".:burst_strength", "Body:rotation", "Body/ArmL:rotation", "Body/ArmR:rotation"]
+
+
+func _process(_delta: float) -> void:
+	if burst_n != _burst_seen:
+		_burst_seen = burst_n
+		burst.emit(burst_strength)
 
 
 ## Put it somewhere, standing still, facing a point.
@@ -125,25 +184,44 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 	_cooldown = max(0.0, _cooldown - delta)
-	seen = is_watched()
+	_t += delta
+	var pace := 1.0
+	if stasis_rule:
+		pace = _stasis_step(delta)
+		seen = _frozen or _hold_now
+	else:
+		seen = is_watched()
 	if _strobed:
 		_freeze = STROBE_FREEZE if seen else _freeze - delta
 		_strobed = _freeze > 0.0
 		seen = true  # still dazzled
+		if not _strobed and stasis_rule and not _frozen:
+			breakout = BREAKOUT_TIME  # the strobe wears off: it breaks out, as from stasis
+			pace = _burst_pace()
 	var target := nearest_player()
 	if is_instance_valid(_search) and Counterplay.hiding_in(_search) == null:
 		_search = null  # they got out
 	var goal: Node3D = _search if is_instance_valid(_search) else target
-	if not active or seen or goal == null or _cooldown > 0.0:
+	if not active or seen or goal == null or _cooldown > 0.0 or pace <= 0.0:
 		velocity.x = 0
 		velocity.z = 0
-		_was_moving = false
+		# Between two bursts of a breakout it's still on the move, just stuttering.
+		_paused = active and not seen and pace <= 0.0 and goal != null and _cooldown <= 0.0
+		if not _paused:
+			_was_moving = false
 		move_and_slide()
 		return
+	var lurch := stasis_rule and pace < 1.0 and (_paused or not _was_moving)
 	if not _was_moving:
 		_was_moving = true
 		_new_pose()
 		started_moving.emit()
+	elif _paused:
+		_new_pose()  # each burst, a little differently: breaking out of a shell
+	_paused = false
+	if lurch:
+		burst_strength = breakout / BREAKOUT_TIME if breakout > 0.0 else 1.0
+		burst_n += 1
 	_face(goal.global_position)
 	if goal == _search:
 		if _flat_to(goal) < CATCH_RANGE + 0.5:
@@ -162,9 +240,79 @@ func _physics_process(delta: float) -> void:
 		dir = goal.global_position - global_position
 		dir.y = 0
 	dir = dir.normalized()
-	velocity.x = dir.x * SPEED
-	velocity.z = dir.z * SPEED
+	velocity.x = dir.x * speed * pace
+	velocity.z = dir.z * speed * pace
 	move_and_slide()
+
+
+## Stasis, one frame (host): who's watching now, the timer, the holders' restarts and
+## the breakout. Returns how fast it may move this frame, 0 (held) to 1 (fluid).
+func _stasis_step(delta: float) -> float:
+	var now := {}
+	for p in _players():
+		if player_sees(p):
+			now[p.get_instance_id()] = true
+	for id in now:
+		if not _watching.has(id) and not _spent.has(id):
+			_spent[id] = true
+			stasis += STASIS_PER_PLAYER
+			_enter_stasis()
+	for id in _watching:
+		if not now.has(id):
+			stasis = maxf(0.0, stasis - STASIS_PER_PLAYER)
+	_watching = now
+	if _frozen:
+		stasis = maxf(0.0, stasis - delta)
+		if stasis <= 0.0:
+			_frozen = false
+			breakout = BREAKOUT_TIME
+	elif breakout > 0.0:
+		breakout = maxf(0.0, breakout - delta)
+		if breakout <= 0.0:
+			_spent.clear()  # fully out: everyone can hold it again
+	var pace := 0.0 if _frozen else _burst_pace()
+	# A holder (a working camera) holds it on its own, but restarts every
+	# HOLDER_CYCLE s, and for HOLDER_GAP it starts to break out: a lurch.
+	var held := false
+	for h in holders:
+		if h.call(self):
+			held = true
+			break
+	_hold_now = false
+	if not held:
+		_held_for = 0.0
+		_gap = 0.0
+		return pace
+	if _gap > 0.0:
+		_gap = maxf(0.0, _gap - delta)
+		return 0.0 if _frozen else BURST_MIN
+	_held_for += delta
+	if _held_for >= HOLDER_CYCLE:
+		_held_for = 0.0
+		_gap = HOLDER_GAP
+	_hold_now = true
+	return 0.0
+
+
+## The slowest a burst goes: the first lurch out of stasis, and a camera's restart.
+const BURST_MIN := 0.3
+
+
+## While it breaks out: bursts that grow longer and faster until it's fluid (1.0).
+func _burst_pace() -> float:
+	if breakout <= 0.0:
+		return 1.0
+	var u := 1.0 - breakout / BREAKOUT_TIME  # 0 just out of stasis, 1 fluid
+	var on := 0.3 + 0.7 * u  # of each cycle it moves for this much
+	if fmod(_t, BURST_CYCLE) / BURST_CYCLE > on:
+		return 0.0
+	return lerpf(BURST_MIN, 1.0, u)
+
+
+## Into stasis (or back in): it stops where it is.
+func _enter_stasis() -> void:
+	_frozen = true
+	breakout = 0.0
 
 
 ## Counterplay (host): `how` is "extinguisher", "strobe" or "thrown". Only the
@@ -176,7 +324,11 @@ func counter(how: String, _from: Vector3) -> void:
 
 
 ## Counterplay (host): someone got into hiding. It cares if it was coming for them.
+## With `stasis_rule` (floor 22) it hears it instead, like the Shredder: only a hide
+## within HIDE_HEARD gives you away, so hiding works while it's still coming.
 func counter_saw(body: Node3D) -> bool:
+	if stasis_rule:
+		return active and global_position.distance_to(body.global_position) < HIDE_HEARD
 	return active and body == nearest_player(true)
 
 

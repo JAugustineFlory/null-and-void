@@ -121,6 +121,7 @@ func _run_group(g: String) -> void:
 		"floor_g_carry":
 			await _run_file("res://tests/ground_carry_tests.gd")
 			await _run_file("res://tests/ground_scale_tests.gd")
+			await _run_file("res://tests/ground_keys_tests.gd")
 		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 
@@ -1042,6 +1043,7 @@ func test_voice_script() -> void:
 	var crew_text: Array = VoiceLines.LINES.values().filter(func(l): return l["speaker"] == "CREW").map(func(l): return l["text"])
 	for slug in VoiceLines.CREW:
 		crew_text.append_array(VoiceLines.CREW[slug]["barks"].values())
+		crew_text.append_array(VoiceLines.CREW[slug].get("props", {}).values().map(func(pl): return pl["text"]))
 	for slug in VoiceLines.CREW:
 		var first: String = VoiceLines.CREW[slug]["name"].get_slice(" ", 0)
 		for t in crew_text:
@@ -1050,6 +1052,22 @@ func test_voice_script() -> void:
 	check(bodies == {"woman": 6, "man": 6}, "six women and six men to play %s" % [bodies])
 	check(missing_barks.is_empty(), "every crew member has every bark, and a script %s" % [missing_barks])
 	check(named.is_empty(), "no crew line names a crew member: players type their own names %s" % [named])
+	# Prop lines (Augustine 2026-12-14, approvals/prop-reactions-draft.md): the coffee
+	# and the phone are everyone's, the radio June's and Walt's, the punch clock Marcus's.
+	var speakers := {}
+	for prop in VoiceLines.PROPS:
+		speakers[prop] = VoiceLines.CREW.keys().filter(func(slug): return not VoiceLines.prop_line(slug, prop).is_empty())
+	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"],
+		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock %s" % [speakers])
+	check(VoiceLines.CREW.values().all(func(m): return m.get("props", {}).keys().all(func(k): return VoiceLines.PROPS.has(k))), "every prop line is for a known prop")
+	var refusers: Array = VoiceLines.CREW.keys().filter(func(slug): return VoiceLines.prop_line(slug, "coffee").get("refuses", false))
+	refusers.sort()
+	check(refusers == ["june", "marcus", "mei", "rosa", "sam"], "five won't drink the boss's coffee, seven will %s" % [refusers])
+	check(VoiceLines.prop_line("sam", "coffee")["text"] == "Nah. I don't want coffee." and VoiceLines.prop_line("rosa", "coffee")["text"] == "I'm not going to drink that. Neither are you.",
+		"the coffee lines are word for word as approved")
+	var crew_doc: String = docs[ScriptDocs.CHARACTERS_DIR.path_join(VoiceLines.crew_dir("marcus") + ".md")]
+	check(crew_doc.contains("prop_punch_clock.wav") and crew_doc.contains("\"Ten years of these. Didn't miss it.\"") and not crew_doc.contains("prop_radio.wav"),
+		"each crew member's script has their own prop lines and no one else's")
 	check(wrong_file.is_empty(), "lines are only in their own character's script %s" % [wrong_file])
 	var leaks := []
 	for path in docs:
@@ -2100,9 +2118,11 @@ func test_ground_floor() -> void:
 	# Nothing discoverable is labelled.
 	var labels: Array = level.find_children("*", "Label3D", true, false).map(func(l): return l.text.to_upper())
 	check(not labels.any(func(t): return t.contains("VENT") or t.contains("AIR RETURN")), "vents carry no labels")
-	# The staff rooms' doors carry their signs, word for word as approved (2026-11-22), once each.
+	# The staff rooms' doors carry their signs, word for word as approved (2026-11-22), once each
+	# (the staff keys' tags repeat three of them: GroundKeys).
 	var signs := ["VISITOR BADGES", "SECURITY", "FACILITIES", "FACILITIES MANAGER", "CONFERENCE ROOM", "BUILDING SERVICES", "JANITOR", "KITCHEN", "RECEIVING"]
-	var missing: Array = signs.filter(func(s): return labels.count(s) != 1)
+	var on_doors: Array = level.find_children("*", "Label3D", true, false).filter(func(l): return not String(l.name).begins_with("KeyTag_")).map(func(l): return l.text.to_upper())
+	var missing: Array = signs.filter(func(s): return on_doors.count(s) != 1)
 	check(missing.is_empty(), "each staff room's door has its sign (not right: %s)" % [missing])
 	check(not labels.any(func(t): return t.contains("LOST")), "and the lost property shelf carries no label")
 	# The Hum: it grows while you stand in the dark corridor, and fades with your flashlight on.
@@ -2138,6 +2158,13 @@ func test_ground_floor() -> void:
 			break
 		await physics_frame
 	check(level.geo.has_node("CoffeeCup") and level.rourke.global_position.distance_to(level.TO_CAFETERIA.back()) < 1.0, "at the vending machine, Rourke knows the trick and gets a coffee out (he's at %s)" % level.rourke.global_position)
+	var cup: Node3D = level.geo.get_node_or_null("CoffeeCup")
+	var ledge: MeshInstance3D = level.geo.get_node_or_null("CoffeeLedge")
+	var gf: GDScript = load("res://scripts/world/ground_floor.gd")  # by path: GroundFloor by name pulls in the Game autoload
+	var machine_front: float = gf.VENDING_AT.z - gf.VENDING_SIZE.z / 2.0
+	check(cup != null and ledge != null and absf((cup.position.y - 0.05) - (ledge.position.y + (ledge.mesh as BoxMesh).size.y / 2.0)) < 0.003
+		and absf(ledge.position.z + (ledge.mesh as BoxMesh).size.z / 2.0 - machine_front) < 0.06,
+		"his cup stands on the machine's cup ledge, not in the air in front of it")
 	level._on_vending(null)
 	await process_frame
 	check(not level.vending.enabled or level.hud._notice.text.contains("keeps it"), "only once")
@@ -5240,7 +5267,7 @@ func test_level_2_scene() -> void:
 		await physics_frame
 	check(level.doors["SEC-OFFICE"].is_open and w.active, "the PIN opens the office door, and it's free")
 	var before: float = w.global_position.distance_to(p.global_position)
-	for i in 90:
+	for i in 360:  # it's slow, and breaks out of its stasis in bursts first (plan/floor-22/watcher.md)
 		await physics_frame
 	var after: float = w.global_position.distance_to(p.global_position)
 	check(after < before - 1.5 and p.health > 0.0, "unseen, it comes for you, through the open door (%.1f m -> %.1f m)" % [before, after])

@@ -437,6 +437,17 @@ func test_openable() -> void:
 	check(mid.is_open and paper.enabled, "what's kept in it can be reached once it's open")
 	await _press(level, mid)
 	check(not mid.is_open and not paper.enabled, "and not once it's shut")
+	# Fronts on a greybox block: lockers swing out toward you, drawers slide out.
+	var block := Greybox.box(level.geo, Vector3(-8, 1.0, 4.5), Vector3(1.8, 2.0, 0.5), Color.GRAY, "LockerBlock")
+	var doors := ArtProps.door_fronts(block, Vector3(0, 0, -0.25), Vector2(1.8, 1.9), 0.0, 4)
+	await _press(level, doors[0])
+	await _frames(30)
+	var tip: Vector3 = doors[0].part.to_global(Vector3(-0.4, 0, 0))
+	check(doors.size() == 4 and doors[0].is_open and tip.z < block.global_position.z - 0.5, "a locker door on a block swings out toward whoever opened it")
+	var fronts := ArtProps.drawer_fronts(block, Vector3(0, 0, 0.25), Vector2(1.8, 1.9), 180.0, 3, 2)
+	await _press(level, fronts[0])
+	await _frames(30)
+	check(fronts.size() == 6 and fronts[0].part.global_position.z > block.global_position.z + 0.5, "a drawer on a block's other face slides out of that face")
 	# Every chair these helpers build is sittable, once.
 	var chair := ArtProps.office_chair(level.geo, Vector3(8, 0, 2), 180)
 	ArtProps.sittable(chair, ArtProps.OFFICE_SEAT)

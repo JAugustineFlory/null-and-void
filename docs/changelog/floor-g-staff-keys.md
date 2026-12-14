@@ -1,0 +1,2 @@
+- **Added:** Ground floor: a ring of staff keys hangs somewhere on the floor. Find it and three locked staff rooms open for the whole crew, and they are still open if you come back that way.
+- **Fixed:** Ground floor: the key cabinets' keys no longer show through their shut doors.
