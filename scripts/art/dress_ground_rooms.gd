@@ -108,6 +108,8 @@ static func security_post(geo: Node3D, dress: Node3D) -> void:
 	var brew := GroundFloor.at(room, 4.6, 0, 0.48)
 	ArtProps.desk(geo, brew, 180, 1.2)
 	ArtProps.coffee_maker(dress, brew + Vector3(-0.25, 0.76, -0.05), 180)
+	# The boss's coffee: cold, half a jug, and a secret for whoever drinks it (PropUse).
+	PropUse.make(dress, "boss_coffee", "coffee", brew + Vector3(-0.25, 0.93, -0.05), Vector3(0.3, 0.4, 0.3))
 	_mug(dress, brew + Vector3(0.25, 0.76, 0.1), Color(0.85, 0.85, 0.8))
 	# His locker, in the corner past the door.
 	_locker(geo, GroundFloor.SECURITY_LOCKER)
