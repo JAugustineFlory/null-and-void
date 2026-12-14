@@ -1873,7 +1873,12 @@ func _on_coffee() -> void:
 	cup.mesh = cm
 	cup.material_override = Greybox.mat(Color(0.92, 0.9, 0.85))
 	cup.name = "CoffeeCup"
-	cup.position = GroundFloor.VENDING_AT + Vector3(0, -0.35, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.1)
+	# On the machine's fold-down cup ledge, which drops when it pours: the cup's
+	# foot on the ledge, the ledge clear of the machine's front.
+	var front: Vector3 = GroundFloor.VENDING_AT + Vector3(0, -0.35, -GroundFloor.VENDING_SIZE.z / 2.0)
+	var ledge := Greybox.panel(geo, front + Vector3(0, -cm.height / 2.0 - 0.01, -0.11), Vector3(0.16, 0.02, 0.12), Color(0.12, 0.12, 0.13))
+	ledge.name = "CoffeeLedge"
+	cup.position = front + Vector3(0, 0, -0.11)
 	geo.add_child(cup)
 	if sync.is_host():
 		_rourke_back_to_desk(TO_CAFETERIA)
