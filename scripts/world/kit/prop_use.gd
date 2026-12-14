@@ -18,7 +18,8 @@ extends KitPiece
 ## vending machine 0 to 5 by the run's seed: seeded_count()). When it's empty it
 ## offers nothing, and no words say so. A drink fills your stamina, and on Normal
 ## also mends DRINK_HEALTH; a snack gives back SNACK_STAMINA. The boss's cold
-## coffee has no effect and never runs out (its approved rule).
+## coffee has no effect, and its pot holds 3 cups (Augustine 21:41Z); a crew
+## member who refuses uses none.
 ## Co-op: as every kit piece (KitPiece): the host decides, every machine plays it
 ## out, and only the drinker's own machine changes their health and stamina.
 

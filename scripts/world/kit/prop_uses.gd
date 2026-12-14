@@ -13,7 +13,8 @@ extends RefCounted
 ##
 ## Approved by Augustine 2026-12-14 19:49Z (plan/approvals/prop-reactions-draft.md).
 ## The boss's coffee is the pot in the ground floor's security post; its secret
-## achievement goes only to a crew member who drinks it, and changes no stats.
+## achievement goes only to a crew member who drinks it, and changes no stats. Its
+## pot holds 3 cups for the crew (Augustine 2026-12-14 21:41Z): serves(3) where it's placed.
 const TYPES := {
 	"coffee": {"sound": "glass", "achievement": "secret:boss_coffee"},
 	"phone": {"sound": "click"},

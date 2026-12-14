@@ -467,7 +467,7 @@ func test_prop_use() -> void:
 	var net := t.root.get_node("Net")
 	var ach := "secret:boss_coffee"
 	net.profile.earned.erase(ach)
-	var cup := PropUse.make(level.kit, "cup", "coffee", Vector3(8, 0.9, 2), Vector3(0.3, 0.4, 0.3))
+	var cup := PropUse.make(level.kit, "cup", "coffee", Vector3(8, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(3)
 	var seen := []
 	cup.used_by.connect(func(peer, crew, took): seen.append([crew, took]))
 	check(PropUses.TYPES.keys().all(func(k): return str(VoiceLines.PROPS.get(k, PropUses.TYPES[k]).get("prompt", "")) != ""), "every prop with a use has an approved prompt")
@@ -475,14 +475,14 @@ func test_prop_use() -> void:
 	check(Achievements.name_of(ach) == "Drink the Boss's Coffee" and Achievements.is_secret(ach), "its achievement is a named secret")
 	p.crew = "sam"
 	await _press(level, cup)
-	check(cup.last_line == "Nah. I don't want coffee." and seen == [["sam", false]], "a character who won't drink it says so in their own words")
+	check(cup.last_line == "Nah. I don't want coffee." and seen == [["sam", false]] and cup.left == 3, "a character who won't drink it says so in their own words, and uses no cup")
 	check(not net.profile.earned.has(ach), "refusing earns nothing")
 	p.crew = "dana"
 	await _press(level, cup)
 	check(cup.last_line == "Cold and burnt. Still counts, chief." and seen[-1] == ["dana", true], "a character who drinks it reacts their way")
 	check(net.profile.earned.has(ach), "and drinking it earns the secret for the one who did")
 	await _press(level, cup)
-	check(cup.last_line == "" and seen.size() == 3 and cup.get_prompt(p) == "[E] Have a cup", "the second cup is only the pour: no line, and it's still there (nothing is used up)")
+	check(cup.last_line == "" and seen.size() == 3 and cup.left == 1 and cup.get_prompt(p) == "[E] Have a cup", "the second cup is only the pour, no line; the pot holds three for the crew")
 	var radio := PropUse.make(level.kit, "radio", "radio", Vector3(8.5, 0.9, 2), Vector3(0.3, 0.3, 0.3))
 	await _press(level, radio)
 	check(radio.last_line == "" and (level.kit.get_meta("sounds_played", []) as Array).any(func(x): return x.kind == "switch"), "a prop a character has no line for is just its sound")
@@ -522,11 +522,11 @@ func test_prop_use() -> void:
 		"a single one is gone once it's taken")
 	var counts := range(40).map(func(i): return PropUse.seeded_count("vend_%d" % i, 0, 5))
 	check(counts.all(func(c): return c >= 0 and c <= 5) and counts.has(0) and counts.has(5), "a vending machine holds 0 to 5 by the run's seed (%s)" % [counts.slice(0, 10)])
-	# The boss's coffee never runs out and does nothing to you.
+	# The boss's coffee does nothing to you, and its third cup is the last.
 	p.crew = "dana"
 	p.stamina = 10.0
 	await _press(level, cup)
-	check(cup.left == -1 and p.stamina < 15.0, "the boss's cold coffee does nothing to your stats, and there's enough for everyone")
+	check(cup.left == 0 and p.stamina < 15.0 and cup.get_prompt(p) == "", "the boss's cold coffee does nothing to your stats, and after three cups it's gone")
 	game.hard_mode = was_hard
 	p.health = 100.0
 	p.stamina = Player.STAMINA_MAX
@@ -625,12 +625,13 @@ func test_coop() -> void:
 	check(await _until(func(): return machines.all(func(l): return l.rides == 1 and not l.stall.stalled), 300)
 		and machines.all(func(l): return l.lift_to.contains(l.player.global_position)), "the client pulls the release: the ride ends on every machine, with each player at the floor")
 	for l in machines:
-		l.set_meta("cup", PropUse.make(l.kit, "coopcup", "coffee", Vector3(9, 0.9, 2), Vector3(0.3, 0.4, 0.3)))
+		l.set_meta("cup", PropUse.make(l.kit, "coopcup", "coffee", Vector3(9, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(3))
 	client.player.crew = "priya"
 	host.player.crew = "sam"
 	(client.get_meta("cup") as PropUse).interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.get_meta("cup").last_line == "Free coffee! Cold, but free!"), 60),
 		"a client's character drinks the coffee: on every machine it's their reaction")
+	check(machines.all(func(l): return l.get_meta("cup").left == 2), "and the pot has a cup less on every machine")
 	for l in machines:
 		l.set_meta("water", PropUse.make(l.kit, "coopwater", "water_cooler", Vector3(9.5, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(1))
 	host.player.stamina = 10.0
