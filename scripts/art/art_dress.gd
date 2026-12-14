@@ -124,6 +124,8 @@ static func skirting(parent: Node3D, center: Vector3, size: Vector3, gaps: Array
 			var seg_len: float = s[1] - s[0]
 			if seg_len < 0.05:
 				continue
+			if s[1] <= -length / 2.0 + t + 0.001 or s[0] >= length / 2.0 - t - 0.001:
+				continue  # a stub that would lie wholly inside the wall at this one's end
 			var mid: float = (s[0] + s[1]) / 2.0
 			var pos := center + Vector3(0, height / 2.0, 0)
 			var dims := Vector3(seg_len, height, 0.02) if along_x else Vector3(0.02, height, seg_len)
