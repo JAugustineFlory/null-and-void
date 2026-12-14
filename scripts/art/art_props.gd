@@ -1131,7 +1131,7 @@ static func coffee_maker(parent: Node, pos: Vector3, facing_deg: float = 0.0) ->
 ## middle; the control panel faces -Z (about 0.8 wide, 0.95 deep with the
 ## basket, 1.1 tall). Solid: one box collider round the stand and the basket.
 static func line_printer(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> StaticBody3D:
-	var body := _body(parent, pos, facing_deg, "LinePrinter", Vector3(0.8, 1.1, 0.95), Vector3(0, 0.55, 0.1))
+	var body := _body(parent, pos, facing_deg, "LinePrinter", Vector3(0.8, 1.01, 0.95), Vector3(0, 0.505, 0.1))  # its top is the lid, where a printout lies
 	var m := ArtMesh.new()
 	var steel := Color(0.3, 0.31, 0.33)
 	var shell := Color(0.78, 0.76, 0.7)
@@ -1149,10 +1149,10 @@ static func line_printer(parent: Node, pos: Vector3, facing_deg: float = 0.0) ->
 	m.box(Vector3(0, 0.372, -0.02), Vector3(0.4, 0.004, 0.28), paper)
 	for i in 3:
 		m.box(Vector3(0, 0.3745, -0.13 + i * 0.09), Vector3(0.38, 0.001, 0.03), bar)
-	# The printer: a low cabinet, the sloping lid, the control panel on the right.
+	# The printer: a low cabinet, its lid (flat on top, 1.01 m up, so a printout
+	# can lie on it), the control panel on the right.
 	m.box(Vector3(0, 0.84, 0.01), Vector3(0.78, 0.24, 0.5), shell, 0.0, ["bottom"])
-	var lid := Basis(Vector3.RIGHT, deg_to_rad(8.0))
-	m.oriented_box(Vector3(0, 0.985, 0.02), Vector3(0.74, 0.05, 0.46), shell.darkened(0.06), lid)
+	m.box(Vector3(0, 0.985, 0.02), Vector3(0.74, 0.05, 0.46), shell.darkened(0.06), 0.0, ["bottom"])
 	m.box(Vector3(0.27, 0.86, -0.242), Vector3(0.18, 0.12, 0.02), dark)  # the panel
 	for i in 3:
 		m.box(Vector3(0.21 + i * 0.045, 0.82, -0.254), Vector3(0.03, 0.018, 0.006), Color(0.55, 0.55, 0.52))
