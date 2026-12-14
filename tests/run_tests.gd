@@ -121,6 +121,7 @@ func _run_group(g: String) -> void:
 		"floor_g_carry":
 			await _run_file("res://tests/ground_carry_tests.gd")
 			await _run_file("res://tests/ground_scale_tests.gd")
+			await _run_file("res://tests/ground_keys_tests.gd")
 		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 
@@ -2099,9 +2100,11 @@ func test_ground_floor() -> void:
 	# Nothing discoverable is labelled.
 	var labels: Array = level.find_children("*", "Label3D", true, false).map(func(l): return l.text.to_upper())
 	check(not labels.any(func(t): return t.contains("VENT") or t.contains("AIR RETURN")), "vents carry no labels")
-	# The staff rooms' doors carry their signs, word for word as approved (2026-11-22), once each.
+	# The staff rooms' doors carry their signs, word for word as approved (2026-11-22), once each
+	# (the staff keys' tags repeat three of them: GroundKeys).
 	var signs := ["VISITOR BADGES", "SECURITY", "FACILITIES", "FACILITIES MANAGER", "CONFERENCE ROOM", "BUILDING SERVICES", "JANITOR", "KITCHEN", "RECEIVING"]
-	var missing: Array = signs.filter(func(s): return labels.count(s) != 1)
+	var on_doors: Array = level.find_children("*", "Label3D", true, false).filter(func(l): return not String(l.name).begins_with("KeyTag_")).map(func(l): return l.text.to_upper())
+	var missing: Array = signs.filter(func(s): return on_doors.count(s) != 1)
 	check(missing.is_empty(), "each staff room's door has its sign (not right: %s)" % [missing])
 	check(not labels.any(func(t): return t.contains("LOST")), "and the lost property shelf carries no label")
 	# The Hum: it grows while you stand in the dark corridor, and fades with your flashlight on.

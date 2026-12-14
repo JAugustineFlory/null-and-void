@@ -8,7 +8,7 @@ extends RefCounted
 ## they pulled is still out (so the fan is still, or the lobby dark), the gate
 ## they pried hangs open, the roll-up door is where they left it, the monitors
 ## show what they patched, the cable hangs where they tied it, the spare
-## terminal has the parts they fitted.
+## terminal has the parts they fitted, the staff rooms they unlocked are unlocked.
 ##
 ## Gear they carried into the lift (GroundVents.leave_gear) was left behind at
 ## the doors: it lies on the lift hall's floor beside them (`left`). Nobody says
@@ -33,13 +33,14 @@ const LEFT_SPOTS := [
 ]
 
 
-## Floor G as it stands on `level` (Level 0: its vents, dock, cameras, cable run
-## and spare terminal). Run it on every machine as the lift's doors close.
+## Floor G as it stands on `level` (Level 0: its vents, dock, cameras, staff keys,
+## cable run and spare terminal). Run it on every machine as the lift's doors close.
 static func read(level: Node) -> Dictionary:
 	var was := {
 		"vents": level.vents.carried(),
 		"dock": level.dock.carried(),
 		"cameras": level.cameras.carried(),
+		"keys": level.keys.carried(),
 		"cable": level.cable_run.tied,
 		# The spare terminal: the parts it still wants, and what lies where its
 		# keyboard and cord were found ("" for nothing).
@@ -92,8 +93,8 @@ static func left(was: Dictionary) -> Array:
 	return out
 
 
-## Starts Level 4's floor G (`level`: its g_vents, g_dock, g_cameras, g_cable_run
-## and the spare's g_spare_keyboard and g_spare_cord) from record `was`, and lays
+## Starts Level 4's floor G (`level`: its g_vents, g_dock, g_cameras, g_keys,
+## g_cable_run and the spare's g_spare_keyboard and g_spare_cord) from record `was`, and lays
 ## what was left at the lift under `parent` (floor G's own node). Returns those
 ## pickups. Call it on every machine once the floor is built and dressed.
 static func apply(level: Node, parent: Node3D, was: Dictionary) -> Array[GearPickup]:
@@ -103,6 +104,7 @@ static func apply(level: Node, parent: Node3D, was: Dictionary) -> Array[GearPic
 	level.g_vents.start_as(was.get("vents", {}), level)
 	level.g_dock.start_as(was.get("dock", {}))
 	level.g_cameras.start_as(was.get("cameras", {}))
+	level.g_keys.start_as(was.get("keys", {}))
 	if was.get("cable", false):
 		level.g_cable_run.tie(0)
 	lay(level.g_spare_keyboard, was.get("keyboard", "keyboard"))
