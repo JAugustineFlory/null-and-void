@@ -1482,3 +1482,248 @@ static func ups_batteries(parent: Node, pos: Vector3, facing_deg: float = 0.0, l
 	m.box(Vector3(-length / 2.0 + 0.16, tall - 0.085, -0.249), Vector3(0.2, 0.1, 0.004), Color(0.95, 0.78, 0.1))
 	m.commit(body, "Mesh", true, 0.6)
 	return body
+
+
+# --- Floor 22's lab wing, CCTV room, badge office and security office ---------
+
+## A lab bench: black epoxy top 0.92 m up on cupboards and drawers, with a
+## two-tier reagent shelf along its back holding brown and clear bottles. Papers
+## and kit go on the top at y 0.92.
+static func lab_bench(parent: Node, pos: Vector3, facing_deg: float = 0.0, length := 2.4) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "LabBench", Vector3(length, 0.92, 0.75), Vector3(0, 0.46, 0))
+	_solid(body, Vector3(length, 0.9, 0.26), Vector3(0, 1.4, 0.245))  # the shelf over its back
+	var m := ArtMesh.new()
+	var cab := Color(0.62, 0.63, 0.6)
+	var door := Color(0.68, 0.69, 0.66)
+	var pull := Color(0.3, 0.3, 0.31)
+	m.box(Vector3(0, 0.47, 0.025), Vector3(length - 0.04, 0.82, 0.68), cab, 0.0, ["bottom"])
+	m.box(Vector3(0, 0.04, 0.04), Vector3(length - 0.08, 0.08, 0.64), Color(0.12, 0.12, 0.12), 0.0, ["bottom"])  # the kick plate
+	m.box(Vector3(0, 0.9, 0), Vector3(length, 0.04, 0.75), Color(0.07, 0.07, 0.075))  # epoxy top
+	# Bays of 0.6 m: a drawer over a cupboard door.
+	var bays := maxi(1, roundi(length / 0.6))
+	var bay := (length - 0.04) / float(bays)
+	for b in bays:
+		var x := -length / 2.0 + 0.02 + (b + 0.5) * bay
+		m.box(Vector3(x, 0.76, -0.316), Vector3(bay - 0.03, 0.14, 0.012), door, 0.0, ["+z"])
+		m.box(Vector3(x, 0.43, -0.316), Vector3(bay - 0.03, 0.48, 0.012), door, 0.0, ["+z"])
+		m.box(Vector3(x, 0.79, -0.327), Vector3(0.12, 0.014, 0.01), pull, 0.0, ["+z"])
+		m.box(Vector3(x + bay / 2.0 - 0.06, 0.55, -0.327), Vector3(0.014, 0.12, 0.01), pull, 0.0, ["+z"])
+	# The reagent shelf: uprights, two shelves, bottles.
+	for sx: float in [-1.0, 1.0]:
+		m.box(Vector3(sx * (length / 2.0 - 0.03), 1.4, 0.245), Vector3(0.03, 0.9, 0.26), Color(0.55, 0.56, 0.58), 0.0, ["bottom"])
+	for y: float in [1.3, 1.68]:
+		m.box(Vector3(0, y, 0.245), Vector3(length - 0.06, 0.025, 0.26), Color(0.55, 0.56, 0.58))
+		var x := -length / 2.0 + 0.12
+		var k := 0
+		while x < length / 2.0 - 0.12:
+			var brown := k % 3 != 1
+			var h := 0.16 if k % 2 == 0 else 0.11
+			m.box(Vector3(x, y + 0.0125 + h / 2.0, 0.24), Vector3(0.07, h, 0.07), Color(0.3, 0.17, 0.06) if brown else Color(0.78, 0.84, 0.86), 0.0, ["bottom"])
+			m.box(Vector3(x, y + 0.0125 + h + 0.015, 0.24), Vector3(0.035, 0.03, 0.035), Color(0.1, 0.1, 0.1) if brown else Color(0.2, 0.35, 0.75), 0.0, ["bottom"])
+			x += 0.11 + (0.05 if k % 4 == 3 else 0.0)
+			k += 1
+	m.commit(body, "Mesh", true, 0.45)
+	return body
+
+
+## A chemical fume hood: a cupboard base, the work chamber behind a sliding
+## glass sash (half up), the exhaust duct to the ceiling and the airflow monitor
+## on the right post. `on` false: the monitor is dark but for its red alarm
+## (the hood's controller offline).
+static func fume_hood(parent: Node, pos: Vector3, facing_deg: float = 0.0, on := true) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "FumeHood", Vector3(1.5, 2.4, 0.9), Vector3(0, 1.2, 0))
+	var m := ArtMesh.new()
+	var shell := Color(0.85, 0.85, 0.82)
+	var dark := Color(0.15, 0.15, 0.16)
+	m.box(Vector3(0, 0.45, 0), Vector3(1.5, 0.9, 0.9), Color(0.62, 0.63, 0.6), 0.0, ["bottom"])  # base cupboards
+	for sx: float in [-0.375, 0.375]:
+		m.box(Vector3(sx, 0.47, -0.456), Vector3(0.71, 0.78, 0.012), Color(0.68, 0.69, 0.66), 0.0, ["+z"])
+	m.box(Vector3(0, 0.92, 0), Vector3(1.5, 0.04, 0.9), Color(0.07, 0.07, 0.075))  # work surface
+	# The chamber: back, roof, the two posts and the header over the sash.
+	m.box(Vector3(0, 1.45, 0.42), Vector3(1.5, 1.02, 0.06), shell, 0.0, ["+z"])
+	m.box(Vector3(0, 1.48, 0.39), Vector3(1.3, 0.96, 0.002), Color(0.32, 0.33, 0.34))  # the baffle
+	for sx: float in [-1.0, 1.0]:
+		m.box(Vector3(sx * 0.7, 1.45, 0), Vector3(0.1, 1.02, 0.9), shell, 0.0, ["top", "bottom"])
+	m.box(Vector3(0, 2.13, 0), Vector3(1.5, 0.34, 0.9), shell)  # the header
+	m.box(Vector3(0, 1.98, -0.452), Vector3(1.3, 0.03, 0.004), Color(0.6, 0.6, 0.58))  # sash track
+	m.box(Vector3(0, 1.4, -0.42), Vector3(1.28, 0.03, 0.03), dark)  # the sash's handle bar
+	m.box(Vector3(0, 2.36, 0.15), Vector3(0.3, 0.08, 0.3), Color(0.5, 0.52, 0.54))  # duct collar
+	m.box(Vector3(0.7, 1.6, -0.452), Vector3(0.08, 0.14, 0.006), Color(0.2, 0.21, 0.22))  # monitor
+	m.commit(body, "Mesh", true, 0.55)
+	_piece(body, Vector3(1.28, 0.56, 0.008), Vector3(0, 1.69, -0.4), ArtPalette.glass(Color(0.6, 0.7, 0.72)))  # the sash, half up
+	_piece(body, Vector3(1.2, 0.02, 0.06), Vector3(0, 1.93, 0.0), ArtPalette.glow(ArtPalette.LIGHT_FLUORESCENT, 1.4 if on else 0.0))
+	_piece(body, Vector3(0.05, 0.025, 0.004), Vector3(0.7, 1.63, -0.456), ArtPalette.glow(Color(0.4, 0.95, 0.5), 1.2) if on else ArtPalette.flat(Color(0.05, 0.06, 0.05), 0.3))
+	_piece(body, Vector3(0.015, 0.015, 0.004), Vector3(0.7, 1.565, -0.456), ArtPalette.glow(Color(1.0, 0.15, 0.1), 1.6) if not on else ArtPalette.flat(Color(0.25, 0.05, 0.04), 0.4))
+	return body
+
+
+## A class II biosafety cabinet: a steel cabinet on a stand, a sloped glass sash
+## over the work opening, the light inside it and the control strip above.
+static func biosafety_cabinet(parent: Node, pos: Vector3, facing_deg: float = 0.0, on := true) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "BiosafetyCabinet", Vector3(1.3, 2.1, 0.8), Vector3(0, 1.05, 0))
+	var m := ArtMesh.new()
+	var shell := Color(0.88, 0.88, 0.86)
+	var steel := Color(0.6, 0.62, 0.64)
+	for sx: float in [-0.6, 0.6]:  # the stand
+		for sz: float in [-0.33, 0.33]:
+			m.box(Vector3(sx, 0.36, sz), Vector3(0.04, 0.72, 0.04), steel, 0.0, ["bottom"])
+	m.box(Vector3(0, 0.3, 0), Vector3(1.2, 0.03, 0.66), steel)  # its shelf
+	m.box(Vector3(0, 0.8, 0.02), Vector3(1.3, 0.16, 0.76), shell)  # the base
+	m.box(Vector3(0, 1.25, 0.32), Vector3(1.3, 0.74, 0.16), shell, 0.0, ["top", "bottom"])  # back wall
+	for sx: float in [-1.0, 1.0]:
+		m.box(Vector3(sx * 0.61, 1.25, 0.0), Vector3(0.08, 0.74, 0.8), shell, 0.0, ["top", "bottom"])
+	m.box(Vector3(0, 1.2, 0.05), Vector3(1.14, 0.02, 0.5), steel)  # the steel work tray
+	m.box(Vector3(0, 1.86, 0.0), Vector3(1.3, 0.48, 0.8), shell)  # the filter housing
+	m.box(Vector3(0, 1.9, -0.402), Vector3(1.1, 0.12, 0.006), Color(0.2, 0.21, 0.24))  # control strip
+	for i in 5:
+		m.box(Vector3(-0.3 + i * 0.12, 1.9, -0.407), Vector3(0.05, 0.03, 0.006), Color(0.62, 0.62, 0.6))
+	m.box(Vector3(0, 0.62, -0.38), Vector3(0.5, 0.06, 0.02), Color(0.92, 0.75, 0.1))  # the biohazard band
+	m.commit(body, "Mesh", true, 0.5)
+	var sash := _piece(body, Vector3(1.14, 0.52, 0.008), Vector3(0, 1.38, -0.34), ArtPalette.glass(Color(0.55, 0.65, 0.68)))
+	sash.rotation_degrees.x = -12.0  # leans back at the top
+	_piece(body, Vector3(1.0, 0.02, 0.04), Vector3(0, 1.6, 0.1), ArtPalette.glow(ArtPalette.LIGHT_FLUORESCENT, 1.3 if on else 0.0))
+	_piece(body, Vector3(0.12, 0.04, 0.004), Vector3(0.42, 1.9, -0.406), ArtPalette.glow(Color(0.45, 0.85, 1.0), 1.1) if on else ArtPalette.flat(Color(0.05, 0.06, 0.07), 0.3))
+	return body
+
+
+## An upright ultra-low freezer: a white cabinet with one heavy door, its latch
+## handle, the temperature readout and a sample-log clipboard hook.
+static func upright_freezer(parent: Node, pos: Vector3, facing_deg: float = 0.0, on := true) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "UprightFreezer", Vector3(0.85, 1.98, 0.9), Vector3(0, 0.99, 0))
+	var m := ArtMesh.new()
+	var white := Color(0.9, 0.9, 0.88)
+	m.box(Vector3(0, 1.0, 0.03), Vector3(0.85, 1.9, 0.84), white, 0.0, ["bottom"])
+	m.box(Vector3(0, 0.04, 0.03), Vector3(0.8, 0.08, 0.8), Color(0.15, 0.15, 0.16), 0.0, ["bottom"])  # the plinth and casters
+	m.box(Vector3(0, 0.98, -0.415), Vector3(0.79, 1.5, 0.05), white.darkened(0.04), 0.0, ["+z"])  # the door
+	m.box(Vector3(0.33, 1.05, -0.45), Vector3(0.04, 0.32, 0.03), Color(0.45, 0.46, 0.48), 0.0, ["+z"])  # its latch handle
+	m.box(Vector3(0, 1.84, -0.392), Vector3(0.79, 0.16, 0.006), Color(0.2, 0.22, 0.26))  # control panel
+	m.box(Vector3(0.25, 1.84, -0.396), Vector3(0.12, 0.05, 0.004), Color(0.6, 0.6, 0.58))  # its keypad
+	m.box(Vector3(-0.38, 1.0, -0.2), Vector3(0.02, 0.02, 0.1), Color(0.5, 0.5, 0.5))  # the clipboard hook
+	m.commit(body, "Mesh", true, 0.45)
+	_piece(body, Vector3(0.16, 0.05, 0.004), Vector3(-0.15, 1.84, -0.396), ArtPalette.glow(Color(1.0, 0.25, 0.15), 1.3) if on else ArtPalette.flat(Color(0.05, 0.05, 0.05), 0.3))
+	return body
+
+
+## A floor-standing autoclave: a stainless cabinet with a round pressure door,
+## its locking wheel, a gauge and the cycle panel.
+static func autoclave(parent: Node, pos: Vector3, facing_deg: float = 0.0, on := true) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "Autoclave", Vector3(0.9, 1.6, 0.95), Vector3(0, 0.8, 0))
+	var m := ArtMesh.new()
+	var steel := Color(0.7, 0.72, 0.74)
+	m.box(Vector3(0, 0.82, 0.02), Vector3(0.9, 1.56, 0.91), steel, 0.0, ["bottom"])
+	m.box(Vector3(0, 0.03, 0.02), Vector3(0.84, 0.06, 0.85), Color(0.2, 0.2, 0.21), 0.0, ["bottom"])
+	m.rod(Vector3(0, 0.82, -0.44), Vector3(0, 0.82, -0.5), 0.3, steel.darkened(0.12), 16, true)  # the door
+	m.rod(Vector3(0, 0.82, -0.5), Vector3(0, 0.82, -0.56), 0.03, Color(0.3, 0.3, 0.32), 8, true)  # the hub
+	for a in 4:  # the wheel's spokes
+		var dir := Vector3(cos(a * PI / 2.0 + PI / 4.0), sin(a * PI / 2.0 + PI / 4.0), 0)
+		m.rod(Vector3(0, 0.82, -0.56) + dir * 0.03, Vector3(0, 0.82, -0.56) + dir * 0.16, 0.012, Color(0.2, 0.2, 0.22), 6, true)
+	m.box(Vector3(0, 1.44, -0.442), Vector3(0.7, 0.2, 0.006), Color(0.2, 0.22, 0.26))  # cycle panel
+	m.rod(Vector3(0.28, 1.2, -0.44), Vector3(0.28, 1.2, -0.47), 0.06, Color(0.9, 0.9, 0.88), 12, true)  # the gauge
+	m.box(Vector3(0.28, 1.21, -0.472), Vector3(0.004, 0.05, 0.002), Color(0.8, 0.1, 0.1))  # its needle
+	m.commit(body, "Mesh", true, 0.3, 0.6)
+	_piece(body, Vector3(0.22, 0.07, 0.004), Vector3(-0.15, 1.44, -0.446), ArtPalette.glow(Color(0.4, 0.95, 0.5), 1.1) if on else ArtPalette.flat(Color(0.05, 0.06, 0.05), 0.3))
+	return body
+
+
+## A rack of time-lapse VCRs: an open black rack with `decks` recorders, each
+## with its tape door and a lit clock, and a shelf of spare tapes at the foot.
+static func vcr_rack(parent: Node, pos: Vector3, facing_deg: float = 0.0, decks := 6, on := true) -> StaticBody3D:
+	decks = clampi(decks, 1, 8)
+	var body := _body(parent, pos, facing_deg, "VcrRack", Vector3(0.6, 1.8, 0.6), Vector3(0, 0.9, 0))
+	var m := ArtMesh.new()
+	var black := ArtPalette.RACK_BLACK
+	for sx: float in [-0.28, 0.28]:
+		for sz: float in [-0.27, 0.27]:
+			m.box(Vector3(sx, 0.9, sz), Vector3(0.04, 1.8, 0.04), black)
+	m.box(Vector3(0, 1.79, 0), Vector3(0.6, 0.02, 0.6), black)
+	m.box(Vector3(0, 0.1, 0), Vector3(0.52, 0.02, 0.54), black)  # the tape shelf
+	for i in 6:
+		m.box(Vector3(-0.2 + i * 0.08, 0.2, -0.05), Vector3(0.03, 0.18, 0.105), Color(0.08, 0.08, 0.08), 0.0, ["bottom"])
+		m.box(Vector3(-0.2 + i * 0.08, 0.22, -0.103), Vector3(0.026, 0.07, 0.002), Color(0.92, 0.9, 0.82))  # their labels
+	var glows: Array = []
+	for d in decks:
+		var y := 0.42 + d * 0.17
+		m.box(Vector3(0, y, 0.0), Vector3(0.43, 0.1, 0.4), Color(0.14, 0.14, 0.15) if d % 2 == 0 else Color(0.2, 0.2, 0.21))
+		m.box(Vector3(-0.08, y + 0.01, -0.201), Vector3(0.18, 0.04, 0.002), Color(0.05, 0.05, 0.05))  # the tape door
+		m.box(Vector3(0.16, y - 0.025, -0.202), Vector3(0.06, 0.014, 0.004), Color(0.5, 0.5, 0.5))  # buttons
+		m.box(Vector3(0, y - 0.0575, 0), Vector3(0.52, 0.015, 0.54), black)  # its shelf
+		glows.append(Vector3(0.14, y + 0.02, -0.203))
+	m.commit(body, "Mesh", true, 0.6)
+	if on:  # one strip of clocks, one mesh
+		var g := ArtMesh.new()
+		for p: Vector3 in glows:
+			g.box(p, Vector3(0.07, 0.02, 0.002), Color(0.35, 1.0, 0.55))
+		g.commit(body, "Clocks").material_override = ArtPalette.glow(Color(0.35, 1.0, 0.55), 1.4)
+	return body
+
+
+## A badge photo camera on its tripod, the lens toward -Z: where the badge office
+## takes the head-and-shoulders shot against its backdrop.
+static func badge_camera(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "BadgeCamera", Vector3(0.6, 1.5, 0.6), Vector3(0, 0.75, 0))
+	var m := ArtMesh.new()
+	var black := Color(0.08, 0.08, 0.09)
+	var leg := Color(0.3, 0.3, 0.32)
+	for a in 3:
+		var foot := Vector3(sin(a * TAU / 3.0), 0, cos(a * TAU / 3.0)) * 0.28
+		m.rod(Vector3(foot.x, 0.0, foot.z), Vector3(0, 1.2, 0), 0.012, leg, 6, true)
+	m.rod(Vector3(0, 1.2, 0), Vector3(0, 1.34, 0), 0.018, leg, 6, true)
+	m.box(Vector3(0, 1.4, 0.02), Vector3(0.16, 0.12, 0.12), black)  # the body
+	m.rod(Vector3(0, 1.4, -0.04), Vector3(0, 1.4, -0.14), 0.04, Color(0.12, 0.12, 0.13), 12, true)  # the lens
+	m.rod(Vector3(0, 1.4, -0.14), Vector3(0, 1.4, -0.142), 0.03, Color(0.15, 0.2, 0.28), 12, true)  # its glass
+	m.box(Vector3(0.05, 1.475, 0.02), Vector3(0.03, 0.03, 0.03), Color(0.85, 0.85, 0.82))  # the flash shoe
+	m.box(Vector3(0.05, 1.51, 0.0), Vector3(0.09, 0.05, 0.06), black)  # the flash
+	m.commit(body, "Mesh", true, 0.5)
+	return body
+
+
+## A pouch laminator for a desk top (pos.y = the desk's top): the slot along its
+## front, a fresh badge pouch coming out, and its ready light. Not solid.
+static func laminator(parent: Node, pos: Vector3, facing_deg: float = 0.0, on := true) -> Node3D:
+	var root := _node(parent, pos, facing_deg, "Laminator")
+	var m := ArtMesh.new()
+	m.box(Vector3(0, 0.045, 0), Vector3(0.36, 0.09, 0.2), Color(0.82, 0.8, 0.74), 0.0, ["bottom"])
+	m.box(Vector3(0, 0.07, -0.101), Vector3(0.28, 0.008, 0.002), Color(0.05, 0.05, 0.05))  # the slot
+	m.box(Vector3(0, 0.015, -0.15), Vector3(0.1, 0.002, 0.1), Color(0.95, 0.95, 0.92), 0.0, ["bottom"])  # a pouch out the front
+	m.box(Vector3(0, 0.0165, -0.155), Vector3(0.05, 0.001, 0.035), ArtPalette.HALCYON_NAVY)
+	m.commit(root, "Mesh", false, 0.5)
+	_piece(root, Vector3(0.012, 0.012, 0.004), Vector3(0.14, 0.07, -0.102), ArtPalette.glow(Color(0.4, 1.0, 0.4), 1.4) if on else ArtPalette.flat(Color(0.1, 0.15, 0.1), 0.4))
+	return root
+
+
+## The security office's dispatch console: a long desk with a raised turret of
+## three monitors, the radio control panel below them, a gooseneck mic and a
+## multi-line phone. Sit at its front (-Z); the desk top is 0.76 m.
+static func dispatch_console(parent: Node, pos: Vector3, facing_deg: float = 0.0, width := 2.4, on := true) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "DispatchConsole", Vector3(width, 0.76, 0.9), Vector3(0, 0.38, 0))
+	_solid(body, Vector3(width - 0.2, 0.6, 0.3), Vector3(0, 1.06, 0.28))  # the turret
+	var m := ArtMesh.new()
+	var shell := Color(0.32, 0.33, 0.35)
+	var top := Color(0.45, 0.42, 0.38)
+	m.box(Vector3(0, 0.74, 0), Vector3(width, 0.04, 0.9), top)
+	for sx: float in [-1.0, 1.0]:
+		m.box(Vector3(sx * (width / 2.0 - 0.25), 0.36, 0.05), Vector3(0.5, 0.72, 0.78), shell, 0.0, ["top"])  # pedestals
+	m.box(Vector3(0, 0.45, 0.42), Vector3(width - 1.0, 0.5, 0.02), shell)  # modesty panel
+	m.box(Vector3(0, 1.06, 0.3), Vector3(width - 0.2, 0.6, 0.26), shell, 0.0, ["bottom"])  # the turret
+	var screens: Array = []
+	for i in 3:
+		var x := (i - 1) * 0.6
+		m.oriented_box(Vector3(x, 1.12, 0.14), Vector3(0.44, 0.34, 0.06), Color(0.12, 0.12, 0.13), Basis(Vector3.RIGHT, deg_to_rad(-8.0)))
+		screens.append(x)
+	# The radio panel: channel keys, two rows, and the volume knobs.
+	m.oriented_box(Vector3(0, 0.82, 0.1), Vector3(width - 0.4, 0.1, 0.26), Color(0.18, 0.19, 0.2), Basis(Vector3.RIGHT, deg_to_rad(-20.0)))
+	for r in 2:
+		for k in 10:
+			m.oriented_box(Vector3(-0.68 + k * 0.15, 0.85 + r * 0.03, 0.06 + r * 0.08), Vector3(0.08, 0.02, 0.05), Color(0.62, 0.62, 0.6) if k % 5 else Color(0.8, 0.2, 0.15), Basis(Vector3.RIGHT, deg_to_rad(-20.0)))
+	# The gooseneck mic on its base, and the phone.
+	m.box(Vector3(-0.85, 0.785, -0.1), Vector3(0.1, 0.05, 0.12), Color(0.1, 0.1, 0.1), 0.0, ["bottom"])
+	m.rod(Vector3(-0.85, 0.81, -0.1), Vector3(-0.8, 1.05, -0.22), 0.008, Color(0.15, 0.15, 0.16), 6, true)
+	m.rod(Vector3(-0.8, 1.05, -0.22), Vector3(-0.78, 1.04, -0.29), 0.018, Color(0.08, 0.08, 0.08), 8, true)
+	m.box(Vector3(0.85, 0.8, -0.15), Vector3(0.22, 0.08, 0.2), Color(0.15, 0.15, 0.16), 0.0, ["bottom"])
+	m.box(Vector3(0.85, 0.855, -0.15), Vector3(0.2, 0.03, 0.05), Color(0.1, 0.1, 0.1), 0.0, ["bottom"])  # the handset
+	m.commit(body, "Mesh", true, 0.6)
+	var glass: Material = ArtPalette.glow(Color(0.25, 0.4, 0.55), 0.9) if on else ArtPalette.flat(Color(0.05, 0.06, 0.07), 0.15)
+	for x: float in screens:
+		var s := _piece(body, Vector3(0.38, 0.28, 0.004), Vector3(x, 1.12, 0.108), glass)
+		s.rotation_degrees.x = -8.0
+	return body
