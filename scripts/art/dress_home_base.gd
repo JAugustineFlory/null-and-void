@@ -231,7 +231,7 @@ static func _briefing_corner(level: LevelBase, dress: Node3D) -> void:
 		if stool:
 			ArtDress.hide_block(stool)
 			var top: Vector3 = HomeBase.CREW_SEATS[i]
-			ArtProps.bar_stool(dress, Vector3(top.x, 0, top.z), top.y, Color(0.55, 0.12, 0.1), i == 4)
+			ArtProps.bar_stool(dress, Vector3(top.x, 0, top.z), top.y, Color(0.55, 0.12, 0.1), i == 4, false)  # HomeBase seats the crew
 	# On the counter: the coffee, everyone's mugs, a stack of floppies.
 	var on := HomeBase.COUNTER + Vector3(0, 1.04, 0)
 	ArtProps.coffee_maker(dress, on + Vector3(0.05, 0, -1.2), -90)
@@ -403,7 +403,7 @@ static func _shop_bag(level: Node) -> void:
 
 ## Somewhere to sit (Seat, from Movement): E on the chair sits you facing the way it faces.
 static func _seat(chair: Node3D) -> Seat:
-	return Seat.create_at(chair.get_parent(), chair.transform * Vector3(0, ArtKit.CHAIR_SEAT, 0), chair.rotation.y, Vector2(0.42, 0.4))
+	return ArtProps.seat_of(ArtProps.sittable(chair, ArtKit.CHAIR_SEAT))
 
 
 ## The punch bag's stand: black powder-coated square tube, a gusset in each top

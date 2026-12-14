@@ -127,6 +127,7 @@ static func folding_chair(parent: Node, pos: Vector3, facing_deg := 0.0) -> Stat
 		ArtProps._piece(body, Vector3(0.025, 0.88, 0.025), Vector3(sx * 0.2, 0.44, 0.19), steel)
 		var front := ArtProps._piece(body, Vector3(0.025, 0.47, 0.025), Vector3(sx * 0.2, 0.23, -0.12), steel)
 		front.rotation_degrees.x = 15.0
+	ArtProps.sittable(body, CHAIR_SEAT)
 	return body
 
 
