@@ -24,6 +24,12 @@ var lift: Elevator
 var lift_to: Elevator
 var stall: ElevatorStall
 var rides := 0
+## A lift at x 50 riding to one at x 60 that sticks at its own landing, raised
+## (ElevatorStall.attach_at_landing), its shaft bay on the car's left.
+var lift_a: Elevator
+var lift_b: Elevator
+var landing: ElevatorStall
+var landing_rides := 0
 ## A filing cabinet: four drawers that open and shut (Openable).
 var filing: Node3D
 
@@ -58,6 +64,11 @@ func build() -> void:
 	lift_to = Elevator.create(self, geo, Vector3(40, 0, -1), 0, "3", ["G", "1", "2", "3"])
 	lift.link_to(lift_to)
 	stall = ElevatorStall.attach(lift, geo, "bench_lift")
+	Greybox.box(geo, Vector3(56, -0.1, 1), Vector3(18, 0.2, 10), Color(0.3, 0.3, 0.32), "LandingFloor")
+	lift_a = Elevator.create(self, geo, Vector3(50, 0, -1), 0, "22", ["22", "18"], "18")
+	lift_b = Elevator.create(self, geo, Vector3(60, 0, -1), 0, "18", ["22", "18"])
+	lift_a.link_to(lift_b)
+	landing = ElevatorStall.attach_at_landing(lift_b, geo, "bench_landing", -1.0)
 	filing = ArtProps.filing_cabinet(geo, Vector3(8, 0, 4), 0)
 	var x := -6.0
 	for item in ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher"]:
@@ -75,3 +86,15 @@ func _ride() -> void:
 
 func _arm_stall() -> void:
 	stall.arm()
+
+
+## Every machine (a sync.event): the lift at x 50 shuts and rides to the one at x 60.
+func _ride_landing() -> void:
+	lift_a.close()
+	await lift_a.closed
+	await lift_a.ride()
+	landing_rides += 1
+
+
+func _arm_landing() -> void:
+	landing.arm()

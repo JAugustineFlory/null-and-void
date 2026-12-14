@@ -11,6 +11,20 @@ extends Node3D
 ## Either way the ride ends as usual for everyone, in the car, on its roof or on the
 ## ladder: the crew is carried into the destination car and its doors open.
 ## Needs 5.6 m clear above the car for the shaft. Co-op: as every kit piece.
+##
+## At the landing (attach_at_landing, on the DESTINATION car; Augustine 2026-12-14,
+## floor 18 call 4): no jump cut. A ride into that car, if it should stall, hands
+## the crew over while the doors are still shut, into the car raised RISE above its
+## sill, and the stall plays out there. Two ways out, and the car stays stuck after:
+##   - the doors: Movement's pry opens them on the gap, and the crew drops into the
+##     lobby (place PryDoors in the car at pry_spot(), under the car node);
+##   - the roof: the hatch, then down the ladder in the shaft bay beside the car
+##     (bay_rect()) to the shaft access door at its foot, whose release (on the shaft
+##     side) swings it open onto the lobby.
+## The floor leaves free: a BAY m strip of lobby wall beside the car's doorway on
+## `side`, the opening in front of the car up to OPENING_TOP, LANDING_CLEAR m above
+## the sill over the car and the bay, and lobby floor under the bay. The lobby
+## wall above the opening is the floor's own.
 
 ## Every machine: the ride stuck (true) or got going again.
 signal stalled_changed(stalled: bool)
@@ -24,6 +38,25 @@ const HATCH := Rect2(0.25, 1.1, 1.0, 1.0)
 ## From the car's roof to the landing door's sill above it.
 const TO_LANDING := 3.0
 const SHAFT_H := 5.5
+## At the landing: how far above its sill the car sticks, how wide the shaft bay
+## beside it is, its access door, the lobby opening the floor keeps in front of the
+## car, and the clear height the floor keeps above the sill.
+const RISE := 1.0
+const BAY := 1.0
+const ACCESS_DOOR := Vector2(0.9, 2.0)
+const OPENING_TOP := 2.6
+const HEADROOM := 2.1
+const LANDING_CLEAR := 5.8
+
+## Stalls at its own landing, raised RISE (attach_at_landing), not between floors.
+var at_landing := false
+## Which side of the car (-1 its left, +1 its right, facing out) the shaft bay is on.
+var side := -1.0
+## At the landing: the car's raised, and the access door's hinge (it swings out).
+var raised := false
+var access_door: Node3D
+var _shell: Node3D
+var _shaft: Node3D
 
 var elevator: Elevator
 var armed := false
@@ -54,6 +87,35 @@ static func attach(e: Elevator, geo: Node3D, key := "") -> ElevatorStall:
 	e.stall = s
 	s._build(geo)
 	return s
+
+
+## On the car a ride arrives in: if it should stall (arm, when), the crew is handed
+## over into this car raised RISE above its sill, doors shut, and it sticks there.
+## `bay_side` puts the shaft bay on the car's left (-1) or right (+1), facing out.
+static func attach_at_landing(e: Elevator, geo: Node3D, key := "", bay_side := -1.0) -> ElevatorStall:
+	var s := ElevatorStall.new()
+	s.name = "Stall"
+	s.elevator = e
+	s.at_landing = true
+	s.side = signf(bay_side) if bay_side != 0.0 else -1.0
+	e.add_child(s)
+	e.stall = s
+	s._build_at_landing(geo)
+	return s
+
+
+## At the landing: where Movement's PryDoors goes, in the car's space (parent it to
+## the car, so it rises with it): the gap between the leaves, a metre up.
+func pry_spot() -> Vector3:
+	return Vector3(0, 1.0, 0.25)
+
+
+## At the landing: the shaft bay beside the car, in the car's space before it rises
+## (x, y from the sill, z). The floor keeps it, and the lobby wall in front of it, free.
+func bay_rect() -> AABB:
+	var inner := Elevator.SIZE.x / 2.0 + 0.1
+	var x0 := inner if side > 0.0 else -inner - BAY
+	return AABB(Vector3(x0, 0, 0), Vector3(BAY, RISE + roof_y() + HEADROOM, Elevator.SIZE.z))
 
 
 ## Every machine: the next ride stalls.
@@ -105,6 +167,52 @@ func _sync_links() -> void:
 		pry.set("enabled", stalled)
 	if is_instance_valid(hatch_climb):
 		hatch_climb.set("active", stalled and hatch.is_open)
+
+
+## Elevator.ride, on every machine, as it hands the crew over to this car: raise it
+## first, so they land in it up off its sill.
+func raise_for_arrival() -> void:
+	if raised:
+		return
+	raised = true
+	# Its doors are shut: the car's been on its way here.
+	if elevator._tween:
+		elevator._tween.kill()
+	elevator.is_closing = false
+	elevator.open_amount = 0.0
+	var up := Vector3.UP * RISE
+	elevator.global_position += up
+	if is_instance_valid(_shell):
+		_shell.global_position += up
+	# Under the raised car: its underside and toe guard, down to the sill.
+	var w := Elevator.SIZE.x
+	var d := Elevator.SIZE.z
+	Greybox.box(_shaft, Vector3(0, (RISE - 0.1) / 2.0, d / 2.0), Vector3(w + 0.2, RISE - 0.1, d + 0.1), Color(0.3, 0.31, 0.33), "CarUnderside")
+
+
+## Elevator.ride, on every machine, once the crew is in this raised car: it sticks.
+func stall_at_landing() -> void:
+	var e := elevator
+	stalled = true
+	e.riding = true  # its buttons do nothing now, and the car never rides again
+	if once:
+		armed = false
+		conditions.clear()
+	e._set_car_light(0.35)
+	if e.get_parent() is Node3D:
+		Sfx.play(e, "lift_stall", Vector3(0, Elevator.SIZE.y, Elevator.SIZE.z / 2))
+	hatch.enabled = not hatch.is_open
+	door_release.enabled = true
+	_sync_links()
+	stalled_changed.emit(true)
+	var how: String = await released_by
+	stalled = false
+	if how == "pry":
+		e.open()
+	hatch.enabled = false
+	_sync_links()
+	e._set_car_light(1.0)
+	stalled_changed.emit(false)
 
 
 ## Every machine: the crew is out (the release, or the pry finishing).
@@ -266,3 +374,103 @@ func _hide_art_ceiling(h: float, d: float) -> void:
 		elif m.position.is_equal_approx(Vector3(0, h - 0.01, d / 2)):
 			m.scale.x = 0.55
 			m.position.x = -0.35
+
+
+## At the landing: the car's roof with its hatch (it rises with the car), the shaft
+## round the car and the bay beside it, the bay's ladder, and its access door with
+## the release on the shaft side.
+func _build_at_landing(geo: Node3D) -> void:
+	var e := elevator
+	var w := Elevator.SIZE.x
+	var h := Elevator.SIZE.y
+	var d := Elevator.SIZE.z
+	var steel := Color(0.5, 0.52, 0.55)
+	var dark := steel.darkened(0.4)
+	for n in geo.get_children():
+		if String(n.name).contains("ElevatorShell") and (n as Node3D).global_transform.is_equal_approx(e.global_transform):
+			_shell = n
+	# The roof: part of the car, so it goes up with its shell.
+	var roof_parent: Node3D = _shell if _shell else e
+	for n in (_shell.get_children() if _shell else []):
+		if n is StaticBody3D and n.position.is_equal_approx(Vector3(0, h + 0.05, d / 2)):
+			n.queue_free()
+	_hide_art_ceiling(h, d)
+	var x0 := HATCH.position.x - HATCH.size.x / 2.0
+	var x1 := HATCH.position.x + HATCH.size.x / 2.0
+	var z0 := HATCH.position.y - HATCH.size.y / 2.0
+	var z1 := HATCH.position.y + HATCH.size.y / 2.0
+	var left := -w / 2.0 - 0.1
+	var right := w / 2.0 + 0.1
+	var back := d + 0.05
+	_slab(roof_parent, Rect2(left, -0.05, x0 - left, back + 0.05), h, steel)
+	_slab(roof_parent, Rect2(x1, -0.05, right - x1, back + 0.05), h, steel)
+	_slab(roof_parent, Rect2(x0, -0.05, x1 - x0, z0 + 0.05), h, steel)
+	_slab(roof_parent, Rect2(x0, z1, x1 - x0, back - z1), h, steel)
+	# The shaft, standing still: its walls round the car and the bay, sill to top.
+	_shaft = Node3D.new()
+	_shaft.name = "StallShaft_" + e.floor_label
+	geo.add_child(_shaft)
+	_shaft.global_transform = e.global_transform
+	var top := RISE + roof_y() + HEADROOM
+	var bay := bay_rect()
+	var far := bay.position.x + bay.size.x if side > 0.0 else bay.position.x  # the bay's outer edge
+	var near := -side * (w / 2.0 + 0.1)  # the car's other side
+	Greybox.box(_shaft, Vector3(far + side * 0.1, top / 2.0, d / 2.0), Vector3(0.2, top, d + 0.6), dark, "ShaftWallBay")
+	Greybox.box(_shaft, Vector3(near - side * 0.1, top / 2.0, d / 2.0), Vector3(0.2, top, d + 0.6), dark, "ShaftWallSide")
+	var span := absf(far - near) + 0.4
+	Greybox.box(_shaft, Vector3((far + near) / 2.0, top / 2.0, back + 0.15), Vector3(span, top, 0.2), dark, "ShaftWallBack")
+	# The bay's front: the access door, and the frame round and above it.
+	var mid := bay.position.x + BAY / 2.0
+	var door_w := ACCESS_DOOR.x
+	var post := (BAY - door_w) / 2.0
+	for sx in [-1.0, 1.0]:
+		Greybox.box(_shaft, Vector3(mid + sx * (door_w / 2.0 + post / 2.0), top / 2.0, -0.05), Vector3(post, top, 0.1), dark, "ShaftBayFrame")
+	Greybox.box(_shaft, Vector3(mid, (ACCESS_DOOR.y + top) / 2.0, -0.05), Vector3(door_w, top - ACCESS_DOOR.y, 0.1), dark, "ShaftBayHeader")
+	# The door: hinged on its edge away from the car, it swings out into the lobby.
+	access_door = Node3D.new()
+	access_door.name = "AccessDoor"
+	access_door.position = Vector3(mid + side * door_w / 2.0, 0, -0.05)
+	_shaft.add_child(access_door)
+	Greybox.box(access_door, Vector3(-side * door_w / 2.0, ACCESS_DOOR.y / 2.0, 0), Vector3(door_w - 0.02, ACCESS_DOOR.y - 0.02, 0.06), steel.lightened(0.1), "AccessLeaf")
+	# Its ladder: on the bay's outer wall, from the lobby floor to above the roof.
+	Traversal.climbable(_shaft, Vector3(far, 0, 0.6), Vector3(far, RISE + roof_y() + 0.6, 0.6), Vector3(-side, 0, 0), 0.6)
+	# The hatch: its lid is the piece, on the car (it rises with it).
+	hatch = ItemLock.make(e, "hatch", Vector3(HATCH.position.x, h + 0.05, HATCH.position.y), Vector3(HATCH.size.x, 0.1, HATCH.size.y), "",
+		KitWords.say("hatch_open"), "")
+	hatch.sound = "hatch_lid"
+	hatch.kind = "lever"
+	hatch.enabled = false
+	_hatch_frame = Node3D.new()
+	_hatch_frame.name = "Lid"
+	hatch.add_child(_hatch_frame)
+	KitPiece._box(_hatch_frame, Vector3.ZERO, Vector3(HATCH.size.x - 0.04, 0.04, HATCH.size.y - 0.04), steel.darkened(0.2))
+	KitPiece._box(_hatch_frame, Vector3(0, -0.03, 0), Vector3(0.3, 0.02, 0.05), Color(0.1, 0.1, 0.1))
+	hatch.opened.connect(func(_peer):
+		for c in hatch.get_children():
+			if c is CollisionShape3D:
+				c.disabled = true
+		_hatch_frame.position = Vector3(HATCH.size.x / 2.0 + 0.1, 0.5, 0)
+		_hatch_frame.rotation_degrees.z = 90
+		_sync_links())
+	# The release: on the shaft side, on the header just over the door (out of the
+	# doorway's way), in reach from the bay's floor.
+	door_release = ItemLock.make(_shaft, "door_release", Vector3(mid, ACCESS_DOOR.y + 0.12, 0.06), Vector3(0.2, 0.2, 0.1), "",
+		KitWords.say("door_release"), "")
+	door_release.sound = "landing_release"
+	door_release.enabled = false
+	KitPiece._box(door_release, Vector3(0, 0.1, -0.03), Vector3(0.1, 0.06, 0.02), steel.darkened(0.2))
+	release_handle = Node3D.new()
+	release_handle.name = "Handle"
+	release_handle.position = Vector3(0, 0.1, 0)
+	door_release.add_child(release_handle)
+	KitPiece._box(release_handle, Vector3(0, -0.11, 0), Vector3(0.05, 0.22, 0.04), Color(0.75, 0.6, 0.1))
+	door_release.opened.connect(func(_peer):
+		door_release.is_open = false
+		var pull := release_handle.create_tween()
+		pull.tween_property(release_handle, "rotation_degrees:x", -PULL_DEG, 0.15)
+		pull.tween_interval(0.35)
+		pull.tween_property(release_handle, "rotation_degrees:x", 0.0, 0.3).set_trans(Tween.TRANS_BACK)
+		var swing := access_door.create_tween()
+		swing.tween_property(access_door, "rotation_degrees:y", -side * 100.0, 0.6).set_trans(Tween.TRANS_SINE)
+		Sfx.play(access_door, "door_creak", Vector3.ZERO)
+		release("hatch"))

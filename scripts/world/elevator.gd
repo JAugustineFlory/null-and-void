@@ -334,8 +334,16 @@ func ride(seconds: float = RIDE_TIME) -> void:
 		art.call("set_floor", label_of(to))
 		art.call("set_direction", 0)
 	if destination:
-		carry_players_to(destination)
-		destination.open()
+		var landing = destination.stall
+		if landing and landing.get("at_landing") and landing.should_stall():
+			# It sticks at its landing (ElevatorStall.attach_at_landing): the crew is
+			# handed over into the car raised off its sill, and its doors stay shut.
+			landing.raise_for_arrival()
+			carry_players_to(destination)
+			landing.stall_at_landing()
+		else:
+			carry_players_to(destination)
+			destination.open()
 	riding = false
 	arrived.emit()
 
