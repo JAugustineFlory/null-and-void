@@ -150,7 +150,7 @@ const PLACES := {
 	# Spots waiting for papers: Playtest fixes' one-page notebook moves them here.
 	"bank_card": [Vector3(-2.6, 1.45, -6.54), 180.0],  # on the bank's nearest rack, west of the aisle, facing the way in
 	"bank_clipboard": [Vector3(2.6, 1.3, -6.54), 180.0],  # on the bank's nearest rack, east of the aisle
-	"print_room_printer": [Vector3(1.0, 1.12, 25.0), 180.0],
+	"print_room_printer": [Vector3(1.0, 1.015, 25.0), 180.0],
 	"line_printer": [Vector3(1.0, 0, 25.0), 0.0],  # the print room's line printer, its front to the room  # on the print room's line printer (the room opens with its furniture)
 	# Furniture and things to use.
 	"terminal_desk": [Vector3(-4.5, 0, 13.4), 180.0],  # the desk's foot, middle; the terminal faces into the room

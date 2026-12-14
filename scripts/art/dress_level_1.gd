@@ -49,11 +49,10 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Rack"], "mat": ArtPalette.surface("rack_front")},
 		{"names": ["TermDesk"], "mat": ArtPalette.surface("laminate", Color(0.75, 0.75, 0.75))},
 		{"names": ["StatusWall"], "mat": ArtPalette.flat(Color(0.06, 0.07, 0.08), 0.4)},
-		{"names": ["TapeLibrary", "UpsBatteries", "RackCart"], "mat": ArtPalette.surface("rack_front")},
+		{"names": ["RackCart"], "mat": ArtPalette.surface("rack_front")},
 		{"names": ["TapeShelf", "Pdu"], "mat": ArtPalette.flat(Color(0.42, 0.44, 0.46), 0.6, 0.2)},
 		{"names": ["Chiller", "AirHandler"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
 		{"names": ["Pipe"], "mat": ArtPalette.flat(Color(0.25, 0.42, 0.3), 0.4, 0.5)},
-		{"names": ["LinePrinter"], "mat": ArtPalette.surface("plastic")},
 		{"names": ["PrintTable", "StagingBench"], "mat": ArtPalette.surface("laminate", Color(0.8, 0.8, 0.78))},
 		{"names": ["Pigeonholes"], "mat": ArtPalette.flat(Color(0.52, 0.38, 0.24), 0.7)},
 		{"names": ["MediaSafe"], "mat": ArtPalette.flat(Color(0.42, 0.43, 0.4), 0.5, 0.5)},
@@ -62,7 +61,6 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["CubiclePanel"], "mat": ArtPalette.flat(Color(0.56, 0.6, 0.66), 0.95)},
 		{"names": ["OfficePartition"], "mat": ArtPalette.surface("drywall")},
 		{"names": ["StallWall"], "mat": ArtPalette.flat(Color(0.55, 0.6, 0.62), 0.5, 0.2)},
-		{"names": ["Crac"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
 		{"names": ["CableShelf"], "mat": ArtPalette.flat(Color(0.42, 0.44, 0.46), 0.6, 0.2)},
 		{"names": ["Counter"], "mat": ArtPalette.surface("laminate", Color(0.9, 0.88, 0.84))},
 		{"names": ["Fridge"], "mat": ArtPalette.flat(Color(0.9, 0.9, 0.87), 0.35)},
@@ -459,9 +457,9 @@ static func _front_of(b: StaticBody3D, s: Vector3) -> Vector3:
 	return Vector3.BACK * signf(mid.z - b.position.z if mid.z != b.position.z else 1.0)
 
 
-## The plant's faces: grilles on the air units, louvres on the chillers, breakers on
-## the PDUs, battery blocks on the UPS strings, a lid and paper on the line printers.
-## One mesh a unit, so each is lit by the lights near it.
+## The plant's faces: grilles on the air handlers, louvres on the chillers, breakers
+## on the PDUs. One mesh a unit, so each is lit by the lights near it. (The line
+## printers, tape libraries, CRACs and UPS strings are ArtProps with faces of their own.)
 static func _unit_fronts(geo: Node3D, dress: Node3D) -> void:
 	var dark := Color(0.12, 0.12, 0.13)
 	var steel := Color(0.62, 0.63, 0.62)
@@ -469,7 +467,7 @@ static func _unit_fronts(geo: Node3D, dress: Node3D) -> void:
 		if not b is StaticBody3D:
 			continue
 		var kind := ""
-		for k in ["Crac", "AirHandler", "Chiller", "Pdu", "UpsBatteries", "UpsModule", "Switchgear", "Pump", "ControlPanel", "MediaSafe", "LinePrinter", "TapeLibrary"]:
+		for k in ["AirHandler", "Chiller", "Pdu", "UpsModule", "Switchgear", "Pump", "ControlPanel", "MediaSafe"]:
 			if String(b.name).begins_with(k):
 				kind = k
 		if kind == "":
@@ -483,7 +481,7 @@ static func _unit_fronts(geo: Node3D, dress: Node3D) -> void:
 		var base: float = b.position.y - s.y / 2.0
 		var m := ArtMesh.new()
 		match kind:
-			"Crac", "AirHandler":
+			"AirHandler":
 				# A return grille over the top half, a service panel below with its display.
 				var top := base + s.y * 0.55
 				for k in 14:
@@ -522,23 +520,6 @@ static func _unit_fronts(geo: Node3D, dress: Node3D) -> void:
 					for col in 3:
 						_face_plate(m, Vector3(face.x, base + 0.5 + row * 0.18, face.z) + along * (-0.15 + col * 0.15), along, out, 0.05, 0.06, dark)
 				_face_plate(m, Vector3(face.x, base + 1.65, face.z), along, out, 0.12, 0.06, Color(0.85, 0.8, 0.3))
-			"UpsBatteries":
-				var tiers := int((s.y - 0.15) / 0.36)
-				for t in tiers:
-					var n := int(w / 0.4)
-					for i in n:
-						var c := Vector3(face.x, base + 0.15 + t * 0.36 + 0.15, face.z) + along * (-w / 2.0 + (i + 0.5) * w / n)
-						_face_plate(m, c, along, out, w / n / 2.0 - 0.02, 0.13, Color(0.2, 0.21, 0.22))
-						_face_plate(m, c + out * 0.001 + along * -0.08 + Vector3.UP * 0.1, along, out, 0.015, 0.015, Color(0.7, 0.1, 0.08))
-						_face_plate(m, c + out * 0.001 + along * 0.08 + Vector3.UP * 0.1, along, out, 0.015, 0.015, Color(0.05, 0.05, 0.05))
-			"LinePrinter":
-				_face_plate(m, Vector3(face.x, base + 0.75, face.z), along, out, w / 2.0 - 0.03, 0.005, dark)  # the lid's seam
-				_face_plate(m, Vector3(face.x, base + 0.95, face.z), along, out, w / 2.0 - 0.12, 0.03, Color(0.15, 0.15, 0.15))  # paper out
-				m.plate(b.position + Vector3(0, s.y / 2.0 + 0.003, -0.1), Vector3(w / 2.0 - 0.1, 0, 0), Vector3(0, 0, -0.18), Color(0.92, 0.95, 0.88))  # fanfold on the lid
-				m.plate(b.position + Vector3(0, s.y / 2.0 + 0.004, -0.1), Vector3(w / 2.0 - 0.1, 0, 0), Vector3(0, 0, -0.01), Color(0.7, 0.86, 0.72))
-			"TapeLibrary":
-				_face_plate(m, Vector3(face.x, base + 1.92, face.z), along, out, w / 2.0 - 0.05, 0.04, Color(0.08, 0.1, 0.09))
-				_face_plate(m, Vector3(face.x, base + 1.92, face.z) + out * 0.001 + along * (w / 2.0 - 0.2), along, out, 0.08, 0.025, Color(0.25, 0.6, 0.3))
 		m.commit(dress, kind + "Face", false, 0.6, 0.2)
 
 

@@ -289,7 +289,7 @@ func build() -> void:
 	for z in F.CRAC_ROWS:
 		for side in [-1, 1]:
 			var wall_x: float = F.SERVER_ROOM_A.position.x if side == -1 else F.SERVER_ROOM_A.end.x
-			Greybox.box(geo, Vector3(wall_x - side * 0.55, 0.95, z), Vector3(0.9, 1.9, 2.4), Color(0.78, 0.78, 0.74), "Crac")
+			ArtProps.crac_unit(geo, Vector3(wall_x - side * 0.55, 0, z), 90.0 * side, 2.4)
 
 	# Terminal desk by the entrance, facing into the room. Rourke's maintenance
 	# session opens once he has asked the crew to look.
@@ -650,7 +650,7 @@ func _build_print_room() -> void:
 	var r: Rect2 = F.STAFF_ROOMS.print_room[0]
 	var lp := F.at("line_printer")
 	for dx in [0.0, -3.5]:  # WARDEN's, and the spare beside it
-		Greybox.box(geo, lp + Vector3(dx, 0.55, 0.1), Vector3(0.8, 1.1, 0.95), Color(0.78, 0.76, 0.7), "LinePrinter")
+		ArtProps.line_printer(geo, lp + Vector3(dx, 0, 0), F.yaw("line_printer"))
 	Greybox.box(geo, Vector3(r.end.x - 0.5, 0.45, F.mid(r).z), Vector3(0.8, 0.9, 2.6), Color(0.5, 0.48, 0.44), "PrintTable")
 	Greybox.box(geo, Vector3(r.position.x + 0.42, 1.0, F.mid(r).z), Vector3(0.6, 2.0, 3.0), Color(0.45, 0.38, 0.28), "Pigeonholes")
 
@@ -670,14 +670,14 @@ func _build_machine_rooms() -> void:
 	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
 	var tz: float = tl.position.y + 0.1 + 0.47
 	for i in 6:
-		Greybox.box(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 1.0, tz), Vector3(1.2, 2.0, 0.9), Color(0.2, 0.21, 0.23), "TapeLibrary")
+		ArtProps.tape_library(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 0, tz), 180.0)
 	for z in [-6.0, -1.0]:
 		Greybox.box(geo, Vector3(tl.position.x + 0.37, 1.0, F.mid(tl).z + z + 2.0), Vector3(0.5, 2.0, 4.0), grey, "TapeShelf")
 	# Electrical: two battery strings along the north wall, the PDUs along the west.
 	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
 	for x in [-4.0, 4.0]:
 		for z in [el.position.y + 0.1 + 0.27, F.mid(el).z - 3.5]:  # against the wall, and a free-standing pair
-			Greybox.box(geo, Vector3(F.mid(el).x + x, 0.795, z), Vector3(3.2, 1.59, 0.5), Color(0.15, 0.16, 0.17), "UpsBatteries")
+			ArtProps.ups_batteries(geo, Vector3(F.mid(el).x + x, 0, z), 180.0, 3.2, 4)
 	Greybox.box(geo, Vector3(el.position.x + 1.8, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
 	Greybox.box(geo, Vector3(el.end.x - 0.52, 1.1, F.mid(el).z), Vector3(0.8, 2.2, 7.0), Color(0.5, 0.52, 0.5), "Switchgear")
 	for z in [-3.0, 0.0, 3.0]:

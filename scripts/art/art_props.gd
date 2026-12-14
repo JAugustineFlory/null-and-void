@@ -1280,35 +1280,44 @@ static func _tape_robot(beam: Node3D, hand: Node3D, turn: int) -> void:
 
 ## A computer-room air unit (a CRAC): a tall cream cabinet with louvred doors,
 ## a return grille on top, a dark kick plate and the controller up front with
-## its readout. `pos` is the floor under its middle; the doors face -Z (1.0
-## wide, 0.9 deep, 2.0 tall). Solid: one box collider.
-static func crac_unit(parent: Node, pos: Vector3, facing_deg: float = 0.0) -> StaticBody3D:
-	var body := _body(parent, pos, facing_deg, "CracUnit", Vector3(1.0, 2.0, 0.9), Vector3(0, 1.0, 0))
+## its readout. `pos` is the floor under its middle; the doors face -Z (`width`
+## wide, a door to every 0.6 m or so, 0.9 deep, 2.0 tall). Solid: one box collider.
+static func crac_unit(parent: Node, pos: Vector3, facing_deg: float = 0.0, width := 1.0) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "CracUnit", Vector3(width, 2.0, 0.9), Vector3(0, 1.0, 0))
 	var m := ArtMesh.new()
 	var cream := Color(0.82, 0.8, 0.72)
 	var seam := Color(0.45, 0.44, 0.4)
 	var dark := Color(0.12, 0.12, 0.13)
-	m.box(Vector3(0, 1.04, 0), Vector3(1.0, 1.92, 0.9), cream)
-	m.box(Vector3(0, 0.04, 0), Vector3(0.98, 0.08, 0.88), dark, 0.0, ["bottom"])  # the kick plate
-	# Two doors, each with its louvres low down and a latch, and the seam between.
-	m.box(Vector3(0, 1.0, -0.452), Vector3(0.008, 1.76, 0.004), seam)
-	for side: float in [-1.0, 1.0]:
-		var x := side * 0.25
+	m.box(Vector3(0, 1.04, 0), Vector3(width, 1.92, 0.9), cream)
+	m.box(Vector3(0, 0.04, 0), Vector3(width - 0.02, 0.08, 0.88), dark, 0.0, ["bottom"])  # the kick plate
+	# The doors, each with its louvres low down, the seams between them, and a
+	# latch either side of every other seam.
+	var doors := maxi(2, roundi(width / 0.6))
+	var door := width / float(doors)
+	for d in doors:
+		var x := -width / 2.0 + (d + 0.5) * door
 		for k in 12:
-			m.oriented_box(Vector3(x, 0.24 + k * 0.045, -0.455), Vector3(0.4, 0.028, 0.012), Color(0.3, 0.3, 0.29), Basis(Vector3.RIGHT, deg_to_rad(-30.0)))
-		m.box(Vector3(side * 0.04, 1.1, -0.462), Vector3(0.02, 0.14, 0.02), Color(0.25, 0.25, 0.26))  # the latch
-	# The controller, top left: a recessed panel, its readout, a row of buttons.
-	m.box(Vector3(-0.25, 1.62, -0.452), Vector3(0.36, 0.26, 0.006), Color(0.18, 0.2, 0.22))
+			m.oriented_box(Vector3(x, 0.24 + k * 0.045, -0.455), Vector3(door - 0.1, 0.028, 0.012), Color(0.3, 0.3, 0.29), Basis(Vector3.RIGHT, deg_to_rad(-30.0)))
+		if d > 0:
+			var sx := -width / 2.0 + d * door
+			m.box(Vector3(sx, 1.0, -0.452), Vector3(0.008, 1.76, 0.004), seam)
+			if d % 2 == 1:
+				for lx: float in [-0.04, 0.04]:
+					m.box(Vector3(sx + lx, 1.1, -0.462), Vector3(0.02, 0.14, 0.02), Color(0.25, 0.25, 0.26))  # the latches
+	# The controller on the first door: a recessed panel, its readout, a row of
+	# buttons; the rating plate on the last.
+	var ctl := -width / 2.0 + door / 2.0
+	m.box(Vector3(ctl, 1.62, -0.452), Vector3(minf(0.36, door - 0.1), 0.26, 0.006), Color(0.18, 0.2, 0.22))
 	for i in 4:
-		m.box(Vector3(-0.37 + i * 0.08, 1.54, -0.457), Vector3(0.05, 0.03, 0.006), Color(0.6, 0.6, 0.58))
-	m.box(Vector3(0.25, 1.62, -0.452), Vector3(0.3, 0.12, 0.004), Color(0.95, 0.93, 0.86))  # the rating plate
+		m.box(Vector3(ctl - 0.12 + i * 0.08, 1.54, -0.457), Vector3(0.05, 0.03, 0.006), Color(0.6, 0.6, 0.58))
+	m.box(Vector3(width / 2.0 - door / 2.0, 1.62, -0.452), Vector3(minf(0.3, door - 0.15), 0.12, 0.004), Color(0.95, 0.93, 0.86))
 	# The return-air grille across the top.
-	m.box(Vector3(0, 2.0, 0), Vector3(0.9, 0.006, 0.8), Color(0.2, 0.2, 0.2))
+	m.box(Vector3(0, 2.0, 0), Vector3(width - 0.1, 0.006, 0.8), Color(0.2, 0.2, 0.2))
 	for k in 9:
-		m.box(Vector3(0, 2.006, -0.36 + k * 0.09), Vector3(0.88, 0.008, 0.02), seam)
+		m.box(Vector3(0, 2.006, -0.36 + k * 0.09), Vector3(width - 0.12, 0.008, 0.02), seam)
 	m.commit(body, "Mesh", true, 0.7)
-	_piece(body, Vector3(0.22, 0.07, 0.004), Vector3(-0.25, 1.66, -0.456), ArtPalette.glow(Color(0.4, 0.95, 0.5), 1.2))  # the readout
-	_piece(body, Vector3(0.015, 0.015, 0.004), Vector3(-0.07, 1.72, -0.456), ArtPalette.glow(Color(1.0, 0.55, 0.1), 1.4))  # alarm
+	_piece(body, Vector3(0.22, 0.07, 0.004), Vector3(ctl, 1.66, -0.456), ArtPalette.glow(Color(0.4, 0.95, 0.5), 1.2))  # the readout
+	_piece(body, Vector3(0.015, 0.015, 0.004), Vector3(ctl + 0.15, 1.72, -0.456), ArtPalette.glow(Color(1.0, 0.55, 0.1), 1.4))  # alarm
 	return body
 
 
