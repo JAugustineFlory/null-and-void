@@ -9,12 +9,18 @@ class_name Sfx
 ## file in audio/sfx/ to replace one.
 ##
 ## Buses: Master > Music, SFX, Ambience, Voice. Volumes are saved in user://audio.cfg.
+## SFX > SFX Muffled: what's heard through a wall (play_heard), low-passed.
 
 const MUSIC := &"Music"
 const SFX := &"SFX"
 const AMBIENCE := &"Ambience"
 const VOICE := &"Voice"
 const BUSES := [MUSIC, SFX, AMBIENCE, VOICE]
+## Through a wall: low-passed and a little quieter, then on through SFX (its slider
+## and the room's reverb).
+const MUFFLED := &"SFX Muffled"
+const MUFFLE_HZ := 600.0
+const MUFFLE_DB := -4.0
 const DIR := "res://audio/sfx/"
 const SETTINGS := "user://audio.cfg"
 ## Most variants a kind can have (<kind>_1 .. <kind>_8).
@@ -121,8 +127,10 @@ const KINDS := {
 	"robot_alert": {"unit": 10.0, "db": -2.0},
 	"robot_down": {"unit": 8.0, "db": -2.0},
 	"sparks": {"unit": 5.0, "pitch": 0.15},
-	"watcher_step": {"unit": 2.0, "db": -8.0, "pitch": 0.1},
+	# Heard from about 30 m, through walls, growing as it nears (Watcher, floor 22).
+	"watcher_step": {"unit": 3.0, "db": -6.0, "max": 30.0, "pitch": 0.1},
 	"watcher_creak": {"unit": 3.0, "db": -4.0, "pitch": 0.08},
+	"watcher_crack": {"unit": 4.0, "max": 30.0, "pitch": 0.06},
 	"echo_hum": {"unit": 1.5, "db": -10.0, "max": 10.0},
 	"echo_release": {"unit": 4.0, "db": -4.0},
 	"fluorescent_buzz": {"bus": AMBIENCE, "unit": 1.2, "db": -18.0, "max": 10.0},
@@ -144,6 +152,15 @@ static func ensure_buses() -> void:
 			var idx := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, b)
 			AudioServer.set_bus_send(idx, &"Master")
+	if AudioServer.get_bus_index(MUFFLED) == -1:
+		AudioServer.add_bus()
+		var m := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(m, MUFFLED)
+		AudioServer.set_bus_send(m, SFX)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = MUFFLE_HZ
+		AudioServer.add_bus_effect(m, lp)
+		AudioServer.set_bus_volume_db(m, MUFFLE_DB)
 	if not _settings_loaded:
 		_settings_loaded = true
 		var cfg := ConfigFile.new()
@@ -233,6 +250,38 @@ static func play(parent: Node, kind: String, pos: Vector3, volume_db := 0.0) -> 
 	p.finished.connect(p.queue_free)
 	p.play()
 	return p
+
+
+## play(), as this machine's player hears it: muffled (the MUFFLED bus) when a wall
+## stands between them and it. `skip` is a body to look past (the one making it).
+static func play_heard(parent: Node, kind: String, pos: Vector3, volume_db := 0.0, skip: CollisionObject3D = null) -> AudioStreamPlayer3D:
+	var p := play(parent, kind, pos, volume_db)
+	if p and walled(p.global_position + Vector3.UP, skip):  # its middle, not the floor under it
+		ensure_buses()
+		p.bus = MUFFLED
+	return p
+
+
+## Is there a wall (anything static) between this machine's listener (its camera)
+## and `at` (world)? Walls, shut doors and shutters do; players and NPCs don't.
+static func walled(at: Vector3, skip: CollisionObject3D = null) -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var cam := tree.root.get_viewport().get_camera_3d() if tree else null
+	if cam == null or not cam.is_inside_tree():
+		return false
+	var space := cam.get_world_3d().direct_space_state
+	var ex: Array[RID] = []
+	if skip:
+		ex.append(skip.get_rid())
+	for i in 6:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, 0xFFFFFFFF, ex))
+		if hit.is_empty():
+			return false
+		var c: Object = hit.collider
+		if c is StaticBody3D and not (c as Node).is_in_group("player") and not (c as Node).is_in_group("npc"):
+			return true  # a wall, a shut door, a shutter
+		ex.append(hit.rid)
+	return false
 
 
 ## play(), `secs` from now, if `parent` is still there: something landing after it falls.

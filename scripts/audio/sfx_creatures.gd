@@ -10,7 +10,7 @@ const RATE := 11025
 ## Every sound this file makes, and how long each is (seconds).
 const KINDS := {"shredder_breath": 1.6, "shredder_roar": 1.4, "shredder_snarl": 0.6, "heavy_step": 0.35,
 	"servo": 1.0, "robot_step": 0.4, "robot_boot": 1.2, "robot_alert": 0.5, "robot_down": 1.0, "sparks": 0.5,
-	"watcher_step": 0.5, "watcher_creak": 0.7, "echo_hum": 2.0, "echo_release": 2.2}
+	"watcher_step": 0.5, "watcher_creak": 0.7, "watcher_crack": 0.32, "echo_hum": 2.0, "echo_release": 2.2}
 ## The ones that loop (seamlessly).
 const LOOPS := ["servo", "echo_hum"]
 
@@ -103,6 +103,22 @@ static func make(kind: String) -> AudioStreamWAV:
 				v = (sin(phase) * 0.3 + sin(phase * 2.0) * 0.18 + sin(phase * 3.0) * 0.1) * slip * sin(PI * minf(t / 0.55, 1.0))
 				if t > 0.58:
 					v += rng.randf_range(-1, 1) * exp(-(t - 0.58) * 90.0) * 0.6
+			"watcher_crack":
+				# A burst breaking out of its freeze: a shell cracking (a dry snap that
+				# rings, a thud under it), then the same snap stuttering back three times,
+				# coarser each time, like something skipping as it's rewritten.
+				var snap := func(u: float) -> float:
+					if u < 0.0:
+						return 0.0
+					return rng.randf_range(-1, 1) * exp(-u * 320.0) * 0.9 + (sin(TAU * 1830.0 * u) * 0.3 + sin(TAU * 2740.0 * u) * 0.2) * exp(-u * 70.0)
+				v = snap.call(t) + sin(TAU * 78.0 * t) * exp(-t * 28.0) * 0.5
+				for k in 3:
+					var at := 0.08 + k * 0.065
+					var u := t - at
+					if u >= 0.0 and u < 0.045:
+						var hold := 4 + k * 4  # coarser each time: the samples held longer
+						var q := floorf(u * RATE / hold) * hold / RATE
+						v += snap.call(q) * (0.7 - k * 0.18)
 			"echo_release":
 				# Punched out at last: a thin shimmer rising and opening out, then gone.
 				var k := t / secs
