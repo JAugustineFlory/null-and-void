@@ -1,0 +1,1 @@
+- **Fixed:** in the garage, nothing clips or flickers any more: the van's bonnet, dashboard and back bench sit inside its body, its blue stripes now show down both sides, the server rack faces the room, and the office cabinets, the driveway gate, the pizza box and the banner no longer run into their neighbours.

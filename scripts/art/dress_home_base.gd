@@ -48,7 +48,7 @@ static func apply(level: LevelBase) -> void:
 	ArtKit.folding_table(geo, tech, 180)
 	ArtProps.crt_monitor(dress, tech + Vector3(-0.5, 0.76, 0.1), 0, "green")
 	ArtProps.crt_monitor(dress, tech + Vector3(0.5, 0.76, 0.1), 0, "blue")
-	ArtKit.pizza_box(dress, tech + Vector3(-0.8, 0.76, -0.15), 15, true)
+	ArtKit.pizza_box(dress, tech + Vector3(0.0, 0.76, -0.1), 8, true)  # between the keyboards, its lid clear of the screens
 	_seat(ArtKit.folding_chair(geo, tech + Vector3(-0.4, 0, -0.65), 200))
 	_seat(ArtKit.folding_chair(geo, tech + Vector3(0.6, 0, -0.6), 170))
 	ArtProps.boxes(geo, tech + Vector3(2.3, 0, -0.1), 0, 2)
@@ -68,7 +68,7 @@ static func apply(level: LevelBase) -> void:
 	# Moving boxes and spare kit along the north wall, west of the roll-up door.
 	ArtProps.boxes(geo, Vector3(-3.0, 0, -5.4), 8, 3)
 	ArtProps.cable_coil(dress, Vector3(-2.0, 1.6, -5.86), 0)
-	ArtProps.server_rack(geo, Vector3(7.55, 0, 3.0), -90, true)
+	ArtProps.server_rack(geo, Vector3(7.35, 0, 3.0), 90, true)  # LEDs to the room, its back clear of the east wall
 	# The van the crew drives to Halcyon, seen from its sliding-door side.
 	DressVan.apply(level, HomeBase.VAN, -1.0)
 

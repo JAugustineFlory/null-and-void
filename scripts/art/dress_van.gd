@@ -107,9 +107,10 @@ static func details(root: Node3D, slide_side: float, wheel_spots: Array[Vector3]
 	var navy := ArtPalette.flat(ArtPalette.BYTERIGHT_BLUE, 0.5)
 	# Solid wall only: behind the driver door on the left; between the passenger
 	# door and the sliding door, and behind the sliding door, on the right.
-	ArtDress.trim(root, Vector3(-slide_side * 1.315, 1.3, 0.575), Vector3(0.01, 0.12, 3.25), navy)
-	ArtDress.trim(root, Vector3(slide_side * 1.315, 1.3, -0.8), Vector3(0.01, 0.12, 0.5), navy)
-	ArtDress.trim(root, Vector3(slide_side * 1.315, 1.3, 1.475), Vector3(0.01, 0.12, 1.45), navy)
+	# On the walls' outer faces (x ±1.4), not inside them.
+	ArtDress.trim(root, Vector3(-slide_side * 1.405, 1.3, 0.575), Vector3(0.01, 0.12, 3.25), navy)
+	ArtDress.trim(root, Vector3(slide_side * 1.405, 1.3, -0.8), Vector3(0.01, 0.12, 0.5), navy)
+	ArtDress.trim(root, Vector3(slide_side * 1.405, 1.3, 1.475), Vector3(0.01, 0.12, 1.45), navy)
 	if side_door:
 		ArtDress.trim(side_door, Vector3(slide_side * 0.06, 0.8, 0), Vector3(0.01, 0.12, 1.3), navy)
 	# Windscreen: faintly tinted glass, so you can still see the building through it.
@@ -130,8 +131,9 @@ static func details(root: Node3D, slide_side: float, wheel_spots: Array[Vector3]
 
 	# Cab: dashboard, steering wheel, a green clock.
 	var dash := ArtPalette.surface("dark_plastic")
-	ArtDress.trim(root, Vector3(0, floor_y + 0.75, -2.05), Vector3(2.4, 0.22, 0.32), dash)
-	ArtDress.trim(root, Vector3(0, floor_y + 0.45, -2.1), Vector3(2.4, 0.4, 0.2), dash)
+	# Both stop at the front wall's inside face (z -2.1), clear of the wall and the glass.
+	ArtDress.trim(root, Vector3(0, floor_y + 0.75, -1.995), Vector3(2.4, 0.22, 0.21), dash)
+	ArtDress.trim(root, Vector3(0, floor_y + 0.45, -2.05), Vector3(2.4, 0.4, 0.1), dash)
 	ArtDress.trim(root, Vector3(0.2, floor_y + 0.87, -1.95), Vector3(0.12, 0.04, 0.01), ArtPalette.glow(ArtPalette.LIGHT_SCREEN, 1.4))
 	# Somebody's "Easy SQL", price sticker still on, tossed on the passenger side.
 	ArtKit.easy_sql_book(root, Vector3(0.62, floor_y + 0.86, -2.02), 168.0)
@@ -150,7 +152,7 @@ static func details(root: Node3D, slide_side: float, wheel_spots: Array[Vector3]
 	var fabric := ArtPalette.surface("partition", Color(0.55, 0.55, 0.65))
 	for sx in [-0.55, 0.55]:
 		_seat(root, Vector3(sx, floor_y, -1.3), 0.55, fabric, true)
-	_seat(root, Vector3(0, floor_y, 0.7), 2.5, fabric, false)
+	_seat(root, Vector3(0, floor_y, 0.7), 2.38, fabric, false)  # wall to wall, inside x ±1.2
 
 
 
@@ -173,9 +175,10 @@ static func _seat(root: Node3D, at: Vector3, width: float, mat: Material, bucket
 	seat.name = "Seat_%d" % root.get_child_count()
 	seat.position = at
 	root.add_child(seat)
-	ArtDress.trim(seat, Vector3(0, 0.2, 0.0), Vector3(width, 0.4, 0.45), ArtPalette.flat(Color(0.1, 0.1, 0.11), 0.8))  # base
+	# The base and back sit a touch narrower than the cushion, so no two sides share a plane.
+	ArtDress.trim(seat, Vector3(0, 0.2, 0.0), Vector3(width - 0.04, 0.4, 0.45), ArtPalette.flat(Color(0.1, 0.1, 0.11), 0.8))  # base
 	ArtDress.trim(seat, Vector3(0, 0.45, 0.02), Vector3(width, 0.12, 0.5), mat)  # cushion
-	var back := ArtDress.trim(seat, Vector3(0, 0.82, 0.3), Vector3(width, 0.66, 0.12), mat)
+	var back := ArtDress.trim(seat, Vector3(0, 0.82, 0.3), Vector3(width - 0.02, 0.66, 0.12), mat)
 	back.rotation_degrees.x = -10
 	if bucket:
 		ArtDress.trim(seat, Vector3(0, 1.26, 0.36), Vector3(0.28, 0.18, 0.1), mat)

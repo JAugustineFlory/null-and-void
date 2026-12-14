@@ -361,17 +361,24 @@ static func _fence_run(solid: Node3D, a: Vector3, b: Vector3, run_name: String, 
 	wall.position = mid + Vector3.UP * FENCE_WALL / 2
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = flat.call(length + 0.3, FENCE_WALL, 0.3)
+	# A fence's wall runs 0.15 past each end to close its corners; the gate's stops
+	# 0.15 short, flush against the fences' walls rather than inside them.
+	box.size = flat.call(length + (0.3 if not gate else -0.3), FENCE_WALL, 0.3)
 	shape.shape = box
 	wall.add_child(shape)
 	solid.add_child(wall)
 	# What you see: posts, a top rail, and the mesh (bars, on the gate) between.
+	# The gate hangs between the fences' corner posts, so it has no end posts of its
+	# own and its rail and mesh stop at those posts' faces.
 	var posts := maxi(2, ceili(length / 2.5) + 1)
 	for i in posts:
+		if gate and (i == 0 or i == posts - 1):
+			continue
 		var at := a.lerp(b, float(i) / (posts - 1))
 		Greybox.panel(wall, at - wall.position + Vector3.UP * FENCE_HEIGHT / 2, Vector3(0.08, FENCE_HEIGHT, 0.08), steel)
-	Greybox.panel(wall, Vector3.UP * (FENCE_HEIGHT - FENCE_WALL / 2 - 0.03), flat.call(length, 0.05, 0.05), steel)
-	Greybox.panel(wall, Vector3.UP * (FENCE_HEIGHT / 2 - FENCE_WALL / 2), flat.call(length, FENCE_HEIGHT - 0.1, 0.02), mesh_c)
+	var span := length if not gate else length - 0.08
+	Greybox.panel(wall, Vector3.UP * (FENCE_HEIGHT - FENCE_WALL / 2 - 0.03), flat.call(span, 0.05, 0.05), steel)
+	Greybox.panel(wall, Vector3.UP * (FENCE_HEIGHT / 2 - FENCE_WALL / 2), flat.call(span, FENCE_HEIGHT - 0.1, 0.02), mesh_c)
 	if gate:  # upright bars, so it reads as a gate across the drive
 		var bars := ceili(length / 0.3)
 		for i in bars:
@@ -435,7 +442,7 @@ func _build_van(center: Vector3) -> void:
 	glass.add_child(glass_shape)
 	geo.add_child(glass)
 	Greybox.box(geo, center + Vector3(0, 0.2, 0), Vector3(2.7, 0.2, 4.7), Color(0.15, 0.15, 0.15), "Chassis")
-	Greybox.box(geo, center + Vector3(0, 0.95, -2.65), Vector3(2.6, 0.9, 0.9), white, "Bonnet")
+	Greybox.box(geo, center + Vector3(0, 0.95, -2.7), Vector3(2.6, 0.9, 0.8), white, "Bonnet")  # flush against the cab's front wall
 	for dx in [-1.0, 1.0]:
 		for dz in [-1.7, 1.5]:
 			Greybox.box(geo, center + Vector3(dx * 1.15, 0.25, dz), Vector3(0.3, 0.5, 0.7), Color(0.05, 0.05, 0.05), "Wheel")
