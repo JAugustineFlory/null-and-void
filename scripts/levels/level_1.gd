@@ -265,12 +265,11 @@ func build() -> void:
 		for side in [-1, 1]:
 			var cx: float = F.BANK_AISLE_X + side * 3.8
 			Greybox.box(geo, Vector3(cx, 1.05, z), Vector3(4.0, 2.1, 0.9), Color(0.12, 0.12, 0.14), "Rack%d" % n)
-			var leds := RandomNumberGenerator.new()
-			leds.seed = n  # the same lights every run, one to each slot so no two overlap
 			for k in 6:
-				var led_color := Color(0.2, 1.0, 0.3) if leds.randf() > 0.25 else Color(1.0, 0.6, 0.1)
-				var at := Vector3(cx - 1.5 + k * 0.6 + leds.randf_range(-0.2, 0.2), leds.randf_range(0.3, 1.9), z + 0.46)
-				Greybox.panel(geo, at, Vector3(0.04, 0.04, 0.01), led_color, 3.0)
+				# One LED to each sixth of the rack's face, so two never land on one
+				# spot (a green and an amber drawn in the same place flicker).
+				var led_color := Color(0.2, 1.0, 0.3) if randf() > 0.25 else Color(1.0, 0.6, 0.1)
+				Greybox.panel(geo, Vector3(cx - 1.7 + (k + randf_range(0.1, 0.9)) * 3.4 / 6.0, randf_range(0.3, 1.9), z + 0.46), Vector3(0.04, 0.04, 0.01), led_color, 3.0)
 			var end_x: float = F.BANK_AISLE_X + side * 1.78
 			var face := 90.0 if side == -1 else -90.0
 			var id := "DC-%d" % n
