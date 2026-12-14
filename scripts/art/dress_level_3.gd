@@ -177,7 +177,7 @@ static func _reading_room(level: LevelBase, dress: Node3D) -> void:
 	# Oak panelling to dado height, and a rail along its top.
 	var oak := ArtPalette.surface("laminate", Color(0.85, 0.68, 0.5))
 	ArtDress.skirting(dress, Vector3(0, 0, -1), Vector3(16, 3.2, 10), gaps, 0.9, oak)
-	ArtDress.skirting(dress, Vector3(0, 0.88, -1), Vector3(16.04, 3.2, 10.04), gaps, 0.05, ArtPalette.flat(Color(0.35, 0.25, 0.16), 0.6))
+	ArtDress.skirting(dress, Vector3(0, 0.88, -1), Vector3(15.96, 3.2, 9.96), gaps, 0.05, ArtPalette.flat(Color(0.35, 0.25, 0.16), 0.6))  # proud of the panelling, not sunk in the wall
 	var m := ArtMesh.new()
 	var wood := Color(0.5, 0.36, 0.22)
 	var dark_wood := Color(0.32, 0.22, 0.14)
@@ -195,8 +195,8 @@ static func _reading_room(level: LevelBase, dress: Node3D) -> void:
 			m.box(Vector3(-7.047, y + 0.06, z), Vector3(0.006, 0.124, 0.29), Color(0.42, 0.29, 0.17), 0.0, ["-x"])
 			m.box(Vector3(-7.04, y + 0.085, z), Vector3(0.004, 0.035, 0.08), CARD, 0.0, ["-x"])
 			m.box(Vector3(-7.037, y + 0.04, z), Vector3(0.012, 0.018, 0.05), brass, 0.0, ["-x"])
-	m.box(Vector3(-7.5, 1.415, 1.0), Vector3(0.96, 0.03, 3.66), dark_wood)
-	m.box(Vector3(-7.5, 0.03, 1.0), Vector3(0.92, 0.06, 3.62), Color(0.15, 0.13, 0.12))
+	m.box(Vector3(-7.46, 1.415, 1.0), Vector3(0.87, 0.03, 3.66), dark_wood)  # back clear of the wall (-7.9)
+	m.box(Vector3(-7.465, 0.03, 1.0), Vector3(0.85, 0.06, 3.62), Color(0.15, 0.13, 0.12))
 	# The returns cart: a handle, castors under its lower shelf.
 	for z in [0.05, 2.55]:
 		for x in [6.8, 7.4]:

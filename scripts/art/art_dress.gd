@@ -121,6 +121,12 @@ static func skirting(parent: Node3D, center: Vector3, size: Vector3, gaps: Array
 			cursor = g.at + g.width / 2.0
 		segs.append([cursor, length / 2.0])
 		for s in segs:
+			# Stop just short of a doorway's jamb, so the trim's end isn't drawn on
+			# the same plane as the jamb's face (it flickers).
+			if s[0] > -length / 2.0:
+				s[0] += 0.005
+			if s[1] < length / 2.0:
+				s[1] -= 0.005
 			var seg_len: float = s[1] - s[0]
 			if seg_len < 0.05:
 				continue

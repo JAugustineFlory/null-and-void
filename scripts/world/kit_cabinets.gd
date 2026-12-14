@@ -25,6 +25,8 @@ const WALL_MIN_L := 1.6
 const HUNG_GAP := 0.1  # its seal hangs off one side
 ## Keep this far from any door, and this far from the next cabinet.
 const DOOR_GAP := 1.6
+## And this far from anyone standing in front of the wall when the floor is built.
+const STAND_GAP := 1.2
 const MIN_APART := 6.0
 
 
@@ -83,7 +85,10 @@ static func _game() -> Node:
 static func survey(level: Node3D) -> Dictionary:
 	return {"solid": _boxes(level, level),
 		"doors": level.find_children("*", "Door", true, false).map(func(d): return level.to_local(d.global_position)),
-		"hung": _wall_dressing(level)}
+		"hung": _wall_dressing(level),
+		# Where the floor's people stand when it's built (floor 9's Mimic by the
+		# west wall, run 48): a cabinet right behind one is hidden by them.
+		"stands": level.find_children("*", "CharacterBody3D", true, false).map(func(c): return level.to_local(c.global_position))}
 
 
 static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array, seen := {}) -> Array:
@@ -98,6 +103,7 @@ static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array, seen :=
 	for b in seen.solid:
 		solid.add(AABB(b.center - b.size / 2.0, b.size), b)
 	var doors: Array = seen.doors
+	var stands: Array = seen.get("stands", [])
 	var hung := _Grid.new()
 	for a in seen.hung:
 		hung.add(a, a)
@@ -138,6 +144,9 @@ static func spots_in(level: Node3D, geo: NavigationRegion3D, nav: Array, seen :=
 				var reach := Vector3(face.x, floor_y + 1.2, face.z) + normal * 0.55
 				var half := (Vector3(0.35, 0.0, 0.0) if along_x else Vector3(0.0, 0.0, 0.35)) + Vector3(0, 0.7, 0) + normal.abs() * 0.4
 				if _blocked(solid, b, reach, half):
+					continue
+				var front := Vector3(face.x, floor_y, face.z) + normal * 0.6
+				if stands.any(func(p: Vector3): return Vector2(p.x - front.x, p.z - front.z).length() < STAND_GAP and absf(p.y - floor_y) < 1.0):
 					continue
 				out.append({"pos": pos, "facing": rad_to_deg(atan2(normal.x, normal.z)), "band": _band(floor_y)})
 	return out

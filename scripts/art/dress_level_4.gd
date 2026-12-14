@@ -193,8 +193,8 @@ static func _hall(level: LevelBase, dress: Node3D) -> void:
 		safe.rod(hat + Vector3(0, -0.02, -0.12), hat + Vector3(0, 0.08, -0.12), 0.13, [ArtPalette.SAFETY_YELLOW, Color(0.95, 0.95, 0.92), ArtPalette.SAFETY_YELLOW][k], 10, true)
 	safe.commit(dress, "SafetyKit", true, 0.5)
 	ArtProps.fire_extinguisher(dress, Vector3(-3.2, 1.1, 3.89), 0)
-	ArtProps.poster(dress, Vector3(4.0, 1.6, 3.89), 180, "DANGER\nHIGH VOLTAGE\n\nAUTHORISED PERSONS ONLY", Vector2(0.45, 0.6), Color(0.95, 0.95, 0.92), 22)
-	ArtProps.poster(dress, Vector3(9.89, 2.2, -4.0), -90, "ARC FLASH HAZARD\n\nPPE REQUIRED\nCAT 2", Vector2(0.4, 0.5), Color(0.95, 0.6, 0.15), 22)
+	ArtProps.poster(dress, Vector3(4.0, 1.6, 3.885), 180, "DANGER\nHIGH VOLTAGE\n\nAUTHORISED PERSONS ONLY", Vector2(0.45, 0.6), Color(0.95, 0.95, 0.92), 22)
+	ArtProps.poster(dress, Vector3(9.885, 2.2, -4.0), -90, "ARC FLASH HAZARD\n\nPPE REQUIRED\nCAT 2", Vector2(0.4, 0.5), Color(0.95, 0.6, 0.15), 22)
 
 
 ## The transformer: a dry-type unit, louvred, in a mesh cage on its keep-out.
@@ -412,7 +412,7 @@ static func _bay(level: LevelBase, dress: Node3D) -> void:
 	var desk := _block(geo, "BayDesk", Vector3(-1.2, 0.5, -11.2))
 	if desk:
 		ArtDress.table_look(desk, ArtPalette.surface("metal", Color(0.75, 0.77, 0.78)), ArtPalette.flat(Color(0.22, 0.22, 0.24), 0.5, 0.5), 0.05)
-	ArtProps.poster(dress, Vector3(-9.89, 1.7, -12.5), 90, "CUSTODIAN UNIT C-10\nCHARGE CYCLE 6 H\n\nKEEP CLEAR OF\nDOCK WHILE ARMED", Vector2(0.5, 0.55), Color(0.95, 0.95, 0.92), 20)
+	ArtProps.poster(dress, Vector3(-9.885, 1.7, -12.5), 90, "CUSTODIAN UNIT C-10\nCHARGE CYCLE 6 H\n\nKEEP CLEAR OF\nDOCK WHILE ARMED", Vector2(0.5, 0.55), Color(0.95, 0.95, 0.92), 20)
 	_night_guard(level, dress)
 
 

@@ -1713,8 +1713,10 @@ func walk_level_1(seed_value: int) -> void:
 	var todo: String = _game().current_todo()
 	check(todo != "" and not todo.contains(level.answer), "server floor: the to-do names the job, never the controller (%s)" % todo)
 	var ui: TerminalUI = level.terminal_ui
+	# The reference card is on the controller racks (W15), read on the way to the terminal.
+	read_paper(level, "SERVER ROOM A - DOOR CONTROLLERS")
 	ui.open(level.terminal, level.player)
-	check(world_text(level, level.terminal).contains("door_controllers") and world_text(level, level.terminal).contains("'fault'") and not screen(ui).contains("zone %s" % level.zone), "server room: the desk papers name the table and 'fault', and the zone comes from the doors query, not the boot screen")
+	check(_doc(level, "SERVER ROOM A - DOOR CONTROLLERS").plain_text().contains("door_controllers") and world_text(level, level.terminal).contains("'fault'") and not screen(ui).contains("zone %s" % level.zone), "server room: the rack card names the table, the desk papers 'fault', and the zone comes from the doors query, not the boot screen")
 	# First step: the stuck doors, and the zone they share (only the doors table has it).
 	# The case's query is the doors query until their zone is pointed at (S7).
 	check(_game().case_query("controller").begins_with("SELECT name, zone FROM") and not _game().case_query("controller").contains("door_controllers"), "server room: the case's first query is the doors one (%s)" % _game().case_query("controller"))

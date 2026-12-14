@@ -118,7 +118,7 @@ const CONTROLLER_STEPS := [
 	{"id": "zone", "text": "Point at the stuck doors' zone", "where": "The answer list on the screen"},
 	{"id": "run", "text": "Type it at the terminal, then point at the controller", "where": "Server Room A"},
 	{"id": "count", "text": "Type it at the terminal, then point at the count", "where": "Server Room A"},
-	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The controller's rack, with the sign-off form on it"},
+	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The faulted controller's rack"},
 ]
 const DARK_PIECES := [
 	{"id": "table", "label": "The table", "value": "lights", "task": "Find the table the lights are in", "where": "Someone's grumbling, near the break room", "seen_in": "lights", "blank": "enter_table_name"},
@@ -157,7 +157,7 @@ const HOT_OTHER := "Not that one: the blank wants the rack over the limit."
 const NO_LINE := ["\u0001"]
 ## .hint's first tier: the spot for the first piece the crew still lacks (S38-S42).
 const SPOT_LOG := "Night shift logs every alarm. Their shift log is on a desk in the NOC."
-const SPOT_CARD := "There's a reference card on the door controllers beside this keyboard."
+const SPOT_CARD := "There's a reference card on the door controllers. It's in a holder at the end of the controller racks, facing the center aisle."  # W15
 const SPOT_REMINDERS := "Someone left handwritten reminders beside this keyboard about what the statuses mean."
 const SPOT_PRINTOUT := "WARDEN's diagnostics printout shows how to count rows. It's on the line printer in the print room, across the corridor."  # W16
 const SPOT_RACK_CARD := "Server Room B has a monitoring card just inside its door."
@@ -314,13 +314,14 @@ func build() -> void:
 		"Controller fault.",
 		"- Facilities",
 	], false, "paper", Vector2(0.28, 0.2))
-	# The room's laminated reference card, and Mercer's note on what the statuses mean.
-	var card := Document.place(geo, F.at("controllers_card"), F.yaw("controllers_card"), "SERVER ROOM A - DOOR CONTROLLERS", [
+	# The bank's laminated reference card, in its holder at the end of the racks
+	# (W15), and Mercer's note on what the statuses mean, by the terminal.
+	var card := Document.place(geo, _on_rack("bank_card"), F.yaw("bank_card"), "SERVER ROOM A - DOOR CONTROLLERS", [
 		"Each rack drives one door lock. Rack ids DC-1 to DC-8 are on the aisle end.",
 		{"before": "Every controller is listed in the table ", "filled": "door_controllers", "after": "."},
 		"Columns: id, zone, status, location, last_reset, note",
 		"Faulted lock? Reset it at its own rack. Never reset a healthy one.",
-	], true, "laminated", Vector2(0.21, 0.15))
+	], false, "laminated", Vector2(0.28, 0.2))  # read from the aisle: bigger than a desk card
 	card.pieces = [{"case": "controller", "piece": "table", "text": "door_controllers", "kind": "table"}]
 	card.spot = "controllers_card"
 	card.clues = [
@@ -360,14 +361,14 @@ func build() -> void:
 	# The "How many?" chapter waits for the counting step (M3).
 	printout.read_by.connect(func(_p): _book_found("easy_sql_count"))
 	# The reset's paperwork: the count it wants comes from the terminal.
-	var signoff := Document.place(geo, F.at("signoff"), F.yaw("signoff"), "CONTROLLER RESET - SIGN-OFF", [
+	var signoff := Document.place(geo, _on_rack("bank_clipboard"), F.yaw("bank_clipboard"), "CONTROLLER RESET - SIGN-OFF", [
 		"CONTROLLER RESET - SIGN-OFF",
 		"Floor 14. No manual reset without this form.",
 		"Units faulted (all doors this bank runs): ______",
 		"Count every controller with status 'fault', whichever door it runs. Units marked 'offline' are switched off on purpose: they don't count.",
 		"The rack reset circuits stay unpowered until the count is logged at the terminal.",
 		"Badge: ______  (facilities)",
-	], true, "paper", Vector2(0.15, 0.2))
+	], false, "paper", Vector2(0.15, 0.2))
 	signoff.clues = [
 		{"case": "controller", "text": "The reset sign-off wants the number of controllers with status 'fault', whichever door they run. 'offline' units don't count."},
 		{"case": "controller", "text": "The rack reset circuits stay unpowered until the count is logged at the terminal."},
@@ -422,6 +423,12 @@ func _build_door_plates() -> void:
 		_light_plate(p[0], int(row[0]["locked"]) == 1)
 		if int(row[0]["locked"]) == 1:
 			ClueSpot.watch(plate, Vector3.ZERO, "controller", "%s door: red light (stuck)." % p[0], "Door plate")
+
+
+## A paper spot on a rack's face, held 9 mm proud of it: the rack's status LEDs stand
+## a centimetre out, and a paper in among them flickers with them.
+func _on_rack(spot: String) -> Vector3:
+	return F.at(spot) + Basis(Vector3.UP, deg_to_rad(F.yaw(spot))) * Vector3(0, 0, -0.009)
 
 
 func _rack_card(pos: Vector3, facing: float, flat: bool) -> void:
@@ -484,7 +491,7 @@ func _on_noc_entered() -> void:
 ## The controller case's pieces for a run whose stuck doors are in zone `z`.
 static func controller_pieces(z: String) -> Array:
 	return [
-		{"id": "table", "label": "The table", "value": "door_controllers", "task": "Find the table of door controllers", "where": "A card on the terminal desk", "seen_in": "door_controllers", "blank": "enter_table_name"},
+		{"id": "table", "label": "The table", "value": "door_controllers", "task": "Find the table of door controllers", "where": "The card on the controller racks", "seen_in": "door_controllers", "blank": "enter_table_name"},
 		{"id": "zone", "label": "The stuck doors' zone", "value": z, "task": "Find the zone the stuck doors share", "where": "Ask the doors table which doors won't release", "blank": "enter_zone"},
 		{"id": "status", "label": "What a stuck lock reads", "value": "fault", "task": "Find the status a stuck lock shows", "where": "Someone's handwritten reminders, by the terminal", "blank": "enter_status"},
 	]
@@ -515,7 +522,7 @@ static func controller_puzzle_for(z: String) -> Puzzle:
 		"No result yet? Run the doors query first: .hint walks you through it.",
 		"Type this exactly and press Enter:\n" +
 		"    [color=#ffffff]SELECT id FROM door_controllers WHERE zone = '%s' AND status = 'fault';[/color]\n" % z +
-		"Then point at its id and add it to your notebook. Next, count the faulted controllers for the sign-off form on the desk, and press E on that rack's panel in Server Room A: its id is on the end facing the center aisle.",
+		"Then point at its id and add it to your notebook. Next, count the faulted controllers for the sign-off form on the controller racks, and press E on that rack's panel in Server Room A: its id is on the end facing the center aisle.",
 	])
 
 
@@ -566,7 +573,7 @@ static func count_puzzle_for() -> Puzzle:
 		"  FROM enter_table_name   from the table that lists the controllers\n" +
 		"  WHERE status = 'fault'  count only the faulted ones\n" +
 		"Replace enter_table_name with the table you found the faulted controller in.",
-		"The DOOR CONTROLLERS card by the terminal names the table. COUNT(*) counts rows, like WARDEN's printout on the printer. The sign-off form says 'offline' units don't count.",
+		"The DOOR CONTROLLERS card on the controller racks names the table. COUNT(*) counts rows, like WARDEN's printout on the printer. The sign-off form says 'offline' units don't count.",
 		"Type this exactly and press Enter:\n" +
 		"    [color=#ffffff]SELECT COUNT(*) FROM door_controllers WHERE status = 'fault';[/color]\n" +
 		"Then point at the number and add it to your notebook, and reset the faulted controller at its rack.",

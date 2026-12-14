@@ -714,6 +714,8 @@ func lower_notebook(instant: bool = false) -> void:
 		if held_notebook:
 			held_notebook.visible = false
 		notebook_lowered.emit()
+	elif was_held and notebook_amount == 0.0:
+		notebook_lowered.emit()  # put back before it had started up: it's down already
 
 
 ## Tab: raise or lower. Returns whether the notebook is now held.
