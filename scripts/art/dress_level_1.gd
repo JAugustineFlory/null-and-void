@@ -115,6 +115,7 @@ static func apply(level: LevelBase) -> void:
 	_machine_rooms(geo, dress)
 	_lived_in(geo, dress)
 	_polish(geo, dress)
+	_corridor_life(geo, dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -717,3 +718,102 @@ static func _board(dress: Node3D, pos: Vector3, facing: float, size: Vector2) ->
 		sheets.box(c, Vector3(w, w * 1.3, 0.001), paper[i % paper.size()])
 		sheets.box(c + Vector3(0, w * 0.6, -0.006), Vector3(0.012, 0.012, 0.008), Color(0.7, 0.15, 0.12))
 	sheets.commit(root, "Sheets", false, 0.9)
+
+
+## The corridors as a night's work leaves them: notices taped up by the staff
+## doors (no words), a fire alarm pull at each end, trolleys and bins parked by
+## the doors they serve. Staging's front half: pallets and cartons in from the
+## loading side. Everything keeps to the walls; the middle stays a clear walk.
+static func _corridor_life(geo: Node3D, dress: Node3D) -> void:
+	var south := F.SOUTH_CORRIDOR
+	var north := F.NORTH_CORRIDOR
+	var sheets := ArtMesh.new()
+	var paper := [Color(0.95, 0.95, 0.92), Color(0.96, 0.92, 0.6), Color(0.8, 0.9, 0.96)]
+	var n := 0
+	for k in F.STAFF_ROOMS:
+		var d := F.door(F.STAFF_ROOMS[k][1])
+		var on_south: bool = is_equal_approx(d.z, F.south(south))
+		var face: float = (F.south(south) - 0.105) if on_south else (F.north(north) + 0.105)
+		var x: float = d.x + (1.1 if on_south else -1.1)
+		var col: Color = paper[n % paper.size()]
+		sheets.plate(Vector3(x, 1.45, face), Vector3(0.105, 0, 0), Vector3(0, 0.15, 0) if on_south else Vector3(0, -0.15, 0), col)
+		sheets.plate(Vector3(x, 1.59, face + (-0.002 if on_south else 0.002)), Vector3(0.03, 0, 0), Vector3(0, 0.008, 0) if on_south else Vector3(0, -0.008, 0), Color(0.85, 0.82, 0.7))  # its tape
+		n += 1
+	sheets.commit(dress, "DoorNotices", false, 0.9)
+	# Fire alarm pulls, at the corridors' far ends.
+	var red := ArtPalette.flat(Color(0.75, 0.1, 0.08), 0.4)
+	for x in [south.position.x + 1.6, south.end.x - 1.6]:
+		ArtDress.trim(dress, Vector3(x, 1.2, F.north(south) + 0.125), Vector3(0.11, 0.14, 0.04), red)
+	for x in [north.position.x + 1.6, north.end.x - 1.6]:
+		ArtDress.trim(dress, Vector3(x, 1.2, F.south(north) - 0.125), Vector3(0.11, 0.14, 0.04), red)
+	# Trolleys: paper for the print room, tapes outside the tape library, a parts
+	# cart by staging; bins by the break room and the restrooms.
+	_trolley(geo, Vector3(F.door("PRINT").x + 2.6, 0, F.south(south) - 0.4), 0, "paper")
+	_trolley(geo, Vector3(F.door("TAPE").x + 2.4, 0, F.north(north) + 0.4), 0, "tapes")
+	_trolley(geo, Vector3(F.door("STAGING").x - 2.4, 0, F.south(south) - 0.4), 0, "parts")
+	DressGroundBack._wheelie_bin(geo, Vector3(F.door("BREAK").x - 1.6, 0, F.south(north) - 0.35))
+	DressLevel0._bin(dress, Vector3(F.door("MEN").x - 1.1, 0, F.south(south) - 0.3))
+	DressLevel0._bin(dress, Vector3(F.door("ELECTRICAL").x + 1.3, 0, F.north(north) + 0.3))
+	ArtProps.boxes(geo, Vector3(F.door("COOLING").x - 2.2, 0, F.north(north) + 0.35), 3, 2)
+	# More of the same down the long walls, a thing every ten metres or so.
+	_trolley(geo, Vector3(30.0, 0, F.south(south) - 0.4), 0, "paper")
+	_trolley(geo, Vector3(-12.0, 0, F.north(south) + 0.4), 180, "tapes")
+	_trolley(geo, Vector3(30.0, 0, F.north(north) + 0.4), 180, "parts")
+	_trolley(geo, Vector3(3.6, 0, F.south(north) - 0.4), 0, "tapes")
+	_step_ladder(geo, Vector3(-24.0, 0, F.south(south) - 0.1), 180)
+	_step_ladder(geo, Vector3(-22.0, 0, F.north(north) + 0.1), 0)
+	DressGroundBack._wheelie_bin(geo, Vector3(20.0, 0, F.south(south) - 0.35))
+	DressGroundBack._wheelie_bin(geo, Vector3(12.0, 0, F.north(north) + 0.35))
+	ArtProps.boxes(geo, Vector3(8.5, 0, F.south(south) - 0.3), 2, 1)
+	ArtProps.boxes(geo, Vector3(24.0, 0, F.north(south) + 0.3), -3, 2)
+	ArtProps.boxes(geo, Vector3(-20.0, 0, F.south(north) - 0.37), 5, 3)
+	ArtProps.cable_drum(dress, Vector3(-40.0, 0.4, F.north(south) + 0.5), 90)
+	# Staging's front half: two pallets of new kit and cartons by the bench.
+	var st: Rect2 = F.STAFF_ROOMS.staging[0]
+	DressGroundBack._pallet(geo, Vector3(F.door("STAGING").x - 1.5, 0, F.north(st) + 4.9), 0, 2)
+	DressGroundBack._pallet(geo, Vector3(F.door("STAGING").x + 1.5, 0, F.north(st) + 4.9), 0, 1)
+	ArtProps.boxes(geo, Vector3(st.position.x + 1.4, 0, F.north(st) + 1.4), -4, 2)
+	ArtProps.boxes(geo, Vector3(st.end.x - 0.4, 0, F.north(st) + 1.4), 88, 3)
+	ArtProps.boxes(geo, Vector3(st.end.x - 0.4, 0, F.north(st) + 2.0), 92, 2)
+
+
+## A two-shelf trolley, long side along its yaw's x, loaded with `load`.
+static func _trolley(geo: Node3D, pos: Vector3, yaw: float, load: String) -> void:
+	var body := ArtProps._body(geo, pos, yaw, "Trolley", Vector3(0.9, 0.95, 0.5), Vector3(0, 0.475, 0))
+	var m := ArtMesh.new()
+	var frame := Color(0.4, 0.42, 0.44)
+	for y in [0.2, 0.75]:
+		m.box(Vector3(0, y, 0), Vector3(0.86, 0.03, 0.46), frame.lightened(0.1))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			m.box(Vector3(sx * 0.42, 0.47, sz * 0.21), Vector3(0.025, 0.82, 0.025), frame)
+			m.rod(Vector3(sx * 0.38, 0.0, sz * 0.18), Vector3(sx * 0.38, 0.07, sz * 0.18), 0.035, Color(0.1, 0.1, 0.1), 6, true)
+	m.rod(Vector3(-0.44, 0.9, -0.18), Vector3(-0.44, 0.9, 0.18), 0.015, frame.darkened(0.3), 6, true)  # the handle
+	for shelf in [0.215, 0.765]:
+		match load:
+			"paper":
+				for i in 3:
+					m.box(Vector3(-0.27 + i * 0.27, shelf + 0.11, 0), Vector3(0.24, 0.2, 0.33), Color(0.62, 0.48, 0.3), (i - 1) * 3.0)
+			"tapes":
+				for i in 2:
+					m.box(Vector3(-0.2 + i * 0.4, shelf + 0.06, 0), Vector3(0.34, 0.1, 0.3), Color(0.18, 0.2, 0.24))
+					m.box(Vector3(-0.2 + i * 0.4, shelf + 0.112, 0), Vector3(0.3, 0.004, 0.26), Color(0.35, 0.45, 0.6))
+			_:
+				m.box(Vector3(-0.15, shelf + 0.05, 0), Vector3(0.44, 0.08, 0.36), Color(0.15, 0.3, 0.2))  # a spare board
+				m.box(Vector3(0.25, shelf + 0.09, 0), Vector3(0.28, 0.16, 0.3), Color(0.62, 0.48, 0.3))
+	m.commit(body, "Trolley", true, 0.6, 0.3)
+
+
+## A folded step ladder stood against a wall, its back to the wall (facing 0 = wall
+## to the -Z side).
+static func _step_ladder(geo: Node3D, pos: Vector3, yaw: float) -> void:
+	var body := ArtProps._body(geo, pos, yaw, "StepLadder", Vector3(0.5, 1.8, 0.14), Vector3(0, 0.9, 0.07))
+	var m := ArtMesh.new()
+	var alu := Color(0.72, 0.74, 0.76)
+	for sx in [-1.0, 1.0]:
+		m.box(Vector3(sx * 0.22, 0.9, 0.1), Vector3(0.04, 1.8, 0.05), alu)
+		m.box(Vector3(sx * 0.2, 0.85, 0.03), Vector3(0.03, 1.7, 0.03), alu.darkened(0.15))
+	for i in 5:
+		m.box(Vector3(0, 0.3 + i * 0.32, 0.1), Vector3(0.4, 0.03, 0.06), alu.darkened(0.08))
+	m.box(Vector3(0, 1.78, 0.07), Vector3(0.5, 0.05, 0.13), Color(0.8, 0.2, 0.12))  # its top cap
+	m.commit(body, "Ladder", true, 0.5, 0.6)

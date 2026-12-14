@@ -1,0 +1,2 @@
+- **Changed:** Floor 14's corridors look worked in: trolleys, ladders, bins and boxes by the doors, notices taped up, fire alarm pulls; staging has pallets of new kit just inside its door.
+- **Added:** A framed lift inspection certificate in floor 14's arrival lobby. Read it closely.

@@ -162,6 +162,7 @@ const PLACES := {
 	"break_table_2": [Vector3(24.5, 0, -13.5), 0.0],  # the second table, nearer the door
 	# Lifts and stairs.
 	"arrival_lift": [Vector3(-30, 0, 28), 0.0],  # the car up from the ground floor, opening north into its lobby
+	"lobby_certificate": [Vector3(-28.3, 1.5, 27.89), 0.0],  # the arrival car's inspection certificate, framed beside its doors
 	"lift_1": [Vector3(21, 0, -36), 180.0],  # Lift 1, up to 22
 	"stair_1": [Vector3(27, 0, -36), 0.0],
 	# Where a fallen player gets up again.

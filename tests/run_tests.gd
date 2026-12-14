@@ -224,6 +224,7 @@ func _group_floor_14() -> void:
 	test_level_1_data_every_seed()
 	await test_server_floor_places()
 	await test_level_1_scene()
+	await test_level_1_leap_of_faith()
 	await test_level_1_book_huddle()
 	# The case in the corner on every floor, solo and with two players on floor 14.
 	await _run_file("res://tests/case_floor_tests.gd")
@@ -2287,7 +2288,7 @@ func test_server_floor_places() -> void:
 	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "bank_card", "Reminders": "reminders",
 		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "bank_clipboard", "Fire interlock": "interlock_plate",
 		"SERVER ROOM B - RACK MONITORING": "rack_card", "FACILITIES - LIGHTING CIRCUITS": "facilities_card", "Coffee fund": "coffee_fund",
-		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign"}
+		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign", "COUNTY ELEVATOR SAFETY BOARD": "lobby_certificate"}
 	var docs: Array = level.find_children("*", "Document", true, false)
 	for title in papers:
 		var name: String = papers[title]
@@ -2323,6 +2324,30 @@ func test_server_floor_places() -> void:
 			inside = inside or (r as Rect2).has_point(Vector2(at.x, at.z))
 		check(inside and sf.anchor(name).origin == at, "the spot %s, waiting for its paper, is inside a room" % name)
 	level.free()
+
+
+## Floor 14's secret: the arrival car's certificate is dated 02/29/1997. Pointing at
+## that line earns Leap of Faith for the pointer only; any other line earns nothing.
+func test_level_1_leap_of_faith() -> void:
+	print("Floor 14: Leap of Faith (the lift certificate's date)")
+	var net: Node = root.get_node("/root/Net")
+	var was = net.profile
+	net.profile = Profile.new()
+	_game().new_run(7)
+	var level = load("res://scenes/level_1.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var certs: Array = level.find_children("*", "Document", true, false).filter(func(d): return d.title == "COUNTY ELEVATOR SAFETY BOARD")
+	var dated: Array = certs[0].lines().filter(func(l): return str(l.text).contains("02/29/1997")) if certs.size() == 1 else []
+	check(certs.size() == 1 and dated.size() == 1 and not dated[0].has("piece"), "the lobby's lift certificate has one printed line dated 02/29/1997, with no piece on it")
+	var game := _game()
+	game.line_noted.emit("Next inspection due: 02/28/1998", "document")
+	check(not net.profile.earned.has("secret:leap_of_faith"), "pointing at another line earns nothing")
+	game.line_noted.emit(str(dated[0].text) if dated.size() == 1 else "", "document")
+	check(net.profile.earned.has("secret:leap_of_faith") and Achievements.name_of("secret:leap_of_faith") == "Leap of Faith"
+		and Achievements.hint("secret:leap_of_faith") == "Notice a date that never happened.", "pointing at the date earns Leap of Faith, with its approved name and line")
+	level.free()
+	net.profile = was
 
 
 func test_level_1_scene() -> void:
@@ -4385,7 +4410,8 @@ func test_coop_achievements() -> void:
 	check(ids.all(func(id): return ids.count(id) == 1 and (not Cosmetics.unlocked_by(id).is_empty() or Achievements.hint(id) != "" or Achievements.is_secret(id))),
 		"every achievement is one of the unlock ids (or says how to earn it itself, or is a secret), each listed once")
 	check(Achievements.name_of("achievement:floor_18") == "Filed under F", "floor 18's is called what Augustine approved")
-	check(ids.all(func(id): return Achievements.is_secret(id) == (Achievements.hint(id) == "")), "every achievement but a secret says how to earn it")
+	# A secret may carry a line too (floor 14's Leap of Faith): it shows only once found (shown_to).
+	check(ids.all(func(id): return Achievements.is_secret(id) or Achievements.hint(id) != ""), "every achievement but a secret says how to earn it")
 	net.profile = Profile.new()
 	net.profile.earned = ["achievement:floor_18", "secret:roster_thu"]
 	var lobby: Control = load("res://scenes/lobby.tscn").instantiate()
