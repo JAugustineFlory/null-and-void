@@ -64,6 +64,13 @@ static func trim(parent: Node3D, center: Vector3, size: Vector3, mat: Material) 
 ## blocks a line of sight or a path is part of the puzzle (Level 2's Watcher).
 static func visual_only(prop: Node) -> Node:
 	for c in prop.find_children("*", "CollisionShape3D", true, false):
+		if c.get_parent() is Interactable:
+			# A chair's Seat, a drawer: still something to aim at and press, but on
+			# the aim layer only, so nobody bumps into it and no sight line stops at it.
+			var press := c.get_parent() as CollisionObject3D
+			press.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)
+			press.collision_mask = 0
+			continue
 		c.free()
 	if prop is CollisionObject3D:
 		(prop as CollisionObject3D).collision_layer = 0
