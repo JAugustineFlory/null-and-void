@@ -21,6 +21,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_cage()
 	await test_shredder()
 	await test_watcher()
+	await test_watcher_stasis()
 	await test_mimic()
 	await test_coop()
 
@@ -508,6 +509,105 @@ func test_watcher() -> void:
 	await frames(5)
 	check(Counterplay.hidden_in(p) == cabinet and not w.player_sees(p), "in a cabinet, you can't see out")
 	check(await until(func(): return not caught.is_empty(), 400) and caught[0] == p, "it walks to the cabinet and takes you")
+	await done(a)
+
+
+## Floor 22's Watcher (Augustine 2026-12-14, plan/floor-22/watcher.md): watching it
+## buys STASIS_PER_PLAYER seconds per player, once a freeze; looking away takes them
+## off; at zero it breaks out in bursts over BREAKOUT_TIME, then moves fluidly even
+## while watched. A camera holds it but restarts every HOLDER_CYCLE s and lets it lurch.
+## It only hears a hide close by.
+func test_watcher_stasis() -> void:
+	print("Counterplay: the Watcher's stasis (floor 22)")
+	var r := arena(Vector3(0, 0.1, 12))
+	var a: Node3D = r[0]
+	var p: Player = r[1]
+	var w := watcher(a, Vector3(0, 0.1, 3))
+	w.stasis_rule = true
+	var caught := []
+	w.caught.connect(func(b): caught.append(b))
+	await frames(10)
+	var at := w.global_position
+	check(w.seen and absf(w.stasis - Watcher.STASIS_PER_PLAYER) < 0.5 and w.global_position.distance_to(at) < 0.05, "one of you looks at it: frozen, with 15 s on the clock")
+	# A second player watching adds their 15 s.
+	var p2 := Player.new()
+	p2.local_control = false
+	p2.position = Vector3(1.5, 0.1, 12)
+	a.add_child(p2)
+	await frames(10)
+	check(absf(w.stasis - 2 * Watcher.STASIS_PER_PLAYER) < 0.6, "a second one watching adds 15 more")
+	p2.rotation.y = PI
+	await frames(5)
+	check(absf(w.stasis - Watcher.STASIS_PER_PLAYER) < 0.8 and w.seen, "they look away: 15 off, still frozen")
+	p2.free()
+	# It counts down while you watch, and breaks out even though you're still watching.
+	var bursts := []
+	w.burst.connect(func(k): bursts.append(k))
+	w.stasis = 0.3
+	await frames(30)
+	check(not w.seen and w.breakout > 0.0, "the time runs out while you stare: it starts to break out")
+	var moved := []
+	var stood := 0
+	for i in 60:
+		await t.physics_frame
+		var v := Vector2(w.velocity.x, w.velocity.z).length()
+		if v < 0.01:
+			stood += 1
+		else:
+			moved.append(v)
+	check(not moved.is_empty() and stood > 5 and moved.max() < Watcher.SPEED * 0.75, "breaking out: short, slow bursts, still while you watch")
+	check(w.stasis == 0.0 and not w.seen, "and your look doesn't freeze it again: your 15 s are spent")
+	check(await until(func(): return w.breakout <= 0.0, int(Watcher.BREAKOUT_TIME * 60) + 30), "after 5 s it's out")
+	check(bursts.size() >= 5 and bursts[0] > 0.8 and bursts[-1] < 0.3, "every lurch is a burst, heaviest first (%d, %.2f to %.2f)" % [bursts.size(), bursts[0] if bursts else -1.0, bursts[-1] if bursts else -1.0])
+	await frames(3)
+	check(absf(Vector2(w.velocity.x, w.velocity.z).length() - Watcher.SPEED) < 0.05, "and moves fluidly at full speed, watched or not")
+	# Out: look away and back, and you can hold it again.
+	p.rotation.y = PI
+	await frames(3)
+	p.rotation.y = 0.0
+	await frames(3)
+	at = w.global_position
+	await frames(10)
+	check(w.seen and w.global_position.distance_to(at) < 0.05 and w.stasis > Watcher.STASIS_PER_PLAYER - 1.0, "once it's out, a fresh look holds it again")
+	# Alone, looking away frees it at once: it moves while nobody looks.
+	p.rotation.y = PI
+	await frames(3)
+	check(w.stasis == 0.0 and not w.seen, "you look away: your 15 s come off, and it's free")
+	# A camera holds it with nobody looking, and restarts every 15 s.
+	w.place(Vector3(0, 0.1, 3), Vector3(0, 0.1, 12))
+	w.breakout = 0.0
+	w.holders.append(func(_w): return true)
+	await frames(5)
+	at = w.global_position
+	await frames(30)
+	check(w.seen and w.global_position.distance_to(at) < 0.05, "a working camera holds it")
+	w._held_for = Watcher.HOLDER_CYCLE - 0.05
+	await frames(int(Watcher.HOLDER_GAP * 60) + 10)
+	var crept := w.global_position.distance_to(at)
+	check(crept > 0.05 and crept < 0.5, "the camera restarts: in that half second it creeps a little (%.2f m)" % crept)
+	await frames(30)
+	at = w.global_position
+	await frames(30)
+	check(w.seen and w.global_position.distance_to(at) < 0.05, "then it's held again")
+	w.holders.clear()
+	# Hiding: it hears you get in only from close by.
+	w.place(Vector3(0, 0.1, 3), Vector3(0, 0.1, 12))
+	p.rotation.y = PI
+	var far := HidingSpot.make(a, Vector3(0, 0.0, 12.3), 0.0, "cabinet")
+	await frames(5)
+	far.interact(p)
+	await frames(5)
+	check(Counterplay.hidden_in(p) == far and w._search == null, "you hide 9 m away: it didn't hear, it doesn't come")
+	await frames(60)
+	check(caught.is_empty(), "and you're safe in there")
+	press(p, "interact")
+	check(await until(func(): return Counterplay.hidden_in(p) == null, 120), "(out again)")
+	w.place(Vector3(0, 0.1, 10.5), Vector3(0, 0.1, 12))
+	var near := HidingSpot.make(a, Vector3(1.0, 0.0, 12.0), 0.0, "cabinet")
+	await frames(5)
+	near.interact(p)
+	await frames(5)
+	check(Counterplay.hidden_in(p) == near and w._search == near, "you hide 2 m from it: it heard, it comes to the spot")
 	await done(a)
 
 
