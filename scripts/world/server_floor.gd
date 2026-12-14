@@ -62,7 +62,7 @@ static func rooms() -> Dictionary:
 
 
 ## The staff rooms that stand open (furnished); the rest stay locked for the night.
-const OPEN_ROOMS := ["men", "women", "print_room", "engineering", "staging", "tape_library", "electrical", "cooling_plant"]
+const OPEN_ROOMS := ["men", "women", "janitor", "print_room", "engineering", "staging", "tape_library", "electrical", "cooling_plant"]
 ## Each door's sign, word for word as approved (plan/approvals/floor-14-door-signs.md).
 const SIGNS := {"men": "MEN", "women": "WOMEN", "janitor": "JANITOR", "print_room": "PRINT ROOM",
 	"engineering": "SYSTEMS ENGINEERING", "staging": "STAGING", "tape_library": "TAPE LIBRARY",
@@ -76,6 +76,10 @@ const CUBICLE_ROWS := [21.0, 25.5]
 const CUBICLE_W := 4.0
 ## The engineering manager's office, in engineering's south-east corner.
 const ENG_OFFICE := Rect2(25, 23, 6, 7)
+## The shift supervisor's glass office, in the NOC's south-west corner: the NOC's own
+## walls on two sides, glass partitions on the others.
+const SUPERVISOR_OFFICE := Rect2(-44, 5, 7, 9)
+const SUPERVISOR_DOOR_Z := 11.0
 
 
 ## The floor centre of each of a restroom's two stalls, along its east wall from

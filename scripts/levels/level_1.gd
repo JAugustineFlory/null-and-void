@@ -374,7 +374,7 @@ func build() -> void:
 
 	for x in [-8.0, 0.0, 8.0]:
 		for z in [-17.0, -9.0, -1.0, 7.0]:
-			add_light("room", Vector3(x, F.SERVER_ROOM_A_H, z), 9.0, 1.2 if x == 0.0 else 1.0)
+			add_light("room", Vector3(x, F.SERVER_ROOM_A_H, z), 9.0, 1.5 if x == 0.0 else 1.3)
 
 	rourke = Rourke.new()
 	rourke.name = "Rourke"
@@ -614,6 +614,7 @@ func _build_staff_rooms(c: Dictionary, door: Dictionary) -> void:
 	_build_print_room()
 	_build_engineering()
 	_build_machine_rooms()
+	_build_supervisor_office()
 
 
 ## MEN and WOMEN: sinks along the west wall, two stalls along the east wall at the
@@ -666,7 +667,10 @@ func _build_machine_rooms() -> void:
 	# Electrical: two battery strings along the north wall, the PDUs along the west.
 	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
 	for x in [-4.0, 4.0]:
-		Greybox.box(geo, Vector3(F.mid(el).x + x, 0.795, el.position.y + 0.1 + 0.27), Vector3(3.2, 1.59, 0.5), Color(0.15, 0.16, 0.17), "UpsBatteries")
+		for z in [el.position.y + 0.1 + 0.27, F.mid(el).z - 3.5]:  # against the wall, and a free-standing pair
+			Greybox.box(geo, Vector3(F.mid(el).x + x, 0.795, z), Vector3(3.2, 1.59, 0.5), Color(0.15, 0.16, 0.17), "UpsBatteries")
+	Greybox.box(geo, Vector3(el.position.x + 1.8, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
+	Greybox.box(geo, Vector3(el.end.x - 0.52, 1.1, F.mid(el).z), Vector3(0.8, 2.2, 7.0), Color(0.5, 0.52, 0.5), "Switchgear")
 	for z in [-3.0, 0.0, 3.0]:
 		Greybox.box(geo, Vector3(el.position.x + 0.42, 0.95, F.mid(el).z + z), Vector3(0.6, 1.9, 0.8), Color(0.55, 0.56, 0.52), "Pdu")
 	# The cooling plant: two chillers in the middle, air handlers along the east wall
@@ -679,6 +683,42 @@ func _build_machine_rooms() -> void:
 		Greybox.box(geo, Vector3((cm.x - 2.0 + pipe_end) / 2.0, 3.0, cm.z + z), Vector3(pipe_end - cm.x + 2.0, 0.3, 0.3), Color(0.25, 0.4, 0.3), "Pipe")
 	for z in [-7.0, 0.0, 7.0]:
 		Greybox.box(geo, Vector3(cp.end.x - 0.92, 1.3, cm.z + z), Vector3(1.6, 2.6, 3.0), Color(0.78, 0.78, 0.74), "AirHandler")
+	for z in [-3.0, -1.5]:
+		Greybox.box(geo, Vector3(cp.position.x + 0.55, 0.5, cm.z + z), Vector3(0.7, 1.0, 0.9), Color(0.2, 0.35, 0.55), "Pump")
+	Greybox.box(geo, Vector3(cp.position.x + 0.25, 1.4, F.south(cp) - 3.0), Vector3(0.3, 1.2, 0.9), Color(0.7, 0.7, 0.66), "ControlPanel")
+	# The tape library's other shelves, along its east wall, and the fire safe for the off-site tapes.
+	for z in [-5.0, 0.0]:
+		Greybox.box(geo, Vector3(tl.end.x - 0.37, 1.0, F.mid(tl).z + z), Vector3(0.5, 2.0, 4.0), grey, "TapeShelf")
+	Greybox.box(geo, Vector3(tl.position.x + 0.52, 0.7, F.south(tl) - 3.0), Vector3(0.8, 1.4, 0.9), Color(0.45, 0.46, 0.43), "MediaSafe")
+	for x in [-3.0, 3.0]:  # a back-to-back pair of shelves down the middle
+		for dz in [-0.26, 0.26]:
+			Greybox.box(geo, Vector3(F.mid(tl).x + x, 1.0, F.mid(tl).z + 1.0 + dz), Vector3(4.0, 2.0, 0.5), grey, "TapeShelf")
+	Greybox.box(geo, Vector3(el.end.x - 2.2, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
+	var pr: Rect2 = F.STAFF_ROOMS.print_room[0]
+	Greybox.box(geo, Vector3(F.mid(pr).x - 3.5, 0.45, F.mid(pr).z - 0.5), Vector3(2.4, 0.9, 1.0), Color(0.5, 0.48, 0.44), "PrintTable")
+
+
+## The NOC shift supervisor's office: a low wall with glass over it on the two sides
+## that face the floor, a doorway in the east side.
+func _build_supervisor_office() -> void:
+	var o := F.SUPERVISOR_OFFICE
+	var wall_c := Color(0.62, 0.63, 0.6)
+	var low := 1.0
+	var top := 2.4
+	var x_w: float = o.position.x + 0.12  # just off the NOC's own wall
+	var x_e: float = o.end.x
+	var z_n: float = o.position.y
+	var z_s: float = o.end.y - 0.12
+	var spans := [  # [center x, center z, size x, size z]
+		[(x_w + x_e - 0.05) / 2.0, z_n, x_e - 0.05 - x_w, 0.1],
+		[x_e, (z_n - 0.05 + F.SUPERVISOR_DOOR_Z - 0.7) / 2.0, 0.1, F.SUPERVISOR_DOOR_Z - 0.7 - z_n + 0.05],
+		[x_e, (F.SUPERVISOR_DOOR_Z + 0.7 + z_s) / 2.0, 0.1, z_s - F.SUPERVISOR_DOOR_Z - 0.7],
+	]
+	for sp in spans:
+		Greybox.box(geo, Vector3(sp[0], low / 2.0, sp[1]), Vector3(sp[2], low, sp[3]), wall_c, "OfficePartition")
+		var thin := Vector3(sp[2], top - low, 0.04) if sp[3] < 0.2 else Vector3(0.04, top - low, sp[3])
+		GroundFloor._see_through(Greybox.box(geo, Vector3(sp[0], (low + top) / 2.0, sp[1]), thin, Color(0.7, 0.8, 0.82), "OfficeGlass"), 0.2, 0.05)
+	add_light("noc", F.mid(o, F.ROOM_H - 0.1), 7.0, 0.9, Color(0.95, 0.93, 0.85))  # left on when the supervisor stepped out
 
 
 ## Systems engineering: six cubicles in two rows (back panels to the door), a
