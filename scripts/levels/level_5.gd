@@ -723,7 +723,7 @@ func _build_hr_front(colors: Dictionary) -> void:
 	Greybox.label(geo, Vector3(0, 2.6, -7.88), data.clock, 48, Color(1.0, 0.25, 0.15), 0).name = "Clock"
 	# A row of waiting chairs by the east wall.
 	for z in [-5.0, -4.0, -3.0]:
-		Greybox.box(geo, Vector3(8.6, 0.25, z), Vector3(0.5, 0.5, 0.5), Color(0.35, 0.4, 0.45), "Chair")
+		ArtProps.cafe_chair(geo, Vector3(8.6, 0, z), 90.0, Color(0.35, 0.4, 0.45))  # facing the room, and sittable
 
 
 func _build_office(colors: Dictionary) -> void:
@@ -747,7 +747,8 @@ func _build_office(colors: Dictionary) -> void:
 	var card := Document.place(geo, Vector3(8.0, 1.07, -14.5), 0, "Temp key card", card_lines, true, "laminated", Vector2(0.2, 0.14))
 	card.clues = [{"case": "hr_key", "text": "In the mail tray: the temp's mail-room key, %s. Not for HR records." % data.keys.temp}]
 	# A filing cabinet and a framed certificate.
-	Greybox.box(geo, Vector3(9.5, 0.7, -10), Vector3(0.6, 1.4, 0.5), Color(0.45, 0.47, 0.5), "Cabinet")
+	var cabinet := Greybox.box(geo, Vector3(9.5, 0.7, -10), Vector3(0.6, 1.4, 0.5), Color(0.45, 0.47, 0.5), "Cabinet")
+	ArtProps.drawer_fronts(cabinet, Vector3(-0.3, 0, 0), Vector2(0.5, 1.36), 90.0, 4, 1, 0.45)  # its drawers open
 
 
 func _build_cage(colors: Dictionary) -> void:
@@ -789,7 +790,8 @@ func _build_payroll(colors: Dictionary) -> void:
 			Greybox.panel(geo, Vector3(x, 1.25, z - 0.3), Vector3(0.4, 0.3, 0.04), Color(0.1, 0.1, 0.12), 0.0)
 	Greybox.label(geo, Vector3(-4, 1.05, -19.55), "T. LINDQVIST", 14, Color(0.1, 0.1, 0.1), 0)
 	# The filing bank the Mimic walks behind.
-	Greybox.box(geo, Vector3(-7, 1.0, -23), Vector3(2.4, 2.0, 0.5), Color(0.45, 0.47, 0.5), "FilingBank")
+	var bank := Greybox.box(geo, Vector3(-7, 1.0, -23), Vector3(2.4, 2.0, 0.5), Color(0.45, 0.47, 0.5), "FilingBank")
+	ArtProps.drawer_fronts(bank, Vector3(0, 0, 0.25), Vector2(2.4, 1.96), 180.0, 4, 5)  # every drawer opens
 	# The copier bank along the west wall, humming: the heavy load.
 	for z in [-18.5, -20.0, -21.5]:
 		Greybox.box(geo, Vector3(-9.2, 0.6, z), Vector3(0.9, 1.2, 1.1), Color(0.75, 0.75, 0.72), "Copier")

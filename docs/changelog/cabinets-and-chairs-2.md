@@ -1,0 +1,1 @@
+- **Added:** more filing drawers open and shut with E, and the reading-room and waiting-area chairs can be sat in.
