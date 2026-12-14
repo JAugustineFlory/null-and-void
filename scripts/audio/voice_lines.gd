@@ -228,6 +228,7 @@ const CREW := {
 		"props": {
 			"coffee": {"text": "Cold and burnt. Still counts, chief.", "how": "Shrugs, finishes it anyway."},
 			"phone": {"text": "Dial tone. Nobody to call at this hour, chief.", "how": ""},
+			"snack_jam": {"text": "Come on, you. ...There.", "how": "A hip-check, then satisfied."},
 		},
 	},
 	"priya": {"name": "Priya Raman", "age": "20s", "body": "woman",
@@ -414,6 +415,7 @@ const CREW := {
 		"props": {
 			"coffee": {"refuses": true, "text": "Nah. I don't want coffee.", "how": "Easy, no fuss. He won't drink it."},
 			"phone": {"text": "Dial tone.", "how": "Hangs it up gently."},
+			"snack_jam": {"text": "Easy does it.", "how": "One gentle shove, like moving a fridge for a customer."},
 		},
 	},
 	"luis": {"name": "Luis Ortega", "age": "50s", "body": "man",
@@ -506,7 +508,8 @@ const BARKS := {
 ## Props a crew member reacts to in their own voice (Augustine approved word for
 ## word 2026-12-14 19:49Z, plan/approvals/prop-reactions-draft.md). Each crew member's
 ## `props` holds only the ones they speak: the coffee and the phone are everyone's,
-## the radio is June's and Walt's, the punch clock Marcus's. A line plays the first
+## the radio is June's and Walt's, the punch clock Marcus's, the jammed snack
+## machine Sam's and Dana's. A line plays the first
 ## time that character uses the prop in a run; the Environment kit's prop-use
 ## component plays it (Voice.play_prop). Files are crew_<slug>/prop_<prop>.wav.
 ## `refuses: true` marks the five who won't drink the coffee: only a crew member
@@ -516,6 +519,9 @@ const PROPS := {
 	"phone": {"prompt": "Pick up the phone", "when": "You pick up a desk phone and hear the dial tone, then hang it up."},
 	"radio": {"prompt": "Turn on the radio", "when": "You switch on a radio on a desk or shelf. A station comes in, or static."},
 	"punch_clock": {"prompt": "Punch a card", "when": "You punch a card in a guard's time clock. It stamps the time."},
+	# Props part 2, approved 2026-12-14 21:39Z (prop-reactions-2-draft.md): anyone
+	# can shove a jammed snack machine; only Sam and Dana say something.
+	"snack_jam": {"prompt": "Shove the machine", "when": "Your snack caught on the coil of a vending machine. You shove the machine to knock it free."},
 }
 
 ## Scenes in story order. `wired` is false for lines written ahead of their level.

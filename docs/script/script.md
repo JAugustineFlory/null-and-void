@@ -100,6 +100,7 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Shh. Something's here." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Cold and burnt. Still counts, chief." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Shrugs, finishes it anyway.)* `[prop_coffee]`
 - "Dial tone. Nobody to call at this hour, chief." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Come on, you. ...There." *(Your snack caught on the coil of a vending machine. You shove the machine to knock it free. A hip-check, then satisfied.)* `[prop_snack_jam]`
 
 **Priya Raman** (`priya`, 20s). Ran a phone-repair kiosk at the mall. Talks fast, fixes faster, and is relentlessly optimistic. Thinks this is the best night of her life, right up until it isn't.
 
@@ -230,6 +231,7 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Hush, now. Listen." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Nah. I don't want coffee." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Easy, no fuss. He won't drink it.)* `[prop_coffee]`
 - "Dial tone." *(You pick up a desk phone and hear the dial tone, then hang it up. Hangs it up gently.)* `[prop_phone]`
+- "Easy does it." *(Your snack caught on the coil of a vending machine. You shove the machine to knock it free. One gentle shove, like moving a fridge for a customer.)* `[prop_snack_jam]`
 
 **Luis Ortega** (`luis`, 50s). Handyman, and Maddison's oldest friend. Warm, chatty, and believes everything can be fixed by turning it off and on again. Mostly, he's right.
 

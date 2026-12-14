@@ -1056,8 +1056,8 @@ func test_voice_script() -> void:
 	var speakers := {}
 	for prop in VoiceLines.PROPS:
 		speakers[prop] = VoiceLines.CREW.keys().filter(func(slug): return not VoiceLines.prop_line(slug, prop).is_empty())
-	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"],
-		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock %s" % [speakers])
+	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"] and speakers.snack_jam == ["dana", "sam"],
+		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock, only Dana and Sam to a jammed snack machine %s" % [speakers])
 	check(VoiceLines.CREW.values().all(func(m): return m.get("props", {}).keys().all(func(k): return VoiceLines.PROPS.has(k))), "every prop line is for a known prop")
 	var refusers: Array = VoiceLines.CREW.keys().filter(func(slug): return VoiceLines.prop_line(slug, "coffee").get("refuses", false))
 	refusers.sort()

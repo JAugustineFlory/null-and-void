@@ -1,6 +1,6 @@
 # Sam Abara
 
-*Your script for Null & Void: 79 recordings.*
+*Your script for Null & Void: 80 recordings.*
 
 ## Who you are
 
@@ -117,6 +117,12 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *You pick up a desk phone and hear the dial tone, then hang it up. Hangs it up gently.*
 
 "Dial tone."
+
+**[ ] `prop_snack_jam.wav`**
+
+*Your snack caught on the coil of a vending machine. You shove the machine to knock it free. One gentle shove, like moving a fridge for a customer.*
+
+"Easy does it."
 
 ## Scene 1: Crew commentary: ground floor
 
