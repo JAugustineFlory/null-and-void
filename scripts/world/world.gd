@@ -21,7 +21,7 @@ signal checkpoint_reached(wing_id: String)
 ## ArtSkyline.VIEWS, mustn't reach it).
 const ROUTE := [
 	{"key": "level_0", "scene": "res://scenes/level_0.tscn", "at": Transform3D.IDENTITY},
-	{"key": "level_1", "scene": "res://scenes/level_1.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(38, 0, 63))},
+	{"key": "level_1", "scene": "res://scenes/level_1.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(38, 0, 100))},
 	{"key": "level_2", "scene": "res://scenes/level_2.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(90, 0, -1))},
 	# Floor 18 is reached by the stairs down from 22. It sits apart like the other
 	# floors: StairLinks makes 22's stairwell and 18's one flight of stairs.

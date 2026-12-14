@@ -1,0 +1,1 @@
+- **Fixed:** more things on the ground floor sit where they should: the restroom sinks and mirrors, the badge counter, the van's bonnet and a knocked-over desk lamp no longer sink into walls or desks, and window frames, pigeonholes and the security monitors no longer shimmer.

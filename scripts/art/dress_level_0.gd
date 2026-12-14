@@ -279,7 +279,10 @@ static func ground(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	ArtProps.potted_plant(geo, Vector3(lobby.position.x + 0.7, 0, lobby.end.y - 0.7))
 	ArtProps.potted_plant(geo, Vector3(lobby.end.x - 0.7, 0, lobby.end.y - 0.7))
 	ArtProps.water_cooler(geo, Vector3(lobby.end.x - 0.5, 0, lobby.end.y - 1.4))
-	ArtDress.skirting(dress, GroundFloor.mid(lobby), GroundFloor.span(lobby, GroundFloor.LOBBY_H), GroundFloor.gaps_of(lobby))
+	# The skirting stops either side of the sign wall, which stands against the north wall.
+	var sign_wall := GroundFloor.SIGN_WALL
+	var lobby_gaps: Array = GroundFloor.gaps_of(lobby) + [GroundFloor.gap(lobby, "n", sign_wall.get_center().x, sign_wall.size.x, GroundFloor.SIGN_WALL_H)]
+	ArtDress.skirting(dress, GroundFloor.mid(lobby), GroundFloor.span(lobby, GroundFloor.LOBBY_H), lobby_gaps)
 	# On the side walls, beside the desk.
 	ArtProps.poster(dress, Vector3(lobby.position.x + 0.11, 1.8, desk.z - 2.0), -90,
 		"HALCYON DATA SYSTEMS\n\nEMPLOYEE OF THE MONTH\n\nOctober\nDale Rourke, Facilities\n\"Always happy to help!\"")
@@ -377,12 +380,12 @@ static func _ground_floor(geo: Node3D, dress: Node3D, opts := {}) -> void:
 	ArtProps.memo(board, Vector3(0.25, 0.1, -0.017), 0, "FEDEX ACCOUNT #\nask reception")
 	ArtProps.sticky_note(board, Vector3(0.5, -0.25, -0.017), 0, "stamps in top drawer", ArtProps.STICKY_COLORS[1])
 
-	# Restrooms: tiled to shoulder height, a mirror over the sinks and a dryer
+	# Restrooms: tiled to head height, a mirror over the sinks and a dryer
 	# across from them, a toilet in each stall.
 	var tile := ArtPalette.surface("floor_tile", Color(1.3, 1.33, 1.34))
 	for room in [GroundFloor.MENS, GroundFloor.WOMENS]:
-		ArtDress.skirting(dress, GroundFloor.mid(room), GroundFloor.span(room, GroundFloor.BACK_H), GroundFloor.gaps_of(room), 1.5, tile)
-		ArtProps.restroom_mirror(dress, GroundFloor.at(room, 0.11, 1.5, 5.0), -90, 1.8)
+		ArtDress.skirting(dress, GroundFloor.mid(room), GroundFloor.span(room, GroundFloor.BACK_H), GroundFloor.gaps_of(room), 1.9, tile)
+		ArtProps.restroom_mirror(dress, GroundFloor.at(room, 0.1285, 1.5, 5.0), -90, 1.8)  # hung on the tiles, not in them
 		ArtProps.hand_dryer(dress, GroundFloor.at(room, room.size.x - 0.11, 1.2, 6.0), 90)
 		for stall in GroundFloor.stalls(room):
 			ArtProps.toilet(dress, Vector3(room.end.x - 0.45, 0, stall.z), 90)

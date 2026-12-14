@@ -722,7 +722,16 @@ static func cable_anchor(geo: Node3D) -> CableAnchor:
 	var edge := Vector3(IT_CLOSET.end.x - 0.1, CABLE_RUN_Y, CABLE_RUN_Z)
 	var anchor := CableAnchor.make(geo, edge, Vector3.LEFT, CABLE_RUN_Y, true, CABLE_TIE)
 	anchor.name = "CableRunAnchor"
-	Greybox.panel(anchor, Vector3(0, 0.1, 0.02), Vector3(0.1, 0.5, 0.06), Color(0.32, 0.33, 0.34))  # a bracket on the duct's wall
+	Greybox.panel(anchor, Vector3(0, 0.09, -0.03), Vector3(0.1, 0.48, 0.06), Color(0.32, 0.33, 0.34))  # a bracket on the duct's wall, on its inside face
+	# The tie is on the duct's wall, not in it: what you reach for stops at the
+	# wall's face, and the spare coil hangs on the bracket.
+	for c in anchor.get_children():
+		if c is CollisionShape3D:
+			(c.shape as BoxShape3D).size = Vector3(0.25, 0.6, 0.12)
+			c.position.z = -0.06
+	if anchor.coil:
+		anchor.coil.rotation_degrees.x = 90.0
+		anchor.coil.position = Vector3(0, -0.12, -0.085)
 	return anchor
 
 
@@ -825,7 +834,7 @@ static func _back(geo: Node3D) -> void:
 	# a wide aisle in front of them.
 	var panel := Color(0.55, 0.6, 0.62)
 	for room in [MENS, WOMENS]:
-		Greybox.box(geo, at(room, 0.25, 0.45, 5.0), Vector3(0.5, 0.9, 2.0), Color(0.85, 0.85, 0.82), "Sinks")
+		Greybox.box(geo, at(room, 0.37, 0.45, 5.0), Vector3(0.5, 0.9, 2.0), Color(0.85, 0.85, 0.82), "Sinks")  # against the wall's tiles, not in the wall
 		var front: float = room.end.x - STALL.x  # the stalls' fronts
 		var jamb := (STALL.y - STALL_DOORWAY) / 2.0  # the panel either side of a stall's doorway
 		for stall in stalls(room):
