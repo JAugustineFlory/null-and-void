@@ -1176,6 +1176,7 @@ func test_footstep_loudness() -> void:
 	var loudest: String = louds.keys().reduce(func(m, k): return k if louds[k] > louds[m] else m)
 	check(quietest == "kit" and loudest == heaviest, "Kit is the quietest, %s (the heaviest) the loudest" % heaviest)
 	check(louds[loudest] / louds[quietest] < 1.5 and is_equal_approx(CrewBody.new(1.0).loud, 1.0), "a modest spread (%.2f to %.2f), and a standard body is 1.0" % [louds[quietest], louds[loudest]])
+	check(absf(louds["marcus"] - 1.0) < 0.05 and louds["marcus"] < louds["walt"] and louds["marcus"] < louds["luis"], "Marcus, the old night guard, walks softer than his weight (%.2f, below Walt and Luis)" % louds["marcus"])
 	# In a game the body comes from your saved loadout's look: it must still know who you play.
 	var game_look := NetPlayers.loadout_look(Cosmetics.clean({"crew": "kit"}, 0))
 	check(str(game_look.get("crew", "")) == "kit" and is_equal_approx(CrewBody.from_look(game_look).loud, louds["kit"]), "a game look keeps who you play (%s), so Kit's steps stay quiet" % str(game_look.get("crew", "<none>")))

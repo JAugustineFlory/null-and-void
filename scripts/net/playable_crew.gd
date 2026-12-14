@@ -38,8 +38,10 @@ const LOUDEST := 1.2
 ## How much louder each pound over the standard body (and quieter each pound under).
 const LOUD_PER_POUND := 0.0021
 const STANDARD_POUNDS := 171
-## Lighter on their feet than their weight says.
-const LIGHT_FOOTED := {"kit": 0.1}
+## Lighter on their feet than their weight says: Kit the free-runner, and Marcus,
+## ten years of night patrols as a mall guard (about 1.0, below Walt and Luis;
+## Augustine 2026-12-14).
+const LIGHT_FOOTED := {"kit": 0.1, "marcus": 0.12}
 
 
 ## How loud `slug`'s movement is, weighing `pounds`.
