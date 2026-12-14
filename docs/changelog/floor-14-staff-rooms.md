@@ -1,0 +1,1 @@
+- **Added:** floor 14's back rooms open up: restrooms, a print room with its line printers, systems engineering's cubicles and manager's office, staging, the tape library, the electrical room and the cooling plant. Every door along the corridors now has its sign.
