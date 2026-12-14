@@ -37,11 +37,14 @@ const ITEMS := {
 	# "throwable": Combat's throw (right-click, or G) works on it (scripts/combat/).
 	"crowbar": {"name": "Crowbar", "about": "Pries open what's stuck. Heavy.", "throwable": true},
 	"fire_extinguisher": {"name": "Fire extinguisher", "about": "Three good blasts.", "throwable": true},
+	# Approved by Augustine 2026-12-14 (plan/approvals/batch-2026-12-14b.md). The water
+	# cooler leaves you holding one; thrown, it's only a noise (Counterplay.NOISE_ONLY).
+	"paper_cup": {"name": "Paper cup", "about": "Empty. It'll make a noise wherever it lands.", "throwable": true},
 }
 ## Gear: bulky things carried in your hands, not in a pocket. You carry at most
 ## MAX_GEAR pieces at once (one per hotbar slot), so what to carry is a choice: a full
 ## set of hands swaps for what's on the floor (GearPickup).
-const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher"]
+const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher", "paper_cup"]
 const MAX_GEAR := HOTBAR_SIZE
 
 ## Every item carried, in the order picked up (the fixed ones first).
