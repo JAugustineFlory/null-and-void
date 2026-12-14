@@ -1042,6 +1042,7 @@ func test_voice_script() -> void:
 	var crew_text: Array = VoiceLines.LINES.values().filter(func(l): return l["speaker"] == "CREW").map(func(l): return l["text"])
 	for slug in VoiceLines.CREW:
 		crew_text.append_array(VoiceLines.CREW[slug]["barks"].values())
+		crew_text.append_array(VoiceLines.CREW[slug].get("props", {}).values().map(func(pl): return pl["text"]))
 	for slug in VoiceLines.CREW:
 		var first: String = VoiceLines.CREW[slug]["name"].get_slice(" ", 0)
 		for t in crew_text:
@@ -1050,6 +1051,22 @@ func test_voice_script() -> void:
 	check(bodies == {"woman": 6, "man": 6}, "six women and six men to play %s" % [bodies])
 	check(missing_barks.is_empty(), "every crew member has every bark, and a script %s" % [missing_barks])
 	check(named.is_empty(), "no crew line names a crew member: players type their own names %s" % [named])
+	# Prop lines (Augustine 2026-12-14, approvals/prop-reactions-draft.md): the coffee
+	# and the phone are everyone's, the radio June's and Walt's, the punch clock Marcus's.
+	var speakers := {}
+	for prop in VoiceLines.PROPS:
+		speakers[prop] = VoiceLines.CREW.keys().filter(func(slug): return not VoiceLines.prop_line(slug, prop).is_empty())
+	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"],
+		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock %s" % [speakers])
+	check(VoiceLines.CREW.values().all(func(m): return m.get("props", {}).keys().all(func(k): return VoiceLines.PROPS.has(k))), "every prop line is for a known prop")
+	var refusers: Array = VoiceLines.CREW.keys().filter(func(slug): return VoiceLines.prop_line(slug, "coffee").get("refuses", false))
+	refusers.sort()
+	check(refusers == ["june", "marcus", "mei", "rosa", "sam"], "five won't drink the boss's coffee, seven will %s" % [refusers])
+	check(VoiceLines.prop_line("sam", "coffee")["text"] == "Nah. I don't want coffee." and VoiceLines.prop_line("rosa", "coffee")["text"] == "I'm not going to drink that. Neither are you.",
+		"the coffee lines are word for word as approved")
+	var crew_doc: String = docs[ScriptDocs.CHARACTERS_DIR.path_join(VoiceLines.crew_dir("marcus") + ".md")]
+	check(crew_doc.contains("prop_punch_clock.wav") and crew_doc.contains("\"Ten years of these. Didn't miss it.\"") and not crew_doc.contains("prop_radio.wav"),
+		"each crew member's script has their own prop lines and no one else's")
 	check(wrong_file.is_empty(), "lines are only in their own character's script %s" % [wrong_file])
 	var leaks := []
 	for path in docs:

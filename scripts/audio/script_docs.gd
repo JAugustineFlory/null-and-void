@@ -37,6 +37,10 @@ static func script_markdown() -> String:
 		md.append("")
 		for bark in VoiceLines.BARKS:
 			md.append("- \"%s\" *(%s)* `[%s]`" % [m["barks"][bark], VoiceLines.BARKS[bark].trim_suffix("."), bark])
+		for prop in VoiceLines.PROPS:
+			var pl := VoiceLines.prop_line(slug, prop)
+			if not pl.is_empty():
+				md.append("- \"%s\" *(%s)* `[%s]`" % [pl["text"], _prop_direction(prop, pl), VoiceLines.prop_id(prop)])
 		md.append("")
 	var level := -1
 	for s in VoiceLines.SCENES:
@@ -119,8 +123,16 @@ static func recording_list_markdown() -> String:
 		for bark in VoiceLines.BARKS:
 			var id := VoiceLines.bark_id(bark)
 			barks.append("| [%s] | `%s/%s.wav` | %s | %s |" % ["x" if Voice.path_for(id, VoiceLines.crew_dir(slug)) != "" else " ", VoiceLines.crew_dir(slug), id, _cell(m["barks"][bark]), _cell(VoiceLines.BARKS[bark])])
-	total += barks.size()
-	total_lines += barks.size()
+	var props := PackedStringArray()
+	for slug in VoiceLines.CREW:
+		for prop in VoiceLines.PROPS:
+			var pl := VoiceLines.prop_line(slug, prop)
+			if pl.is_empty():
+				continue
+			var id := VoiceLines.prop_id(prop)
+			props.append("| [%s] | `%s/%s.wav` | %s | %s |" % ["x" if Voice.path_for(id, VoiceLines.crew_dir(slug)) != "" else " ", VoiceLines.crew_dir(slug), id, _cell(pl["text"]), _cell(_prop_direction(prop, pl))])
+	total += barks.size() + props.size()
+	total_lines += barks.size() + props.size()
 	md.append("## Crew barks (%d lines)" % barks.size())
 	md.append("")
 	md.append("Each crew member's own short lines, in their own folder.")
@@ -128,6 +140,14 @@ static func recording_list_markdown() -> String:
 	md.append("| Done | File | Line | When it plays |")
 	md.append("|---|---|---|---|")
 	md.append_array(barks)
+	md.append("")
+	md.append("## Crew prop lines (%d lines)" % props.size())
+	md.append("")
+	md.append("What each crew member says when they use something in the building. Not everyone has a line for every prop.")
+	md.append("")
+	md.append("| Done | File | Line | When it plays |")
+	md.append("|---|---|---|---|")
+	md.append_array(props)
 	md.append("")
 	md.insert(2, "%d recordings in all, %d lines." % [total, total_lines])
 	md.insert(3, "")
@@ -176,6 +196,18 @@ static func character_markdown(speaker: String, later: bool = false, member: Str
 			body.append("*%s*" % VoiceLines.BARKS[bark])
 			body.append("")
 			body.append("\"%s\"" % VoiceLines.CREW[member]["barks"][bark])
+			body.append("")
+		for prop in VoiceLines.PROPS:
+			var pl := VoiceLines.prop_line(member, prop)
+			if pl.is_empty():
+				continue
+			count += 1
+			var id := VoiceLines.prop_id(prop)
+			body.append("**[%s] `%s.wav`**" % ["x" if Voice.path_for(id, folder) != "" else " ", id])
+			body.append("")
+			body.append("*%s*" % _prop_direction(prop, pl))
+			body.append("")
+			body.append("\"%s\"" % pl["text"])
 			body.append("")
 	for s in VoiceLines.SCENES:
 		if VoiceLines.held_back(s) != later:
@@ -320,3 +352,9 @@ static func write_all() -> Error:
 		f.store_string(docs[path])
 		f.close()
 	return OK
+
+
+## When a prop line plays, then how to say it, for the scripts.
+static func _prop_direction(prop: String, line: Dictionary) -> String:
+	var when: String = VoiceLines.PROPS[prop]["when"]
+	return when if line.get("how", "") == "" else "%s %s" % [when, line["how"]]

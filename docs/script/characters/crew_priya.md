@@ -1,6 +1,6 @@
 # Priya Raman
 
-*Your script for Null & Void: 77 recordings.*
+*Your script for Null & Void: 79 recordings.*
 
 ## Who you are
 
@@ -105,6 +105,18 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *Something is close. You warn the others to keep their voices down.*
 
 "Guys. Whisper. Something's moving."
+
+**[ ] `prop_coffee.wav`**
+
+*You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Delighted.*
+
+"Free coffee! Cold, but free!"
+
+**[ ] `prop_phone.wav`**
+
+*You pick up a desk phone and hear the dial tone, then hang it up.*
+
+"Dial tone! Who should we call?"
 
 ## Scene 1: Crew commentary: ground floor
 
