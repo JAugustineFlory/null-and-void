@@ -524,6 +524,7 @@ func test_watcher_stasis() -> void:
 	var p: Player = r[1]
 	var w := watcher(a, Vector3(0, 0.1, 3))
 	w.stasis_rule = true
+	w.speed = Watcher.HEARD_SPEED
 	var caught := []
 	w.caught.connect(func(b): caught.append(b))
 	await frames(10)
@@ -555,12 +556,12 @@ func test_watcher_stasis() -> void:
 			stood += 1
 		else:
 			moved.append(v)
-	check(not moved.is_empty() and stood > 5 and moved.max() < Watcher.SPEED * 0.75, "breaking out: short, slow bursts, still while you watch")
+	check(not moved.is_empty() and stood > 5 and moved.max() < w.speed * 0.75, "breaking out: short, slow bursts, still while you watch")
 	check(w.stasis == 0.0 and not w.seen, "and your look doesn't freeze it again: your 15 s are spent")
 	check(await until(func(): return w.breakout <= 0.0, int(Watcher.BREAKOUT_TIME * 60) + 30), "after 5 s it's out")
 	check(bursts.size() >= 5 and bursts[0] > 0.8 and bursts[-1] < 0.3, "every lurch is a burst, heaviest first (%d, %.2f to %.2f)" % [bursts.size(), bursts[0] if bursts else -1.0, bursts[-1] if bursts else -1.0])
 	await frames(3)
-	check(absf(Vector2(w.velocity.x, w.velocity.z).length() - Watcher.SPEED) < 0.05, "and moves fluidly at full speed, watched or not")
+	check(absf(Vector2(w.velocity.x, w.velocity.z).length() - w.speed) < 0.05, "and moves fluidly at full speed (%.1f m/s), watched or not" % w.speed)
 	# Out: look away and back, and you can hold it again.
 	p.rotation.y = PI
 	await frames(3)
@@ -590,6 +591,17 @@ func test_watcher_stasis() -> void:
 	await frames(30)
 	check(w.seen and w.global_position.distance_to(at) < 0.05, "then it's held again")
 	w.holders.clear()
+	# The strobe: frozen while it's dazzled, then it breaks out the same way.
+	var cp: Counterplay = r[2]
+	w.place(Vector3(0, 0.1, 9.5), Vector3(0, 0.1, 12))
+	w.breakout = 0.0
+	p.rotation.y = 0.0
+	await frames(10)
+	check(cp.strobe(), "you strobe it")
+	p.rotation.y = PI
+	await frames(10)
+	check(w.seen and w.stasis == 0.0, "you look away, and the strobe still holds it")
+	check(await until(func(): return not w.seen, int(Watcher.STROBE_FREEZE * 60) + 30) and w.breakout > Watcher.BREAKOUT_TIME - 0.5, "the strobe wears off: it breaks out in bursts")
 	# Hiding: it hears you get in only from close by.
 	w.place(Vector3(0, 0.1, 3), Vector3(0, 0.1, 12))
 	p.rotation.y = PI

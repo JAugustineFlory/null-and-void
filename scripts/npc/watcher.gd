@@ -28,6 +28,10 @@ signal started_moving
 signal burst(strength: float)
 
 const SPEED := 1.7
+## Floor 22 (Augustine 2026-12-14, call b): slow. Searching or drifting toward the
+## crew, and heading for a sound it heard.
+const SEARCH_SPEED := 0.5
+const HEARD_SPEED := 0.8
 const CATCH_RANGE := 1.15
 const HEIGHT := 2.35
 ## What it collides with: shorter than it looks, so it fits under an open door
@@ -71,6 +75,9 @@ var _freeze := 0.0
 var _search: Node3D
 ## Stasis (host): on for floor 22. Off, it's held for as long as anything watches it.
 var stasis_rule := false
+## How fast it walks when it's fluid (a level slows it: floor 22 uses HEARD_SPEED
+## while it hunts, SEARCH_SPEED while it searches or drifts).
+var speed := SPEED
 ## Seconds of stasis left. Counts down while it's frozen, watched or not.
 var stasis := 0.0
 ## Seconds of breaking out left (0: free and fluid, or frozen).
@@ -188,6 +195,9 @@ func _physics_process(delta: float) -> void:
 		_freeze = STROBE_FREEZE if seen else _freeze - delta
 		_strobed = _freeze > 0.0
 		seen = true  # still dazzled
+		if not _strobed and stasis_rule and not _frozen:
+			breakout = BREAKOUT_TIME  # the strobe wears off: it breaks out, as from stasis
+			pace = _burst_pace()
 	var target := nearest_player()
 	if is_instance_valid(_search) and Counterplay.hiding_in(_search) == null:
 		_search = null  # they got out
@@ -230,8 +240,8 @@ func _physics_process(delta: float) -> void:
 		dir = goal.global_position - global_position
 		dir.y = 0
 	dir = dir.normalized()
-	velocity.x = dir.x * SPEED * pace
-	velocity.z = dir.z * SPEED * pace
+	velocity.x = dir.x * speed * pace
+	velocity.z = dir.z * speed * pace
 	move_and_slide()
 
 
