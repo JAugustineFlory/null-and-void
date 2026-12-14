@@ -263,7 +263,7 @@ func test_floor_14_package() -> void:
 	# The desk keeps four papers; the two card copies are gone (M4).
 	var on_desk: Array = docs.filter(func(d): return not d.is_sticky() and d.global_position.distance_to(level.terminal.global_position) < 1.6).map(func(d): return d.title)
 	on_desk.sort()
-	check(on_desk == ["CONTROLLER RESET - SIGN-OFF", "Reminders", "SERVER ROOM A - DOOR CONTROLLERS", "WARDEN DIAGNOSTICS"], "the terminal desk keeps four papers (%s)" % ", ".join(on_desk))
+	check(on_desk == ["CONTROLLER RESET - SIGN-OFF", "Reminders", "SERVER ROOM A - DOOR CONTROLLERS"], "the terminal desk keeps three papers: WARDEN's printout is on the print room's printer (%s)" % ", ".join(on_desk))
 	check(not docs.any(func(d): return d.clues.any(func(c): return c.has("opens"))), "no paper opens a side case the moment it's read: the floor paces them (M5)")
 	# .hint starts in the world (S38): the shift log first, then the stuck doors' tiers.
 	level._on_asked()
