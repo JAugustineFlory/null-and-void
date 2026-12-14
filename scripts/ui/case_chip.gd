@@ -66,6 +66,9 @@ var case_id := ""
 ## Off while a terminal fills the view: the chip narrows to sit beside the
 ## glass, and the query under it gives way to the one above the typing line.
 var allowed := true
+## The notebook is open: its page says the same, so the box steps aside (it sat
+## under the book's top corner). A find still slides up.
+var covered := false
 var _head: Label
 
 
@@ -238,7 +241,7 @@ func refresh() -> void:
 	var game := get_node_or_null("/root/Game")
 	var line: Dictionary = game.next_line() if game else {}
 	case_id = game.page_case() if game else ""
-	chip.visible = case_id != "" or not line.is_empty()
+	chip.visible = (case_id != "" or not line.is_empty()) and not covered
 	_head.visible = case_id != ""
 	title.visible = case_id != ""
 	title.text = str(game.case_info(case_id).title) if case_id != "" else ""
@@ -394,6 +397,12 @@ func set_allowed(on: bool) -> void:
 	_fit(WIDE if on else NARROW)
 	refresh()
 	_set_query(_query_on)
+
+
+## The notebook opened (true) or closed: hide the box while it's open.
+func set_covered(on: bool) -> void:
+	covered = on
+	refresh()
 
 
 ## A task just went on the list (HUD.todo): the chip already says it.

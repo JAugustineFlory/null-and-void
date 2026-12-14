@@ -255,10 +255,12 @@ func _build_wall_sheet(size: Vector2) -> void:
 	if laminated:
 		# The card's own heading (its first printed line) goes on the navy band.
 		var heading := title.to_upper()
-		if not lines.is_empty() and not lines[0].hand:
+		var band_h := size.y * 0.13
+		# Its first printed line heads the band if it fits there at the smallest type;
+		# a long one stays in the body under the card's title instead.
+		if not lines.is_empty() and not lines[0].hand and NotebookArt.type_font().get_string_size(lines[0].text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x <= (size.x - margin * 2) / px:
 			heading = lines.pop_front().text
 			first = 1
-		var band_h := size.y * 0.13
 		var band := Greybox.panel(face, Vector3(0, size.y / 2 - band_h / 2 - margin * 0.4, 0.0055), Vector3(size.x - margin * 0.8, band_h, 0.001), ArtPalette.HALCYON_NAVY)
 		band.name = "Band"
 		var t := _wall_text(face, heading, Vector3(0, band.position.y, 0.0065), size.x - margin * 2, NotebookArt.type_font(), Color(0.95, 0.95, 0.92), px)

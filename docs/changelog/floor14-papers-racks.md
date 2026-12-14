@@ -1,0 +1,2 @@
+- **Changed:** on floor 14, the door controllers' reference card and the reset sign-off form now sit on the controller racks, where you'd use them.
+- **Fixed:** the case box at the top of the screen steps aside while the notebook is open, so the open book no longer covers it.

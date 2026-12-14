@@ -120,8 +120,12 @@ func _ready() -> void:
 	notebook.terminal_ui = terminal_ui
 	add_child(notebook)
 	# While it's open, subtitles go above the book instead of across its pages.
-	notebook.opened.connect(func(): hud.subtitles_on_top(true))
+	# The case box steps aside while the book's open: the page says the same.
+	notebook.opened.connect(func():
+		hud.subtitles_on_top(true)
+		hud.case_chip.set_covered(true))
 	notebook.closed.connect(func():
+		hud.case_chip.set_covered(false)
 		if not terminal_ui.visible:
 			hud.subtitles_on_top(false))
 	inventory_screen = InventoryScreen.create(self, player, hud)
