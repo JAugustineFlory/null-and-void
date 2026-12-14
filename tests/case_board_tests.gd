@@ -1,9 +1,8 @@
 extends RefCounted
-## The case board (Game's case pieces, the notebook's Cases tab, the HUD's case
-## chip): pieces found in the world fill in a case's page and query, the HUD
-## counts the main case's, solved cases are filed under Completed cases with
-## their endings and other ways in, and once the job's over the work order is
-## void and Tab opens on the case.
+## The case board (Game's case pieces, the notebook's one page, the HUD's case
+## chip): pieces found in the world fill in a case's query, the page and the HUD
+## say what's next and where, solved cases show their endings and other ways in,
+## and once the job's over the work order is void.
 
 var _tree: SceneTree
 var _check: Callable
@@ -81,8 +80,11 @@ func test_pieces() -> void:
 	check(g.pieces_found("memo") == 3 and g.case_query("memo").contains("piece_no"), "pieces are saved with the notebook")
 
 
+## The one page (plan/teaching/guidance-ramp.md, the one-page notebook mock-up):
+## the question, the Next line and where to look, the evidence, the query as
+## blocks with no numbers, and the Easy SQL button.
 func test_board_page() -> void:
-	print("Case board: the Cases tab")
+	print("Case board: the one page")
 	var g := _game()
 	g.new_run(4)
 	g.open_case("memo", "What does the memo say?")
@@ -92,21 +94,28 @@ func test_board_page() -> void:
 	var pages := NotebookPages.new()
 	var items := pages._case_items(g)
 	var text := NotebookPages.text_of(items)
-	check(text.contains(NotebookPages.PIECES_COUNT % [1, 3]) and text.contains("memo_fragments") and text.contains(NotebookPages.FROM % "The scanner"), "the case shows its count and each found piece with where it came from")
-	var blocks: Control = items.filter(func(i): return i.name == "QuerySoFar")[0].get_node("QueryBlocks")
+	check(text.contains(NotebookPages.NEXT % "Find how to sort") and text.contains(NotebookPages.LOOK_AT % "A sticky"), "the Next line is the first piece still to find, with where to look")
+	check(not text.contains("Find the column") and not text.contains("Run it"), "later steps stay hidden until they're next")
+	var blocks: Control = items.filter(func(i): return i.name == "QueryBlocks")[0]
 	var shown: Array = blocks.get_children().map(func(b): return NotebookPages.text_of([b]).strip_edges().replace("\n", " "))
-	check(text.contains(NotebookPages.MAKE_QUERY) and blocks.get_meta("query") == "SELECT * FROM memo_fragments ???? ????;", "the case says to make a query, and builds it from blocks")
-	check(shown == ["SELECT * FROM", "1 memo_fragments", "2 ????", "3 ????", ";"], "the query's own words, then a numbered block per piece: found ones filled in (%s)" % [shown])
-	check(blocks.get_node("Piece1").get_meta("found") and not blocks.get_node("Piece2").get_meta("found"), "a found piece's block is filled, a missing one's gray")
-	check(text.contains(NotebookPages.PIECE_MISSING) and text.contains("A sticky"), "a missing piece is ???? with where to look")
-	check(text.contains("[x]  Find the table") and text.contains("[  ]  Find how to sort") and text.contains("[  ]  Run it"), "the checklist ticks what's found")
-	check(text.find(NotebookPages.CHECKLIST) > text.find(NotebookPages.MAKE_QUERY) and text.find("ORDER matters.") > text.find(NotebookPages.CHECKLIST), "the case comes first, then its checklist, then its notes")
-	var breaks := items.filter(func(i): return i.has_meta("break"))
-	check(breaks.size() == 1 and breaks[0].get_meta("break") == "page" and items.find(breaks[0]) > items.find(items.filter(func(i): return i.name == "QuerySoFar")[0]), "the checklist starts the right-hand page")
+	check(blocks.get_meta("query") == "SELECT * FROM memo_fragments ???? ????;", "the query is built from blocks")
+	check(shown == ["SELECT * FROM", "memo_fragments", "word", "word", ";"], "the query's own words, a found piece's value, and a dashed blank for each missing one, with no numbers (%s)" % [shown])
+	check(blocks.get_node("Piece1").get_meta("found") and not blocks.get_node("Piece2").get_meta("found") and blocks.get_node("Piece2").get_meta("dashed", false), "a found piece's block is filled, a missing one's a dashed blank")
+	check(text.contains(NotebookPages.EVIDENCE) and text.contains("ORDER matters.") and text.contains("Sticky note"), "the clue is under Evidence, with where it came from")
+	var order: Array = ["Question", "Next", "EvidenceHead", "QueryHead", "EasySQL"].map(func(n): return items.find(items.filter(func(i): return i.name == n)[0]))
+	check(order[0] < order[1] and order[1] < order[2] and order[2] < order[3] and order[3] < order[4], "top to bottom: the question, Next, Evidence, the query, Easy SQL (%s)" % [order])
+	for word in ["Checklist", "From:", "1/3", "Notes"]:
+		check(not text.contains(word), "no %s on the page" % word)
 	for i in items:
 		i.free()
+	g.open_case("empty", "A case with nothing found")
+	g.selected_case = "empty"
+	items = pages._case_items(g)
+	check(NotebookPages.text_of(items).contains(NotebookPages.NOTHING_YET), "with nothing found, Evidence says so")
+	for i in items:
+		i.free()
+	g.selected_case = ""
 	pages.free()
-
 
 func test_endings_and_routes() -> void:
 	print("Case board: endings and other ways in")
@@ -116,6 +125,7 @@ func test_endings_and_routes() -> void:
 	g.set_pieces("lab", [PIECES[0]])
 	g.set_endings("lab", [{"id": "lived", "name": "Rourke survived", "hint": "Not everyone has to fight"}, {"id": "died", "name": "Rourke died", "hint": ""}, {"id": "third", "name": "Something else", "hint": "Look closer"}])
 	g.set_routes("lab", [{"id": "vent", "name": "The vent"}, {"id": "badge", "name": "His badge"}])
+	check(not _case_text(g).contains("Other ways in"), "no other way in found yet: the page doesn't mention them")
 	check(g.find_route("lab", "vent") and not g.find_route("lab", "vent"), "another way in is found once a run")
 	check(g.ever_found("route:lab:vent") and not g.ever_found("route:lab:badge"), "and kept on the player's profile")
 	var pages := NotebookPages.new()
@@ -146,10 +156,10 @@ func test_job_over() -> void:
 	print("Case board: the work order and where Tab opens")
 	var g := _game()
 	g.new_run(7)
-	check(Notebook.default_page_for(g) == NotebookPages.Page.WORK_ORDER, "with no case open, Tab opens on the work order")
+	check(Notebook.default_page_for(g) == NotebookPages.Page.CASES and _case_text(g).contains("WORK ORDER"), "with no case open, Tab opens on the one page: the work order")
 	g.set_todo("Sign in at the desk")
 	g.open_case("memo", "What does the memo say?")
-	check(Notebook.default_page_for(g) == NotebookPages.Page.CASES, "with a case open, Tab opens on the case")
+	check(Notebook.default_page_for(g) == NotebookPages.Page.CASES and _case_text(g).contains("What does the memo say?"), "with a case open, the page is the case")
 	var form := _form_text(g)
 	check(form.contains("Sign in at the desk") and not form.contains(WorkOrderForm.VOID_STAMP), "the work order has the job's own tasks")
 	g.end_job()
@@ -180,42 +190,34 @@ func test_chip() -> void:
 	g.new_run(8)
 	var chip := CaseChip.new()
 	_tree.root.add_child(chip)
-	check(not chip.chip.visible, "no main case, no chip")
+	check(not chip.chip.visible, "no case and nothing to do, no chip")
 	g.open_case("memo", "What does the memo say?")
 	g.set_pieces("memo", PIECES, "", [{"id": "run", "text": "Run it"}])
-	check(chip.chip.visible and chip.count.text == "0/3" and chip.title.text == "What does the memo say?" and chip.bar.get_child_count() == 3, "the main case: its question, 0/3 and a segment per piece")
-	check(not chip.next.visible, "the next step isn't up until something happens")
+	check(chip.chip.visible and chip.title.text == "What does the memo say?" and not chip.count.visible and not chip.bar.visible, "the case: its question, with no count")
+	check(chip.next.visible and chip.next.text == CaseChip.NEXT % "Find the table", "and its Next line, always up")
 	g.collect_piece("memo", "order", "A sticky")
-	check(chip.count.text == "1/3" and chip.toast.visible and chip.toast_head.text == CaseChip.FOUND % [1, 3] and chip.toast_value.get_parsed_text() == "The words that sort rows: ORDER BY", "a piece found: the count goes up and it slides up, saying what it was")
+	check(chip.toast.visible and chip.toast_head.text == CaseChip.FOUND and chip.toast_value.get_parsed_text() == "The words that sort rows: ORDER BY", "a piece found slides up, saying what it was")
 	check(chip.toast.anchor_top == 1.0 and chip.toast.anchor_left == 0.5, "it slides up at the screen's bottom edge")
 	check(chip.toast_value.text.contains(PieceKind.hex(PieceKind.KEYWORD)) and chip.toast_value.text.contains("[b]"), "in its kind's color and cue (ORDER BY is a keyword: bold)")
 	check(not chip.toast_by.visible, "this player's own find names no one")
 	var up_tween: Tween = chip._toast_tween
 	chip.toast.gui_input.emit(_click())
 	check(not up_tween.is_valid() and chip._toast_tween.is_running(), "a click on it starts sliding it back down")
-	check(chip.next.visible and chip.next.text == CaseChip.NEXT % "Find the table", "and the next step shows for a moment")
-	chip._end_next(chip._next_turn)
-	check(chip.chip.visible and not chip.next.visible and chip.count.text == "1/3", "then the chip is just the case and its count")
-	chip.brief_next()
-	var turn: int = chip._next_turn
-	chip.brief_next()
-	chip._end_next(turn)
-	check(chip.next.visible, "a newer brief show isn't cut short by an older one's time running out")
-	chip._end_next(chip._next_turn)
+	check(chip.next.visible and chip.next.text == CaseChip.NEXT % "Find the table", "the Next line stays on the table, still to find")
 	chip.set_allowed(false)
 	g.collect_piece("memo", "table", "", "Dana")
 	check(chip.chip.visible and chip.toast.visible and chip.chip.custom_minimum_size.x == CaseChip.NARROW, "at a terminal the case stays up, narrower, and a find still slides up: the terminal stays open")
-	check(chip.toast_head.text == CaseChip.FOUND % [2, 3] and chip.toast_by.visible and chip.toast_by.text == CaseChip.FOUND_BY % "Dana", "a crewmate's find says who found it (G21)")
+	check(chip.toast_head.text == CaseChip.FOUND and chip.toast_by.visible and chip.toast_by.text == CaseChip.FOUND_BY % "Dana", "a crewmate's find says who found it (G21)")
+	check(chip.next.text == CaseChip.NEXT % "Find the column", "and the Next line moves on")
 	chip.set_allowed(true)
 	check(chip.chip.custom_minimum_size.x == CaseChip.WIDE, "and it's full width again once the terminal's put away")
 	g.open_case("side", "A side case")
 	g.set_pieces("side", [PIECES[0]], "", [], true)
 	g.collect_piece("side", "table")
-	check(chip.title.text == "What does the memo say?" and chip.toast_head.text == CaseChip.FOUND_SIDE, "a side case's piece gets a card, but the chip keeps counting the main case")
+	check(chip.title.text == "What does the memo say?" and chip.toast_head.text == CaseChip.FOUND_SIDE, "a side case's piece gets a card, but the chip stays on the case in hand")
 	g.solve_case("memo", "done.")
-	check(not chip.chip.visible, "solved: nothing to count")
+	check(not chip.chip.visible, "solved, with only a side case left and nothing to do: no chip")
 	chip.free()
-
 
 ## The query with blanks under the case chip (puzzle-flow spec, section 5), the
 ## answer's slide-up, the typing line's example (policy P8), and the kinds' colors.
@@ -286,9 +288,7 @@ func test_task_titles() -> void:
 	hud.todo("Our first big job", "Read the work order in your notebook")
 	check(g.current_todo() == "Read the work order in your notebook" and g.notebook_todo[-1].title == "Our first big job", "a task keeps its details as what to do, and its title")
 	var chip: CaseChip = hud.case_chip
-	check(chip.chip.visible and chip.next.visible and chip.next.text == CaseChip.NEXT % "Our first big job" and not chip.title.visible, "with no case open, the chip shows just \"Next:\" and the title for a moment")
-	chip._end_next(chip._next_turn)
-	check(not chip.chip.visible, "then it goes")
+	check(chip.chip.visible and chip.next.visible and chip.next.text == CaseChip.NEXT % "Read the work order in your notebook" and not chip.title.visible, "with no case open, the chip shows just the Next line: what to do")
 	var form := NotebookPages.text_of(WorkOrderForm.build(g.ticket()))
 	check(form.contains("[  ]  Our first big job") and form.contains("Read the work order in your notebook"), "the work order's crew notes: the title, the details under it")
 	hud.todo("Showtime. Act like experts.", "Get in the van")
@@ -300,7 +300,11 @@ func test_task_titles() -> void:
 	g.end_job()
 	g.open_case("lab", "Get out of the lab")
 	hud.todo("Still trapped. Think fast.", "Find out what's wrong with the lab door, at Dr. Vale's terminal")
-	check(g.case_next("lab") == "Still trapped. Think fast." and chip.next.text == CaseChip.NEXT % "Still trapped. Think fast.", "the case's next step is the task's title")
+	check(g.case_next("lab") == "Still trapped. Think fast." and chip.next.text == CaseChip.NEXT % "Find out what's wrong with the lab door, at Dr. Vale's terminal", "the case's checklist names the task by its title; the Next line says what to do")
+	var pages := NotebookPages.new()
+	var text := NotebookPages.text_of(NotebookPages.next_items(g, "lab"))
+	check(text.contains("Still trapped. Think fast.") and text.contains(NotebookPages.NEXT % "Find out what's wrong with the lab door, at Dr. Vale's terminal"), "on the page, the title is in pencil over the Next line")
+	pages.free()
 	var lines: Array = g.case_checklist("lab")
 	check(lines[-1].title == "Still trapped. Think fast." and lines[-1].text.ends_with("at Dr. Vale's terminal"), "and its checklist line has both")
 	hud.free()
@@ -378,8 +382,7 @@ func test_growing_case() -> void:
 	check(g.has_piece("named", "table") and g.case_query("named") == "SELECT * FROM ???? ???? enter_column_name;", "under pressure the page keeps the piece found, but the query so far stays the bare shape")
 	var pages := NotebookPages.new()
 	var items := pages._case_items(g)
-	check(NotebookPages.text_of(items).contains("memo_fragments"), "and the piece itself still shows on the page")
-	var qb: Control = items.filter(func(i): return i.name == "QuerySoFar")[0].get_node("QueryBlocks")
+	var qb: Control = items.filter(func(i): return i.name == "QueryBlocks")[0]
 	check(not qb.get_node("Piece1").get_meta("found"), "but its block in the query stays gray")
 	check(qb.get_children().all(func(b): return b.find_child("Number", true, false) == null), "and no block is numbered, so the page doesn't say which piece goes where")
 	for i in items:
@@ -432,7 +435,7 @@ func test_floor_g_memo() -> void:
 	g.open_case("memo", "What does the memo say?", ["memo_fragments"], l0.OBJ_MEMO)
 	g.set_pieces("memo", l0.MEMO_PEEK_PIECES, l0.MEMO_PEEK_QUERY, l0.MEMO_PEEK_STEPS)
 	check(g.pieces_total("memo") == 1 and g.case_query("memo") == "SELECT * FROM enter_table_name;" and not _case_text(g).contains("ORDER"), "the first case asks for the table and nothing else: no sort anywhere on it")
-	check(_case_text(g).contains(l0.OBJ_MEMO), "what to do about it is the top line of its page")
+	check(_case_text(g).contains(NotebookPages.NEXT % l0.MEMO_PEEK_PIECES[0].task), "the Next line is its one piece")
 	g.discover_table("memo_fragments", ["text", "piece_no", "scanned_at"])
 	g.solve_case("memo", "one scrap to a row.")
 	g.collect_piece("memo_order", "table", "your first query")
@@ -444,52 +447,71 @@ func test_floor_g_memo() -> void:
 
 
 
-## The Cases tab holds one case: the case in hand. Everything solved is in the
-## archive, and a side case is a line under it, not a second page (Augustine,
-## 2026-10-26).
+## The page holds one case: the case in hand. A side case is a line under it,
+## never the page by itself (Augustine, 2026-10-26; the one-page notebook, 2026-12-12).
 func test_one_case_at_a_time() -> void:
 	print("Case board: one case on the page")
 	var g := _game()
 	g.new_run(15)
 	g.open_case("first", "What does the memo say?", [], "Read the memo at the front desk")
-	g.set_pieces("first", [PIECES[0]], "SELECT * FROM {table};", [{"id": "run", "text": "Run it"}])
+	g.set_pieces("first", [PIECES[0]], "SELECT * FROM {table};", [{"id": "run", "text": "Run it", "where": "The front desk terminal"}])
 	var pages := NotebookPages.new()
 	_tree.root.add_child(pages)
 	var text := _case_text(g)
-	check(text.contains("Read the memo at the front desk") and text.find("Read the memo at the front desk") < text.find("What does the memo say?"),
-		"what to do about the case is its top line, with the question under it")
-	check(text.contains(NotebookPages.MAKE_QUERY) and not text.contains(NotebookPages.QUERY_READY % "terminal"), "with a word still missing, the page says to build the query")
-	g.set_case_note("first", "", "The words are out there.", "front desk terminal")
-	check(_case_text(g).contains("The words are out there."), "while no word is found, the line about where they are sits under the pieces")
+	check(text.contains("What does the memo say?") and text.contains(NotebookPages.NEXT % "Find the table") and text.contains(NotebookPages.LOOK_AT % "The scanner"), "the question, then the Next line and where to look")
 	g.collect_piece("first", "table", "The scanner")
 	text = _case_text(g)
-	check(text.contains(NotebookPages.QUERY_READY % "front desk terminal") and not text.contains("The words are out there."),
-		"with every word in, it says the query is whole and which terminal takes it, and the line about finding words is gone")
+	check(text.contains(NotebookPages.NEXT % "Run it") and text.contains(NotebookPages.LOOK_AT % "The front desk terminal"), "with every word in, Next is the step after, and which terminal takes it")
+	check(text.contains(NotebookPages.QUERY_READY % "terminal"), "and under the query, that it's whole and typed as it reads")
 	# A side case and the next case open; neither takes the page from the case in hand.
 	g.open_case("side", "Who signed in last?", [], "Find who signed in last")
 	g.set_pieces("side", [PIECES[0]], "SELECT * FROM {table};", [], true)
 	text = _case_text(g)
-	check(g.current_case() == "first" and text.contains("What does the memo say?") and not text.contains("Find who signed in last"),
-		"a side case doesn't take the page")
-	check(pages.bookmarks(g).any(func(m): return m.id == "side" and m.state == "side"), "it has a bookmark of its own instead, in the side cases' color")
+	check(g.page_case() == "first" and text.contains("What does the memo say?") and _buttons(pages, g).has(NotebookPages.ALSO % "Who signed in last?"),
+		"a side case doesn't take the page: it's a line under the case in hand")
+	var items := pages._case_items(g)
+	var also: Button = items.filter(func(i): return i.name == "Side_side")[0]
+	also.pressed.emit()
+	for i in items:
+		i.free()
+	text = _case_text_of(pages, g)
+	check(text.contains("Who signed in last?") and _buttons(pages, g).has(NotebookPages.BACK_TO_CASE), "picking its line turns to it, with a way back")
+	pages.mark = ""
 	g.solve_case("first", "the scraps are in memo_fragments.")
 	g.open_case("second", "Which scrap comes first?", [], "Put the scraps in order")
 	g.set_pieces("second", [PIECES[2]], "SELECT * FROM memo_fragments ORDER BY {column};", [])
 	pages.file_solved()
 	g.case_info("first").erase("fresh_solve")
 	text = _case_text(g)
-	check(text.contains("Put the scraps in order") and not text.contains("What does the memo say?"), "once a case is solved the next one has the page")
-	var items := pages._case_items(g)
-	check(items.any(func(i): return i is Button and i.text == NotebookPages.COMPLETED % 1), "and the one before it is in the archive")
-	for i in items:
-		i.free()
-	# The HUD says the same sentence as the page.
+	check(text.contains("Which scrap comes first?") and not text.contains("What does the memo say?"), "once a case is solved the next one has the page")
+	g.solve_case("second", "by piece_no.")
+	g.case_info("second").erase("fresh_solve")
+	text = _case_text(g)
+	check(text.contains("WORK ORDER") and _buttons(pages, g).has(NotebookPages.ALSO % "Who signed in last?"), "with only a side case open, the page is the work order, with the side case's line")
+	# The HUD says the same as the page.
+	g.open_case("third", "Who's on the roster?")
 	var chip := CaseChip.new()
 	_tree.root.add_child(chip)
-	check(chip.title.text == "Put the scraps in order", "the HUD's case chip says what to do in those same words")
+	check(chip.title.text == "Who's on the roster?", "the HUD's case chip shows the page's case")
 	chip.free()
 	pages.free()
 
+
+## The captions of the page's buttons.
+func _buttons(pages: NotebookPages, g: Node) -> Array:
+	var items := pages._case_items(g)
+	var out: Array = items.filter(func(i): return i is Button).map(func(b): return b.text)
+	for i in items:
+		i.free()
+	return out
+
+
+func _case_text_of(pages: NotebookPages, g: Node) -> String:
+	var items := pages._case_items(g)
+	var text := NotebookPages.text_of(items)
+	for i in items:
+		i.free()
+	return text
 
 ## In the garage, chapters earned on an earlier run stay out of the Books tab
 ## until the shop bag's been taken.
@@ -514,78 +536,58 @@ func test_book_before_bag() -> void:
 	pages.free()
 
 
-## The Cases tab's text for the current case.
-## Three tabs (Work order, Cases, Books). On Cases, each case on the floor is a
-## bookmark in the order it opened, then Floor notes; picking one selects that
-## case. A case page shows its tables; a filled blank says how it was found
-## (plan/teaching/puzzle-flow-v0.10.md section 6).
+## One page, no tabs: the work order while there's no case, else the case in
+## hand. A case page shows its tables; a filled blank says how it was found
+## (plan/teaching/puzzle-flow-v0.10.md section 6). The books, with the sticky
+## notes, are behind the Easy SQL button.
 func test_notebook_tabs() -> void:
-	print("Notebook: three tabs, bookmarks, Floor notes")
+	print("Notebook: one page, Easy SQL, no bookmarks")
 	var g := _game()
 	g.new_run(16)
 	g.mark_floor_start("level_0")
-	check(NotebookPages.TAB_NAMES == ["Work order", "Cases", "Books"], "the notebook has three tabs: Work order, Cases and Books")
 	var pages := NotebookPages.new()
 	_tree.root.add_child(pages)
 	await _tree.process_frame
-	check(pages.book.bookmarks.get_child_count() == 0 and not pages.book.bookmarks.visible, "the work order has no bookmarks")
+	check(pages.book.bookmarks.get_child_count() == 0, "no bookmarks")
+	var buttons := func() -> Array:
+		return pages.book.right.find_children("*", "Button", true, false) + pages.book.left.find_children("*", "Button", true, false)
 	var link: Button = null
-	for i in pages.book.right.find_children("*", "Button", true, false) + pages.book.left.find_children("*", "Button", true, false):
+	var easy: Button = null
+	for i in buttons.call():
 		if i.name == "FieldNotesLink":
 			link = i
+		if i.name == "EasySQL":
+			easy = i
 	check(link != null and link.text == NotebookPages.FIELD_NOTES_LINK, "the work order links to Field Notes")
+	check(easy != null and easy.text == NotebookPages.EASY_SQL, "and has the Easy SQL button")
 	if link:
 		link.pressed.emit()
 		await _tree.process_frame
-		check(pages.current_page() == NotebookPages.Page.FIELD_NOTES and pages.current_tab() == 0, "which opens under the work order's tab")
+		check(pages.current_page() == NotebookPages.Page.FIELD_NOTES, "which opens Field Notes")
+	g.add_note("order_by")
+	pages.show_page(NotebookPages.Page.BOOK)
+	var text := NotebookPages.text_of(pages.book.left.get_children() + pages.book.right.get_children())
+	check(buttons.call().any(func(b): return b.text == NotebookPages.BACK_TO_CASE) and text.contains("Sticky notes") and text.contains("ORDER BY"), "the books have a way back to the case, and the sticky notes found")
 	g.discover_table("visitors", ["name", "signed_in"])
 	g.discover_table("doors", ["zone"])
-	g.add_note("order_by")
 	g.note_aside("PA", "The lobby closes at seven.", "voice")
 	g.open_case("first", "Who called?", ["visitors"], "Find the caller")
-	g.open_case("second", "Who signed in last?", [], "Find the last visitor")
-	g.open_case("side", "Why is the break room dark?", [], "Look into the dark break room")
-	g.set_pieces("side", [PIECES[0]], "SELECT * FROM {table};", [], true)
 	g.set_blank("first", "The caller", ["hardy"], "HARDY", {"column": "name", "values": ["HARDY"]})
 	pages.show_page(NotebookPages.Page.CASES)
-	var marks: Array = pages.bookmarks(g)
-	check(marks.map(func(m): return m.id) == ["first", "second", "side", NotebookPages.NOTES_MARK], "each case is a bookmark in the order it opened, then Floor notes last")
-	check(marks[0].state == "open" and marks[2].state == "side" and marks[3].label == NotebookPages.FLOOR_NOTES, "a side case and Floor notes have their own look")
-	check(pages.book.bookmarks.visible and pages.book.bookmarks.get_child_count() == 4, "they show down the left edge of the Cases tab")
-	var shown: Button = pages.book.bookmarks.get_node("Mark_" + g.current_case())
-	check(shown.get_meta("selected"), "the tab opens on the case being worked on, its bookmark picked")
-	pages.book.bookmarks.get_node("Mark_first").pressed.emit()
-	check(g.selected_case == "first" and g.case_selected() == "first", "picking a bookmark selects its case (the query on screen follows it)")
-	var text := NotebookPages.text_of(pages.book.left.get_children() + pages.book.right.get_children())
-	check(pages.book.bookmarks.get_node("Mark_first").get_meta("selected") and text.contains("Find the caller"), "and turns to its page")
-	check(text.contains("visitors") and text.contains("signed_in") and not text.contains("zone"), "a case page shows the tables it needs, with their columns, and no others")
-	check(not text.contains("The lobby closes at seven."), "a note with no case isn't on the case page")
-	g.write_note("", "HARDY rang at 9", "mine")
-	check(g.notebook_written[-1].case == "first", "a note written now goes on the selected case")
-	pages.book.bookmarks.get_node("Mark_" + NotebookPages.NOTES_MARK).pressed.emit()
 	text = NotebookPages.text_of(pages.book.left.get_children() + pages.book.right.get_children())
-	check(text.contains(NotebookPages.FLOOR_NOTES) and text.contains("The lobby closes at seven.") and text.contains("Sticky notes") and text.contains("doors"), "Floor notes holds the notes with no case, the sticky notes and every table found")
-	check(g.selected_case == "first", "and leaves the selected case as it was")
+	check(text.contains("Who called?") and text.contains("visitors") and text.contains("signed_in") and not text.contains("zone"), "a case page shows the tables it needs, with their columns, and no others")
+	check(not text.contains("The lobby closes at seven.") and not text.contains("The caller:"), "no note with no case, and no empty blank, is on the page")
 	pages.show_page(NotebookPages.Page.TABLES)
-	check(pages.current_page() == NotebookPages.Page.CASES and pages.mark == NotebookPages.NOTES_MARK, "what opened the old Tables tab opens Floor notes")
+	check(pages.current_page() == NotebookPages.Page.CASES, "what opened the old Tables tab opens the one page")
 	# A cell found fills the blank, with the query that found it.
 	check(g.add_cell("name", "HARDY", {"name": "HARDY"}, "SELECT name FROM visitors WHERE signed_in > 9;"), "the caller's cell fills the blank")
 	g.case_info("first").blank["by"] = "Sam"
-	pages.mark = "first"
 	pages.refresh()
 	text = NotebookPages.text_of(pages.book.left.get_children() + pages.book.right.get_children())
+	check(text.contains("The caller:") and text.contains("HARDY"), "the filled blank is evidence")
 	check(text.contains(NotebookPages.FOUND_WITH % "SELECT name FROM visitors WHERE signed_in > 9;"), "the filled blank says the query that found it")
 	check(text.contains(NotebookPages.FOUND_BY % "Sam"), "and in co-op, who found it")
-	g.solve_case("first", "HARDY")
-	g.case_info("first").erase("fresh_solve")
-	pages.mark = ""
-	pages.refresh()
-	marks = pages.bookmarks(g)
-	check(marks.any(func(m): return m.id == "first" and m.state == "solved") and g.case_selected() != "first", "a solved case keeps its bookmark for the floor, ticked, and is no longer the selected one")
-	g.mark_floor_start("level_1")
-	check(not pages.bookmarks(g).any(func(m): return m.id == "first"), "on the next floor it's only in the archive")
 	pages.free()
-
 
 func _case_text(g: Node) -> String:
 	var pages := NotebookPages.new()

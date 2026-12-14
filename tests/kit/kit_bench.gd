@@ -24,6 +24,8 @@ var lift: Elevator
 var lift_to: Elevator
 var stall: ElevatorStall
 var rides := 0
+## A filing cabinet: four drawers that open and shut (Openable).
+var filing: Node3D
 
 
 func build() -> void:
@@ -56,6 +58,7 @@ func build() -> void:
 	lift_to = Elevator.create(self, geo, Vector3(40, 0, -1), 0, "3", ["G", "1", "2", "3"])
 	lift.link_to(lift_to)
 	stall = ElevatorStall.attach(lift, geo, "bench_lift")
+	filing = ArtProps.filing_cabinet(geo, Vector3(8, 0, 4), 0)
 	var x := -6.0
 	for item in ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher"]:
 		gear[item] = GearPickup.make(kit, item, Vector3(x, 0.0, 2.0))

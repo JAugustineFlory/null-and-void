@@ -48,7 +48,7 @@ static func apply(level: LevelBase) -> void:
 	ArtKit.folding_table(geo, tech, 180)
 	ArtProps.crt_monitor(dress, tech + Vector3(-0.5, 0.76, 0.1), 0, "green")
 	ArtProps.crt_monitor(dress, tech + Vector3(0.5, 0.76, 0.1), 0, "blue")
-	ArtKit.pizza_box(dress, tech + Vector3(-0.8, 0.76, -0.15), 15, true)
+	ArtKit.pizza_box(dress, tech + Vector3(0.0, 0.76, -0.1), 8, true)  # between the keyboards, its lid clear of the screens
 	_seat(ArtKit.folding_chair(geo, tech + Vector3(-0.4, 0, -0.65), 200))
 	_seat(ArtKit.folding_chair(geo, tech + Vector3(0.6, 0, -0.6), 170))
 	ArtProps.boxes(geo, tech + Vector3(2.3, 0, -0.1), 0, 2)
@@ -68,7 +68,7 @@ static func apply(level: LevelBase) -> void:
 	# Moving boxes and spare kit along the north wall, west of the roll-up door.
 	ArtProps.boxes(geo, Vector3(-3.0, 0, -5.4), 8, 3)
 	ArtProps.cable_coil(dress, Vector3(-2.0, 1.6, -5.86), 0)
-	ArtProps.server_rack(geo, Vector3(7.55, 0, 3.0), -90, true)
+	ArtProps.server_rack(geo, Vector3(7.35, 0, 3.0), 90, true)  # LEDs to the room, its back clear of the east wall
 	# The van the crew drives to Halcyon, seen from its sliding-door side.
 	DressVan.apply(level, HomeBase.VAN, -1.0)
 
@@ -231,7 +231,7 @@ static func _briefing_corner(level: LevelBase, dress: Node3D) -> void:
 		if stool:
 			ArtDress.hide_block(stool)
 			var top: Vector3 = HomeBase.CREW_SEATS[i]
-			ArtProps.bar_stool(dress, Vector3(top.x, 0, top.z), top.y, Color(0.55, 0.12, 0.1), i == 4)
+			ArtProps.bar_stool(dress, Vector3(top.x, 0, top.z), top.y, Color(0.55, 0.12, 0.1), i == 4, false)  # HomeBase seats the crew
 	# On the counter: the coffee, everyone's mugs, a stack of floppies.
 	var on := HomeBase.COUNTER + Vector3(0, 1.04, 0)
 	ArtProps.coffee_maker(dress, on + Vector3(0.05, 0, -1.2), -90)
@@ -403,7 +403,7 @@ static func _shop_bag(level: Node) -> void:
 
 ## Somewhere to sit (Seat, from Movement): E on the chair sits you facing the way it faces.
 static func _seat(chair: Node3D) -> Seat:
-	return Seat.create_at(chair.get_parent(), chair.transform * Vector3(0, ArtKit.CHAIR_SEAT, 0), chair.rotation.y, Vector2(0.42, 0.4))
+	return ArtProps.seat_of(ArtProps.sittable(chair, ArtKit.CHAIR_SEAT))
 
 
 ## The punch bag's stand: black powder-coated square tube, a gusset in each top

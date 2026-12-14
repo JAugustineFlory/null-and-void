@@ -559,6 +559,11 @@ static func hides(parent: Node3D, leaves: Array[StallDoor]) -> Array[HidingSpot]
 	var locker := HidingSpot.make(parent, SECURITY_LOCKER, PI, "locker", Vector3(0.5, 1.8, 0.56))
 	locker.name = "Hide_locker"
 	out.append(locker)
+	# The locker's own door (Openable) gives way to hiding in it: E hides you.
+	if locker.is_inside_tree():
+		Openable.retire_near(locker, locker.global_position)
+	else:
+		locker.ready.connect(func(): Openable.retire_near(locker, locker.global_position), CONNECT_ONE_SHOT)
 	return out
 
 

@@ -236,7 +236,7 @@ func test_tutorial() -> void:
 	_check.call(await _until(func(): return g.case_info("lab_kit").get("open", false)), "sitting down opens the first case")
 	var kit: Dictionary = g.case_info("lab_kit")
 	_check.call(kit.get("title", "") == GarageTutorial.KIT_CASE and home.hud.current_todo() == GarageTutorial.KIT_OBJ, "the kit's case, its question and what to do")
-	_check.call(kit.get("note", "") == GarageTutorial.INTRO_CASE, "its page says how a case works")
+	_check.call(kit.get("note", "") == "", "its page has no note: the Next line gives the steps (W5)")
 	_check.call(not g.book_chapters.has("easy_sql_1"), "chapter 1 waits for the table's name")
 	_check.call(pc.hint_case() == "lab_kit" and pc.next_hint() == GarageTutorial.KIT_HINTS[0], "the computer's first hint points at the crate's label")
 	ui.close()

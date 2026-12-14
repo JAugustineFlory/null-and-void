@@ -90,8 +90,6 @@ var lift_sign: Document
 ## What the floor's case is for, the same words on its page, the chip on screen and
 ## the to-do list once the stuck doors' zone is known.
 const OBJ_CONTROLLER := "Find the door controller that keeps faulting, and reset it"
-## The case's first step (S6), and the to-do while it's on.
-const STEP_ZONE := "Find which zone the stuck doors are in"
 const TODO_ZONE := "Find which zone the stuck doors are in, at the terminal"
 ## The to-do once the controller is found: the sign-off's count comes first.
 const COUNT_TODO := "Count the faulted controllers for the reset sign-off, at the terminal"
@@ -111,11 +109,16 @@ const STUCK_PIECES := [
 	{"id": "locked", "label": "What locked reads for a stuck door", "value": "1", "task": "Find the number a door that won't release shows", "where": "The NOC shift log", "blank": "enter_number"},
 ]
 const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout on the desk"}
+## The case's steps after its pieces, each the notebook page's Next line in its
+## turn, with where to do it (Playtest fixes' one-page mock-up; Teaching's walk,
+## plan/teaching/guidance-walks.md, adds the count's line, W8). Drafts for
+## Augustine's word-for-word OK.
 const CONTROLLER_STEPS := [
-	{"id": "zone", "text": STEP_ZONE},
-	{"id": "run", "text": "Run it to find the faulting controller"},
-	{"id": "count", "text": "Count the faulted units for the sign-off form"},
-	{"id": "reset", "text": "Reset the faulted controller at its rack"},
+	{"id": "run_doors", "text": "Type the query at the terminal in Server Room A", "where": "Server Room A"},
+	{"id": "zone", "text": "Point at the stuck doors' zone", "where": "The answer list on the screen"},
+	{"id": "run", "text": "Type it at the terminal, then point at the controller", "where": "Server Room A"},
+	{"id": "count", "text": "Type it at the terminal, then point at the count", "where": "Server Room A"},
+	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The controller's rack, with the sign-off form on it"},
 ]
 const DARK_PIECES := [
 	{"id": "table", "label": "The table", "value": "lights", "task": "Find the table the lights are in", "where": "Someone's grumbling, near the break room", "seen_in": "lights", "blank": "enter_table_name"},
@@ -488,7 +491,7 @@ static func controller_pieces(z: String) -> Array:
 static func hot_pieces() -> Array:
 	return [
 		{"id": "table", "label": "The table", "value": "racks", "task": "Find where rack temperatures are logged", "where": "Server Room B's monitoring card", "seen_in": "racks", "blank": "enter_table_name"},
-		{"id": "more", "label": "More than", "value": ">", "task": "Find how to keep only the hot ones", "where": "Also on the monitoring card"},
+		{"id": "more", "label": "More than", "value": ">", "task": "Find how to keep only the hot ones", "where": "Server Room B's monitoring card"},  # W11
 		{"id": "limit", "label": "The limit", "value": str(Level1Data.INTERLOCK_C), "task": "Find how hot is too hot", "where": "The sealed door itself", "blank": "enter_limit"},
 	]
 
@@ -596,7 +599,111 @@ func _build_staff_rooms(c: Dictionary, door: Dictionary) -> void:
 		Greybox.room(geo, F.mid(r), F.box_size(r, h), c, [_door_gap(r, wall, id, door)])
 		var leaf := add_door(id, d + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08))
 		leaf.make_hinged(Vector3(-0.675, 0, 0), 90.0 if wall == "s" else -90.0)
-		leaf.locked = true
+		leaf.locked = not k in F.OPEN_ROOMS
+		# Its sign on the corridor side, over the door.
+		var out := -0.12 if wall == "n" else 0.12
+		Greybox.label(geo, d + Vector3(0, 2.45, out), F.SIGNS[k], 36, Color(0.15, 0.15, 0.2), 180.0 if wall == "n" else 0.0)
+		if k in F.OPEN_ROOMS:  # a fitting every 7 m or so each way
+			var nx := ceili(r.size.x / 7.5)
+			var nz := ceili(r.size.y / 7.5)
+			for i in nx:
+				for j in nz:
+					var at := Vector3(r.position.x + r.size.x * (i + 0.5) / nx, h - 0.1, r.position.y + r.size.y * (j + 0.5) / nz)
+					add_light(k, at, 8.0, 1.0, Color(0.95, 0.93, 0.85))
+	_build_restrooms()
+	_build_print_room()
+	_build_engineering()
+	_build_machine_rooms()
+
+
+## MEN and WOMEN: sinks along the west wall, two stalls along the east wall at the
+## far end (the ground floor's, turned round), each stall's door standing open.
+func _build_restrooms() -> void:
+	var panel := Color(0.55, 0.6, 0.62)
+	for k in ["men", "women"]:
+		var r: Rect2 = F.STAFF_ROOMS[k][0]
+		var m := F.mid(r)
+		Greybox.box(geo, Vector3(r.position.x + 0.375, 0.45, m.z + 1.5), Vector3(0.5, 0.9, 2.0), Color(0.85, 0.85, 0.82), "Sinks")  # off the tiles
+		var front: float = r.end.x - F.STALL.x  # the stalls' fronts
+		var jamb := (F.STALL.y - F.STALL_DOORWAY) / 2.0
+		var depth: float = F.STALL.x - 0.1  # front to the wall's face
+		for stall in F.stalls(r):
+			Greybox.box(geo, Vector3(front + depth / 2.0, 1.0, stall.z - F.STALL.y / 2.0), Vector3(depth, 2.0, 0.05), panel, "StallWall")  # its north side
+			for side in [-1.0, 1.0]:
+				Greybox.box(geo, Vector3(front, 1.0, stall.z + side * (F.STALL.y - jamb) / 2.0), Vector3(0.05, 2.0, jamb - 0.03), panel, "StallWall")
+			StallDoor.make(self, Vector3(front, 0, stall.z - F.STALL_DOORWAY / 2.0), F.STALL_DOORWAY)
+
+
+## The print room: the floor's line printer, where WARDEN's reports come out, a
+## work table, pigeonholes for collected printouts and boxes of fanfold paper.
+func _build_print_room() -> void:
+	var r: Rect2 = F.STAFF_ROOMS.print_room[0]
+	var lp := F.at("line_printer")
+	for dx in [0.0, -3.5]:  # WARDEN's, and the spare beside it
+		Greybox.box(geo, lp + Vector3(dx, 0.55, 0.1), Vector3(0.8, 1.1, 0.95), Color(0.78, 0.76, 0.7), "LinePrinter")
+	Greybox.box(geo, Vector3(r.end.x - 0.5, 0.45, F.mid(r).z), Vector3(0.8, 0.9, 2.6), Color(0.5, 0.48, 0.44), "PrintTable")
+	Greybox.box(geo, Vector3(r.position.x + 0.42, 1.0, F.mid(r).z), Vector3(0.6, 2.0, 3.0), Color(0.45, 0.38, 0.28), "Pigeonholes")
+
+
+## The floor's back rooms: staging (benches, crates and rack carts, its back half
+## kept clear under the loft), the tape library (the robot cabinets in a row behind
+## glass, shelves of tapes), electrical (two strings of UPS batteries and the power
+## distribution units) and the cooling plant (chillers, air handlers, pipework).
+func _build_machine_rooms() -> void:
+	var grey := Color(0.6, 0.61, 0.6)
+	# Staging.
+	var st: Rect2 = F.STAFF_ROOMS.staging[0]
+	Greybox.box(geo, Vector3(st.position.x + 0.55, 0.45, st.position.y + 4.0), Vector3(0.9, 0.9, 3.0), Color(0.3, 0.45, 0.55), "StagingBench")
+	for i in 2:
+		Greybox.box(geo, Vector3(st.end.x - 3.5 + i * 1.5, 0.9, st.position.y + 3.5), Vector3(0.7, 1.8, 1.0), Color(0.12, 0.12, 0.14), "RackCart")
+	# The tape library: six robot cabinets along the north wall, fronts to the room.
+	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
+	var tz: float = tl.position.y + 0.1 + 0.47
+	for i in 6:
+		Greybox.box(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 1.0, tz), Vector3(1.2, 2.0, 0.9), Color(0.2, 0.21, 0.23), "TapeLibrary")
+	for z in [-6.0, -1.0]:
+		Greybox.box(geo, Vector3(tl.position.x + 0.37, 1.0, F.mid(tl).z + z + 2.0), Vector3(0.5, 2.0, 4.0), grey, "TapeShelf")
+	# Electrical: two battery strings along the north wall, the PDUs along the west.
+	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
+	for x in [-4.0, 4.0]:
+		Greybox.box(geo, Vector3(F.mid(el).x + x, 0.795, el.position.y + 0.1 + 0.27), Vector3(3.2, 1.59, 0.5), Color(0.15, 0.16, 0.17), "UpsBatteries")
+	for z in [-3.0, 0.0, 3.0]:
+		Greybox.box(geo, Vector3(el.position.x + 0.42, 0.95, F.mid(el).z + z), Vector3(0.6, 1.9, 0.8), Color(0.55, 0.56, 0.52), "Pdu")
+	# The cooling plant: two chillers in the middle, air handlers along the east wall
+	# and the pipes between them overhead.
+	var cp: Rect2 = F.STAFF_ROOMS.cooling_plant[0]
+	var cm := F.mid(cp)
+	for z in [-5.0, 2.5]:
+		Greybox.box(geo, Vector3(cm.x - 2.0, 0.9, cm.z + z), Vector3(2.0, 1.8, 4.0), Color(0.3, 0.42, 0.5), "Chiller")
+		var pipe_end: float = cp.end.x - 0.12  # into the wall over the air handlers
+		Greybox.box(geo, Vector3((cm.x - 2.0 + pipe_end) / 2.0, 3.0, cm.z + z), Vector3(pipe_end - cm.x + 2.0, 0.3, 0.3), Color(0.25, 0.4, 0.3), "Pipe")
+	for z in [-7.0, 0.0, 7.0]:
+		Greybox.box(geo, Vector3(cp.end.x - 0.92, 1.3, cm.z + z), Vector3(1.6, 2.6, 3.0), Color(0.78, 0.78, 0.74), "AirHandler")
+
+
+## Systems engineering: six cubicles in two rows (back panels to the door), a
+## whiteboard, and the engineering manager's office in the far corner. Nobody
+## works here at night.
+func _build_engineering() -> void:
+	var panel := Color(0.5, 0.52, 0.56)
+	var half: float = F.CUBICLE_W / 2.0
+	for z in F.CUBICLE_ROWS:
+		var back: float = z - 0.45  # the panel behind each desk
+		Greybox.box(geo, Vector3(F.CUBICLE_X[1], 0.7, back), Vector3(F.CUBICLE_W * 3.0, 1.4, 0.05), panel, "CubiclePanel")
+		for i in 4:
+			var x: float = F.CUBICLE_X[0] - half + i * F.CUBICLE_W
+			Greybox.box(geo, Vector3(x, 0.7, back + 0.025 + 1.3), Vector3(0.05, 1.4, 2.6), panel, "CubiclePanel")
+	# The manager's office: two partitions with a doorway, short of the room's walls.
+	var o := F.ENG_OFFICE
+	var wall_c := Color(0.62, 0.63, 0.6)
+	var face_e: float = o.end.x - 0.1  # the room's own walls' faces
+	var face_s: float = o.end.y - 0.1
+	var x0: float = o.position.x
+	var z0: float = o.position.y
+	Greybox.box(geo, Vector3((x0 + face_e - 0.02) / 2.0, 1.2, z0), Vector3(face_e - 0.02 - x0, 2.4, 0.1), wall_c, "OfficePartition")
+	var door_z: float = z0 + 3.0
+	Greybox.box(geo, Vector3(x0, 1.2, (z0 + 0.05 + door_z - 0.7) / 2.0), Vector3(0.1, 2.4, door_z - 0.7 - z0 - 0.05), wall_c, "OfficePartition")
+	Greybox.box(geo, Vector3(x0, 1.2, (door_z + 0.7 + face_s - 0.02) / 2.0), Vector3(0.1, 2.4, face_s - 0.02 - door_z - 0.7), wall_c, "OfficePartition")
 
 
 ## Where a world x (a north or south wall) or z (an east or west wall) falls along
@@ -952,6 +1059,7 @@ func _on_stuck_doors_listed() -> void:
 	if stuck_listed:
 		return
 	stuck_listed = true
+	get_node("/root/Game").tick_step("controller", "run_doors")
 	terminal.print_line("")
 	terminal.print_line(TerminalUI.sysop("those are the doors that won't release. the three on the shift log share one zone: the faulting controller is in it."))
 
@@ -971,7 +1079,7 @@ func _on_stuck_doors_found() -> void:
 		return
 	stuck_doors_puzzle.solved = true
 	var game := get_node("/root/Game")
-	game.add_clue("controller", "The stuck doors on this floor are all in zone %s." % zone, "Query result")
+	game.tick_step("controller", "run_doors")  # pointed at straight from a crewmate's screen
 	game.tick_step("controller", "zone")
 	game.set_pieces("controller", controller_pieces(zone), CONTROLLER_QUERY, CONTROLLER_STEPS)
 	game.collect_piece("controller", "zone", "the doors query")
@@ -1067,11 +1175,23 @@ func _side_case_read(id: String) -> void:
 	if not sync.is_host() or _side_waiting.has(id) or get_node("/root/Game").case_info(id).get("open", false):
 		return
 	_side_waiting[id] = true
+	if not get_node("/root/Game").case_info("controller").get("solved", false):
+		return  # it waits for the floor's case to be done (_open_waiting_side_cases)
 	if _beat_ms >= 0:
 		var wait := pace_s - (Time.get_ticks_msec() - _beat_ms) / 1000.0
 		if wait > 0.0:
 			await get_tree().create_timer(wait, false).timeout
 	sync.event("_open_side_case", [id])
+
+
+## Host: the floor's case is done: side cases whose papers were read open now
+## (the one-page mock-up: they never open while the main case is on).
+func _open_waiting_side_cases() -> void:
+	if not sync.is_host():
+		return
+	for id in _side_waiting:
+		if not get_node("/root/Game").case_info(id).get("open", false):
+			sync.event("_open_side_case", [id])
 
 
 ## Every machine: a side case opens.
@@ -1347,6 +1467,7 @@ func _on_reset(id: String) -> void:
 	_mark_beat()
 	hud.notice("> CONTROLLER %s: RESET OK\n> ZONE %s DOORS: OK\n> LIFT 1: IN SERVICE" % [id, zone], 4.0, ThemeUtil.GREEN)
 	get_node("/root/Game").solve_case("controller", "%s, reset at its rack. Its log says VALE_I kept resetting it from Secure Lab B." % id)
+	_open_waiting_side_cases()
 	terminal.print_line("")
 	for line in _controller_log(id):
 		terminal.print_line(line)

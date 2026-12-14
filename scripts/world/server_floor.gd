@@ -61,6 +61,32 @@ static func rooms() -> Dictionary:
 	}
 
 
+## The staff rooms that stand open (furnished); the rest stay locked for the night.
+const OPEN_ROOMS := ["men", "women", "print_room", "engineering", "staging", "tape_library", "electrical", "cooling_plant"]
+## Each door's sign, word for word as approved (plan/approvals/floor-14-door-signs.md).
+const SIGNS := {"men": "MEN", "women": "WOMEN", "janitor": "JANITOR", "print_room": "PRINT ROOM",
+	"engineering": "SYSTEMS ENGINEERING", "staging": "STAGING", "tape_library": "TAPE LIBRARY",
+	"electrical": "ELECTRICAL", "cooling_plant": "COOLING PLANT"}
+## A restroom stall (along x, along z) and its doorway, as on the ground floor.
+const STALL := Vector2(1.6, 1.7)
+const STALL_DOORWAY := 1.0
+## Systems engineering's cubicles: their middles (x) and each row's desk line (z).
+const CUBICLE_X := [13.5, 17.5, 21.5]
+const CUBICLE_ROWS := [21.0, 25.5]
+const CUBICLE_W := 4.0
+## The engineering manager's office, in engineering's south-east corner.
+const ENG_OFFICE := Rect2(25, 23, 6, 7)
+
+
+## The floor centre of each of a restroom's two stalls, along its east wall from
+## the far (south) end, the one by the wall first.
+static func stalls(r: Rect2) -> Array:
+	var out := []
+	for k in 2:
+		out.append(Vector3(r.end.x - STALL.x / 2.0, 0, r.end.y - 0.1 - STALL.y * (k + 0.5)))
+	return out
+
+
 ## Every staff room's Rect2, by name.
 static func staff_rooms() -> Dictionary:
 	var out := {}
@@ -120,7 +146,8 @@ const PLACES := {
 	# Spots waiting for papers: Playtest fixes' one-page notebook moves them here.
 	"bank_card": [Vector3(-2.6, 1.45, -6.54), 180.0],  # on the bank's nearest rack, west of the aisle, facing the way in
 	"bank_clipboard": [Vector3(2.6, 1.3, -6.54), 180.0],  # on the bank's nearest rack, east of the aisle
-	"print_room_printer": [Vector3(1.0, 1.12, 25.0), 180.0],  # on the print room's line printer (the room opens with its furniture)
+	"print_room_printer": [Vector3(1.0, 1.12, 25.0), 180.0],
+	"line_printer": [Vector3(1.0, 0, 25.0), 0.0],  # the print room's line printer, its front to the room  # on the print room's line printer (the room opens with its furniture)
 	# Furniture and things to use.
 	"terminal_desk": [Vector3(-4.5, 0, 13.4), 180.0],  # the desk's foot, middle; the terminal faces into the room
 	"noc_walkies": [Vector3(-28.5, 0.8, 2.2), 0.0],  # the spare walkie charger on a NOC desk
