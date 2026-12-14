@@ -49,6 +49,14 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Rack"], "mat": ArtPalette.surface("rack_front")},
 		{"names": ["TermDesk"], "mat": ArtPalette.surface("laminate", Color(0.75, 0.75, 0.75))},
 		{"names": ["StatusWall"], "mat": ArtPalette.flat(Color(0.06, 0.07, 0.08), 0.4)},
+		{"names": ["TapeLibrary", "UpsBatteries", "RackCart"], "mat": ArtPalette.surface("rack_front")},
+		{"names": ["TapeShelf", "Pdu"], "mat": ArtPalette.flat(Color(0.42, 0.44, 0.46), 0.6, 0.2)},
+		{"names": ["Chiller", "AirHandler"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
+		{"names": ["Pipe"], "mat": ArtPalette.flat(Color(0.25, 0.42, 0.3), 0.4, 0.5)},
+		{"names": ["StagingBench"], "mat": ArtPalette.flat(Color(0.3, 0.45, 0.55), 0.6)},
+		{"names": ["CubiclePanel"], "mat": ArtPalette.flat(Color(0.42, 0.46, 0.55), 0.95)},
+		{"names": ["OfficePartition"], "mat": ArtPalette.surface("drywall")},
+		{"names": ["StallWall"], "mat": ArtPalette.flat(Color(0.55, 0.6, 0.62), 0.5, 0.2)},
 		{"names": ["Crac"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
 		{"names": ["CableShelf"], "mat": ArtPalette.flat(Color(0.42, 0.44, 0.46), 0.6, 0.2)},
 		{"names": ["Counter"], "mat": ArtPalette.surface("laminate", Color(0.9, 0.88, 0.84))},
@@ -64,6 +72,12 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Wall_"], "zone": ROOM, "mat": machine_wall},
 		{"names": ["Wall_"], "zone": SERVER_B, "mat": machine_wall},
 		{"names": ["Wall_"], "zone": SERVER_C, "mat": machine_wall},
+		# ...the tape library on raised floor too, bare concrete in the plant rooms...
+		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_floor},
+		{"names": ["Wall_"], "zone": F.zone(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_wall},
+		{"names": ["Floor", "Wall_"], "zone": F.zone(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Floor", "Wall_", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.staging[0], 3.5), "mat": ArtPalette.surface("concrete", Color(0.9, 0.92, 0.95))},
 		# ...carpet in the operations room, bare concrete in the cable vault,
 		# lino in the break room...
 		{"names": ["Floor"], "zone": NOC, "mat": ArtPalette.surface("carpet", Color(0.85, 0.9, 1.0))},
@@ -86,6 +100,10 @@ static func apply(level: LevelBase) -> void:
 	_server_room_b(dress)
 	_break_room(geo, dress)
 	_server_room_c(dress)
+	_restrooms(dress)
+	_print_room(geo, dress)
+	_engineering(geo, dress)
+	_machine_rooms(geo, dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -248,3 +266,85 @@ static func _server_room_c(dress: Node3D) -> void:
 	ArtProps.dot_matrix_printer(dress, desk + Vector3(0.6, 0.76, -0.1), 180)
 	ArtProps.boxes(dress, desk + Vector3(-0.6, 0, -0.15), 0, 1)
 	ArtProps.cable_tray(dress, F.mid(F.SERVER_ROOM_C, 3.2) + Vector3(0, 0, -0.5), 6.0)
+
+
+## The restrooms: tiled to shoulder height, a mirror over the sinks and a dryer
+## by the door, a toilet in each stall.
+static func _restrooms(dress: Node3D) -> void:
+	var tile := ArtPalette.surface("floor_tile", Color(1.3, 1.33, 1.34))
+	for k in ["men", "women"]:
+		var r: Rect2 = F.STAFF_ROOMS[k][0]
+		var m := F.mid(r)
+		ArtDress.skirting(dress, m, F.box_size(r, F.ROOM_H), [{"wall": "n", "at": F.door(F.STAFF_ROOMS[k][1]).x - m.x, "width": 1.4}], 1.5, tile)
+		ArtProps.restroom_mirror(dress, Vector3(r.position.x + 0.135, 1.5, m.z + 1.5), -90, 1.8)  # on the tiles
+		ArtProps.hand_dryer(dress, Vector3(r.position.x + 0.13, 1.2, F.north(r) + 1.2), -90)
+		for stall in F.stalls(r):
+			ArtProps.toilet(dress, Vector3(r.end.x - 0.45, 0, stall.z), 90)
+
+
+## The print room: pigeonholes of collected printouts, boxes of fanfold paper by
+## the printer, a bursting machine and stacks on the table.
+static func _print_room(geo: Node3D, dress: Node3D) -> void:
+	var r: Rect2 = F.STAFF_ROOMS.print_room[0]
+	var m := F.mid(r)
+	# The pigeonholes' shelf lines, and printouts waiting in some of them.
+	var face: float = r.position.x + 0.72
+	var wood := ArtPalette.flat(Color(0.52, 0.38, 0.24), 0.7)
+	var paper := ArtPalette.flat(Color(0.92, 0.95, 0.88), 0.9)
+	for y in [0.4, 0.8, 1.2, 1.6]:
+		ArtDress.trim(dress, Vector3(face + 0.01, y, m.z), Vector3(0.02, 0.03, 3.0), wood)
+	for i in 7:
+		ArtDress.trim(dress, Vector3(face + 0.012, 0.45 + (i % 4) * 0.4, m.z - 1.2 + i * 0.37), Vector3(0.024, 0.06, 0.3), paper)
+	var lp := F.at("line_printer")
+	ArtProps.boxes(geo, lp + Vector3(1.4, 0, 0.3), 0, 3)
+	ArtProps.boxes(geo, lp + Vector3(-1.6, 0, 0.3), 10, 2)
+	ArtProps.dot_matrix_printer(dress, Vector3(r.end.x - 0.5, 0.9, m.z - 0.7), -90)
+	ArtProps.fire_extinguisher(dress, Vector3(r.end.x - 0.11, 1.1, F.north(r) + 1.0), 90)
+
+
+## Systems engineering: a desk, an office chair and a switched-off terminal in
+## every cubicle, a blank whiteboard, a plant, and the manager's desk and files.
+static func _engineering(geo: Node3D, dress: Node3D) -> void:
+	var r: Rect2 = F.STAFF_ROOMS.engineering[0]
+	var n := 0
+	for z in F.CUBICLE_ROWS:
+		for x in F.CUBICLE_X:
+			ArtProps.desk(geo, Vector3(x, 0, z), 180, 1.5)
+			ArtProps.crt_monitor(dress, Vector3(x, 0.76, z), 180, "off")
+			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x + 0.1, 0, z + 1.1), (n % 3 - 1) * 8.0), ArtProps.OFFICE_SEAT)  # pushed back, left as they went home
+			n += 1
+	ArtKit.whiteboard(dress, Vector3(r.position.x + 0.13, 1.5, F.mid(r).z), -90, "", Vector2(2.4, 1.2))
+	ArtProps.potted_plant(geo, Vector3(r.position.x + 0.6, 0, F.north(r) + 0.6))
+	var o := F.ENG_OFFICE
+	var od := Vector3(o.get_center().x + 0.5, 0, o.get_center().y + 0.5)
+	ArtProps.desk(geo, od, -90, 1.6)  # the sitter on its east side, facing the doorway
+	ArtProps.crt_monitor(dress, od + Vector3(-0.1, 0.76, 0), -90, "off")
+	ArtProps.sittable(ArtProps.office_chair(geo, od + Vector3(0.85, 0, 0), 90), ArtProps.OFFICE_SEAT)
+	ArtProps.filing_cabinet(geo, Vector3(o.end.x - 0.45, 0, o.position.y + 0.45), 90)
+	ArtProps.filing_cabinet(geo, Vector3(o.end.x - 0.45, 0, o.position.y + 0.95), 90)
+
+
+## Staging's crates of new servers, the tape library's glass fronts, tapes on its
+## shelves and the backup operator's desk, and an extinguisher in each machine room.
+static func _machine_rooms(geo: Node3D, dress: Node3D) -> void:
+	var st: Rect2 = F.STAFF_ROOMS.staging[0]
+	ArtProps.boxes(geo, Vector3(st.position.x + 3.0, 0, F.north(st) + 1.0), 0, 3)
+	ArtProps.boxes(geo, Vector3(st.position.x + 4.6, 0, F.north(st) + 1.2), 20, 2)
+	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
+	var front: float = tl.position.y + 0.1 + 0.94 + 0.006
+	var glass := ArtPalette.flat(Color(0.35, 0.45, 0.5), 0.1, 0.3)
+	for i in 6:
+		ArtDress.trim(dress, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 1.15, front), Vector3(0.9, 1.3, 0.01), glass)
+	var tapes := [ArtPalette.flat(Color(0.1, 0.1, 0.12), 0.5), ArtPalette.flat(Color(0.2, 0.3, 0.6), 0.5)]
+	for z in [-6.0, -1.0]:
+		for y in [0.45, 0.9, 1.35, 1.8]:
+			ArtDress.trim(dress, Vector3(tl.position.x + 0.63, y, F.mid(tl).z + z + 2.0), Vector3(0.02, 0.12, 3.8), tapes[int(y * 10) % 2])
+	var desk := Vector3(tl.end.x - 2.0, 0, F.south(tl) - 3.0)
+	ArtProps.desk(geo, desk, 90, 1.5)
+	ArtProps.crt_monitor(dress, desk + Vector3(0.05, 0.76, 0), 90, "off")
+	ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(-1.1, 0, 0.1), -85), ArtProps.OFFICE_SEAT)
+	for k in ["staging", "tape_library", "electrical", "cooling_plant"]:
+		var r: Rect2 = F.STAFF_ROOMS[k][0]
+		var d := F.door(F.STAFF_ROOMS[k][1])
+		var inside := 1.5 if is_equal_approx(d.z, F.north(r)) else -1.5
+		ArtProps.fire_extinguisher(dress, Vector3(r.position.x + 0.11, 1.1, d.z + inside), -90)

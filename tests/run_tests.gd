@@ -2309,6 +2309,15 @@ func test_server_floor_places() -> void:
 	for rid in sf.rooms():
 		var r: Rect2 = sf.rooms()[rid]
 		check(r.size.x > 0 and r.size.y > 0, "room %s has a size" % rid)
+	var labels: Array = level.geo.find_children("*", "Label3D", true, false).map(func(l): return l.text)
+	for k in sf.STAFF_ROOMS:
+		var leaf = level.doors.get(sf.STAFF_ROOMS[k][1])
+		check(leaf != null and leaf.locked == not (k in sf.OPEN_ROOMS) and labels.has(sf.SIGNS[k]),
+			"%s: its door is %s, under its sign %s" % [k, "open" if k in sf.OPEN_ROOMS else "locked for the night", sf.SIGNS[k]])
+	var spot: Vector3 = sf.at("print_room_printer")
+	var printer: Array = level.geo.find_children("LinePrinter*", "StaticBody3D", false, false).filter(func(b):
+		return absf(b.position.x - spot.x) < 0.3 and absf(b.position.z - spot.z) < 0.5 and absf(b.position.y * 2.0 - spot.y) < 0.05)
+	check(printer.size() == 1, "the print room's line printer stands under its paper spot")
 	for name in ["bank_card", "bank_clipboard", "print_room_printer"]:
 		var at: Vector3 = sf.at(name)
 		var inside := false
