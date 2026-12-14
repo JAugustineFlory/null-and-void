@@ -5342,8 +5342,9 @@ func test_level_2_scene() -> void:
 	p.global_transform = Transform3D(Basis(), Vector3(0, 0.1, 4.0))
 	# Caught: put it right behind the player, out of sight.
 	w.place(Vector3(0, 0, 5.2), p.global_position)
-	for i in 20:
-		await physics_frame
+	# Still breaking out of being watched (5 s of bursts, Watcher.stasis_rule), it moves
+	# in jerks with stops between them: give it one burst cycle or two to close in.
+	await _until(func(): return p.health <= 0.0, 2.0)
 	check(p.health <= 0.0, "it gets you if you look away")
 	level.queue_free()
 	await process_frame
