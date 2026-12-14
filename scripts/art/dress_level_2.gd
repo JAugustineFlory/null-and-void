@@ -10,22 +10,26 @@ extends RefCounted
 ## the footprint of a Greybox block that is already there. The vent and the
 ## ledge get nothing that points at them.
 
-const LANDING := AABB(Vector3(2.6, -0.5, 6.1), Vector3(2.8, 4.0, 3.8))
-const OFFICE := AABB(Vector3(-5.9, -0.5, -7.9), Vector3(11.8, 4.0, 9.8))
-const RECEPTION := AABB(Vector3(-7.9, -0.5, 6.1), Vector3(10.3, 4.0, 3.8))
-const CAMERA_ROOM := AABB(Vector3(-7.7, -0.5, -19.9), Vector3(4.6, 4.0, 4.8))
-const LAB := AABB(Vector3(-15.9, -0.5, -3.9), Vector3(5.8, 4.5, 7.8))
+## The material zones, from the rooms in SecurityFloor, each 10 cm inside its walls.
+static var LANDING := SecurityFloor.zone(SecurityFloor.LANDING, 3.5)
+static var OFFICE := SecurityFloor.zone(SecurityFloor.OFFICE, 3.5)
+static var RECEPTION := SecurityFloor.zone(SecurityFloor.RECEPTION, 3.5)
+static var CAMERA_ROOM := SecurityFloor.zone(SecurityFloor.CAMERA_ROOM, 3.5)
+static var LAB := SecurityFloor.zone(SecurityFloor.LAB_B, 4.0)
+## The service passage and the halls at its ends, out past the lab's west wall.
 const SERVICE := AABB(Vector3(-18.2, -0.5, -18.2), Vector3(4.2, 4.0, 28.4))
 ## Every room and corridor, for ArtDress.explain_dark.
-const DARK_CHECK := [
+static var DARK_CHECK := [
 	LANDING, OFFICE, RECEPTION, CAMERA_ROOM, LAB,
-	AABB(Vector3(-18, 0, -16), Vector3(2, 3, 24)),  # service passage (SERVICE also takes in the lab's wall)
-	AABB(Vector3(-6, 0, 2), Vector3(12, 3, 4)),  # corridor
-	AABB(Vector3(-2.5, 0, -12), Vector3(5, 3, 4)), AABB(Vector3(-2, 0, -17), Vector3(4, 3, 5)),  # vestibule, elevator lobby
-	AABB(Vector3(-10, 0, -18), Vector3(2, 3, 28)),  # patrol corridor
-	AABB(Vector3(-18, 0, 8), Vector3(8, 3, 2)), AABB(Vector3(-18, 0, -18), Vector3(8, 3, 2)),  # the passages round the lab
-	AABB(Vector3(-16, 0, 4.2), Vector3(6, 3, 3.6)), AABB(Vector3(-16, 0, -9.8), Vector3(6, 3, 5.6)),  # interview, briefing
-	AABB(Vector3(-16, 0, -15.8), Vector3(6, 3, 5.6)),  # lockers
+	SecurityFloor.box(SecurityFloor.SERVICE, 3),  # service passage (SERVICE also takes in the lab's wall)
+	SecurityFloor.box(SecurityFloor.CORRIDOR, 3),
+	SecurityFloor.box(SecurityFloor.VESTIBULE, 3), SecurityFloor.box(SecurityFloor.EXIT_LOBBY, 3),
+	SecurityFloor.box(SecurityFloor.PATROL, 3),
+	SecurityFloor.box(SecurityFloor.SOUTH_HALL, 3), SecurityFloor.box(SecurityFloor.NORTH_HALL, 3),  # the passages round the lab
+	# The side rooms, 20 cm short of their north and south walls.
+	SecurityFloor.box(SecurityFloor.INTERVIEW.grow_individual(0, -0.2, 0, -0.2), 3),
+	SecurityFloor.box(SecurityFloor.BRIEFING.grow_individual(0, -0.2, 0, -0.2), 3),
+	SecurityFloor.box(SecurityFloor.LOCKERS.grow_individual(0, -0.2, 0, -0.2), 3),
 ]
 
 

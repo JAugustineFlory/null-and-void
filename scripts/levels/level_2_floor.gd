@@ -6,31 +6,28 @@ extends RefCounted
 ## back round, and the camera room. None of it goes down: the security office and
 ## SEC-EXIT stay the only way off the floor.
 ##
-## Layout (level space, north is -z):
-##   reception   x -8..2.5,   z 6..10   (west of the landing)
-##   patrol      x -10..-8,   z -18..10
-##   west block  x -16..-10:  locker room z -16..-10, briefing z -10..-4,
-##               Secure Lab B z -4..4 (see Level2Lab), interview z 4..8
-##   service     x -18..-16,  z -16..8, joined to the patrol corridor by halls at
-##               z -18..-16 and z 8..10, so a chase can go round in a loop
-##   camera room x -7.8..-3,  z -20..-15
+## Every room is a Rect2 in SecurityFloor (level space, north is -z): reception west
+## of the landing, the patrol corridor, the west block (lockers, briefing, Secure Lab B
+## (see Level2Lab), interview), the service passage behind it joined to the patrol
+## corridor by halls at both ends, so a chase can go round in a loop, and the camera room.
 ## The side rooms have ordinary doors that shut. Their doorways are too narrow for
 ## the Watcher's navigation, so a closed side room is somewhere to hide.
 
 const FLOOR := Color(0.27, 0.27, 0.3)
 const WALL := Color(0.52, 0.53, 0.5)
 const SIDE_DOOR := 1.0
-## Secure Lab B's shell, for Level2Lab to furnish.
-const LAB_CENTER := Vector3(-13, 0, 0)
-const LAB_SIZE := Vector3(5.6, 3.2, 7.6)  # inset, so its walls sit beside its neighbours', not inside them
-const LAB_BOX := AABB(Vector3(-16, -1, -4), Vector3(6, 4, 8))
+## Secure Lab B's shell, for Level2Lab to furnish: inset, so its walls sit beside its
+## neighbours', not inside them.
+static var LAB_CENTER := SecurityFloor.mid(SecurityFloor.LAB_B)
+static var LAB_SIZE := SecurityFloor.box_size(SecurityFloor.LAB_B.grow(-SecurityFloor.LAB_INSET))
+static var LAB_BOX := SecurityFloor.space(SecurityFloor.LAB_B, 4)
 
 
 static func build(level: Node3D) -> void:
 	var geo: Node3D = level.geo
 	var colors := {"floor": FLOOR, "wall": WALL}
 	# Night-desk reception, through the landing's west wall.
-	Greybox.room(geo, Vector3(-2.75, 0, 8), Vector3(10.5, 3.2, 4), colors, [
+	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.RECEPTION), SecurityFloor.box_size(SecurityFloor.RECEPTION), colors, [
 		{"wall": "e", "at": 0.0, "width": 1.8, "height": 2.4},
 		{"wall": "w", "at": 0.0, "width": 1.6, "height": 2.4},
 	])
@@ -38,7 +35,7 @@ static func build(level: Node3D) -> void:
 	Greybox.box(geo, Vector3(-3.5, 0.4, 8.6), Vector3(1.0, 0.8, 0.6), Color(0.3, 0.3, 0.32), "NightDeskChair")
 	Greybox.label(geo, Vector3(-3.5, 2.6, 6.12), "NIGHT DESK", 48, Color(0.75, 0.75, 0.7))
 	# The patrol corridor: long and straight, for a chase.
-	Greybox.room(geo, Vector3(-9, 0, -4), Vector3(2, 3.2, 28), colors, [
+	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.PATROL), SecurityFloor.box_size(SecurityFloor.PATROL), colors, [
 		{"wall": "e", "at": 12.0, "width": 1.6, "height": 2.4},  # reception
 		{"wall": "e", "at": -13.0, "width": 1.2, "height": 2.4},  # camera room
 		{"wall": "w", "at": 13.0, "width": 1.6, "height": 2.4},  # south hall
@@ -48,14 +45,14 @@ static func build(level: Node3D) -> void:
 		{"wall": "w", "at": -9.0, "width": SIDE_DOOR, "height": 2.3},  # locker room
 		{"wall": "w", "at": -13.0, "width": 1.6, "height": 2.4},  # north hall
 	])
-	_room(level, "Interview", Vector3(-13, 0, 6), Vector3(6, 3.2, 4))
+	_room(level, "Interview", SecurityFloor.INTERVIEW)
 	Greybox.box(geo, Vector3(-13.5, 0.38, 6), Vector3(1.6, 0.76, 0.9), Color(0.36, 0.3, 0.25), "InterviewTable")
 	for x in [-14.8, -12.2]:
 		Greybox.box(geo, Vector3(x, 0.25, 6), Vector3(0.45, 0.5, 0.45), Color(0.25, 0.25, 0.27), "Chair")
 	Greybox.panel(geo, Vector3(-13, 1.6, 7.88), Vector3(2.0, 1.0, 0.03), Color(0.08, 0.09, 0.1), 0.2)  # the one-way glass
 	# Rourke wrote his statement before the crew had even badged in: the time is blank.
 	# badge_log fills it in, and says where he really was at 23:40.
-	var statement := Document.place(geo, Vector3(-13.5, 0.76, 6.1), 90, "Incident statement", [
+	var statement := Document.place(geo, SecurityFloor.at("incident_statement"), SecurityFloor.yaw("incident_statement"), "Incident statement", [
 		"HALCYON DATA SYSTEMS  -  SECURITY INCIDENT STATEMENT",
 		"Reporting officer: ROURKE, D.   Badge R-0117",
 		"Location: Secure Lab B",
@@ -69,7 +66,7 @@ static func build(level: Node3D) -> void:
 	statement.pieces = [{"case": "statement", "piece": "badge", "text": "R-0117", "kind": "value"}]
 	if level.has_method("_on_statement_read"):
 		statement.read_by.connect(level._on_statement_read)
-	_room(level, "Briefing", Vector3(-13, 0, -7), Vector3(6, 3.2, 6))
+	_room(level, "Briefing", SecurityFloor.BRIEFING)
 	Greybox.box(geo, Vector3(-13.2, 0.38, -7), Vector3(1.2, 0.76, 3.6), Color(0.36, 0.3, 0.25), "BriefingTable")
 	Greybox.panel(geo, Vector3(-15.88, 1.5, -7), Vector3(0.03, 1.1, 2.2), Color(0.9, 0.9, 0.88))  # whiteboard
 	# Tonight's night shift, with badge numbers: another way to the night lead's name.
@@ -83,10 +80,10 @@ static func build(level: Node3D) -> void:
 		if r[2] != "LEAD":
 			row = {"row": [r[0], r[1], ""], "over": r[2], "text": "%s  %s  %s" % r, "hand": true}
 		roster.append(row)
-	Document.place(geo, Vector3(-15.85, 1.5, -7), -90, "Night shift roster", roster, false, "paper", Vector2(1.6, 0.9)).clues = [
+	Document.place(geo, SecurityFloor.at("night_roster"), SecurityFloor.yaw("night_roster"), "Night shift roster", roster, false, "paper", Vector2(1.6, 0.9)).clues = [
 		{"case": "pin", "text": "The briefing room roster lists tonight's night shift, with badge numbers. The lead is marked LEAD."},
 	]
-	_room(level, "Lockers", Vector3(-13, 0, -13), Vector3(6, 3.2, 6))
+	_room(level, "Lockers", SecurityFloor.LOCKERS)
 	# Two rows of lockers, with room to crouch behind the far row.
 	for z in [-14.5, -11.8]:
 		Greybox.box(geo, Vector3(-13.6, 1.0, z), Vector3(3.6, 2.0, 0.5), Color(0.3, 0.34, 0.3), "LockerRow")
@@ -100,24 +97,24 @@ static func build(level: Node3D) -> void:
 	for x in [-10.1, -15.9]:
 		Greybox.box(geo, Vector3(x, -0.1, 0), Vector3(0.2, 0.2, 1.8), FLOOR, "LabSill")
 	# The service passage behind the west rooms, and the halls joining it to the patrol corridor.
-	Greybox.room(geo, Vector3(-17, 0, -4), Vector3(2, 3.2, 24), colors, [
+	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.SERVICE), SecurityFloor.box_size(SecurityFloor.SERVICE), colors, [
 		{"wall": "n", "at": 0.0, "width": 1.6, "height": 2.4},
 		{"wall": "s", "at": 0.0, "width": 1.6, "height": 2.4},
 		{"wall": "e", "at": 4.0, "width": 1.8, "height": 2.4},  # the lab's rear door
 	])
-	Greybox.room(geo, Vector3(-14, 0, 9), Vector3(8, 3.2, 2), colors, [
+	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.SOUTH_HALL), SecurityFloor.box_size(SecurityFloor.SOUTH_HALL), colors, [
 		{"wall": "e", "at": 0.0, "width": 1.6, "height": 2.4},
 		{"wall": "n", "at": -3.0, "width": 1.6, "height": 2.4},
 	])
-	Greybox.room(geo, Vector3(-14, 0, -17), Vector3(8, 3.2, 2), colors, [
+	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.NORTH_HALL), SecurityFloor.box_size(SecurityFloor.NORTH_HALL), colors, [
 		{"wall": "e", "at": 0.0, "width": 1.6, "height": 2.4},
 		{"wall": "s", "at": -3.0, "width": 1.6, "height": 2.4},
 	])
 	# The camera room: the recorders, and the tapes nobody pulled.
-	Greybox.room(geo, Vector3(-5.4, 0, -17.5), Vector3(4.8, 3.2, 5), colors, [
+	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.CAMERA_ROOM), SecurityFloor.box_size(SecurityFloor.CAMERA_ROOM), colors, [
 		{"wall": "w", "at": 0.5, "width": 1.2, "height": 2.3},
 	])
-	var door := Door.create(level, "CAMERA-ROOM", Vector3(-7.8, 1.15, -17), Vector3(0.1, 2.3, 1.2)).make_hinged(Vector3(0, 0, -0.6), -90.0)
+	var door := Door.create(level, "CAMERA-ROOM", SecurityFloor.door_at("CAMERA-ROOM", 1.15), Vector3(0.1, 2.3, 1.2)).make_hinged(Vector3(0, 0, -0.6), -90.0)
 	door.name = "Door_CameraRoom"
 	Greybox.box(geo, Vector3(-3.5, 0.4, -17.5), Vector3(0.8, 0.8, 3.6), Color(0.3, 0.3, 0.32), "RecorderDesk")
 	for i in 3:
@@ -134,11 +131,12 @@ static func build(level: Node3D) -> void:
 	FlickerLight.attach(level.lights["service"][0], 0.3)
 
 
-## A side room off the patrol corridor, with an ordinary door that shuts.
-static func _room(level: Node3D, room_name: String, center: Vector3, size: Vector3) -> void:
-	Greybox.room(level.geo, center, size, {"floor": FLOOR, "wall": WALL}, [
+## A side room off the patrol corridor, with an ordinary door that shuts: in the
+## middle of its east wall (SecurityFloor.DOORS).
+static func _room(level: Node3D, room_name: String, r: Rect2) -> void:
+	Greybox.room(level.geo, SecurityFloor.mid(r), SecurityFloor.box_size(r), {"floor": FLOOR, "wall": WALL}, [
 		{"wall": "e", "at": 0.0, "width": SIDE_DOOR, "height": 2.3},
 	])
-	var at := Vector3(center.x + size.x / 2, 1.15, center.z)
+	var at := SecurityFloor.door_at(room_name.to_upper(), 1.15)
 	var door := Door.create(level, room_name.to_upper(), at, Vector3(0.1, 2.3, SIDE_DOOR)).make_hinged(Vector3(0, 0, -SIDE_DOOR / 2), 90.0)
 	door.name = "Door_" + room_name
