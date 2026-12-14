@@ -1894,8 +1894,10 @@ func _noise(loudness: float) -> void:
 
 ## Per floor surface (SfxSteps.surface_of: "carpet", "metal", ...), how much
 ## louder or quieter movement on it is; 1.0 if it isn't listed. A floor body's
-## own "loudness" meta wins over its surface's.
-const SURFACE_LOUDNESS := {}
+## own "loudness" meta wins over its surface's. Carpet halves a sprint; on steel
+## (grates, gantries, catwalks) a walk is heard close by. Vents stay 1.0: moving
+## in a duct already makes its own louder noises.
+const SURFACE_LOUDNESS := {"carpet": 0.5, "metal": 2.0}
 
 
 ## How loud `who`'s movement is right now: their character (CrewBody.loud) times

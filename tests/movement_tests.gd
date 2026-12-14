@@ -1202,6 +1202,16 @@ func test_footstep_loudness() -> void:
 	await frames(10)
 	check(is_equal_approx(on_floor, 1.0) and is_equal_approx(Player.loudness_of(p), 0.5), "a floor marked half as loud halves it (%.2f)" % Player.loudness_of(p))
 	await done(a)
+	# By what a floor is made of: carpet quiet, steel loud.
+	var by_surface := {}
+	for what in ["Rug", "SteelGrate"]:
+		var b := arena()
+		Greybox.box(b, Vector3(0, 0.01, -10), Vector3(4, 0.02, 4), Color.DARK_RED, what)
+		var q := spawn(b, Vector3(0, 0.1, -10))
+		await frames(10)
+		by_surface[what] = snappedf(Player.loudness_of(q), 0.01)
+		await done(b)
+	check(by_surface["Rug"] < 1.0 and by_surface["SteelGrate"] > 1.0, "carpet is quieter, steel louder (%s)" % str(by_surface))
 
 
 ## E9 on a real lift that sticks (ElevatorStall), fitted with PryDoors.fit: out
