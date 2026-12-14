@@ -53,8 +53,13 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["TapeShelf", "Pdu"], "mat": ArtPalette.flat(Color(0.42, 0.44, 0.46), 0.6, 0.2)},
 		{"names": ["Chiller", "AirHandler"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
 		{"names": ["Pipe"], "mat": ArtPalette.flat(Color(0.25, 0.42, 0.3), 0.4, 0.5)},
-		{"names": ["StagingBench"], "mat": ArtPalette.flat(Color(0.3, 0.45, 0.55), 0.6)},
-		{"names": ["CubiclePanel"], "mat": ArtPalette.flat(Color(0.42, 0.46, 0.55), 0.95)},
+		{"names": ["LinePrinter"], "mat": ArtPalette.surface("plastic")},
+		{"names": ["PrintTable", "StagingBench"], "mat": ArtPalette.surface("laminate", Color(0.8, 0.8, 0.78))},
+		{"names": ["Pigeonholes"], "mat": ArtPalette.flat(Color(0.52, 0.38, 0.24), 0.7)},
+		{"names": ["MediaSafe"], "mat": ArtPalette.flat(Color(0.42, 0.43, 0.4), 0.5, 0.5)},
+		{"names": ["Switchgear", "UpsModule", "ControlPanel"], "mat": ArtPalette.flat(Color(0.6, 0.62, 0.6), 0.5, 0.3)},
+		{"names": ["Pump"], "mat": ArtPalette.flat(Color(0.2, 0.35, 0.55), 0.5, 0.4)},
+		{"names": ["CubiclePanel"], "mat": ArtPalette.flat(Color(0.56, 0.6, 0.66), 0.95)},
 		{"names": ["OfficePartition"], "mat": ArtPalette.surface("drywall")},
 		{"names": ["StallWall"], "mat": ArtPalette.flat(Color(0.55, 0.6, 0.62), 0.5, 0.2)},
 		{"names": ["Crac"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
@@ -75,7 +80,7 @@ static func apply(level: LevelBase) -> void:
 		# ...the tape library on raised floor too, bare concrete in the plant rooms...
 		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_floor},
 		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_wall},
-		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Floor", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
 		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
 		{"names": ["Floor", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
 		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
@@ -95,6 +100,8 @@ static func apply(level: LevelBase) -> void:
 		if b is StaticBody3D and ArtDress._name_matches(b.name, ["NocDesk", "BreakTable", "PrinterDesk"]):
 			ArtDress.table_look(b, desk_top, legs)
 
+	_rack_fronts(geo, dress)
+	_unit_fronts(geo, dress)
 	_server_room_a(geo, dress)
 	_corridors(geo, dress)
 	_noc(geo, dress)
@@ -106,6 +113,8 @@ static func apply(level: LevelBase) -> void:
 	_print_room(geo, dress)
 	_engineering(geo, dress)
 	_machine_rooms(geo, dress)
+	_lived_in(geo, dress)
+	_polish(geo, dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -356,3 +365,355 @@ static func _machine_rooms(geo: Node3D, dress: Node3D) -> void:
 ## wall it shares with the north corridor (that side stays the corridor's).
 static func _back_walls(r: Rect2, top: float) -> AABB:
 	return AABB(Vector3(r.position.x - 0.2, -0.5, r.position.y - 0.2), Vector3(r.size.x + 0.4, top + 0.5, r.size.y))
+
+
+## A box's size, from its collision shape (Greybox.box).
+static func _size_of(b: StaticBody3D) -> Vector3:
+	for c in b.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
+			return ((c as CollisionShape3D).shape as BoxShape3D).size
+	return Vector3.ZERO
+
+
+## A flat plate on a face: `at` its middle, `along` the face's horizontal direction,
+## `out` the way the face looks, half-sizes `hw` by `hh`.
+static func _face_plate(m: ArtMesh, at: Vector3, along: Vector3, out: Vector3, hw: float, hh: float, color: Color) -> void:
+	var u := along * hw
+	if u.cross(Vector3.UP).dot(out) < 0.0:
+		u = -u
+	m.plate(at, u, Vector3.UP * hh, color)
+
+
+## Every rack on the floor read as a row of cabinets: each long side split into
+## 60 cm doors, perforated above, a vent at the foot and a handle. One mesh a row
+## (a mesh is lit by only its nearest few lights, so none spans a whole room).
+static func _rack_fronts(geo: Node3D, dress: Node3D) -> void:
+	# The controller bank and Server Rooms B and C in black, the compute rows in
+	# the putty of a 90s mainframe, the storage arrays blue-grey.
+	var looks := {"RackCompute": [Color(0.58, 0.58, 0.54), Color(0.32, 0.32, 0.3)],
+		"RackStorage": [Color(0.3, 0.34, 0.4), Color(0.12, 0.13, 0.15)], "": [Color(0.16, 0.165, 0.18), Color(0.05, 0.05, 0.06)]}
+	var metal := Color(0.62, 0.63, 0.65)
+	var vent := Color(0.03, 0.03, 0.035)
+	var badge := Color(0.75, 0.76, 0.78)
+	for b in geo.get_children():
+		if not (b is StaticBody3D and ArtDress._name_matches(b.name, ["Rack"])):
+			continue
+		var s := _size_of(b)
+		if s == Vector3.ZERO or s.y < 1.5:
+			continue
+		var look: Array = looks[""]
+		for k in looks:
+			if k != "" and String(b.name).begins_with(k):
+				look = looks[k]
+		var door: Color = look[0]
+		var slat: Color = look[1]
+		var m := ArtMesh.new()
+		var along_x := s.x >= s.z
+		var length: float = s.x if along_x else s.z
+		var depth: float = s.z if along_x else s.x
+		var along := Vector3.RIGHT if along_x else Vector3.BACK
+		var n := maxi(1, roundi(length / 0.6))
+		var w := length / n
+		var bottom: float = b.position.y - s.y / 2.0
+		var across: Vector3 = Vector3.BACK if along_x else Vector3.RIGHT
+		for side in [-1.0, 1.0]:  # the end panels
+			var end_at: Vector3 = b.position + along * side * (length / 2.0 + 0.002)
+			_face_plate(m, end_at, across, along * side, depth / 2.0 - 0.02, s.y / 2.0 - 0.02, door.darkened(0.15))
+		for side in [-1.0, 1.0]:
+			var out: Vector3 = (Vector3.BACK if along_x else Vector3.RIGHT) * side
+			for i in n:
+				var c: Vector3 = b.position + out * (depth / 2.0) + along * (-length / 2.0 + w * (i + 0.5))
+				c.y = bottom
+				_face_plate(m, c + out * 0.002 + Vector3.UP * (s.y / 2.0), along, out, w / 2.0 - 0.015, s.y / 2.0 - 0.04, door)
+				for k in 9:
+					_face_plate(m, c + out * 0.004 + Vector3.UP * (0.45 + k * (s.y - 0.75) / 9.0), along, out, w / 2.0 - 0.07, 0.012, slat)
+				_face_plate(m, c + out * 0.004 + Vector3.UP * 0.14, along, out, w / 2.0 - 0.05, 0.06, vent)
+				_face_plate(m, c + out * 0.005 + Vector3.UP * (s.y * 0.55) + along * (w / 2.0 - 0.07), along, out, 0.012, 0.13, metal)
+				_face_plate(m, c + out * 0.005 + Vector3.UP * (s.y - 0.12), along, out, 0.06, 0.02, badge)
+		m.commit(dress, "RackFronts", false, 0.55, 0.35)
+	# Perforated floor tiles in the cold aisles, in front of every rack row in A.
+	var rim := Color(0.62, 0.64, 0.66)
+	var holes := Color(0.3, 0.32, 0.34)
+	var sra := F.SERVER_ROOM_A
+	for z in F.BANK_ROWS + F.COMPUTE_ROWS:
+		for x0 in [-11.1, -5.6, 2.0, 7.5]:
+			var t := ArtMesh.new()
+			for i in 6:
+				var c := Vector3(F.BANK_AISLE_X + x0 + i * 0.6 + 0.3, 0.003, z + 0.45 + 0.6)
+				if c.x < sra.position.x + 0.5 or c.x > sra.end.x - 0.5:
+					continue
+				t.plate(c, Vector3(0.29, 0, 0), Vector3(0, 0, -0.29), rim)
+				t.plate(c + Vector3(0, 0.001, 0), Vector3(0.22, 0, 0), Vector3(0, 0, -0.22), holes)
+			t.commit(dress, "FloorVents", false, 0.7, 0.3)
+
+
+## Which way a unit against a wall looks: along its thinner side, towards the middle
+## of the room it stands in.
+static func _front_of(b: StaticBody3D, s: Vector3) -> Vector3:
+	var mid := Vector3.ZERO
+	for r in F.rooms().values() + F.staff_rooms().values():
+		if (r as Rect2).has_point(Vector2(b.position.x, b.position.z)):
+			mid = F.mid(r)
+	if s.x <= s.z:
+		return Vector3.RIGHT * signf(mid.x - b.position.x if mid.x != b.position.x else 1.0)
+	return Vector3.BACK * signf(mid.z - b.position.z if mid.z != b.position.z else 1.0)
+
+
+## The plant's faces: grilles on the air units, louvres on the chillers, breakers on
+## the PDUs, battery blocks on the UPS strings, a lid and paper on the line printers.
+## One mesh a unit, so each is lit by the lights near it.
+static func _unit_fronts(geo: Node3D, dress: Node3D) -> void:
+	var dark := Color(0.12, 0.12, 0.13)
+	var steel := Color(0.62, 0.63, 0.62)
+	for b in geo.get_children():
+		if not b is StaticBody3D:
+			continue
+		var kind := ""
+		for k in ["Crac", "AirHandler", "Chiller", "Pdu", "UpsBatteries", "UpsModule", "Switchgear", "Pump", "ControlPanel", "MediaSafe", "LinePrinter", "TapeLibrary"]:
+			if String(b.name).begins_with(k):
+				kind = k
+		if kind == "":
+			continue
+		var s := _size_of(b)
+		var out := _front_of(b, s)
+		var along := Vector3.BACK if absf(out.x) > 0.5 else Vector3.RIGHT
+		var w: float = s.z if absf(out.x) > 0.5 else s.x
+		var d: float = s.x if absf(out.x) > 0.5 else s.z
+		var face: Vector3 = b.position + out * (d / 2.0 + 0.003)
+		var base: float = b.position.y - s.y / 2.0
+		var m := ArtMesh.new()
+		match kind:
+			"Crac", "AirHandler":
+				# A return grille over the top half, a service panel below with its display.
+				var top := base + s.y * 0.55
+				for k in 14:
+					_face_plate(m, Vector3(face.x, top + 0.04 + k * (s.y * 0.42) / 14.0, face.z), along, out, w / 2.0 - 0.08, 0.008, dark)
+				_face_plate(m, Vector3(face.x, base + s.y * 0.28, face.z) + out * 0.001, along, out, w / 2.0 - 0.08, s.y * 0.22, Color(0.72, 0.72, 0.68))
+				_face_plate(m, Vector3(face.x, base + s.y * 0.42, face.z) + out * 0.002 + along * (w * 0.25), along, out, 0.09, 0.05, Color(0.1, 0.25, 0.12))
+				_face_plate(m, Vector3(face.x, base + 0.06, face.z), along, out, w / 2.0 - 0.02, 0.05, dark)
+			"Chiller":
+				for side in [-1.0, 1.0]:
+					var f2: Vector3 = b.position + out * side * (d / 2.0 + 0.003)
+					for k in 10:
+						_face_plate(m, Vector3(f2.x, base + 0.3 + k * 0.13, f2.z), along, out * side, w / 2.0 - 0.15, 0.025, dark)
+					var f3: Vector3 = b.position + along * side * (w / 2.0 + 0.003)
+					for k in 10:
+						_face_plate(m, Vector3(f3.x, base + 0.3 + k * 0.13, f3.z), out, along * side, d / 2.0 - 0.15, 0.025, dark)
+					_face_plate(m, Vector3(f3.x, base + 1.62, f3.z) + along * side * 0.001, out, along * side, 0.12, 0.06, Color(0.1, 0.25, 0.12))
+			"UpsModule", "Switchgear":
+				var bays := maxi(1, int(w / 0.8))
+				for i in bays:
+					var c := Vector3(face.x, base + s.y / 2.0, face.z) + along * (-w / 2.0 + (i + 0.5) * w / bays)
+					_face_plate(m, c, along, out, w / bays / 2.0 - 0.02, s.y / 2.0 - 0.06, Color(0.6, 0.62, 0.6))
+					_face_plate(m, c + out * 0.001 + Vector3.UP * (s.y * 0.3), along, out, 0.07, 0.07, Color(0.92, 0.92, 0.88))  # a meter
+					_face_plate(m, c + out * 0.001 + along * (w / bays / 2.0 - 0.08), along, out, 0.012, 0.1, dark)  # handle
+					_face_plate(m, c + out * 0.001 + Vector3.UP * (-s.y * 0.1), along, out, 0.05, 0.08, Color(0.1, 0.1, 0.1))  # a breaker
+			"Pump":
+				_face_plate(m, Vector3(face.x, base + 0.65, face.z), along, out, 0.2, 0.2, Color(0.12, 0.2, 0.32))
+			"ControlPanel":
+				_face_plate(m, Vector3(face.x, base + s.y * 0.7, face.z), along, out, 0.3, 0.12, Color(0.08, 0.16, 0.1))
+				for i in 4:
+					_face_plate(m, Vector3(face.x, base + s.y * 0.35, face.z) + along * (-0.27 + i * 0.18), along, out, 0.04, 0.04, [Color(0.1, 0.6, 0.2), Color(0.85, 0.6, 0.1), Color(0.2, 0.2, 0.2), Color(0.7, 0.1, 0.1)][i])
+			"MediaSafe":
+				_face_plate(m, Vector3(face.x, base + s.y / 2.0, face.z), along, out, w / 2.0 - 0.05, s.y / 2.0 - 0.05, Color(0.4, 0.41, 0.38))
+				_face_plate(m, Vector3(face.x, base + s.y * 0.6, face.z) + out * 0.001 + along * (w * 0.2), along, out, 0.06, 0.06, Color(0.15, 0.15, 0.15))
+			"Pdu":
+				for row in 6:
+					for col in 3:
+						_face_plate(m, Vector3(face.x, base + 0.5 + row * 0.18, face.z) + along * (-0.15 + col * 0.15), along, out, 0.05, 0.06, dark)
+				_face_plate(m, Vector3(face.x, base + 1.65, face.z), along, out, 0.12, 0.06, Color(0.85, 0.8, 0.3))
+			"UpsBatteries":
+				var tiers := int((s.y - 0.15) / 0.36)
+				for t in tiers:
+					var n := int(w / 0.4)
+					for i in n:
+						var c := Vector3(face.x, base + 0.15 + t * 0.36 + 0.15, face.z) + along * (-w / 2.0 + (i + 0.5) * w / n)
+						_face_plate(m, c, along, out, w / n / 2.0 - 0.02, 0.13, Color(0.2, 0.21, 0.22))
+						_face_plate(m, c + out * 0.001 + along * -0.08 + Vector3.UP * 0.1, along, out, 0.015, 0.015, Color(0.7, 0.1, 0.08))
+						_face_plate(m, c + out * 0.001 + along * 0.08 + Vector3.UP * 0.1, along, out, 0.015, 0.015, Color(0.05, 0.05, 0.05))
+			"LinePrinter":
+				_face_plate(m, Vector3(face.x, base + 0.75, face.z), along, out, w / 2.0 - 0.03, 0.005, dark)  # the lid's seam
+				_face_plate(m, Vector3(face.x, base + 0.95, face.z), along, out, w / 2.0 - 0.12, 0.03, Color(0.15, 0.15, 0.15))  # paper out
+				m.plate(b.position + Vector3(0, s.y / 2.0 + 0.003, -0.1), Vector3(w / 2.0 - 0.1, 0, 0), Vector3(0, 0, -0.18), Color(0.92, 0.95, 0.88))  # fanfold on the lid
+				m.plate(b.position + Vector3(0, s.y / 2.0 + 0.004, -0.1), Vector3(w / 2.0 - 0.1, 0, 0), Vector3(0, 0, -0.01), Color(0.7, 0.86, 0.72))
+			"TapeLibrary":
+				_face_plate(m, Vector3(face.x, base + 1.92, face.z), along, out, w / 2.0 - 0.05, 0.04, Color(0.08, 0.1, 0.09))
+				_face_plate(m, Vector3(face.x, base + 1.92, face.z) + out * 0.001 + along * (w / 2.0 - 0.2), along, out, 0.08, 0.025, Color(0.25, 0.6, 0.3))
+		m.commit(dress, kind + "Face", false, 0.6, 0.2)
+
+
+## The night shift's leavings and the plant's fittings: mugs, in-trays and bins at
+## the desks, a jacket on a chair, coat stands and clocks; cable trays and a rubber
+## mat in electrical, pipe risers in the cooling plant, pallets of new servers in
+## staging and paper in the print room.
+static func _lived_in(geo: Node3D, dress: Node3D) -> void:
+	var glazes := [Color(0.85, 0.82, 0.75), Color(0.2, 0.3, 0.55), Color(0.6, 0.15, 0.12), Color(0.25, 0.45, 0.3)]
+	var n := 0
+	for z in F.CUBICLE_ROWS:
+		for x in F.CUBICLE_X:
+			if n % 2 == 0:
+				DressGroundRooms._mug(dress, Vector3(x + 0.5, 0.76, z + 0.12), glazes[n % 4])
+			DressLevel0._in_tray(dress, Vector3(x - 0.48, 0.76, z - 0.05), 1 + n % 3)
+			DressLevel0._bin(dress, Vector3(x - 1.05, 0, z + 0.35))
+			n += 1
+	var eng: Rect2 = F.STAFF_ROOMS.engineering[0]
+	DressGroundRooms._coat_stand(geo, Vector3(F.door("ENGINEERING").x + 1.6, 0, F.north(eng) + 0.5))
+	DressLevel3._clock(dress, Vector3(F.door("ENGINEERING").x + 4.0, 2.3, F.north(eng) + 0.11), 180, 11.8)
+	DressLevel3._clock(dress, Vector3(F.mid(F.NOC).x + 7.0, 2.4, F.north(F.NOC) + 0.11), 180, 11.8)
+	DressLevel3._clock(dress, Vector3(F.mid(F.BREAK_ROOM).x, 2.3, F.south(F.BREAK_ROOM) - 0.11), 0, 11.8)
+	# The NOC's desks: mugs and in-trays at the places nobody is using.
+	for row in F.NOC_ROWS:
+		DressGroundRooms._mug(dress, Vector3(F.NOC_SEATS[0] + 0.45, 0.76, row + 0.2), glazes[int(row) % 4])
+		DressLevel0._in_tray(dress, Vector3(F.NOC_SEATS[-1] + 0.6, 0.76, row - 0.1), 2)
+	# Electrical: a tray over the strings to the switchgear, a rubber mat in front of it.
+	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
+	ArtProps.cable_tray(dress, Vector3(F.mid(el).x + 1.0, 2.9, F.mid(el).z - 3.5), el.size.x - 3.0, true)
+	var mat := ArtMesh.new()
+	mat.plate(Vector3(el.end.x - 1.5, 0.004, F.mid(el).z), Vector3(0.55, 0, 0), Vector3(0, 0, -3.4), Color(0.08, 0.08, 0.08))
+	for edge in [-1.0, 1.0]:
+		mat.plate(Vector3(el.end.x - 1.5 + edge * 0.6, 0.004, F.mid(el).z), Vector3(0.04, 0, 0), Vector3(0, 0, -3.5), Color(0.85, 0.7, 0.1))
+	mat.commit(dress, "SafetyMat", false, 0.9)
+	# The cooling plant: risers from each chiller up to its pipe.
+	var cp: Rect2 = F.STAFF_ROOMS.cooling_plant[0]
+	var cm := F.mid(cp)
+	var pipes := ArtMesh.new()
+	for z in [-5.0, 2.5]:
+		for dz in [-0.5, 0.5]:
+			pipes.rod(Vector3(cm.x - 1.4, 1.8, cm.z + z + dz), Vector3(cm.x - 1.4, 2.85, cm.z + z + dz), 0.07, Color(0.25, 0.4, 0.3), 8)
+	for z in [-3.0, -1.5]:  # and the pumps' up to theirs
+		pipes.rod(Vector3(cp.position.x + 0.55, 1.0, cm.z + z), Vector3(cp.position.x + 0.55, 2.85, cm.z + z), 0.05, Color(0.2, 0.35, 0.55), 8)
+	pipes.rod(Vector3(cp.position.x + 0.55, 2.85, cm.z - 3.0), Vector3(cm.x - 1.4, 2.85, cm.z - 3.0), 0.05, Color(0.2, 0.35, 0.55), 8)
+	pipes.commit(dress, "Risers", false, 0.5, 0.5)
+	# Staging: new servers on pallets, still wrapped.
+	var st: Rect2 = F.STAFF_ROOMS.staging[0]
+	DressGroundBack._pallet(geo, Vector3(st.end.x - 0.8, 0, F.north(st) + 5.6), 90, 2)
+	DressGroundBack._pallet(geo, Vector3(st.end.x - 0.8, 0, F.north(st) + 6.9), 90, 1)
+	ArtProps.crt_monitor(dress, Vector3(st.position.x + 0.5, 0.9, F.north(st) + 4.6), -90, "green")
+	# The print room: a pallet of paper, a chair and a bin by the table.
+	var pr: Rect2 = F.STAFF_ROOMS.print_room[0]
+	DressGroundBack._pallet(geo, Vector3(pr.end.x - 1.0, 0, F.south(pr) - 0.75), 0, 1)
+	DressLevel0._bin(dress, Vector3(pr.end.x - 1.2, 0, F.mid(pr).z - 1.8))
+	# Fabric panels capped in dark trim, as the ground floor's are.
+	var cap := ArtPalette.flat(Color(0.18, 0.19, 0.21), 0.6)
+	for b in geo.get_children():
+		if b is StaticBody3D and String(b.name).begins_with("CubiclePanel"):
+			var ps := _size_of(b)
+			ArtDress.trim(dress, b.position + Vector3(0, ps.y / 2.0 + 0.015, 0), Vector3(ps.x + 0.01, 0.03, ps.z + 0.01), cap)
+	# Staging: a shelf of spare parts along the back wall, under where the loft goes.
+	DressGroundBack._shelving(geo, Vector3(F.mid(st).x, 0, F.south(st) - 0.36), 6.0, true, "parts", "PartsShelf", 0.5, 1.8)
+	# The print room's sorting table: printouts in piles, the burster, a chair.
+	var sort := Vector3(F.mid(pr).x - 3.5, 0.9, F.mid(pr).z - 0.5)
+	var piles := ArtMesh.new()
+	for i in 4:
+		var h := 0.03 + (i % 3) * 0.025
+		piles.box(sort + Vector3(-0.8 + i * 0.45, h / 2.0, (i % 2) * 0.15 - 0.1), Vector3(0.38, h, 0.28), Color(0.92, 0.95, 0.88), (i % 3 - 1) * 6.0)
+		piles.box(sort + Vector3(-0.8 + i * 0.45, h + 0.001, (i % 2) * 0.15 - 0.1), Vector3(0.38, 0.002, 0.04), Color(0.7, 0.86, 0.72), (i % 3 - 1) * 6.0)
+	piles.commit(dress, "Printouts", false, 0.9)
+	ArtProps.sittable(ArtProps.office_chair(geo, sort + Vector3(0.3, -0.9, -0.95), 175), ArtProps.OFFICE_SEAT)
+	# The tape library's operator's mug and log.
+	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
+	DressGroundRooms._mug(dress, Vector3(tl.end.x - 1.95, 0.76, F.south(tl) - 3.5), glazes[2])
+	DressLevel0._in_tray(dress, Vector3(tl.end.x - 2.05, 0.76, F.south(tl) - 2.55), 3)
+
+
+## The polish pass: somewhere to wait in the arrival lobby, boards and clocks along
+## the corridors, paper stock in the print room, spares in staging and electrical.
+static func _polish(geo: Node3D, dress: Node3D) -> void:
+	var lobby := F.ARRIVAL_LOBBY
+	ArtProps.sofa(geo, Vector3(lobby.end.x - 0.55, 0, 25.8), 90, 2.4)
+	ArtProps.potted_plant(geo, Vector3(lobby.end.x - 0.6, 0, F.north(lobby) + 0.6))
+	for x in [-3.5, 3.5]:
+		ArtProps.potted_plant(geo, Vector3(F.at("arrival_lift").x + x, 0, F.south(lobby) - 0.6))
+	_board(dress, Vector3(lobby.end.x - 0.11, 1.6, 20.6), 90, Vector2(1.2, 0.9))
+	DressLevel3._clock(dress, Vector3(lobby.position.x + 2.5, 2.3, F.north(lobby) + 0.11), 180, 11.8)
+	DressLevel0._bin(dress, Vector3(lobby.position.x + 0.45, 0, 21.6))
+	var mat := ArtMesh.new()
+	mat.plate(Vector3(F.at("arrival_lift").x, 0.004, F.south(lobby) - 1.0), Vector3(1.1, 0, 0), Vector3(0, 0, -0.7), Color(0.16, 0.17, 0.18))
+	mat.commit(dress, "LiftMat", false, 0.95)
+	# The corridors: pin boards between the doors, a clock at each end of the loop.
+	var south := F.SOUTH_CORRIDOR
+	var north := F.NORTH_CORRIDOR
+	for x in [-15.0, 19.0]:
+		_board(dress, Vector3(x, 1.6, F.north(south) + 0.11), 180, Vector2(1.4, 0.9))
+	for x in [-4.5, 25.0]:
+		_board(dress, Vector3(x, 1.6, F.south(south) - 0.11), 0, Vector2(1.2, 0.9))
+	_board(dress, Vector3(-4.0, 1.6, F.north(north) + 0.11), 180, Vector2(1.4, 0.9))
+	_board(dress, Vector3(16.0, 1.6, F.south(north) - 0.11), 0, Vector2(1.2, 0.9))
+	DressLevel3._clock(dress, Vector3(-4.0, 2.45, F.north(south) + 0.11), 180, 11.8)
+	DressLevel3._clock(dress, Vector3(12.0, 2.45, F.south(north) - 0.11), 0, 11.8)
+	# The print room: boxes of fanfold paper by the printers, stock on a shelf.
+	var pr: Rect2 = F.STAFF_ROOMS.print_room[0]
+	ArtProps.boxes(geo, Vector3(F.at("line_printer").x + 1.9, 0, F.south(pr) - 0.4), 0, 3)
+	ArtProps.boxes(geo, Vector3(pr.position.x + 0.45, 0, F.south(pr) - 0.4), 90, 2)
+	DressGroundBack._shelving(geo, Vector3(pr.position.x + 2.6, 0, F.north(pr) + 0.37), 3.0, true, "parts", "PaperShelf", 0.5, 1.8)
+	# Staging: boxes in from the loading side, kept out of the back half.
+	var st: Rect2 = F.STAFF_ROOMS.staging[0]
+	ArtProps.boxes(geo, Vector3(st.position.x + 1.6, 0, F.north(st) + 0.4), 4, 3)
+	ArtProps.boxes(geo, Vector3(st.position.x + 2.3, 0, F.north(st) + 0.45), -6, 2)
+	ArtProps.boxes(geo, Vector3(st.end.x - 0.4, 0, F.north(st) + 0.7), 90, 1)
+	# Electrical: the electrician's bench by the door, spare batteries on a pallet.
+	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
+	DressGroundBack._workbench(geo, Vector3(el.end.x - 0.51, 0, F.south(el) - 3.5), 2.4)
+	DressGroundBack._pallet(geo, Vector3(el.position.x + 2.0, 0, F.south(el) - 1.6), 0, 2)
+	ArtProps.fire_extinguisher(dress, Vector3(F.door("ELECTRICAL").x + 1.6, 1.1, F.south(el) - 0.11), 0)
+	_supervisor_office(geo, dress)
+	_janitor(geo, dress)
+
+
+## The shift supervisor's office: a desk facing the floor through the glass, the
+## rota pinned up behind it, filing along the wall, a coat left on the chair.
+static func _supervisor_office(geo: Node3D, dress: Node3D) -> void:
+	var o := F.SUPERVISOR_OFFICE
+	var desk := Vector3(o.position.x + 3.5, 0, F.mid(o).z - 1.0)
+	ArtProps.desk(geo, desk, 90, 1.6)
+	var chair := ArtProps.office_chair(geo, desk + Vector3(-0.9, 0, 0.1), -95)
+	DressGroundRooms._jacket(chair)
+	ArtProps.crt_monitor(dress, desk + Vector3(0.15, 0.76, -0.35), 75, "off", false)
+	ArtProps.keyboard(dress, desk + Vector3(-0.15, 0.76, -0.2), 90)
+	DressGroundRooms._mug(dress, desk + Vector3(-0.1, 0.76, 0.45), Color(0.2, 0.3, 0.55))
+	DressLevel0._in_tray(dress, desk + Vector3(0.05, 0.76, 0.5), 3)
+	ArtProps.office_chair(geo, desk + Vector3(1.1, 0, 0.3), 80)  # for whoever's called in
+	_board(dress, Vector3(o.position.x + 0.11, 1.6, desk.z), -90, Vector2(1.6, 1.0))
+	ArtProps.filing_cabinet(geo, Vector3(o.position.x + 0.6, 0, F.south(o) - 2.9), -90)
+	DressLevel0._bin(dress, Vector3(desk.x + 0.2, 0, desk.z + 1.2))
+	# The glass's frame: a rail along its top, and a bar each side of the glass at each
+	# end and every two metres (on its faces, not through it).
+	var frame := ArtPalette.flat(Color(0.3, 0.31, 0.33), 0.5, 0.5)
+	var x_e: float = o.end.x
+	var z_n: float = o.position.y
+	ArtDress.trim(dress, Vector3((o.position.x + 0.12 + x_e + 0.05) / 2.0, 2.44, z_n), Vector3(x_e + 0.05 - o.position.x - 0.12, 0.07, 0.1), frame)
+	for zs in [[z_n - 0.05, F.SUPERVISOR_DOOR_Z - 0.7], [F.SUPERVISOR_DOOR_Z + 0.7, o.end.y - 0.12]]:
+		ArtDress.trim(dress, Vector3(x_e, 2.44, (zs[0] + zs[1]) / 2.0), Vector3(0.1, 0.07, zs[1] - zs[0]), frame)
+		for z in [zs[0] + 0.1, zs[1] - 0.04]:
+			for side in [-1.0, 1.0]:
+				ArtDress.trim(dress, Vector3(x_e + side * 0.035, 1.7175, z), Vector3(0.025, 1.425, 0.06), frame)
+	for x in [o.position.x + 2.0, o.position.x + 4.0]:
+		for side in [-1.0, 1.0]:
+			ArtDress.trim(dress, Vector3(x, 1.7175, z_n + side * 0.035), Vector3(0.06, 1.425, 0.025), frame)
+
+
+## The janitor's closet, as the ground floor's: the mop sink at the far end, the
+## cart and supplies, a bucket, brooms on hooks.
+static func _janitor(geo: Node3D, dress: Node3D) -> void:
+	var r: Rect2 = F.STAFF_ROOMS.janitor[0]
+	DressGroundBack._mop_sink(geo, Vector3(r.position.x + 0.5, 0, F.south(r) - 0.5))
+	geo.get_child(geo.get_child_count() - 1).rotation_degrees.y = 180.0  # its tap on the back wall
+	DressGroundBack._shelving(geo, Vector3(r.end.x - 0.32, 0, F.mid(r).z + 0.5), 1.4, false, "clean", "JanitorShelves", 0.4)
+	DressGroundBack._janitor_cart(geo, Vector3(r.position.x + 0.4, 0, F.mid(r).z - 0.5))
+	DressGroundBack._mop_bucket(geo, Vector3(r.end.x - 0.4, 0, F.south(r) - 1.3))
+	DressGroundBack._broom_hooks(dress, Vector3(r.end.x - 0.11, 1.55, F.north(r) + 2.3))
+
+
+## A pin board with a few blank sheets and a pinned note on it (no words).
+static func _board(dress: Node3D, pos: Vector3, facing: float, size: Vector2) -> void:
+	var root := ArtProps.corkboard(dress, pos, facing, size)
+	var sheets := ArtMesh.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x) * 10.0 + absf(pos.z))
+	var paper := [Color(0.93, 0.92, 0.86), Color(0.95, 0.95, 0.93), Color(0.96, 0.9, 0.55), Color(0.75, 0.86, 0.95)]
+	for i in 4:
+		var c := Vector3((i - 1.5) * size.x * 0.22 + rng.randf_range(-0.04, 0.04), rng.randf_range(-0.15, 0.12) * size.y, -0.035)
+		var w := 0.21 if i % 3 != 2 else 0.15
+		sheets.box(c, Vector3(w, w * 1.3, 0.001), paper[i % paper.size()])
+		sheets.box(c + Vector3(0, w * 0.6, -0.006), Vector3(0.012, 0.012, 0.008), Color(0.7, 0.15, 0.12))
+	sheets.commit(root, "Sheets", false, 0.9)

@@ -1,0 +1,2 @@
+- **Changed:** Floor 14 is more lived-in: seats, plants and a clock by the lift, pin boards and clocks along the corridors, paper stock in the print room, spares in staging and electrical, and the server and plant rooms' machines now have real fronts and finishes.
+- **Added:** Floor 14's night supervisor has a glass office in the corner of the network operations room, light still on, and the janitor's closet is open.
