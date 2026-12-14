@@ -2157,6 +2157,13 @@ func test_ground_floor() -> void:
 			break
 		await physics_frame
 	check(level.geo.has_node("CoffeeCup") and level.rourke.global_position.distance_to(level.TO_CAFETERIA.back()) < 1.0, "at the vending machine, Rourke knows the trick and gets a coffee out (he's at %s)" % level.rourke.global_position)
+	var cup: Node3D = level.geo.get_node_or_null("CoffeeCup")
+	var ledge: MeshInstance3D = level.geo.get_node_or_null("CoffeeLedge")
+	var gf: GDScript = load("res://scripts/world/ground_floor.gd")  # by path: GroundFloor by name pulls in the Game autoload
+	var machine_front: float = gf.VENDING_AT.z - gf.VENDING_SIZE.z / 2.0
+	check(cup != null and ledge != null and absf((cup.position.y - 0.05) - (ledge.position.y + (ledge.mesh as BoxMesh).size.y / 2.0)) < 0.003
+		and absf(ledge.position.z + (ledge.mesh as BoxMesh).size.z / 2.0 - machine_front) < 0.06,
+		"his cup stands on the machine's cup ledge, not in the air in front of it")
 	level._on_vending(null)
 	await process_frame
 	check(not level.vending.enabled or level.hud._notice.text.contains("keeps it"), "only once")
