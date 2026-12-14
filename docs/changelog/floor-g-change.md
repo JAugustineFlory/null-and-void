@@ -1,0 +1,1 @@
+- **Added:** Ground floor: searching pays. Each run a few drawers hold loose change, never the same ones, and the cafeteria's coffee machine has a use for it.
