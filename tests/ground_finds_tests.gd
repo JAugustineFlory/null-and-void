@@ -2,8 +2,9 @@ extends RefCounted
 ## Floor G's small change (GroundFinds): each run a few filing-cabinet drawers
 ## hold coins, never the same ones, and a jar of quarters stands on the kitchen's
 ## pass. Opening one puts its coins in the crew's pocket; the cafeteria's coffee
-## machine, which keeps a lone quarter, pays out for found change. No new words,
-## and the same in co-op and on the way back.
+## machine, which keeps a lone quarter, pays out for found change while it has a
+## drink left in it (none to five a run, shared by the crew). No new words, and
+## the same in co-op and on the way back.
 
 var t  # the test runner (a SceneTree with the co-op helpers)
 var _check: Callable
@@ -63,6 +64,11 @@ func _about(health: float, want: float) -> bool:
 	return health > want - 0.01 and health < want + 4.0
 
 
+## The machine's "empty" lamp is lit.
+func _lit(finds: GroundFinds) -> bool:
+	return (finds.lamp.material_override as StandardMaterial3D).emission_enabled
+
+
 ## The spots whose drawers still hold coins.
 func _full(finds: GroundFinds) -> Array:
 	var out: Array = finds.piles.keys().filter(func(id): return finds.piles[id].part.has_node("Coins"))
@@ -115,15 +121,21 @@ func test_first_night() -> void:
 	empty.interact(p)
 	await _frames(30)
 	check(empty.is_open and finds.change == GroundFinds.PILE, "an empty drawer opens on nothing")
-	# The machine pays out for found change.
+	# The machine pays out for found change, while it has a drink left.
+	var lamp_at: Vector3 = level.to_local(finds.lamp.global_position)
+	check(finds.drinks == GroundFinds.stock() and finds.drinks >= 0 and finds.drinks <= GroundFinds.STOCK_MAX and _lit(finds) == (finds.drinks == 0)
+		and absf(lamp_at.x - G.VENDING_AT.x) < G.VENDING_SIZE.x / 2.0 and lamp_at.z < G.VENDING_AT.z - G.VENDING_SIZE.z / 2.0 and lamp_at.z > G.VENDING_AT.z - G.VENDING_SIZE.z / 2.0 - 0.03,
+		"the machine starts the run with what the run gave it (%d drinks), and a lamp on its front that is lit only when it's empty" % finds.drinks)
+	finds.drinks = 2
+	finds._lamp()
 	level.hud._notice.text = ""
 	p.health = 40.0
 	p.stamina = 10.0
 	level._on_vending(p)
 	await _frames(5)
-	check(finds.change == 0 and _about(p.health, 40.0 + GroundFinds.COFFEE_HEALS) and is_equal_approx(p.stamina, Player.STAMINA_MAX),
-		"with found change the machine pours one: the buyer gets some health back (%.0f) and their wind" % p.health)
-	check(level.hud._notice.text == "" and _heard(level, "clunk") >= 1, "with a clunk, and not a word")
+	check(finds.change == 0 and finds.drinks == 1 and _about(p.health, 40.0 + GroundFinds.COFFEE_HEALS) and is_equal_approx(p.stamina, Player.STAMINA_MAX),
+		"with found change the machine pours one of its own: the buyer gets some health back (%.0f) and their wind" % p.health)
+	check(level.hud._notice.text == "" and _heard(level, "clunk") >= 1 and not _lit(finds), "with a clunk, and not a word")
 	level._on_vending(p)
 	await _frames(5)
 	check(level.hud._notice.text == GroundFinds.EATS and _about(p.health, 40.0 + GroundFinds.COFFEE_HEALS), "the change spent, it's back to keeping quarters")
@@ -132,7 +144,26 @@ func test_first_night() -> void:
 	await _frames(30)
 	check(finds.jar.is_open and finds.change == GroundFinds.JAR and not finds.jar.get_parent().has_node("JarCoins"), "the jar's lid lifts and its quarters are the crew's: %d coffees' worth" % GroundFinds.JAR)
 	var was: Dictionary = GroundCarry.read(level)
-	check(was.get("finds") == {"change": GroundFinds.JAR, "emptied": [first, "jar"]}, "the floor's record for the way back: the change unspent, and what was emptied")
+	check(was.get("finds") == {"change": GroundFinds.JAR, "drinks": 1, "emptied": [first, "jar"]}, "the floor's record for the way back: the change unspent, the drinks left, and what was emptied")
+	# On Hard a coffee is wind and nothing more; and the last one empties the machine.
+	_game().hard_mode = true
+	p.health = 40.0
+	p.stamina = 10.0
+	level._on_vending(p)
+	await _frames(5)
+	_game().hard_mode = false
+	check(finds.change == GroundFinds.JAR - 1 and finds.drinks == 0 and p.health < 40.0 + GroundFinds.COFFEE_HEALS - 5.0 and is_equal_approx(p.stamina, Player.STAMINA_MAX),
+		"on Hard the coffee gives the buyer their wind and no health (%.0f)" % p.health)
+	check(_lit(finds), "that was the machine's last: its lamp comes on")
+	var clunks := _heard(level, "clunk")
+	var clicks := _heard(level, "button")
+	level.hud._notice.text = ""
+	p.stamina = 10.0
+	level._on_vending(p)
+	await _frames(5)
+	check(finds.change == GroundFinds.JAR - 1 and finds.drinks == 0 and _heard(level, "clunk") == clunks and _heard(level, "button") == clicks + 1
+		and p.stamina < Player.STAMINA_MAX - 1.0 and level.hud._notice.text == "",
+		"empty, it takes no more coins: the button clicks, the crew keeps its change, and nobody says a word")
 	level.queue_free()
 	await t.process_frame
 
@@ -149,6 +180,16 @@ func test_seeds() -> void:
 		level.queue_free()
 		await t.process_frame
 	check(picks[6] != picks[7] and picks[7] != picks[8] and picks[6] != picks[8], "another run, other drawers")
+	var stocks := {}
+	var steady := true
+	for run_seed in 60:
+		_game().new_run(run_seed)
+		var holds := GroundFinds.stock()
+		stocks[holds] = int(stocks.get(holds, 0)) + 1
+		steady = steady and holds == GroundFinds.stock()
+	var held: Array = stocks.keys()
+	held.sort()
+	check(steady and held == [0, 1, 2, 3, 4, 5], "the machine holds anything from none to five drinks, by the run: over 60 runs %s" % [stocks])
 	var rooms := {}
 	for run_seed in picks:
 		for id in picks[run_seed]:
@@ -172,6 +213,7 @@ func test_coop() -> void:
 		l.player.local_control = false
 		l.player.velocity = Vector3.ZERO
 		l._coffee_done = true
+		l.finds.drinks = 3
 	check(_full(host.finds) == _full(client.finds) and _full(host.finds).size() == GroundFinds.PILES, "in co-op every machine hides the coins in the same drawers")
 	var id: String = _full(client.finds)[0]
 	client.finds.piles[id].interact(client.player)
@@ -180,11 +222,11 @@ func test_coop() -> void:
 	host.player.health = 50.0
 	client.player.health = 50.0
 	client.vending.interact(client.player)
-	var poured: bool = await t._until(func(): return levels.all(func(l): return l.finds.change == 0), 4.0)
+	var poured: bool = await t._until(func(): return levels.all(func(l): return l.finds.change == 0 and l.finds.drinks == 2), 4.0)
 	await _frames(10)
 	check(poured and _about(client.player.health, 50.0 + GroundFinds.COFFEE_HEALS) and host.player.health < 50.0 + GroundFinds.COFFEE_HEALS - 5.0,
 		"the client buys the coffee and the client drinks it (%.0f), not the host (%.0f)" % [client.player.health, host.player.health])
-	check(GroundCarry.read(host) == GroundCarry.read(client) and GroundCarry.read(host).finds == {"change": 0, "emptied": [id]}, "and both machines read the same floor")
+	check(GroundCarry.read(host) == GroundCarry.read(client) and GroundCarry.read(host).finds == {"change": 0, "drinks": 2, "emptied": [id]}, "and both machines read the same floor, one drink fewer in the crew's machine")
 	await t._coop_close(worlds)
 
 
@@ -209,6 +251,7 @@ func test_way_out() -> void:
 	spots.sort()
 	check(spots == hidden, "the way out hides its coins in the very drawers the way in did")
 	check(finds.change == 0 and finds.jar.get_parent().has_node("JarCoins") and _full(finds).size() >= GroundFinds.PILES - 1, "with no record they are all still there, and the jar full (%d drawers)" % _full(finds).size())
+	check(finds.drinks == GroundFinds.stock() and _lit(finds) == (finds.drinks == 0), "and the machine holds what the run gave it (%d)" % finds.drinks)
 	level.g_vending.interact(p)
 	await _frames(5)
 	check(level.g_vending.get_prompt(p) == "[E] Buy a coffee" and level.hud._notice.text == GroundFinds.EATS, "the coffee machine is there on the way out too, keeping quarters")
@@ -217,15 +260,15 @@ func test_way_out() -> void:
 
 	# A crew that emptied a drawer and the jar, and has two coffees' worth left.
 	_game().new_run(6)
-	_game().ground = {"finds": {"change": 2, "emptied": [hidden[0], "jar"]}}
+	_game().ground = {"finds": {"change": 2, "drinks": 1, "emptied": [hidden[0], "jar"]}}
 	level = load("res://scenes/level_4.tscn").instantiate()
 	t.root.add_child(level)
 	await _frames(30)
 	p = level.player
 	p.local_control = false
 	finds = level.g_finds
-	check(finds.change == 2 and not finds.jar.get_parent().has_node("JarCoins") and not _full(finds).has(hidden[0]) and _heard(level, "keys") == 0,
-		"what they emptied is empty, what they didn't spend is still theirs, and nothing jingles")
+	check(finds.change == 2 and finds.drinks == 1 and not _lit(finds) and not finds.jar.get_parent().has_node("JarCoins") and not _full(finds).has(hidden[0]) and _heard(level, "keys") == 0,
+		"what they emptied is empty, what they didn't spend is still theirs, the machine has the one drink they left in it, and nothing jingles")
 	finds.piles[hidden[0]].interact(p)
 	finds.jar.interact(p)
 	await _frames(30)
@@ -239,7 +282,11 @@ func test_way_out() -> void:
 	p.stamina = 5.0
 	level.g_vending.interact(p)
 	await _frames(5)
-	check(finds.change == 2 and _about(p.health, 30.0 + GroundFinds.COFFEE_HEALS) and is_equal_approx(p.stamina, Player.STAMINA_MAX) and level.hud._notice.text == "",
-		"and with something hunting them, the machine pours: health and wind back, without a word")
+	check(finds.change == 2 and finds.drinks == 0 and _lit(finds) and _about(p.health, 30.0 + GroundFinds.COFFEE_HEALS) and is_equal_approx(p.stamina, Player.STAMINA_MAX) and level.hud._notice.text == "",
+		"and with something hunting them, the machine pours its last: health and wind back, without a word, and its lamp comes on")
+	p.stamina = 5.0
+	level.g_vending.interact(p)
+	await _frames(5)
+	check(finds.change == 2 and p.stamina < Player.STAMINA_MAX - 1.0 and level.hud._notice.text == "", "after that it takes no more of their change")
 	level.queue_free()
 	await t.process_frame

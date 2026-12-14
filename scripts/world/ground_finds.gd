@@ -6,7 +6,10 @@ extends Node3D
 ## jar of quarters stands on the kitchen's pass. Open a drawer or the jar's lid and
 ## the coins go into the crew's pocket, with a jingle. The cafeteria's coffee
 ## machine keeps a lone quarter, as it always has; with found change it pays out
-## (the level's own `_on_vending`).
+## (the level's own `_on_vending`), for as long as it has anything left in it:
+## the machine holds between none and five drinks a run, the whole crew's to
+## share, and when it's empty it takes no more coins (a small red lamp by its
+## slot says so, without a word).
 ##
 ## No words: the drawers and the lid say what they already say, the change is the
 ## crew's and has no place in an inventory, and nothing tells a player it's there.
@@ -22,8 +25,14 @@ const PILE := 1
 const JAR := 3
 ## What the machine says when it's fed a lone quarter (approved, Level 0's line).
 const EATS := "The machine takes your quarter and keeps it."
-## What a coffee does for whoever buys it: some health back, and their wind.
+## What a coffee does for whoever buys it (Augustine, 2026-12-14): their wind,
+## and on Normal some health back too. On Hard it's the wind alone.
 const COFFEE_HEALS := 25.0
+## The most the machine ever holds. A run's stock is anything from none to this.
+const STOCK_MAX := 5
+## The machine's "empty" lamp, beside its coin slot (ArtProps.vending_front).
+const LAMP_AT := GroundFloor.VENDING_AT + Vector3(GroundFloor.VENDING_SIZE.x * 0.36 + 0.04, GroundFloor.VENDING_SIZE.y * 0.05, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.019)
+const LAMP_SIZE := Vector3(0.022, 0.022, 0.006)
 ## The jar, on the kitchen's pass at its east end (seen through the hatch from
 ## the cafeteria): the counter's top under it.
 const JAR_AT := GroundFloor.PASS_COUNTER + Vector3(3.45, GroundFloor.PASS_COUNTER_SIZE.y / 2.0, 0.05)
@@ -39,6 +48,9 @@ signal found(amount: int, peer: int)
 
 ## Coffees' worth of change in the crew's pocket.
 var change := 0
+## Drinks left in the coffee machine, for the whole crew.
+var drinks := 0
+var lamp: MeshInstance3D
 var jar: Openable
 ## The drawers holding coins this run, in the order they were picked, by `spot`.
 var piles := {}
@@ -55,7 +67,9 @@ static func fit(parent: Node3D, prefix: String = "") -> GroundFinds:
 	f.name = "GroundFinds"
 	f._prefix = prefix
 	parent.add_child(f)
+	f.drinks = stock()
 	f._jar()
+	f._lamp()
 	f._stock.call_deferred()
 	return f
 
@@ -89,6 +103,22 @@ func _jar() -> void:
 	lid.rod(Vector3(0, -0.004, -JAR_R), Vector3(0, 0.012, -JAR_R), JAR_R + 0.004, Color(0.62, 0.2, 0.16), 12, true)
 	lid.commit(jar.part, "JarLid", false, 0.5, 0.4)
 	jar.toggled.connect(_on_opened.bind("jar", JAR))
+
+
+## How many drinks the coffee machine holds this run (Game.run_seed).
+static func stock() -> int:
+	return KitPiece.seeded("ground coffee machine", STOCK_MAX + 1)
+
+
+## The machine's lamp: dark while it has a drink left, red once it's empty.
+func _lamp() -> void:
+	if lamp == null:
+		lamp = MeshInstance3D.new()
+		lamp.name = _prefix + "MachineEmptyLamp"
+		lamp.mesh = Greybox.box_mesh(LAMP_SIZE)
+		lamp.position = LAMP_AT
+		add_child(lamp)
+	lamp.material_override = ArtPalette.glow(Color(0.95, 0.16, 0.1), 1.6) if drinks <= 0 else ArtPalette.flat(Color(0.2, 0.06, 0.05), 0.4)
 
 
 ## Once the floor is dressed: this run's drawers get their coins.
@@ -176,27 +206,28 @@ func _empty(id: String, amount: int, peer: int) -> void:
 	found.emit(amount, peer)
 
 
-## Every machine (inside the level's vending event): one coffee's worth is spent.
-func spend() -> bool:
-	if change <= 0:
-		return false
-	change -= 1
-	return true
-
-
 ## Every machine (inside the level's vending event): `machine` (the coffee
 ## machine's Interactable) takes a coffee's worth of the crew's change and pours
-## one for player `peer`, who drinks it there and then. False with no change.
+## one for player `peer`, who drinks it there and then. False with no change, and
+## false when the machine is empty: then its button clicks and it takes nothing.
 func pour(level: Node, machine: Node3D, peer: int) -> bool:
-	if not spend():
+	if change <= 0:
 		return false
 	var holder := machine.get_parent() as Node3D
-	if holder and machine.is_inside_tree():
+	var heard: bool = holder != null and machine.is_inside_tree()
+	if heard:
 		Sfx.play(holder, "button", machine.position)
+	if drinks <= 0:
+		return false
+	change -= 1
+	drinks -= 1
+	_lamp()
+	if heard:
 		Sfx.play(holder, "clunk", machine.position)
 	var mine: bool = level.get("players") == null or level.players.id_of(level.player) == peer
 	if mine and level.get("player") != null and level.player.health > 0.0:
-		level.player.health = minf(PlayerCombat.MAX_HEALTH, level.player.health + COFFEE_HEALS)
+		if not CrewVitals.hard_mode():
+			level.player.health = minf(PlayerCombat.MAX_HEALTH, level.player.health + COFFEE_HEALS)
 		level.player.restore_stamina(Player.STAMINA_MAX)
 	return true
 
@@ -205,13 +236,15 @@ func pour(level: Node, machine: Node3D, peer: int) -> bool:
 func carried() -> Dictionary:
 	var done := emptied.duplicate()
 	done.sort()
-	return {"change": change, "emptied": done}
+	return {"change": change, "drinks": drinks, "emptied": done}
 
 
 ## Starts as `was` (carried()) says, with no sound: call it before the floor is
 ## dressed and stocked (GroundCarry.apply does).
 func start_as(was: Dictionary) -> void:
 	change = int(was.get("change", 0))
+	drinks = int(was.get("drinks", stock()))
+	_lamp()
 	emptied = (was.get("emptied", []) as Array).duplicate()
 	if emptied.has("jar"):
 		var coins := jar.get_parent().get_node_or_null("JarCoins")
