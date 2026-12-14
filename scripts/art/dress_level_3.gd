@@ -18,23 +18,23 @@ const WOOD_SEAT := 0.46
 ## stack units, with all their boxes, are five draws instead of eight hundred.
 ## Papers on the walls are ordinary archive life, never hints.
 
-const LOBBY := AABB(Vector3(-3.9, -0.5, 4.1), Vector3(7.8, 4.0, 3.8))
-const READING := AABB(Vector3(-7.9, -0.5, -5.9), Vector3(15.8, 4.0, 9.8))
-const STACKS := AABB(Vector3(-7.9, -0.5, -21.9), Vector3(15.8, 6.5, 15.8))
-const HALL_W := AABB(Vector3(-10.9, -0.5, -21.9), Vector3(2.8, 4.0, 19.8))
-const HALL_E := AABB(Vector3(8.1, -0.5, -21.9), Vector3(2.8, 4.0, 19.8))
-const NORTH := AABB(Vector3(-10.9, -0.5, -24.9), Vector3(21.8, 4.0, 2.8))
-const SHRED := AABB(Vector3(-10.9, -0.5, -32.9), Vector3(10.8, 4.4, 7.8))
-const FICHE := AABB(Vector3(2.1, -0.5, -30.9), Vector3(8.8, 4.0, 5.8))
-const SUPPLY := AABB(Vector3(11.1, -0.5, -11.9), Vector3(2.8, 4.0, 2.8))
+## Each room's material zone, from ArchiveFloor's rooms: a hand's width inside its walls.
+const F := preload("res://scripts/world/archive_floor.gd")
+static var LOBBY := F.zone(F.LOBBY, 3.5)
+static var READING := F.zone(F.READING, 3.5)
+static var STACKS := F.zone(F.STACKS, 6.0)
+static var HALL_W := F.zone(F.HALL_W, 3.5)
+static var HALL_E := F.zone(F.HALL_E, 3.5)
+static var NORTH := F.zone(F.NORTH, 3.5)
+static var SHRED := F.zone(F.SHRED, 3.9)
+static var FICHE := F.zone(F.FICHE, 3.5)
+static var SUPPLY := F.zone(F.SUPPLY, 3.5)
 ## The three big side rooms and the safe rooms that can be behind them (all of
 ## them: which one is real changes with the run).
-const SIDE := [AABB(Vector3(-15.9, -0.5, -21.9), Vector3(4.8, 4.0, 5.8)), AABB(Vector3(-15.9, -0.5, -13.9), Vector3(4.8, 4.0, 5.8)),
-	AABB(Vector3(11.1, -0.5, -21.9), Vector3(4.8, 4.0, 5.8))]
-const SAFE := [AABB(Vector3(-20.9, -0.5, -21.9), Vector3(4.8, 4.0, 5.8)), AABB(Vector3(-20.9, -0.5, -13.9), Vector3(4.8, 4.0, 5.8)),
-	AABB(Vector3(16.1, -0.5, -21.9), Vector3(4.8, 4.0, 5.8))]
+static var SIDE := ["VAULT C", "MAP ROOM", "COLD STORE"].map(func(r): return F.zone(F.side_room(r), 3.5))
+static var SAFE := ["VAULT C", "MAP ROOM", "COLD STORE"].map(func(r): return F.zone(F.safe_room(r), 3.5))
 ## Every room and corridor, for ArtDress.explain_dark.
-const DARK_CHECK := [LOBBY, READING, STACKS, HALL_W, HALL_E, NORTH, SHRED, FICHE, SUPPLY, SIDE[0], SIDE[1], SIDE[2]]
+static var DARK_CHECK := [LOBBY, READING, STACKS, HALL_W, HALL_E, NORTH, SHRED, FICHE, SUPPLY, SIDE[0], SIDE[1], SIDE[2]]
 
 ## The archive's enamel and cardboard.
 const ENAMEL := Color(0.4, 0.44, 0.41)  # grey-green steel shelving
@@ -119,12 +119,11 @@ static func _hide(geo: Node3D, node_name: String, near: Vector3) -> void:
 
 ## The lift lobby: the dead lifts taped off, a bench, a clock and the fire notice.
 static func _lobby(level: LevelBase, dress: Node3D) -> void:
-	ArtDress.skirting(dress, Vector3(0, 0, 6), Vector3(8, 3.2, 4), [
-		{"wall": "n", "at": 0.0, "width": 2.4}, {"wall": "w", "at": 0.0, "width": Stairwell.DOOR_W}, {"wall": "e", "at": 0.0, "width": Stairwell.DOOR_W}])
+	ArtDress.skirting(dress, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), F.gaps("lobby"))
 	var m := ArtMesh.new()
 	var frame := Color(0.62, 0.64, 0.66)
 	var leaf := Color(0.55, 0.57, 0.6)
-	for x in [-1.5, 1.5]:
+	for x in F.LIFTS_X:
 		# Brushed-steel doors in a frame, taped across: out of service (the memo).
 		for side in [-1.0, 1.0]:
 			m.box(Vector3(x + side * 0.33, 1.1, 7.855), Vector3(0.64, 2.18, 0.02), leaf, 0.0, ["-z"])
@@ -175,12 +174,12 @@ static func _clock(dress: Node3D, pos: Vector3, facing_deg: float, hour: float) 
 
 static func _reading_room(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
-	var gaps := [{"wall": "s", "at": 0.0, "width": 2.4}, {"wall": "n", "at": -4.0, "width": 2.0}, {"wall": "n", "at": 4.0, "width": 2.0},
-		{"wall": "w", "at": -3.0, "width": 1.0}, {"wall": "e", "at": -3.0, "width": 1.0}]
+	var gaps := F.gaps("reading")
 	# Oak panelling to dado height, and a rail along its top.
 	var oak := ArtPalette.surface("laminate", Color(0.85, 0.68, 0.5))
-	ArtDress.skirting(dress, Vector3(0, 0, -1), Vector3(16, 3.2, 10), gaps, 0.9, oak)
-	ArtDress.skirting(dress, Vector3(0, 0.88, -1), Vector3(15.96, 3.2, 9.96), gaps, 0.05, ArtPalette.flat(Color(0.35, 0.25, 0.16), 0.6))  # proud of the panelling, not sunk in the wall
+	var rc := F.mid(F.READING)
+	ArtDress.skirting(dress, rc, F.box_size(F.READING, F.ROOM_H), gaps, 0.9, oak)
+	ArtDress.skirting(dress, rc + Vector3(0, 0.88, 0), F.box_size(F.READING, F.ROOM_H) - Vector3(0.04, 0, 0.04), gaps, 0.05, ArtPalette.flat(Color(0.35, 0.25, 0.16), 0.6))  # proud of the panelling, not sunk in the wall
 	var m := ArtMesh.new()
 	var wood := Color(0.5, 0.36, 0.22)
 	var dark_wood := Color(0.32, 0.22, 0.14)
@@ -236,7 +235,7 @@ static func _stacks(level: LevelBase, dress: Node3D) -> void:
 	var tags: Array[Label3D] = []
 	for u in units:
 		var c: Vector3 = (u as Node3D).position
-		var bounds := AABB(Vector3(c.x - 0.63, -0.1, -20.06), Vector3(1.26, 3.8, 10.12))
+		var bounds := AABB(Vector3(c.x - 0.63, -0.1, F.STACK_UNIT_Z - F.STACK_UNIT_LEN / 2 - 0.06), Vector3(1.26, 3.8, F.STACK_UNIT_LEN + 0.12))
 		for child in geo.get_children():
 			if child is MeshInstance3D and bounds.has_point(child.position):
 				child.free()
@@ -248,7 +247,7 @@ static func _stacks(level: LevelBase, dress: Node3D) -> void:
 		if b is StaticBody3D and String(b.name).begins_with("Climbable") and STACKS.has_point(b.position):
 			ArtDress.hide_block(b)
 	# The records cart left in an aisle: a book truck with a few boxes on it.
-	var cart := _block(geo, "RecordsCart", Vector3(1.5, 0.45, -12))
+	var cart := _block(geo, "RecordsCart", F.at("records_cart"))
 	if cart:
 		ArtDress.hide_block(cart)
 		var m := ArtMesh.new()
@@ -280,7 +279,7 @@ static func _stacks(level: LevelBase, dress: Node3D) -> void:
 ## One stack unit, centred at `c` (Greybox's block: 1.2 wide, 3.6 tall, 10 long along z).
 static func _stack_unit(dress: Node3D, c: Vector3, index: int, tags: Array[Label3D]) -> void:
 	var m := ArtMesh.new()
-	var length := 10.0
+	var length := F.STACK_UNIT_LEN
 	var height := 3.6
 	var z0 := c.z - length / 2.0
 	m.box(Vector3(c.x, height / 2.0, c.z), Vector3(0.03, height - 0.04, length - 0.04), SPINE, 0.0, ["top", "bottom"])
@@ -354,15 +353,9 @@ static func _archive_box(m: ArtMesh, base: Vector3, size: Vector3, tone: Color, 
 # --- Halls and the north corridor ---------------------------------------------------
 
 static func _halls(dress: Node3D) -> void:
-	ArtDress.skirting(dress, Vector3(-9.5, 0, -12), Vector3(3, 3.2, 20), [
-		{"wall": "e", "at": 8.0, "width": 1.0}, {"wall": "e", "at": -2.0, "width": 1.0}, {"wall": "n", "at": 0.0, "width": 1.6},
-		{"wall": "w", "at": -7.0, "width": 1.0}, {"wall": "w", "at": 1.0, "width": 1.0}])
-	ArtDress.skirting(dress, Vector3(9.5, 0, -12), Vector3(3, 3.2, 20), [
-		{"wall": "w", "at": 8.0, "width": 1.0}, {"wall": "w", "at": -2.0, "width": 1.0}, {"wall": "n", "at": 0.0, "width": 1.6},
-		{"wall": "e", "at": -7.0, "width": 1.0}, {"wall": "e", "at": 1.5, "width": 1.0}])
-	ArtDress.skirting(dress, Vector3(0, 0, -23.5), Vector3(22, 3.2, 3), [
-		{"wall": "s", "at": -9.5, "width": 1.6}, {"wall": "s", "at": 9.5, "width": 1.6}, {"wall": "s", "at": -4.0, "width": 2.0},
-		{"wall": "s", "at": 4.0, "width": 2.0}, {"wall": "n", "at": -5.5, "width": 2.4}, {"wall": "n", "at": 6.5, "width": 1.0}])
+	for room in ["hall_w", "hall_e", "north"]:
+		var r: Rect2 = F.rooms()[room]
+		ArtDress.skirting(dress, F.mid(r), F.box_size(r, F.ROOM_H), F.gaps(room))
 	ArtProps.fire_extinguisher(dress, Vector3(-10.89, 1.1, -3.2), -90)
 	ArtProps.fire_extinguisher(dress, Vector3(10.89, 1.1, -21.2), 90)
 	ArtProps.poster(dress, Vector3(-8.11, 1.6, -9.0), 90,
@@ -474,7 +467,7 @@ static func _rolling_unit(body: Node3D, size: Vector3, paint: Color, room: Strin
 # --- Supply closet ---------------------------------------------------------------------
 
 static func _supply(level: LevelBase, dress: Node3D) -> void:
-	_hide(level.geo, "SupplyShelf", Vector3(13.6, 1.0, -10.5))
+	_hide(level.geo, "SupplyShelf", F.at("supply_shelf"))
 	var m := ArtMesh.new()
 	for z in [-11.0, -10.0]:
 		ArtProps.model(dress, "metal_rack", Vector3(13.6, 0, z), 90)
@@ -496,8 +489,8 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 	var panel := Color(0.3, 0.36, 0.35)
 	# The two industrial shredders: cabinet, feed hopper, louvres, control box,
 	# hazard stripes along the kick.
-	for x in [-9.0, -6.5]:
-		var b := _block(geo, "Shredder", Vector3(x, 0.9, -31.5))
+	for at in F.SHREDDERS:
+		var b := _block(geo, "Shredder", at)
 		if b == null:
 			continue
 		ArtDress.hide_block(b)
@@ -515,7 +508,7 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 		lamp.name = "RunLamp"
 		ArtDress.trim(dress, p + Vector3(0.6, 1.33, 0.725), Vector3(0.05, 0.05, 0.02), ArtPalette.flat(Color(0.5, 0.08, 0.06), 0.4))
 	# The conveyor feeding them: rails, a belt, rollers, legs and a motor.
-	var conv := _block(geo, "Conveyor", Vector3(-4.5, 0.4, -29.5))
+	var conv := _block(geo, "Conveyor", F.CONVEYOR)
 	if conv:
 		ArtDress.hide_block(conv)
 		var cp := conv.position
@@ -535,7 +528,7 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 		for k in 18:
 			m.box(cp + Vector3(rng.randf_range(-2.3, 2.3), 0.4, rng.randf_range(-0.3, 0.3)), Vector3(0.18, 0.006, 0.12), [CARD, Color(0.8, 0.85, 0.92), Color(0.95, 0.9, 0.6)][k % 3], rng.randf_range(0, 180))
 	# The bale: shredded paper pressed into a block, strapped, on a pallet.
-	var bale := _block(geo, "PaperBale", Vector3(-9.5, 0.6, -27))
+	var bale := _block(geo, "PaperBale", F.PAPER_BALE)
 	if bale:
 		ArtDress.hide_block(bale)
 		var bp := bale.position - Vector3(0, 0.6, 0)
@@ -573,8 +566,8 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 		s.commit(door, "Slats", false, 0.5, 0.6)
 	m.commit(dress, "ShreddingRoom", true, 0.7, 0.2)
 	# Confidential waste bins in place of the bin blocks, and a hand truck by the wall.
-	for x in [-2.0, -0.9]:
-		var b := _block(geo, "Bin", Vector3(x, 0.55, -32))
+	for at in F.BINS:
+		var b := _block(geo, "Bin", at)
 		if b:
 			ArtDress.hide_block(b)
 			ArtProps.model(dress, "wheelie_bin", b.position - Vector3(0, 0.55, 0), 180, Vector3(1.15, 1, 1))
@@ -590,12 +583,12 @@ static func _microfiche(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
 	var m := ArtMesh.new()
 	var beige := ArtPalette.BEIGE_PLASTIC
-	for x in [3.5, 5.5, 7.5]:
-		var desk := _block(geo, "FicheDesk", Vector3(x, 0.4, -30.3))
+	for x in F.FICHE_DESKS_X:
+		var desk := _block(geo, "FicheDesk", Vector3(x, 0.4, F.FICHE_DESK_Z))
 		if desk:
 			ArtDress.hide_block(desk)
 			ArtProps.model(dress, "metal_desk", desk.position - Vector3(0, 0.4, 0), 180, Vector3(0.725, 1.05, 0.88))
-		var reader := _block(geo, "FicheReader", Vector3(x, 1.1, -30.5))
+		var reader := _block(geo, "FicheReader", Vector3(x, 1.1, F.FICHE_READER_Z))
 		if reader:
 			ArtDress.hide_block(reader)
 			var p := reader.position - Vector3(0, 0.3, 0)
@@ -606,7 +599,7 @@ static func _microfiche(level: LevelBase, dress: Node3D) -> void:
 			m.plate(p + Vector3(0, 0.38, 0.012), tilt * Vector3(0.2, 0, 0), tilt * Vector3(0, 0.17, 0), Color(0.06, 0.08, 0.08))
 			m.box(p + Vector3(0, 0.115, 0.14), Vector3(0.3, 0.02, 0.18), Color(0.3, 0.3, 0.32))  # the fiche carrier
 		ArtProps.model(dress, "wood_chair", Vector3(x, 0, -29.35), 0)
-	var intranet := _block(geo, "FicheDesk", Vector3(9.8, 0.4, -27.5))
+	var intranet := _block(geo, "FicheDesk", F.MONITOR_DESK)
 	if intranet:
 		ArtDress.hide_block(intranet)
 		ArtProps.model(dress, "metal_desk", intranet.position - Vector3(0, 0.4, 0), 180, Vector3(0.725, 1.05, 0.88))

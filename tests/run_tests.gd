@@ -304,6 +304,7 @@ func _group_floor_18() -> void:
 	test_level_3_rows_past_cap()
 	await test_stack_labels_apart()
 	await test_level_3_scene()
+	await test_archive_floor_places()
 	await test_level_3_side_rooms_walkable()
 	await test_level_3_safe_room()
 	await test_level_3_shredder()
@@ -7921,6 +7922,80 @@ func test_level_3_rows_past_cap() -> void:
 ## The floor on its own: arrive on the landing behind a shut fire door you open, the
 ## stairs down locked, dark stacks with a cause, side rooms whose shelving hides the
 ## back wall until the crank is turned, and the desk's stations.
+## ArchiveFloor holds floor 18's rooms, doorways and named places, and the floor is
+## built from them: every paper lies on its named place, every reader and door stands
+## where the list says, and every doorway is a gap in its room's walls.
+func test_archive_floor_places() -> void:
+	print("Floor 18: rooms and named places (ArchiveFloor)")
+	var af = load("res://scripts/world/archive_floor.gd")
+	_game().new_run(7)
+	var level = load("res://scenes/level_3.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var papers := {"Facilities memo": "facilities_memo", "Push-button locks": "locks_notice", "Retrieval slips": "clipboard",
+		"Clerk's sticky": "clerk_sticky", "Retention review memo": "retention_memo", "Reader tally": "reader_tally",
+		"Stacks lighting notice": "lighting_notice", "Reader exceptions": "exceptions_sheet", "Note on the returns cart": "cart_note",
+		TerminalPolicy.CARD_TITLE: "policy_card"}
+	var docs: Array = level.find_children("*", "Document", true, false)
+	for title in papers:
+		var name: String = papers[title]
+		var found: Array = docs.filter(func(d): return d.title == title)
+		check(found.size() == 1 and level.to_local(found[0].global_position).distance_to(af.at(name)) < 0.01 \
+			and absf(wrapf(found[0].rotation_degrees.y - af.yaw(name), -180.0, 180.0)) < 0.01, "%s lies on its named place, %s" % [title, name])
+		check(af.anchor(name).origin == af.at(name), "%s's anchor is a transform at the same place" % name)
+	for name in ["drawer_labels", "exec_card", "w3_sticky"]:
+		var on: Array = docs.filter(func(d): return level.to_local(d.global_position).distance_to(af.at(name)) < 0.01)
+		check(on.size() == 1, "a paper lies on %s" % name)
+	check(level.to_local(level.desk.global_position).distance_to(af.at("desk_terminal")) < 0.01, "the records desk's terminal is on its named place")
+	# Every reader, from the list and the side rooms', and each one's screen in front of it.
+	var readers: Array = level.geo.find_children("Reader*", "Node3D", false, false).filter(func(n): return not (n is Document))
+	var listed: Array = af.READERS.duplicate()
+	for room in af.SIDE_ROOMS:
+		listed.append(af.side_reader(room))
+	for r in listed:
+		check(readers.any(func(n): return n.position.distance_to(r[0]) < 0.01 and absf(wrapf(n.rotation_degrees.y - r[1], -180.0, 180.0)) < 0.01),
+			"the %s reader at %s is where ArchiveFloor says" % [r[2], r[0]])
+	check(readers.size() == listed.size(), "and there are no others (%d of %d)" % [readers.size(), listed.size()])
+	# Each door in its doorway; each doorway a gap in its room's wall (nothing solid there).
+	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+	for i in 3:
+		await physics_frame
+	for room in af.DOORWAYS:
+		var r: Rect2 = af.rooms()[room]
+		for d in af.DOORWAYS[room]:
+			var along: float = d[1]
+			var at := Vector3()
+			match d[0]:
+				"n": at = Vector3(along, 1.0, af.north(r))
+				"s": at = Vector3(along, 1.0, af.south(r))
+				"w": at = Vector3(af.west(r), 1.0, along)
+				"e": at = Vector3(af.east(r), 1.0, along)
+			var q := PhysicsShapeQueryParameters3D.new()
+			var probe := BoxShape3D.new()
+			probe.size = Vector3(0.3, 0.3, 0.3)
+			q.shape = probe
+			q.transform = Transform3D(Basis(), level.to_global(at))
+			q.collision_mask = 1
+			var hits: Array = space.intersect_shape(q, 8).filter(func(h): return h.collider is StaticBody3D and level.geo.is_ancestor_of(h.collider))
+			check(hits.is_empty(), "%s: the %s wall's doorway at %.1f is open (nothing static in it)" % [room, d[0], along])
+	for room in level.room_doors:
+		var door = level.room_doors[room]
+		var at: Vector3 = level.to_local(door.global_position)
+		var r: Rect2 = af.side_room(room) if af.SIDE_ROOMS.has(room) else af.rooms().get({"SUPPLY": "supply", "SHRED ROOM": "shred", "MICROFICHE": "fiche"}.get(room, ""), Rect2())
+		check(r.grow(0.6).has_point(Vector2(at.x, at.z)), "the %s door stands on its room's wall" % room)
+	for name in af.names():
+		var p: Vector3 = af.at(name)
+		var inside := false
+		for r in af.rooms().values():
+			inside = inside or (r as Rect2).grow(0.2).has_point(Vector2(p.x, p.z))
+		check(inside, "the named place %s is inside a room" % name)
+	var dress = load("res://scripts/art/dress_level_3.gd")  # DressLevel3: by path, it reaches the Game autoload
+	check(af.zone(af.STACKS, 6.0) == dress.STACKS and dress.DARK_CHECK.size() == 12, "the dressing's zones are the floor's rooms")
+	var stairwell = load("res://scripts/world/stairwell.gd")
+	check(af.STAIR_DOOR == Vector2(stairwell.DOOR_W, stairwell.DOOR_H), "the lobby's stair doorways are the stairwells' doors")
+	level.free()
+
+
 func test_level_3_scene() -> void:
 	print("Level 3 scene")
 	_game().new_run(11)
