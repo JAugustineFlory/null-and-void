@@ -88,14 +88,17 @@ static func _model(root: Node3D) -> void:
 	m.commit(root, "KeyRingModel", false, 0.45, 0.6)
 
 
-## Once the floor is dressed: the cabinet's door is the Openable at the cabinet.
-## The ring is inside it, so it can only be reached while that door is open.
+## Once the floor is dressed: the cabinet's door is the Openable at the cabinet,
+## in this level (another floor G may stand in the same place: the way back's,
+## under the first night's). The ring is inside it, so it can only be reached
+## while that door is open.
 func _find_cabinet() -> void:
 	if not is_inside_tree():
 		return
 	var at := to_global(GroundFloor.KEY_CABINET)
+	var level := KitPiece.level_of(self)
 	for o in get_tree().get_nodes_in_group("openable"):
-		if o is Openable and (o as Node3D).global_position.distance_to(at) < 0.4:
+		if o is Openable and (level == null or level.is_ancestor_of(o)) and (o as Node3D).global_position.distance_to(at) < 0.4:
 			cabinet = o
 			cabinet.toggled.connect(func(_open, _peer): _reach())
 			break
