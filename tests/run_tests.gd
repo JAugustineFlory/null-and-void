@@ -2284,8 +2284,8 @@ func test_server_floor_places() -> void:
 	var level = load("res://scenes/level_1.tscn").instantiate()
 	root.add_child(level)
 	await process_frame
-	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "controllers_card", "Reminders": "reminders",
-		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "signoff", "Fire interlock": "interlock_plate",
+	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "bank_card", "Reminders": "reminders",
+		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "bank_clipboard", "Fire interlock": "interlock_plate",
 		"SERVER ROOM B - RACK MONITORING": "rack_card", "FACILITIES - LIGHTING CIRCUITS": "facilities_card", "Coffee fund": "coffee_fund",
 		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign"}
 	var docs: Array = level.find_children("*", "Document", true, false)
@@ -2429,7 +2429,7 @@ func test_level_1_scene() -> void:
 	_check_l1_documents(level)
 	var rack_card: Document = _doc(level, "RACK MONITORING")
 	check(level.find_children("*", "Document", true, false).filter(func(d): return d.title.ends_with("RACK MONITORING") or d.title.ends_with("LIGHTING CIRCUITS")).all(func(d): return d.global_position.distance_to(level.terminal.global_position) > 5.0),
-		"the monitoring and lighting cards are only in their own rooms: the terminal desk keeps four papers (M4)")
+		"the monitoring and lighting cards are only in their own rooms: the terminal desk keeps its two papers (M4)")
 	check(rack_card.plain_text().contains("temp_c > %d" % Level1Data.INTERLOCK_C) and rack_card.plain_text().contains("40 on the dot is fine. It's OVER 40 that trips it."), "Server Room B's card has the limit, and the pencilled line about 40 on the dot (S44)")
 	var interlock_doc: Document = level.find_children("*", "Document", true, false).filter(func(d): return d.title == "Fire interlock")[0]
 	check(rack_card.get_prompt(level.player) == "[E] Read: %s" % rack_card.title and interlock_doc.get_prompt(level.player) == "[E] Read: %s" % interlock_doc.title, "E on the rack card or the interlock picks it up to read")
@@ -6208,7 +6208,7 @@ func _check_l0_documents(level: Node) -> void:
 	check(level.desk_terminal.transcript_kinds[t.size() - 1] == "hint" and TerminalUI._plain(t[t.size() - 1]).begins_with("[SYSOP]: "), "a .hint answer comes from SYSOP and copies with its name")
 
 
-## Level 1: the table name and what each status means are on paper by the terminal.
+## Level 1: the table name is on the card at the controller racks; the reminders sit by the terminal.
 func _check_l1_documents(level: Node) -> void:
 	check(_doc_has(level, "door_controllers") and not _doc_has(level, "zone %s" % level.zone), "the rack card names the controller table, never the stuck doors' zone")
 	check(_doc_has(level, "'fault'") and _doc_has(level, "'offline'") and _doc_has(level, "- H.M."), "Mercer's note explains fault vs offline")
@@ -6217,7 +6217,7 @@ func _check_l1_documents(level: Node) -> void:
 	check(Array(level.terminal.transcript).any(func(l): return TerminalUI._plain(l).begins_with("[SYSOP]: that's the one")), "SYSOP confirms the controller")
 	check(_game().current_todo() != "" and not _game().current_todo().contains(level.answer), "the to-do names the task, never the answer (%s)" % _game().current_todo())
 	for d in level.find_children("*", "Document", true, false):
-		if d.title in ["SERVER ROOM A - DOOR CONTROLLERS", "Reminders"]:
+		if d.title == "Reminders":
 			check(level.terminal.global_position.distance_to(d.global_position) < 1.5, "%s is on the terminal desk" % d.title)
 			# A flat paper's text runs up its local -Z, its foot towards +Z (Document.place):
 			# the foot towards the room, the top at the terminal and wall.
@@ -7037,9 +7037,10 @@ func test_notebook() -> void:
 	var nb: Notebook = level.notebook
 	level.player.input_locked = false
 	check(nb.open() and nb.is_open() and level.player.input_locked, "Tab opens the notebook and holds the player")
+	check(level.hud.case_chip.covered and not level.hud.case_chip.chip.visible, "the case box steps aside while it's open")
 	check(nb.pages.current_page() == NotebookPages.Page.CASES and nb.pages.book.find_child("WorkOrder", true, false) != null, "it opens on its one page: the work order while there's no case")
 	nb.close()
-	check(not nb.is_open() and not level.player.input_locked, "and closes again")
+	check(not nb.is_open() and not level.player.input_locked and not level.hud.case_chip.covered, "and closes again, the case box back")
 	level.terminal_ui.open(level.desk_terminal, level.player)
 	check(not nb.open(), "the notebook can't be opened while using a terminal")
 	# Like a real SQL prompt, Enter only runs a query that ends with ;.
