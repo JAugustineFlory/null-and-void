@@ -1632,10 +1632,14 @@ func test_dressed_level_1() -> void:
 	for b in level.geo.get_children():
 		if b is StaticBody3D and String(b.name).begins_with("CafeChair") and DressLevel1.zones().break_room.has_point(b.position + Vector3(0, 0.5, 0)):
 			chairs += 1
-			var to_table: Vector3 = Vector3(17.5, 0, -5.5) - b.position
+			var sf14 = load("res://scripts/world/server_floor.gd")
+			var table: Vector3 = sf14.at("break_table")
+			if b.position.distance_to(sf14.at("break_table_2")) < b.position.distance_to(table):
+				table = sf14.at("break_table_2")
+			var to_table: Vector3 = table - b.position
 			if (-b.transform.basis.z).dot(to_table.normalized()) > 0.5:
 				facing_table += 1
-	check(chairs == 4 and facing_table == 3, "break room chairs face the table, one pushed back askew (%d of %d)" % [facing_table, chairs])
+	check(chairs == 8 and facing_table == 7, "break room chairs face their tables, one pushed back askew (%d of %d)" % [facing_table, chairs])
 	var sf = load("res://scripts/world/server_floor.gd")  # ServerFloor: floor 14's rooms and named places
 	var flat := func(v: Vector3) -> Vector3: return Vector3(v.x, 0, v.z)
 	var keep_clear := [sf.at("arrival_lift") + Vector3(0, 0, -0.4), sf.ROURKE_AISLE + Vector3(0, 0, 1), sf.at("terminal_desk") + Vector3(0, 0, -1),
