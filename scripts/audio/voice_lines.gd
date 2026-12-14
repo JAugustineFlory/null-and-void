@@ -272,7 +272,7 @@ const CREW := {
 			"quiet": "Quiet. All of you.",
 		},
 		"props": {
-			"coffee": {"text": "I'm not going to drink that. Neither are you.", "how": "School office voice. She won't drink it."},
+			"coffee": {"refuses": true, "text": "I'm not going to drink that. Neither are you.", "how": "School office voice. She won't drink it."},
 			"phone": {"text": "Personal calls on company time? I don't think so.", "how": ""},
 		},
 	},
@@ -318,7 +318,7 @@ const CREW := {
 			"quiet": "Radio silence. Something's close.",
 		},
 		"props": {
-			"coffee": {"text": "No thank you. I'd never sleep. Over.", "how": "Polite, final. She won't drink it."},
+			"coffee": {"refuses": true, "text": "No thank you. I'd never sleep. Over.", "how": "Polite, final. She won't drink it."},
 			"phone": {"text": "Clear line. Nobody on it. Over.", "how": ""},
 			"radio": {"text": "Commercial FM. Too easy. Over.", "how": ""},
 		},
@@ -342,7 +342,7 @@ const CREW := {
 			"quiet": "Shh. Do you hear that?",
 		},
 		"props": {
-			"coffee": {"text": "Oh no. Who hurt this coffee?", "how": "The ex-barista, horrified, to the coffee. She won't drink it."},
+			"coffee": {"refuses": true, "text": "Oh no. Who hurt this coffee?", "how": "The ex-barista, horrified, to the coffee. She won't drink it."},
 			"phone": {"text": "Hello? ...Oh, thank goodness. Nobody.", "how": ""},
 		},
 	},
@@ -365,7 +365,7 @@ const CREW := {
 			"quiet": "Hold. Something's moving.",
 		},
 		"props": {
-			"coffee": {"text": "Never drink the boss's coffee. Ten years taught me that.", "how": "Ten years of night patrols. He won't drink it."},
+			"coffee": {"refuses": true, "text": "Never drink the boss's coffee. Ten years taught me that.", "how": "Ten years of night patrols. He won't drink it."},
 			"phone": {"text": "Dial tone. Good. That's one way out.", "how": ""},
 			"punch_clock": {"text": "Ten years of these. Didn't miss it.", "how": ""},
 		},
@@ -412,7 +412,7 @@ const CREW := {
 			"quiet": "Hush, now. Listen.",
 		},
 		"props": {
-			"coffee": {"text": "Nah. I don't want coffee.", "how": "Easy, no fuss. He won't drink it."},
+			"coffee": {"refuses": true, "text": "Nah. I don't want coffee.", "how": "Easy, no fuss. He won't drink it."},
 			"phone": {"text": "Dial tone.", "how": "Hangs it up gently."},
 		},
 	},
@@ -509,6 +509,8 @@ const BARKS := {
 ## the radio is June's and Walt's, the punch clock Marcus's. A line plays the first
 ## time that character uses the prop in a run; the Environment kit's prop-use
 ## component plays it (Voice.play_prop). Files are crew_<slug>/prop_<prop>.wav.
+## `refuses: true` marks the five who won't drink the coffee: only a crew member
+## who drinks it earns its secret achievement (same approval).
 const PROPS := {
 	"coffee": {"prompt": "Have a cup", "when": "You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight."},
 	"phone": {"prompt": "Pick up the phone", "when": "You pick up a desk phone and hear the dial tone, then hang it up."},

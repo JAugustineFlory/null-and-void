@@ -1058,6 +1058,9 @@ func test_voice_script() -> void:
 	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"],
 		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock %s" % [speakers])
 	check(VoiceLines.CREW.values().all(func(m): return m.get("props", {}).keys().all(func(k): return VoiceLines.PROPS.has(k))), "every prop line is for a known prop")
+	var refusers: Array = VoiceLines.CREW.keys().filter(func(slug): return VoiceLines.prop_line(slug, "coffee").get("refuses", false))
+	refusers.sort()
+	check(refusers == ["june", "marcus", "mei", "rosa", "sam"], "five won't drink the boss's coffee, seven will %s" % [refusers])
 	check(VoiceLines.prop_line("sam", "coffee")["text"] == "Nah. I don't want coffee." and VoiceLines.prop_line("rosa", "coffee")["text"] == "I'm not going to drink that. Neither are you.",
 		"the coffee lines are word for word as approved")
 	var crew_doc: String = docs[ScriptDocs.CHARACTERS_DIR.path_join(VoiceLines.crew_dir("marcus") + ".md")]
