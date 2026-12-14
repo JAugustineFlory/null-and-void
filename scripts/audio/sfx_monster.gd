@@ -20,7 +20,7 @@ const VOICES := {
 	"custodian": {"step": "robot_step", "stride": 1.1,
 		"enter": {"bay>hunting": "robot_boot", "hunting": "robot_alert", "dragging": "robot_alert", "stunned": "sparks", "recharging": "robot_down", "off": "robot_down", "caged": "clunk"},
 		"loop": ["servo", ["hunting", "dragging"]], "loop_moving": true},
-	"watcher": {"step": "watcher_step", "stride": 0.9, "heard": true, "enter": {"moving>still": "watcher_creak"}},
+	"watcher": {"step": "watcher_step", "stride": 0.75, "heard": true, "enter": {"moving>still": "watcher_creak"}},
 	"mimic": {"step": "step_carpet", "stride": 0.75, "step_db": -4.0, "enter": {"leaving": "vault"}},
 	"echo": {"enter": {"releasing": "echo_release"}, "loop": ["echo_hum", ["bound"]]},
 }

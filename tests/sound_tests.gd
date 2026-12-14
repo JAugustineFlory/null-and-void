@@ -700,6 +700,16 @@ func test_monster_sounds() -> void:
 	await t.process_frame
 	await walk.call(wa, 2.5)
 	check(heard.call().has("watcher_step"), "the Watcher's feet drag as it comes, unseen")
+	# At its own slow pace (0.5 m/s, floor 22), still a step every second and a half or so.
+	var before: int = heard.call().size()
+	var slow := 0.0
+	while slow < 3.2:
+		var d := 1.0 / 60.0
+		wa.global_position.z += 0.5 * d
+		slow += d
+		await t.physics_frame
+	var steps: int = heard.call().slice(before).count("watcher_step")
+	check(steps >= 2 and steps <= 3, "searching slowly, at half a metre a second, its feet still drag every stride (%d in 3 s)" % steps)
 	await t.create_timer(1.0).timeout
 	check(heard.call().back() == "watcher_creak", "seen, it stops dead and its joints creak")
 	var mi := Mimic.new()
