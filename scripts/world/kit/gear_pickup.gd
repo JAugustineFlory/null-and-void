@@ -142,7 +142,7 @@ static func model_of(item_id: String) -> Node3D:
 		"crowbar":
 			KitPiece._box(root, Vector3(0, 0.012, 0), Vector3(0.62, 0.024, 0.024), Color(0.12, 0.12, 0.14))
 			KitPiece._box(root, Vector3(0.31, 0.012, 0.03), Vector3(0.024, 0.024, 0.07), Color(0.12, 0.12, 0.14))  # the hook
-			KitPiece._box(root, Vector3(-0.2, 0.013, 0), Vector3(0.18, 0.028, 0.028), Color(0.7, 0.1, 0.08))  # red grip
+			KitPiece._box(root, Vector3(-0.2, 0.012, 0), Vector3(0.18, 0.032, 0.032), Color(0.7, 0.1, 0.08))  # red grip, 4 mm proud of the bar all round
 		"fire_extinguisher":
 			var can := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()

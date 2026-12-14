@@ -21,6 +21,8 @@ static func zones() -> Dictionary:
 		"noc": F.zone(F.NOC, 3.5),
 		"cable_vault": F.zone(F.CABLE_VAULT, 3.5),
 		"break_room": F.zone(F.BREAK_ROOM, 3.5),
+		"arrival_lobby": F.zone(F.ARRIVAL_LOBBY, 3.5),
+		"lift_hall": F.zone(F.LIFT_HALL, 3.5),
 	}
 
 
@@ -47,6 +49,7 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Rack"], "mat": ArtPalette.surface("rack_front")},
 		{"names": ["TermDesk"], "mat": ArtPalette.surface("laminate", Color(0.75, 0.75, 0.75))},
 		{"names": ["StatusWall"], "mat": ArtPalette.flat(Color(0.06, 0.07, 0.08), 0.4)},
+		{"names": ["Crac"], "mat": ArtPalette.flat(Color(0.8, 0.8, 0.76), 0.5, 0.3)},
 		{"names": ["CableShelf"], "mat": ArtPalette.flat(Color(0.42, 0.44, 0.46), 0.6, 0.2)},
 		{"names": ["Counter"], "mat": ArtPalette.surface("laminate", Color(0.9, 0.88, 0.84))},
 		{"names": ["Fridge"], "mat": ArtPalette.flat(Color(0.9, 0.9, 0.87), 0.35)},
@@ -95,111 +98,153 @@ static func apply(level: LevelBase) -> void:
 
 
 static func _server_room_a(geo: Node3D, dress: Node3D) -> void:
-	# Cable trays over each row of racks.
-	for x in [-3.8, 3.8]:
-		ArtProps.cable_tray(dress, Vector3(x, 3.0, -1.5), 11.0)
-	ArtProps.poster(dress, Vector3(2.4, 1.6, 8.79), 180,
+	# Cable trays over each side of the controller bank.
+	# Cable trays over every column of racks, bank and compute rows alike.
+	var first: float = F.BANK_ROWS[0]
+	var last: float = F.COMPUTE_ROWS[-1]
+	for x in [-9.3, -3.8, 3.8, 9.3]:
+		ArtProps.cable_tray(dress, Vector3(F.BANK_AISLE_X + x, 3.0, (first + last) / 2.0), last - first + 2.0)
+	var south := F.south(F.SERVER_ROOM_A)
+	var west := F.SERVER_ROOM_A.position.x
+	ArtProps.poster(dress, Vector3(2.4, 1.6, south - 0.21), 180,
 		"SERVER ROOM A\n\nAUTHORIZED PERSONNEL ONLY\n\nEscort badge required\nafter 18:00.", Vector2(0.5, 0.6))
 	# Spare-parts boxes in two far corners, out of the aisles.
-	ArtProps.boxes(geo, Vector3(6.3, 0, 8.1), 0, 3)
-	ArtProps.boxes(geo, Vector3(-6.3, 0, -8.2), 15, 2)
-	ArtProps.fire_extinguisher(dress, Vector3(-6.89, 1.1, 6.0), -90)
+	ArtProps.boxes(geo, Vector3(6.3, 0, south - 0.9), 0, 3)
+	ArtProps.boxes(geo, Vector3(-6.3, 0, F.north(F.SERVER_ROOM_A) + 0.8), 15, 2)
+	ArtProps.fire_extinguisher(dress, Vector3(west + 0.11, 1.1, south - 3.0), -90)
 
 
 static func _corridors(geo: Node3D, dress: Node3D) -> void:
-	ArtDress.skirting(dress, Vector3(0, 0, 11), Vector3(44, 3, 4), [
-		{"wall": "n", "at": 0.0, "width": 1.8}, {"wall": "n", "at": -14.5, "width": 1.4},
-		{"wall": "n", "at": 14.5, "width": 1.4}, {"wall": "s", "at": 0.0, "width": Elevator.DOORWAY},
-	])
-	ArtDress.skirting(dress, Vector3(0, 0, -11), Vector3(44, 3, 4), [
-		{"wall": "s", "at": 0.0, "width": 1.8}, {"wall": "s", "at": -12.0, "width": 1.4},
-		{"wall": "s", "at": 12.0, "width": 1.4}, {"wall": "n", "at": -12.0, "width": 1.4},
-		{"wall": "n", "at": 0.0, "width": Elevator.DOORWAY},
-	])
-	for x in [-8.0, 8.0]:
-		ArtProps.fire_extinguisher(dress, Vector3(x, 1.1, 9.11), 180)
-	for x in [-6.0, 6.0]:
-		ArtProps.fire_extinguisher(dress, Vector3(x, 1.1, -9.11), 0)
-	ArtProps.poster(dress, Vector3(4.0, 1.6, 9.11), 180,
+	var south := F.SOUTH_CORRIDOR
+	var north := F.NORTH_CORRIDOR
+	var gaps_s := [{"wall": "s", "at": _along(south, "s", F.door("ARRIVAL").x), "width": F.OPEN_W}]
+	var gaps_n := [{"wall": "n", "at": _along(north, "n", F.door("LIFT-HALL").x), "width": F.OPEN_W}]
+	for id in ["SRA-ENTRY", "NOC", "SRB"]:
+		gaps_s.append({"wall": "n", "at": _along(south, "n", F.door(id).x), "width": 1.8 if id == "SRA-ENTRY" else 1.4})
+	for id in ["SRA-EXIT", "CABLE-VAULT", "BREAK"]:
+		gaps_n.append({"wall": "s", "at": _along(north, "s", F.door(id).x), "width": 1.8 if id == "SRA-EXIT" else 1.4})
+	for k in F.STAFF_ROOMS:
+		var d := F.door(F.STAFF_ROOMS[k][1])
+		if is_equal_approx(d.z, F.south(south)):
+			gaps_s.append({"wall": "s", "at": _along(south, "s", d.x), "width": 1.4})
+		else:
+			gaps_n.append({"wall": "n", "at": _along(north, "n", d.x), "width": 1.4})
+	gaps_n.append({"wall": "n", "at": _along(north, "n", F.door("SRC").x), "width": 1.4})
+	ArtDress.skirting(dress, F.mid(south), F.box_size(south, F.CORRIDOR_H), gaps_s)
+	ArtDress.skirting(dress, F.mid(north), F.box_size(north, F.CORRIDOR_H), gaps_n)
+	for x in [-36.0, -8.0, 8.0, 36.0]:
+		ArtProps.fire_extinguisher(dress, Vector3(x, 1.1, F.north(south) + 0.11), 180)
+	for x in [-8.0, 8.0, 34.0]:
+		ArtProps.fire_extinguisher(dress, Vector3(x, 1.1, F.south(north) - 0.11), 0)
+	ArtProps.poster(dress, Vector3(4.0, 1.6, F.north(south) + 0.11), 180,
 		"MACHINE ROOMS\n\nNo food or drink past this point.\nKeep doors closed.\nReport alarms to the NOC.", Vector2(0.5, 0.65))
-	ArtProps.poster(dress, Vector3(2.4, 1.5, -12.89), 180,
+	ArtProps.poster(dress, F.at("lift_1") + Vector3(2.4, 1.5, 0.11), 180,
 		"IN CASE OF FIRE\nDO NOT USE ELEVATOR\n\nUSE STAIRS", Vector2(0.5, 0.4), Color(0.93, 0.92, 0.86), 22)
-	ArtProps.water_cooler(geo, Vector3(-21.5, 0, 12.3), -90)
-	ArtProps.potted_plant(geo, Vector3(21.5, 0, 12.4))
-	ArtProps.potted_plant(geo, Vector3(-21.5, 0, -12.4))
+	ArtProps.water_cooler(geo, Vector3(south.position.x + 0.5, 0, F.south(south) - 0.7), -90)
+	ArtProps.potted_plant(geo, Vector3(south.end.x - 0.5, 0, F.south(south) - 0.6))
+	ArtProps.potted_plant(geo, Vector3(north.position.x + 0.5, 0, F.north(north) + 0.6))
+	var lobby := F.ARRIVAL_LOBBY
+	ArtProps.potted_plant(geo, Vector3(lobby.position.x + 0.6, 0, F.north(lobby) + 0.6))
+	ArtProps.fire_extinguisher(dress, Vector3(lobby.end.x - 0.11, 1.1, F.mid(lobby).z), 90)
+	# Somewhere to wait for the lift.
+	ArtProps.sofa(geo, Vector3(lobby.position.x + 0.55, 0, F.mid(lobby).z + 1.0), -90)
+	ArtProps.potted_plant(geo, Vector3(F.LIFT_HALL.position.x + 0.6, 0, F.north(F.LIFT_HALL) + 0.6))
+
+
+## Where world x `v` falls along room `r`'s north or south wall, from its middle.
+static func _along(r: Rect2, _wall: String, v: float) -> float:
+	return v - F.mid(r).x
 
 
 ## The network operations room: desks facing the status screens, a terminal at
 ## every place and an operator's chair at each but the one with the shift log.
 static func _noc(geo: Node3D, dress: Node3D) -> void:
-	ArtDress.trim(dress, Vector3(-18.5, 2.65, -2.84), Vector3(6.7, 0.08, 0.12), ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.4, 0.5))
-	for row in [1.0, 4.5]:
-		for x in [-18.0, -15.0, -12.0]:
-			if row == 4.5 and x == -15.0:
+	var noc := F.mid(F.NOC)
+	ArtDress.trim(dress, Vector3(noc.x, 2.65, F.north(F.NOC) + 0.16), Vector3(11.3, 0.08, 0.12), ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.4, 0.5))
+	var log_at := F.at("shift_log")
+	for row in F.NOC_ROWS:
+		for x in F.NOC_SEATS:
+			if is_equal_approx(x, log_at.x) and absf(row + 0.1 - log_at.z) < 0.5:
 				continue  # the shift log lies here: room to stand and read it
 			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x, 0, row + 0.8), fmod(x + row, 3.0) * 7.0 - 10.0), ArtProps.OFFICE_SEAT)  # pushed back a little askew
 			ArtProps.keyboard(dress, Vector3(x, 0.76, row + 0.15), 0)
 	# A terminal at every place, the shift log's too, switched off for the night.
-	for row in [1.0, 4.5]:
-		for x in [-18.0, -15.0, -12.0]:
+	for row in F.NOC_ROWS:
+		for x in F.NOC_SEATS:
 			ArtProps.crt_monitor(dress, Vector3(x, 0.76, row - 0.12), 180, "off", false)
-	ArtProps.binder(dress, Vector3(-17.0, 0.76, 1.2), 15, "NOC RUNBOOK", false)
-	ArtProps.poster(dress, Vector3(-11.0, 1.6, 8.89), 0,
+	ArtProps.binder(dress, Vector3(noc.x - 2.0, 0.76, F.NOC_ROWS[0] + 0.2), 80, "NOC RUNBOOK", false)
+	ArtProps.poster(dress, Vector3(F.NOC.end.x - 3.0, 1.6, F.south(F.NOC) - 0.11), 0,
 		"ON-CALL\n\nNetwork: page 2210\nFacilities: ext. 4410\nSecurity desk: ext. 4000", Vector2(0.45, 0.6))
-	ArtProps.potted_plant(geo, Vector3(-21.4, 0, 8.4))
-	ArtProps.filing_cabinet(geo, Vector3(-21.4, 0, 6.6), -90)
+	ArtProps.potted_plant(geo, Vector3(F.NOC.position.x + 0.6, 0, F.south(F.NOC) - 0.6))
+	ArtProps.filing_cabinet(geo, Vector3(F.NOC.position.x + 0.6, 0, F.south(F.NOC) - 2.4), -90)
 
 
 ## The cable vault: coils hung along the shelves (the spare one players take stays
 ## on its own shelf), a drum of cable on the floor, a tray overhead.
 static func _cable_vault(geo: Node3D, dress: Node3D) -> void:
+	var vault := F.mid(F.CABLE_VAULT)
+	var back := F.north(F.CABLE_VAULT) + 0.91
 	var shelf := ArtPalette.flat(Color(0.3, 0.31, 0.33), 0.5, 0.5)
-	for x in [-20.5, -17.5]:
+	for x in F.VAULT_SHELVES:
 		for y in [0.5, 1.0, 1.5, 2.0]:
-			ArtDress.trim(dress, Vector3(x, y, -8.09), Vector3(2.4, 0.03, 0.02), shelf)
+			ArtDress.trim(dress, Vector3(x, y, back), Vector3(2.4, 0.03, 0.02), shelf)
 	var colors := [Color(0.85, 0.75, 0.15), Color(0.15, 0.3, 0.75), Color(0.75, 0.2, 0.15), Color(0.9, 0.9, 0.88)]
+	var x0: float = F.VAULT_SHELVES[0] - 0.9
 	for i in 4:
-		ArtProps.cable_coil(dress, Vector3(-21.4 + i * 0.55, 1.95, -8.07), 0 + i * 9, colors[i])
-		ArtProps.cable_coil(dress, Vector3(-21.4 + i * 0.55, 1.45, -8.07), 0 - i * 7, colors[(i + 2) % 4])
+		ArtProps.cable_coil(dress, Vector3(x0 + i * 0.55, 1.95, back + 0.02), 0 + i * 9, colors[i])
+		ArtProps.cable_coil(dress, Vector3(x0 + i * 0.55, 1.45, back + 0.02), 0 - i * 7, colors[(i + 2) % 4])
 	for i in 3:
-		ArtProps.cable_coil(dress, Vector3(-21.29, 1.95, -6.5 + i * 0.9), -90, colors[i])
+		ArtProps.cable_coil(dress, Vector3(F.CABLE_VAULT.position.x + 0.71, 1.95, vault.z - 0.5 + i * 0.9), -90, colors[i])
 	var spool := geo.get_node_or_null("Spool") as StaticBody3D
 	if spool:
 		for c in spool.get_children():
 			if c is MeshInstance3D:
 				(c as MeshInstance3D).visible = false
-		for x in [-19.0, -18.0]:
-			ArtProps.cable_drum(dress, Vector3(x, 0, -5.0), 0, 0.4, 0.9)
-	ArtProps.cable_tray(dress, Vector3(-15.0, 2.7, -6.0), 13.0, true)
+		for x in [-0.5, 0.5]:
+			ArtProps.cable_drum(dress, Vector3(spool.position.x + x, 0, spool.position.z), 0, 0.4, 0.9)
+	ArtProps.cable_tray(dress, Vector3(vault.x, 2.7, vault.z), F.CABLE_VAULT.size.x - 1.0, true)
 
 
 static func _server_room_b(dress: Node3D) -> void:
-	for z in [-1.0, 2.0, 5.0]:
-		ArtProps.cable_tray(dress, Vector3(15.0, 3.2, z), 12.5, true)
-	ArtProps.fire_extinguisher(dress, Vector3(21.89, 1.1, 7.5), 90)
+	var mid_x: float = (F.SRB_COLUMNS[0] + F.SRB_COLUMNS[-1]) / 2.0
+	for z in F.SRB_ROWS:
+		ArtProps.cable_tray(dress, Vector3(mid_x, 3.2, z), F.SRB_COLUMNS[-1] - F.SRB_COLUMNS[0] + 4.5, true)
+	ArtProps.fire_extinguisher(dress, Vector3(F.SERVER_ROOM_B.end.x - 0.11, 1.1, F.south(F.SERVER_ROOM_B) - 1.5), 90)
 
 
 ## The break room: chairs round the table, cupboard doors on the counter, a fridge
 ## and a microwave. The coffee-fund note stays where it is on the counter.
 static func _break_room(geo: Node3D, dress: Node3D) -> void:
 	var shells := [Color(0.72, 0.45, 0.2), Color(0.28, 0.42, 0.55)]
+	var table := F.at("break_table")
+	var brk := F.mid(F.BREAK_ROOM)
+	var face := F.BREAK_ROOM.end.x - 1.01  # the counter's front
 	# Tucked in to the table (0 faces -Z, towards it from the south side), except
 	# one someone pushed back and left turned away.
-	ArtProps.sittable(ArtProps.cafe_chair(geo, Vector3(16.8, 0, -4.45), -4, shells[0]), ArtProps.CAFE_SEAT)
-	ArtProps.sittable(ArtProps.cafe_chair(geo, Vector3(18.2, 0, -4.45), 7, shells[1]), ArtProps.CAFE_SEAT)
-	ArtProps.sittable(ArtProps.cafe_chair(geo, Vector3(16.8, 0, -6.55), 176, shells[1]), ArtProps.CAFE_SEAT)
-	ArtProps.sittable(ArtProps.cafe_chair(geo, Vector3(18.35, 0, -6.85), 35, shells[0]), ArtProps.CAFE_SEAT)
+	ArtProps.sittable(ArtProps.cafe_chair(geo, table + Vector3(-0.7, 0, 1.05), -4, shells[0]), ArtProps.CAFE_SEAT)
+	ArtProps.sittable(ArtProps.cafe_chair(geo, table + Vector3(0.7, 0, 1.05), 7, shells[1]), ArtProps.CAFE_SEAT)
+	ArtProps.sittable(ArtProps.cafe_chair(geo, table + Vector3(-0.7, 0, -1.05), 176, shells[1]), ArtProps.CAFE_SEAT)
+	ArtProps.sittable(ArtProps.cafe_chair(geo, table + Vector3(0.85, 0, -1.35), 35, shells[0]), ArtProps.CAFE_SEAT)
+	# The second table, nearer the door: all four tucked in.
+	var t2 := F.at("break_table_2")
+	for k in 4:
+		var dx: float = -0.7 if k % 2 == 0 else 0.7
+		var south_side := k < 2
+		ArtProps.sittable(ArtProps.cafe_chair(geo, t2 + Vector3(dx, 0, 1.05 if south_side else -1.05), (0.0 if south_side else 180.0) + k * 3.0 - 4.0, shells[k % 2]), ArtProps.CAFE_SEAT)
+	# A sofa along the west wall, under the safety poster.
+	ArtProps.sofa(geo, Vector3(F.BREAK_ROOM.position.x + 0.55, 0, brk.z + 3.0), -90)
 	var line := ArtPalette.flat(Color(0.45, 0.43, 0.4), 0.6)
-	for z in [-7.0, -6.0, -5.0]:
-		ArtDress.trim(dress, Vector3(20.99, 0.45, z), Vector3(0.01, 0.8, 0.01), line)  # cupboard door gaps
-	ArtDress.trim(dress, Vector3(20.99, 0.8, -4.0), Vector3(0.01, 0.01, 0.78), line)  # fridge door
-	ArtDress.trim(dress, Vector3(20.98, 1.2, -3.7), Vector3(0.02, 0.4, 0.03), ArtPalette.flat(Color(0.7, 0.7, 0.72), 0.3, 0.8))  # handle
-	ArtProps.microwave(dress, Vector3(21.45, 0.9, -5.0), 90)
-	ArtProps.poster(dress, Vector3(8.11, 1.6, -6.0), -90,
+	for z in [-1.0, 0.0, 1.0]:
+		ArtDress.trim(dress, Vector3(face, 0.45, brk.z + z), Vector3(0.01, 0.8, 0.01), line)  # cupboard door gaps
+	ArtDress.trim(dress, Vector3(face, 0.8, brk.z + 2.45), Vector3(0.01, 0.01, 0.78), line)  # fridge door
+	ArtDress.trim(dress, Vector3(face - 0.01, 1.2, brk.z + 2.75), Vector3(0.02, 0.4, 0.03), ArtPalette.flat(Color(0.7, 0.7, 0.72), 0.3, 0.8))  # handle
+	ArtProps.microwave(dress, Vector3(F.BREAK_ROOM.end.x - 0.55, 0.9, brk.z + 1.0), 90)
+	ArtProps.poster(dress, Vector3(F.BREAK_ROOM.position.x + 0.11, 1.6, brk.z), -90,
 		"SAFETY FIRST\n\n214 days\nwithout a lost-time incident", Vector2(0.45, 0.6))
 
 
 static func _server_room_c(dress: Node3D) -> void:
-	ArtProps.dot_matrix_printer(dress, Vector3(-11.4, 0.76, -23.3), 180)
-	ArtProps.boxes(dress, Vector3(-12.6, 0, -23.35), 0, 1)
-	ArtProps.cable_tray(dress, Vector3(-12.0, 3.2, -19.0), 6.0)
+	var desk := F.at("syslog_desk")
+	ArtProps.dot_matrix_printer(dress, desk + Vector3(0.6, 0.76, -0.1), 180)
+	ArtProps.boxes(dress, desk + Vector3(-0.6, 0, -0.15), 0, 1)
+	ArtProps.cable_tray(dress, F.mid(F.SERVER_ROOM_C, 3.2) + Vector3(0, 0, -0.5), 6.0)
