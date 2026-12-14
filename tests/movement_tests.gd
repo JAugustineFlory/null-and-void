@@ -40,6 +40,7 @@ func _run_moves() -> void:
 	await test_crate_stack()
 	await test_pry_doors()
 	await test_hatch()
+	await test_desk_hide()
 	await test_stuck_lift()
 	await test_ducts()
 	await test_vent_entries()
@@ -1097,6 +1098,36 @@ func test_pry_doors() -> void:
 
 ## E9's roof hatch: Space under it with the rim in reach, or a jump to catch a
 ## higher one, pulls you up through it onto the roof.
+## Hiding under a desk (HidingSpot "desk"): you tuck down into its kneehole, the
+## biggest body too, all of you under the desktop (0.7 m underneath), and get
+## back out on your feet.
+func test_desk_hide() -> void:
+	print("Movement: hiding under a desk")
+	for b in [CrewBody.smallest(), CrewBody.largest()]:
+		var a := arena()
+		# A desk: its top 0.70 to 0.76 m, with a back panel, and a kneehole under it.
+		Greybox.box(a, Vector3(0, 0.73, -2.0), Vector3(1.4, 0.06, 0.8), Color.SADDLE_BROWN, "DeskTop")
+		Greybox.box(a, Vector3(0, 0.35, -2.38), Vector3(1.4, 0.7, 0.04), Color.SADDLE_BROWN, "DeskBack")
+		var spot := HidingSpot.make(a, Vector3(0, 0, -2.0), PI, "desk", Vector3(0.8, 0.6, 0.6))  # facing out, +Z
+		var p := _spawn_sized(a, Vector3(0, 0.05, -0.9), b)
+		await frames(10)
+		spot.interact(p)
+		await frames(40)
+		var top := p.global_position.y + p.stance_height * p.body.size
+		var eyes := p.head.global_position.y
+		var under := absf(p.global_position.z + 2.0) < 0.05 and top < 0.7
+		check(p.is_sitting() and under and eyes < 0.66,
+			"size %.2f: E at a desk tucks you into its kneehole, all of you under the desktop (top %.2f m, eyes %.2f m)" % [b.size, top, eyes])
+		p.stand_up()  # E again (Player._leave_by_interact), or Space
+		for i in 90:
+			await frames(1)
+			if not p.is_sitting() and p.state == Player.Move.WALK:
+				break
+		await frames(20)
+		check(not p.is_sitting() and p.global_position.z > -1.9 and p.stance_height > Player.CROUCH_HEIGHT - 0.01, "size %.2f: and you're back out on your feet (z %.2f)" % [b.size, p.global_position.z])
+		await done(a)
+
+
 func test_hatch() -> void:
 	print("Movement: up through a roof hatch")
 	for big in [false, true]:

@@ -9,6 +9,9 @@ extends Interactable
 
 ## Whoever is sitting here on this machine, or null.
 var occupant: Node3D
+## Down low under something (a hiding spot in a desk's kneehole): the sitter
+## tucks in, knees up and head down (Player.TUCK_HEIGHT), not on a chair's height.
+var tucked := false
 
 
 ## An invisible seat over a chair's top at `top` (the middle of the seat, on its

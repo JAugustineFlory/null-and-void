@@ -46,6 +46,10 @@ var crawl: float:
 var sit: float:
 	get:
 		return Player.SIT_HEIGHT * size
+## Tucked under a desk to hide (Player.TUCK_HEIGHT).
+var tuck: float:
+	get:
+		return Player.TUCK_HEIGHT * size
 var radius: float:
 	get:
 		return Player.RADIUS * size
