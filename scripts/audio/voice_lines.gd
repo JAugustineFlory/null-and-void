@@ -225,6 +225,10 @@ const CREW := {
 			"no_way": "Not getting through that.",
 			"quiet": "Shh. Something's here.",
 		},
+		"props": {
+			"coffee": {"text": "Cold and burnt. Still counts, chief.", "how": "Shrugs, finishes it anyway."},
+			"phone": {"text": "Dial tone. Nobody to call at this hour, chief.", "how": ""},
+		},
 	},
 	"priya": {"name": "Priya Raman", "age": "20s", "body": "woman",
 		"bio": "Ran a phone-repair kiosk at the mall. Talks fast, fixes faster, and is relentlessly optimistic. Thinks this is the best night of her life, right up until it isn't.",
@@ -243,6 +247,10 @@ const CREW := {
 			"thanks": "You're the best.",
 			"no_way": "Okay, that's locked. Rude.",
 			"quiet": "Guys. Whisper. Something's moving.",
+		},
+		"props": {
+			"coffee": {"text": "Free coffee! Cold, but free!", "how": "Delighted."},
+			"phone": {"text": "Dial tone! Who should we call?", "how": ""},
 		},
 	},
 	"rosa": {"name": "Rosa Delgado", "age": "30s", "body": "woman",
@@ -263,6 +271,10 @@ const CREW := {
 			"no_way": "That's not opening for us.",
 			"quiet": "Quiet. All of you.",
 		},
+		"props": {
+			"coffee": {"text": "I'm not going to drink that. Neither are you.", "how": "School office voice. She won't drink it."},
+			"phone": {"text": "Personal calls on company time? I don't think so.", "how": ""},
+		},
 	},
 	"kit": {"name": "Kit Larsen", "age": "20s", "body": "woman",
 		"bio": "Bike courier and rooftop free-runner. Fearless and cocky, and climbs first and thinks later. The one most likely to say \"watch this\".",
@@ -281,6 +293,10 @@ const CREW := {
 			"thanks": "Owe you one.",
 			"no_way": "Dead end. Find another way.",
 			"quiet": "Stop. Don't move.",
+		},
+		"props": {
+			"coffee": {"text": "Watch this. ... Okay. That was a mistake.", "how": "Chugs it, then regrets it. One take."},
+			"phone": {"text": "Prank call the front desk? ...Kidding.", "how": ""},
 		},
 	},
 	"june": {"name": "June Whitaker", "age": "60s", "body": "woman",
@@ -301,6 +317,11 @@ const CREW := {
 			"no_way": "Negative. That's sealed.",
 			"quiet": "Radio silence. Something's close.",
 		},
+		"props": {
+			"coffee": {"text": "No thank you. I'd never sleep. Over.", "how": "Polite, final. She won't drink it."},
+			"phone": {"text": "Clear line. Nobody on it. Over.", "how": ""},
+			"radio": {"text": "Commercial FM. Too easy. Over.", "how": ""},
+		},
 	},
 	"mei": {"name": "Mei Tanaka", "age": "30s", "body": "woman",
 		"bio": "Ex-barista with a nervous laugh. Jumpy, very funny, and much braver than she thinks. Narrates her own panic.",
@@ -319,6 +340,10 @@ const CREW := {
 			"thanks": "Oh, thank God. Thank you.",
 			"no_way": "Locked. Great. Love that.",
 			"quiet": "Shh. Do you hear that?",
+		},
+		"props": {
+			"coffee": {"text": "Oh no. Who hurt this coffee?", "how": "The ex-barista, horrified, to the coffee. She won't drink it."},
+			"phone": {"text": "Hello? ...Oh, thank goodness. Nobody.", "how": ""},
 		},
 	},
 	"marcus": {"name": "Marcus Bell", "age": "40s", "body": "man",
@@ -339,6 +364,11 @@ const CREW := {
 			"no_way": "Locked tight. Try another way.",
 			"quiet": "Hold. Something's moving.",
 		},
+		"props": {
+			"coffee": {"text": "Never drink the boss's coffee. Ten years taught me that.", "how": "Ten years of night patrols. He won't drink it."},
+			"phone": {"text": "Dial tone. Good. That's one way out.", "how": ""},
+			"punch_clock": {"text": "Ten years of these. Didn't miss it.", "how": ""},
+		},
 	},
 	"theo": {"name": "Theo Brandt", "age": "20s", "body": "man",
 		"bio": "A gamer with a sarcastic streak who answered Maddison's ad. Quick, funny and convinced this is just like a video game. It isn't.",
@@ -357,6 +387,10 @@ const CREW := {
 			"thanks": "GG. Thanks.",
 			"no_way": "Locked. Obviously.",
 			"quiet": "Stealth section. Shh.",
+		},
+		"props": {
+			"coffee": {"text": "Tastes like a health potion. An expired one.", "how": "Grimacing."},
+			"phone": {"text": "Dial tone. No side quest here.", "how": ""},
 		},
 	},
 	"sam": {"name": "Sam Abara", "age": "30s", "body": "man",
@@ -377,6 +411,10 @@ const CREW := {
 			"no_way": "That won't budge. And I tried.",
 			"quiet": "Hush, now. Listen.",
 		},
+		"props": {
+			"coffee": {"text": "Nah. I don't want coffee.", "how": "Easy, no fuss. He won't drink it."},
+			"phone": {"text": "Dial tone.", "how": "Hangs it up gently."},
+		},
 	},
 	"luis": {"name": "Luis Ortega", "age": "50s", "body": "man",
 		"bio": "Handyman, and Maddison's oldest friend. Warm, chatty, and believes everything can be fixed by turning it off and on again. Mostly, he's right.",
@@ -395,6 +433,10 @@ const CREW := {
 			"thanks": "Gracias, mijo.",
 			"no_way": "Locked. Maybe we turn it off and on?",
 			"quiet": "Shh. Something's out there.",
+		},
+		"props": {
+			"coffee": {"text": "Cold. And this machine needs descaling.", "how": "The handyman notices the machine first."},
+			"phone": {"text": "Line works. That's one thing in here that does.", "how": ""},
 		},
 	},
 	"ike": {"name": "Ike Novak", "age": "20s", "body": "man",
@@ -415,6 +457,10 @@ const CREW := {
 			"no_way": "Hard blocker. Locked.",
 			"quiet": "Okay, nobody talk.",
 		},
+		"props": {
+			"coffee": {"text": "Mm. Cold brew. Very... artisanal.", "how": "Bluffing that he likes it."},
+			"phone": {"text": "Yeah, hi, I'd like to escalate this. ...Nobody.", "how": ""},
+		},
 	},
 	"walt": {"name": "Walt Henley", "age": "30s", "body": "man",
 		"bio": "Power-company lineman between storm callouts. Grumpy, unhurried, and acts like he's seen everything twice. He came along \"to keep an eye on you idiots\".",
@@ -434,6 +480,11 @@ const CREW := {
 			"no_way": "That's not opening.",
 			"quiet": "Shut it. Listen.",
 		},
+		"props": {
+			"coffee": {"text": "Cold. Seen worse. Drank worse.", "how": "Unimpressed."},
+			"phone": {"text": "Phone works. Doesn't mean anybody's answering.", "how": ""},
+			"radio": {"text": "Hear that buzz? Ground's bad on this outlet.", "how": ""},
+		},
 	},
 }
 
@@ -450,6 +501,19 @@ const BARKS := {
 	"thanks": "A teammate just helped you up, or boosted you up to a ledge.",
 	"no_way": "You hit a locked door or a blocked path.",
 	"quiet": "Something is close. You warn the others to keep their voices down.",
+}
+
+## Props a crew member reacts to in their own voice (Augustine approved word for
+## word 2026-12-14 19:49Z, plan/approvals/prop-reactions-draft.md). Each crew member's
+## `props` holds only the ones they speak: the coffee and the phone are everyone's,
+## the radio is June's and Walt's, the punch clock Marcus's. A line plays the first
+## time that character uses the prop in a run; the Environment kit's prop-use
+## component plays it (Voice.play_prop). Files are crew_<slug>/prop_<prop>.wav.
+const PROPS := {
+	"coffee": {"prompt": "Have a cup", "when": "You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight."},
+	"phone": {"prompt": "Pick up the phone", "when": "You pick up a desk phone and hear the dial tone, then hang it up."},
+	"radio": {"prompt": "Turn on the radio", "when": "You switch on a radio on a desk or shelf. A station comes in, or static."},
+	"punch_clock": {"prompt": "Punch a card", "when": "You punch a card in a guard's time clock. It stamps the time."},
 }
 
 ## Scenes in story order. `wired` is false for lines written ahead of their level.
@@ -2124,6 +2188,17 @@ static func crew_dir(slug: String) -> String:
 ## A bark's file name without the extension, the same in every crew folder.
 static func bark_id(bark: String) -> String:
 	return "crew_" + bark
+
+
+## A prop line's file name without the extension, like "prop_coffee".
+static func prop_id(prop: String) -> String:
+	return "prop_" + prop
+
+
+## What this crew member says when they use a prop: {text, how}, or {} if they
+## say nothing (only the sound plays).
+static func prop_line(slug: String, prop: String) -> Dictionary:
+	return CREW.get(slug, {}).get("props", {}).get(prop, {})
 
 
 ## What this crew member says for a bark ("" if there's no such bark).

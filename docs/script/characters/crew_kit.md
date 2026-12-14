@@ -1,6 +1,6 @@
 # Kit Larsen
 
-*Your script for Null & Void: 77 recordings.*
+*Your script for Null & Void: 79 recordings.*
 
 ## Who you are
 
@@ -105,6 +105,18 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *Something is close. You warn the others to keep their voices down.*
 
 "Stop. Don't move."
+
+**[ ] `prop_coffee.wav`**
+
+*You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Chugs it, then regrets it. One take.*
+
+"Watch this. ... Okay. That was a mistake."
+
+**[ ] `prop_phone.wav`**
+
+*You pick up a desk phone and hear the dial tone, then hang it up.*
+
+"Prank call the front desk? ...Kidding."
 
 ## Scene 1: Crew commentary: ground floor
 

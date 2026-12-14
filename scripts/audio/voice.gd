@@ -78,6 +78,14 @@ func play_bark(slug: String, bark: String) -> float:
 	return play(VoiceLines.bark_id(bark), VoiceLines.crew_dir(slug))
 
 
+## Play a crew member's line for a prop (see VoiceLines.PROPS). Returns its
+## length, or 0.0 if they say nothing there or haven't recorded it yet.
+func play_prop(slug: String, prop: String) -> float:
+	if VoiceLines.prop_line(slug, prop).is_empty():
+		return 0.0
+	return play(VoiceLines.prop_id(prop), VoiceLines.crew_dir(slug))
+
+
 ## How long an unvoiced line stays up: 15 characters a second, the pace the teaching
 ## walks give a first-time reader (Teaching, 2026-11-17), up to 12 seconds.
 static func read_time(text: String) -> float:

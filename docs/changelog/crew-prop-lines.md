@@ -1,0 +1,1 @@
+- **Added:** the crew now have something to say about a few things they pick up and use around the building.
