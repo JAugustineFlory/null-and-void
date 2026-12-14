@@ -8398,10 +8398,11 @@ func test_coop_level_3() -> void:
 	client.type_code(client.data.code, client.player)
 	await _frames(3)
 	check(machines.all(func(l): return l.safe_unlocked and not l.safe_door.locked and l.lock.screen.text == l.TEXT.lock_open), "the right code typed by a client unlocks Mercer's door on every machine")
-	# A client sprinting: the host hears it from how fast the puppet moves.
+	# A client sprinting: the host hears it from how fast the puppet moves. Within
+	# 5-8 m, where every character's sprint carries (Kit's, the quietest, 6.6 m).
 	host.shredder.place(host.to_global(Vector3(-8, 0, -23.5)), host.to_global(Vector3(0, 0, -23.5)))
 	host.shredder.state = "listening"
-	client.player.global_transform = Transform3D(Basis(), client.to_global(Vector3(-1, 0.1, -23.5)))
+	client.player.global_transform = Transform3D(Basis(), client.to_global(Vector3(-3, 0.1, -23.5)))
 	await _frames(15)
 	for i in 30:
 		client.player.global_position += client.global_basis * Vector3(0.1, 0, 0)  # 6 m/s

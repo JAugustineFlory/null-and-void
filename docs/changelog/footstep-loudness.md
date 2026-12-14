@@ -1,0 +1,2 @@
+- **Added:** each crew member's footsteps carry differently: light-footed characters can sneak closer to enemies that hunt by sound, while heavier ones are heard from further off.
+- **Fixed:** the character you pick now counts everywhere their strength matters.

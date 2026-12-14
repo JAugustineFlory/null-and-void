@@ -23,6 +23,12 @@ const POUNDS_PER_KG := 2.2046
 
 ## Scale on the standard body: 1.0 is 1.8 m tall standing.
 var size := 1.0
+## Who they play (PlayableCrew slug), "" for a body with no character.
+var crew := ""
+## How loud their movement is (PlayableCrew.footstep_loudness): 1.0 is a standard body.
+var loud: float:
+	get:
+		return PlayableCrew.footstep_loudness(crew, pounds)
 ## Body type (CharacterLooks "body"), and how heavy they are for their height
 ## and type: 1.0 as modelled, more for a wider build and fuller flesh.
 var type := 1
@@ -64,6 +70,7 @@ static func from_look(look: Dictionary) -> CrewBody:
 	var tall: float = BODY_TALL.get(int(look.get("body", 1)), BODY_TALL[1])
 	var out := CrewBody.new(float(look.get("height", 1.0)) * tall / Player.STAND_HEIGHT)
 	out.type = int(look.get("body", 1))
+	out.crew = str(look.get("crew", ""))
 	# Wider is heavier (a build is the width of the shoulders and waist, not the
 	# depth), and so is more flesh on any region.
 	var flesh := 1.0
@@ -76,7 +83,9 @@ static func from_look(look: Dictionary) -> CrewBody:
 
 ## A playable crew member's body (PlayableCrew slug).
 static func of_crew(slug: String) -> CrewBody:
-	return from_look(CharacterLooks.outfit({"crew": slug, "body": PlayableCrew.info(slug).get("body", 1)}))
+	var out := from_look(CharacterLooks.outfit({"crew": slug, "body": PlayableCrew.info(slug).get("body", 1)}))
+	out.crew = slug
+	return out
 
 
 ## The biggest and smallest bodies in the crew: what every route must fit, and

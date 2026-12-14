@@ -27,6 +27,27 @@ const CAST := [
 const STRONG := ["dana", "sam", "walt", "marcus", "june"]
 
 
+## Footstep loudness (Augustine 2026-12-14, every floor with a hearing enemy): a
+## stealth attribute that scales every noise someone's movement makes (Player
+## noise_made: steps, sprints, landings). It goes with weight (CrewBody.pounds),
+## from QUIETEST to LOUDEST, a standard body (171 lb) at 1.0, and a background
+## can make someone quieter than their weight says. Kit, the free-runner, is the
+## quietest of all. The spread stays modest, so no pick is simply best.
+const QUIETEST := 0.85
+const LOUDEST := 1.2
+## How much louder each pound over the standard body (and quieter each pound under).
+const LOUD_PER_POUND := 0.0021
+const STANDARD_POUNDS := 171
+## Lighter on their feet than their weight says.
+const LIGHT_FOOTED := {"kit": 0.1}
+
+
+## How loud `slug`'s movement is, weighing `pounds`.
+static func footstep_loudness(slug: String, pounds: int) -> float:
+	var by_weight := clampf(1.0 + LOUD_PER_POUND * (pounds - STANDARD_POUNDS), QUIETEST, LOUDEST)
+	return by_weight - float(LIGHT_FOOTED.get(slug, 0.0))
+
+
 static func is_strong(slug: String) -> bool:
 	return STRONG.has(slug)
 
