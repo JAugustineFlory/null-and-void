@@ -107,7 +107,7 @@ const MEMO_PEEK_STEPS := [{"id": "peek", "text": "Run it at a terminal"}]
 ## column of its own. The table is already in hand from the case before it.
 const ORDER_PIECES := [
 	MEMO_PEEK_PIECES[0],
-	{"id": "column", "label": "The column that numbers the scraps", "value": "piece_no", "task": "Find the column that numbers the scraps", "where": "Also something about the scanner", "blank": "enter_column_name"},
+	{"id": "column", "label": "The column that numbers the scraps", "value": "piece_no", "task": "Find the column that numbers the scraps", "where": "Something about the scanner, on the front desk", "blank": "enter_column_name"},
 	{"id": "order", "label": "The words that sort rows", "value": "ORDER BY", "task": "Find how to put rows in order", "where": "Someone's reminder, on the front desk"},
 ]
 const ORDER_QUERY := "SELECT * FROM {table} {order} {column};"
@@ -118,10 +118,8 @@ const OBJ_MEMO := "Read what's left of Dr. Vale's memo on a terminal"
 const OBJ_ORDER := "Put the memo's scraps back in the order they were written"
 const OBJ_CALLER := "Find out who called the office from ext. %d"
 const OBJ_VISITOR := "Find who signed in before us, now the book's last page is gone"
-## The ground floor teaches the case board itself, so the first case says how it
-## works and the papers it needs shine until they've been read.
-const INTRO_CASE := "Your notebook keeps one case at a time. This is it: read it, find what it needs, then type the query at a terminal."
-const INTRO_HUNT := "The words you need are written down somewhere out here. Anything worth reading has a shine on it until you've read it."
+## The papers the first case needs shine until they've been read; the first one
+## read says how pointing at a line works.
 const INTRO_SHINE := "Press E to read it. Point at what your case needs and click it: it goes straight into your case."
 ## Where `.hint` sends the crew first, for each case (G26-G30, approved
 ## 2026-11-18): the first spot nobody's found whose piece isn't in hand yet.
@@ -145,7 +143,17 @@ const CALLER_OTHER := "Not that one: the blank wants whoever has ext. %d."
 const VISITOR_SLOT := "Signed in before us, never signed out:"
 const VISITOR_OURS := "That's our own sign-in. The blank wants whoever came before us."
 const VISITOR_LEFT := "They signed out. The blank wants whoever never did."
-const CALLER_STEPS := [{"id": "row", "text": "Point at the caller's name and add it to your notebook"}]
+## The caller case's steps after its pieces: run it, then point at the name
+## (Teaching's walk, plan/teaching/guidance-walks.md: W3 says how to add it).
+const CALLER_STEPS := [
+	{"id": "run", "text": "Run it at a terminal"},
+	{"id": "row", "text": "Point at the caller's name and click + add to notebook"},
+]
+## The Next line in the lobby's quiet moments (Teaching's walk, W12 and W13):
+## the memo's sorted and Rourke waits for the crew; the caller's found and he
+## sends them for the walkie-talkies (his own words, as a step).
+const STEP_BACK := "Step back from the terminal. Rourke wants a word."
+const GET_WALKIES := "Grab the walkie-talkies from lost and found, back behind the desk"
 const CALLER_QUERY := "SELECT name, {column} FROM {table};"
 const CALLER_ROUTES := [{"id": "printout", "name": "The mailroom's printout"}]
 const VISITOR_PIECES := [
@@ -388,6 +396,10 @@ func build() -> void:
 	for radio in walkies.models:
 		_mesh(radio, Vector3(0, 0.03, 0.021), Vector3(0.05, 0.04, 0.002), Color(0.35, 0.8, 0.4))  # charge light
 	walkies.enabled = false
+	# Taking one ticks the step that sent this player for it.
+	walkies.taken.connect(func(peer_id: int):
+		if peer_id == multiplayer.get_unique_id() and get_node("/root/Game").current_todo() == GET_WALKIES:
+			hud.todo(""))
 	# The west end of the counter is clear of the log and terminal: walking into it
 	# vaults you over (Player.VAULT_MAX), from either side.
 
@@ -935,8 +947,8 @@ func start() -> void:
 	game.set_pieces("memo", MEMO_PEEK_PIECES, MEMO_PEEK_QUERY, MEMO_PEEK_STEPS)
 	# The crew's first case, so the page says how a case works and the room says
 	# which things are worth reading. A crew that did the garage lab's practice
-	# has read how a case works there (GarageTutorial.INTRO_CASE).
-	game.set_case_note("memo", "" if game.practiced else INTRO_CASE, INTRO_HUNT)
+	# has done one there. The Next line says each step in turn.
+	game.set_case_note("memo", "")
 	_shine_clue_papers()
 	_turn_monitor()
 
@@ -1248,7 +1260,7 @@ func _on_memo_solved() -> void:
 
 
 func _after_memo() -> void:
-	hud.todo("")
+	hud.todo(STEP_BACK)
 	_rourke_free = false
 	if sync.is_host() and Vector2(rourke.global_position.x - DESK_SPOT.x, rourke.global_position.z - DESK_SPOT.z).length() > 1.5:
 		var from_it: bool = rourke.global_position.x > 8.0
@@ -1263,6 +1275,7 @@ func _after_memo() -> void:
 	# Rourke waits for the crew to step back from the screen before he says anything,
 	# and the building's PA only cuts in once he's done.
 	await sync.gate("memo_left_terminal", _crew_off_desk_terminal)
+	hud.todo("")
 	await _huddles_over()
 	_rourke_briefing = true
 	await get_tree().create_timer(0.6, false).timeout
@@ -1403,6 +1416,7 @@ func _shows_caller(result: Dictionary) -> bool:
 ## out. From now on .hint gives that step.
 func _on_caller_listed(at: int = DESK) -> void:
 	caller_listed = true
+	get_node("/root/Game").tick_step("caller", "run")
 	var step := "point at the row with ext. %d and click + add to notebook: it goes in the blank on your case page." % data.extension
 	_screen(at).print_line(TerminalUI.sysop("there it is. " + step))
 	caller_puzzle.hints = [step]
@@ -1496,7 +1510,7 @@ func _on_caller_found() -> void:
 	caller_puzzle.solved = true
 	get_node("/root/Game").fill_blank("caller", false)  # the rest of the crew's pages too
 	var task := "Find out who called from ext. %d" % data.extension
-	hud.todo("")
+	hud.todo(GET_WALKIES)
 	get_node("/root/Game").ticket_fill(task, "ext. %d: Harold Mercer, Building Services (left 03/94)" % data.extension)
 	get_node("/root/Game").solve_case("caller", "ext. %d is Harold Mercer, Building Services. He left in 03/94." % data.extension)
 	caller_found.emit()

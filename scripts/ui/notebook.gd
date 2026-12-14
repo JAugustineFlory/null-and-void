@@ -1,8 +1,8 @@
 class_name Notebook
 extends CanvasLayer
-## The player's notebook, opened with Tab (on the current case, if there is one);
-## 1-5 turn to its tabs. It can't be opened while using a terminal,
-## so players have to read it, remember, and then type.
+## The player's notebook, opened with Tab: one page, the case being worked on (or
+## the work order while there's no case). It can't be opened while using a
+## terminal, so players have to read it, remember, and then type.
 ## With Game.diegetic_ui it's held in your hands (HeldNotebook on the camera, raised
 ## by the Player): you can still look round and walk slowly. Without, it opens
 ## full-screen over the view and holds you still.
@@ -15,10 +15,7 @@ var terminal_ui: TerminalUI
 var pages: NotebookPages
 ## The notebook in your hands, when it's held rather than full-screen.
 var held: HeldNotebook
-## Where you type a note of your own (from "+ write a note"); shown while writing.
-var writer: LineEdit
 var _open := false
-var _was_locked := false
 ## The right stick turned a page and hasn't come back to the middle yet.
 var _stick_turned := false
 
@@ -47,7 +44,6 @@ func rebuild() -> void:
 
 func _build() -> void:
 	pages = NotebookPages.new()
-	pages.write_requested.connect(start_writing)
 	if get_node("/root/Game").diegetic_ui and player and player.camera:
 		var look := NetPlayers.look_for(self, multiplayer.get_unique_id())
 		held = HeldNotebook.attach(player.camera, look)
@@ -65,12 +61,9 @@ func _build() -> void:
 		add_child(pages)
 
 
-## Where Tab opens the notebook: on the case being worked on (or one just
-## solved), or on the work order while there's no case and the job is still the job.
-static func default_page_for(game: Node) -> int:
-	if game.current_case() != "" or game.job_over or game.notebook_cases.any(func(c): return c.get("fresh_solve", false)):
-		return NotebookPages.Page.CASES
-	return NotebookPages.Page.WORK_ORDER
+## Where Tab opens the notebook: its one page (the case, or the work order).
+static func default_page_for(_game: Node) -> int:
+	return NotebookPages.Page.CASES
 
 
 func default_page() -> int:
@@ -101,9 +94,7 @@ func open(page: int = -1) -> bool:
 	_open = true
 	pages.visible = true
 	pages.showing = true
-	pages.showing_completed = false
-	pages.completed_case = ""
-	pages.mark = ""  # the Cases tab opens on the selected case again
+	pages.mark = ""  # the page opens on the case in hand again
 	pages.show_page(page if page >= 0 else default_page())
 	pages.book.show_book()
 	opened.emit()
@@ -113,7 +104,6 @@ func open(page: int = -1) -> bool:
 func close() -> void:
 	if not _open:
 		return
-	stop_writing()
 	if held:
 		player.lower_notebook()
 	else:
@@ -134,111 +124,26 @@ func _set_closed() -> void:
 	closed.emit()
 
 
-## A line at the foot of the screen to write your own note: you stand still
-## while you write, Enter writes it in, Esc puts the pen down.
-func start_writing() -> void:
-	if not _open or is_writing():
-		return
-	if not writer:
-		writer = LineEdit.new()
-		writer.name = "Writer"
-		writer.placeholder_text = "Write a note: a PIN, a name, anything. Enter to write it in, Esc to stop."
-		writer.max_length = 120
-		writer.add_theme_font_override("font", NotebookArt.hand_font())
-		writer.add_theme_font_size_override("font_size", 28)
-		writer.add_theme_color_override("font_color", NotebookArt.INK)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.97, 0.95, 0.88)
-		sb.border_color = NotebookArt.INK
-		sb.border_width_bottom = 2
-		sb.set_content_margin_all(10)
-		writer.add_theme_stylebox_override("normal", sb)
-		writer.add_theme_stylebox_override("focus", sb)
-		writer.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		writer.custom_minimum_size = Vector2(760, 0)
-		writer.offset_left = -380
-		writer.offset_right = 380
-		writer.offset_top = -120
-		writer.offset_bottom = -64
-		writer.text_submitted.connect(func(t): finish_writing(t))
-		writer.gui_input.connect(_on_writer_key)
-		add_child(writer)
-	writer.text = ""
-	writer.visible = true
-	_was_locked = player.input_locked if player else false
-	if player:
-		player.input_locked = true  # typing doesn't walk you around
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	writer.grab_focus()
-	PadReader.show_keyboard("")
-
-
-func is_writing() -> bool:
-	return writer != null and writer.visible
-
-
-## Write `text` into the notebook as your own note (nothing if it's blank).
-func finish_writing(text: String) -> void:
-	text = text.strip_edges()
-	if text != "":
-		get_node("/root/Game").write_note("", text, "mine")
-	stop_writing()
-
-
-func stop_writing() -> void:
-	if not is_writing():
-		return
-	writer.visible = false
-	writer.release_focus()
-	PadReader.hide_keyboard()
-	if player:
-		player.input_locked = _was_locked
-		if held:
-			player.set_notebook_cursor(true)
-
-
-func _on_writer_key(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-		stop_writing()
-		writer.accept_event()
-
-
 func _unhandled_input(event: InputEvent) -> void:
-	if is_writing():
-		return
 	if event.is_action_pressed("notebook"):
 		if _open:
 			close()
 		elif not open():
 			return  # Tab is someone else's (the pause menu closes on it)
 		get_viewport().set_input_as_handled()
-	elif _open and event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode >= KEY_1 and event.physical_keycode < KEY_1 + NotebookPages.TAB_NAMES.size():
-		pages.show_tab(event.physical_keycode - KEY_1)  # 1-3: the tabs, in order
-		get_viewport().set_input_as_handled()
 	elif _open and event.is_action_pressed("pause"):
 		close()
 		get_viewport().set_input_as_handled()
 
 
-## A gamepad press while the notebook is up (PadReader): LB and RB turn the
-## tabs, Y writes a note, the d-pad (left, right) picks a button on the pages and
-## A presses it, B puts the notebook away (View too, as Tab does). Up and down
-## stay the radio's.
+## A gamepad press while the notebook is up (PadReader): the d-pad (left, right)
+## picks a button on the page and A presses it, B puts the notebook away (View
+## too, as Tab does). LB, RB and Y do nothing while it's up. Up and down stay
+## the radio's.
 func _on_pad(event: InputEvent) -> bool:
 	if not _open or event is InputEventJoypadMotion or not event.is_pressed() or event.is_echo():
 		return false
-	if is_writing():
-		if event.is_action_pressed("alt_interact"):
-			finish_writing(writer.text)
-			return true
-		return false  # B is ui_cancel: the writer puts the pen down
-	if event.is_action_pressed("ui_tab_prev") or event.is_action_pressed("ui_tab_next"):
-		var step := -1 if event.is_action_pressed("ui_tab_prev") else 1
-		pages.show_tab(pages.current_tab() + step)
-	elif event.is_action_pressed("alt_interact"):
-		start_writing()
-	elif event.is_action_pressed("ui_left"):
+	if event.is_action_pressed("ui_left"):
 		pages.pad_move(-1)
 	elif event.is_action_pressed("ui_right"):
 		pages.pad_move(1)
@@ -246,6 +151,8 @@ func _on_pad(event: InputEvent) -> bool:
 		pages.pad_press()
 	elif event.is_action_pressed("ui_cancel"):
 		close()
+	elif event.is_action_pressed("ui_tab_prev") or event.is_action_pressed("ui_tab_next") or event.is_action_pressed("alt_interact"):
+		pass  # LB, RB and Y did tabs and notes: still the notebook's while it's up, so they don't sit you down
 	else:
 		return false
 	return true
@@ -253,7 +160,7 @@ func _on_pad(event: InputEvent) -> bool:
 
 ## The right stick pushed left or right turns the page back or on, once a push.
 func _on_stick(v: Vector2, _delta: float) -> void:
-	if not _open or is_writing():
+	if not _open:
 		_stick_turned = false
 		return
 	if absf(v.x) < 0.3:

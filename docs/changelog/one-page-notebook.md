@@ -1,0 +1,7 @@
+- **Changed:** the notebook is one page with no tabs: your case, one Next line saying what to find and where to look, the evidence you've found, and the query you're building. Easy SQL is one button on it.
+- **Changed:** only what a case needs goes in your notebook. Pointing at anything else says so and writes nothing down.
+- **Changed:** the case box on screen always shows your Next line, with no piece count.
+- **Changed:** the query's blocks have no numbers: a found piece shows its value, a missing one is a dashed blank.
+- **Changed:** side cases wait until you pick them, and on floor 14 until the main job's done.
+- **Changed:** "Other ways in" appears on a case only once you've found one.
+- **Changed:** clearer next steps in the garage lab and on the ground floor.

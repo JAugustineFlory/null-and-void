@@ -637,10 +637,14 @@ func use_cell(index: int, cell: int) -> bool:
 		_start_note(index)
 		return false
 	var c: Dictionary = cells[cell]
-	if get_node("/root/Game").add_cell(c.column, c.value, _row_of(index), _noteable[index].get("query", ""), "terminal"):
+	var game := get_node("/root/Game")
+	game.case_info(game.page_case()).get("blank", {}).erase("miss")  # a new point: the last note no longer applies
+	if game.add_cell(c.column, c.value, _row_of(index), _noteable[index].get("query", ""), "terminal"):
 		_render("[color=#7fa88a]Written in your notebook.[/color]", "none")  # and it slides up (CaseChip)
 		return true
-	_start_note(index)
+	# The level's pencil note says why it isn't the one (Game.cell_missed): the page has it.
+	var miss := str(game.case_info(game.page_case()).get("blank", {}).get("miss", ""))
+	_render("[color=#c9b98f]%s[/color]" % _esc(miss if miss != "" else NotebookPages.NOT_NEEDED), "none")
 	return false
 
 
@@ -651,10 +655,11 @@ func write_note(index: int, label: String = "") -> bool:
 		return false
 	if answer(index):
 		return true
+	# Nothing on the page needs it: nothing is written down, and why not is said.
 	var line: Dictionary = _noteable[index]
-	get_node("/root/Game").write_note(label.strip_edges(), line.text, line.kind, terminal.hint_case() if terminal else "")
-	_render("[color=#7fa88a]Written in your notebook%s.[/color]" % (": " + label.strip_edges() if label.strip_edges() != "" else ""), "none")
-	return true
+	var why: String = get_node("/root/Game").point_at(line.text, line.kind)
+	_render("[color=#c9b98f]%s[/color]" % _esc(why if why != "" else NotebookPages.NOT_NEEDED), "none")
+	return false
 
 
 func _on_meta(meta: Variant) -> void:
@@ -677,13 +682,7 @@ func answer(index: int) -> bool:
 func _start_note(index: int) -> void:
 	if index < 0 or index >= _noteable.size():
 		return
-	if answer(index):
-		return
-	_note_index = index
-	_note_label.text = ""
-	_note_label.visible = true
-	_note_label.grab_focus()
-	PadReader.show_keyboard("")
+	write_note(index)  # it goes in a blank, or nothing is written down
 
 
 ## Clicking the screen's text to select it takes the keyboard from the typing
