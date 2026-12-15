@@ -57,6 +57,7 @@ static func build(level: Node3D) -> void:
 	_badge_office(level)
 	_vestibule_cupboard(level)
 	_booth_cupboard(level)
+	_office(level)
 	_lights(level)
 
 
@@ -234,3 +235,61 @@ static func cupboard(level: Node3D, place: String) -> HidingSpot:
 	var hide := HidingSpot.make(level, at, yaw, "cabinet", c)
 	hide.name = "Hide_" + place
 	return hide
+
+
+# --- The security office's night shift ---------------------------------------------
+## The office's chairs (the floor under each, its facing: a chair faces its desk) and
+## what they're pulled up to: the two operators at the monitor wall, the shift lead's
+## desk in the middle of the floor, the night desk and the back desk. Each is a block
+## the dressing swaps for a real chair (sittable), so bodies still bump into them.
+const OFFICE_CHAIRS := [
+	[Vector3(-9.2, 0, -1.6), 90.0], [Vector3(-9.2, 0, 0.6), 90.0],  # the monitor wall
+	[Vector3(4.45, 0, -4.5), 90.0],  # the shift lead, facing the monitor wall over the desk
+	[Vector3(-5.2, 0, 0.0), 90.0], [Vector3(-5.2, 0, 2.4), 90.0],  # the dispatchers, behind the operators
+	[Vector3(8.5, 0, 4.0), 0.0],  # the night desk
+	[Vector3(-6.6, 0, -9.6), 0.0],  # the back desk
+	# The day shift's two pods of desks, two seats a side.
+	[Vector3(5.75, 0, -7.8), -90.0], [Vector3(5.75, 0, -6.2), -90.0], [Vector3(8.25, 0, -7.8), 90.0], [Vector3(8.25, 0, -6.2), 90.0],
+	[Vector3(5.75, 0, -1.8), -90.0], [Vector3(5.75, 0, -0.2), -90.0], [Vector3(8.25, 0, -1.8), 90.0], [Vector3(8.25, 0, -0.2), 90.0],
+]
+const CHAIR_BLOCK := Vector3(0.5, 0.9, 0.5)
+## The shift lead's desk, long side to the room, a monitor on it facing the chair.
+const LEAD_DESK := Vector3(3.5, 0.4, -4.5)
+const LEAD_DESK_SIZE := Vector3(0.9, 0.8, 1.8)
+## The dispatchers' two desks, a row behind the monitor wall's operators, each with
+## a monitor facing its chair. Low, so the booth's window still sees past them.
+const OPERATOR_DESKS := [Vector3(-6.0, 0.4, 0.0), Vector3(-6.0, 0.4, 2.4)]
+const OPERATOR_DESK_SIZE := Vector3(0.8, 0.8, 1.6)
+## The day shift's pods in the east half of the floor: two desks back to back, a
+## monitor on each side facing its chair; empty at night, the lane to the east wall
+## (where the Watcher waits behind the gear lockers) left clear.
+const PODS := [Vector3(7.0, 0.4, -7.0), Vector3(7.0, 0.4, -1.0)]
+const POD_SIZE := Vector3(1.6, 0.8, 3.2)
+## The printer table against the south wall, the printer and the fax on it.
+const PRINTER_TABLE := Vector3(6.0, 0.375, -12.14)
+const PRINTER_TABLE_SIZE := Vector3(1.6, 0.75, 0.7)
+## Two filing cabinets against the east wall, drawers to the room.
+const OFFICE_CABINETS := [Vector3(11.58, 0.66, -0.2), Vector3(11.58, 0.66, -0.7)]
+## The coffee counter in the north-east corner, by the night desk.
+const COFFEE_COUNTER := Vector3(11.58, 0.45, 4.9)
+const COFFEE_COUNTER_SIZE := Vector3(0.6, 0.9, 1.2)
+
+
+## The office furnished as the night shift left it: chairs at every desk, the shift
+## lead's desk, the day shift's pods, the printer table, filing cabinets that open,
+## and the coffee counter.
+static func _office(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var seat := Color(0.16, 0.17, 0.2)
+	for c in OFFICE_CHAIRS:
+		Greybox.box(geo, c[0] + Vector3(0, CHAIR_BLOCK.y / 2.0, 0), CHAIR_BLOCK, seat, "OfficeSeat")
+	Greybox.box(geo, LEAD_DESK, LEAD_DESK_SIZE, Color(0.36, 0.3, 0.25), "ShiftLeadDesk")
+	for at in OPERATOR_DESKS:
+		Greybox.box(geo, at, OPERATOR_DESK_SIZE, Color(0.36, 0.3, 0.25), "OperatorDesk")
+	for at in PODS:
+		Greybox.box(geo, at, POD_SIZE, Color(0.36, 0.3, 0.25), "PodDesk")
+	Greybox.box(geo, PRINTER_TABLE, PRINTER_TABLE_SIZE, Color(0.36, 0.3, 0.25), "PrinterTable")
+	for at in OFFICE_CABINETS:
+		var cab := Greybox.box(geo, at, Vector3(0.62, 1.32, 0.47), Color(0.55, 0.56, 0.52), "FilingCabinet")
+		ArtProps.drawer_fronts(cab, Vector3(-0.31, 0, 0), Vector2(0.45, 1.3), 90.0, 4)
+	Greybox.box(geo, COFFEE_COUNTER, COFFEE_COUNTER_SIZE, Color(0.58, 0.42, 0.27), "CoffeeCounter")

@@ -47,7 +47,8 @@ static func apply(level: LevelBase) -> void:
 	var concrete := ArtPalette.surface("concrete")
 	var metal_green := ArtPalette.flat(Color(0.32, 0.38, 0.33), 0.5, 0.4)
 	ArtDress.reskin(geo, [
-		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
+		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
+		{"names": ["FilingCabinet", "SupplyCupboard"], "mat": ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)},
 		{"names": ["MonitorDesk", "RecorderDesk"], "mat": ArtPalette.surface("laminate", Color(0.55, 0.55, 0.58))},
 		{"names": ["LabBench"], "mat": ArtPalette.flat(Color(0.86, 0.87, 0.86), 0.4)},
 		{"names": ["Lockers", "LockerRow"], "mat": metal_green},
@@ -70,7 +71,7 @@ static func apply(level: LevelBase) -> void:
 	])
 	var legs := ArtPalette.flat(Color(0.3, 0.3, 0.31), 0.5, 0.6)
 	for b in geo.get_children():
-		if b is StaticBody3D and ArtDress._name_matches(b.name, ["Desk", "InterviewTable", "BriefingTable"]):
+		if b is StaticBody3D and ArtDress._name_matches(b.name, ["Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "InterviewTable", "BriefingTable"]):
 			ArtDress.table_look(b, ArtPalette.surface("laminate"), legs)
 
 	_front(geo, dress)
@@ -117,6 +118,32 @@ static func _front(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.clipboard(board, Vector3(-0.35, 0.0, -0.02), 0, "OVERTIME SIGN-UP", false)
 	ArtProps.memo(board, Vector3(0.1, 0.05, -0.017), 0, "LOST BADGES\nReport them the same night.")
 	ArtProps.memo(board, Vector3(0.42, -0.05, -0.017), 0, "XMAS PARTY\nDec 19, cafeteria")
+	# The night shift's chairs in place of their blocks, the shift lead's monitor, the coffee.
+	for b in geo.get_children():
+		if b is StaticBody3D and String(b.name).begins_with("OfficeSeat"):
+			ArtDress.hide_block(b)
+			for c in Level2Floor.OFFICE_CHAIRS:
+				if Vector2(c[0].x, c[0].z).distance_to(Vector2(b.position.x, b.position.z)) < 0.05:
+					_see(ArtProps.office_chair(dress, c[0], c[1]))
+	var lead := Level2Floor.LEAD_DESK
+	ArtProps.crt_monitor(dress, Vector3(lead.x, Level2Floor.LEAD_DESK_SIZE.y, lead.z), -90.0)
+	for at in Level2Floor.OPERATOR_DESKS:
+		ArtProps.crt_monitor(dress, Vector3(at.x, Level2Floor.OPERATOR_DESK_SIZE.y, at.z), -90.0)
+	var top := Level2Floor.POD_SIZE.y
+	for pod in Level2Floor.PODS:
+		for dz in [-0.8, 0.8]:
+			ArtProps.crt_monitor(dress, Vector3(pod.x - 0.4, top, pod.z + dz), 90.0)
+			ArtProps.crt_monitor(dress, Vector3(pod.x + 0.4, top, pod.z + dz), -90.0)
+	var table := Level2Floor.PRINTER_TABLE
+	var table_top := table.y + Level2Floor.PRINTER_TABLE_SIZE.y / 2.0
+	ArtProps.dot_matrix_printer(dress, Vector3(table.x - 0.4, table_top, table.z - 0.05), 180.0)
+	ArtProps.fax_machine(dress, Vector3(table.x + 0.4, table_top, table.z - 0.05), 180.0)
+	ArtProps.corkboard(dress, Vector3(2.6, 1.6, -12.47), 180.0)
+	_see(ArtProps.potted_plant(dress, Vector3(-10.05, 0, -12.05)))
+	_see(ArtProps.potted_plant(dress, Vector3(1.5, 0, 5.5)))
+	var counter := Level2Floor.COFFEE_COUNTER
+	var counter_top := counter.y + Level2Floor.COFFEE_COUNTER_SIZE.y / 2.0
+	ArtProps.coffee_maker(dress, Vector3(counter.x, counter_top, counter.z - 0.25), 90.0)
 	ArtProps.poster(dress, SecurityFloor.carry(Vector3(-1.89, 1.5, -14.0)), -90,
 		"IN CASE OF FIRE\nDO NOT USE ELEVATOR\n\nUSE STAIRS", Vector2(0.5, 0.4), Color(0.93, 0.92, 0.86), 22)
 	# The night desk: the guard's chair in place of its block, a plant, a bench for visitors.
