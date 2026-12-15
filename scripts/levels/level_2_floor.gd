@@ -50,7 +50,7 @@ static func build(level: Node3D) -> void:
 	var rooms := SecurityFloor.all_rooms()
 	for k in rooms:
 		var r: Rect2 = rooms[k]
-		Greybox.room(geo, SecurityFloor.mid(r), SecurityFloor.box_size(r), COLORS.get(k, {"floor": FLOOR, "wall": WALL}),
+		Greybox.room(geo, SecurityFloor.mid(r), SecurityFloor.box_size(r, SecurityFloor.height(k)), COLORS.get(k, {"floor": FLOOR, "wall": WALL}),
 			SecurityFloor.gaps(r, extra.get(k, [])))
 	_side_doors(level)
 	_furniture(level)
@@ -64,8 +64,8 @@ static func _side_doors(level: Node3D) -> void:
 	for k in SecurityFloor.STAFF_ROOMS:
 		staff_doors[SecurityFloor.STAFF_ROOMS[k][1]] = k
 	for id in SecurityFloor.DOORS:
-		if id in SecurityFloor.DB_DOORS:
-			continue  # the facility's own doors: Level 2 and Level2Lab hang those
+		if id in SecurityFloor.DB_DOORS or id == SecurityFloor.BACK_DOOR:
+			continue  # the facility's own doors and the office's back door: Level 2 and Level2Lab hang those
 		var at: Vector3 = SecurityFloor.DOORS[id]
 		var room: Rect2 = SecurityFloor.all_rooms()[SecurityFloor.DOOR_ROOMS[id]]
 		var west := SecurityFloor.mid(room).x < at.x  # the room is west of its door

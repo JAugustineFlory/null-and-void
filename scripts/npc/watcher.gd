@@ -18,6 +18,13 @@ extends CharacterBody3D
 ## jerky bursts, then moves fluidly, watched or not, until someone adds time again. A
 ## holder (a working camera) holds it too, but restarts every HOLDER_CYCLE seconds and
 ## lets it lurch for HOLDER_GAP: it creeps, and can slip out of the camera's view.
+##
+## Hunting (floor 22, `hunts`, plan/floor-22/watcher.md section 4): it doesn't know
+## where you are. It hears, like the Shredder (hear(): sprints, landings, glass, a
+## thrown thing), and walks to the last sound at HEARD_SPEED, then stands and listens.
+## With nothing heard it drifts toward the nearest crew member who isn't hidden, a few
+## metres of the way at a time, at SEARCH_SPEED: always coming, never quite sure. Within
+## SIGHT_RANGE with nothing between, it comes straight for you.
 
 signal caught(player: Node)
 ## Fired the first time it moves after being seen, so levels can warn players.
@@ -53,6 +60,19 @@ const HOLDER_CYCLE := 15.0
 const HOLDER_GAP := 0.5
 ## `stasis_rule`: a hiding place's door shutting is heard this close (Shredder.HIDE_HEARD).
 const HIDE_HEARD := 3.0
+## Hunting (`hunts`): a sound of loudness 1.0 carries HEAR_RANGE m, as the Shredder's.
+const HEAR_RANGE := 16.0
+## A body moving faster than a walk is sprinting: this loud (see Shredder).
+const SPRINT_LOUDNESS := 0.5
+const TELEPORT_SPEED := 10.0
+## At a sound it heard, it stands and listens this long.
+const LISTEN_TIME := 6.0
+## How far along its way to the nearest crew member it drifts before it picks again,
+## and the longest it keeps one pick.
+const DRIFT_STEP := 6.0
+const DRIFT_EVERY := 15.0
+## Closer than this, with nothing between, it knows where you are.
+const SIGHT_RANGE := 8.0
 
 ## Off until the level lets it loose.
 var active := false
@@ -75,6 +95,15 @@ var _freeze := 0.0
 var _search: Node3D
 ## Stasis (host): on for floor 22. Off, it's held for as long as anything watches it.
 var stasis_rule := false
+## Floor 22: it hears and drifts instead of knowing where everyone is (see the header).
+var hunts := false
+## Hunting (host): the last sound it's going to, or Vector3.INF.
+var heard_at := Vector3.INF
+var _listen := 0.0
+var _drift_at := Vector3.INF
+var _drift_left := 0.0
+var _speed_now := 0.0
+var _last_pos := {}
 ## How fast it walks when it's fluid (a level slows it: floor 22 uses HEARD_SPEED
 ## while it hunts, SEARCH_SPEED while it searches or drifts).
 var speed := SPEED
@@ -164,6 +193,15 @@ func _process(_delta: float) -> void:
 		burst.emit(burst_strength)
 
 
+## Hunting: forget what it heard and where it was drifting, and stand still for `wait`
+## seconds (the crew coming to after a wipe shouldn't wake in its arms).
+func rest(wait: float) -> void:
+	heard_at = Vector3.INF
+	_listen = 0.0
+	_drift_at = Vector3.INF
+	_cooldown = wait
+
+
 ## Put it somewhere, standing still, facing a point.
 func place(at: Vector3, look: Vector3) -> void:
 	global_position = at
@@ -201,12 +239,22 @@ func _physics_process(delta: float) -> void:
 	var target := nearest_player()
 	if is_instance_valid(_search) and Counterplay.hiding_in(_search) == null:
 		_search = null  # they got out
-	var goal: Node3D = _search if is_instance_valid(_search) else target
-	if not active or seen or goal == null or _cooldown > 0.0 or pace <= 0.0:
+	_speed_now = speed
+	var goal := Vector3.INF
+	if is_instance_valid(_search):
+		goal = _search.global_position
+	elif hunts:
+		if active and multiplayer.is_server():
+			_listen_to_bodies(delta)
+		goal = _hunt_goal(target, delta) if active else Vector3.INF
+	elif target:
+		goal = target.global_position
+	var has_goal := goal != Vector3.INF
+	if not active or seen or not has_goal or _cooldown > 0.0 or pace <= 0.0:
 		velocity.x = 0
 		velocity.z = 0
 		# Between two bursts of a breakout it's still on the move, just stuttering.
-		_paused = active and not seen and pace <= 0.0 and goal != null and _cooldown <= 0.0
+		_paused = active and not seen and pace <= 0.0 and has_goal and _cooldown <= 0.0
 		if not _paused:
 			_was_moving = false
 		move_and_slide()
@@ -222,27 +270,103 @@ func _physics_process(delta: float) -> void:
 	if lurch:
 		burst_strength = breakout / BREAKOUT_TIME if breakout > 0.0 else 1.0
 		burst_n += 1
-	_face(goal.global_position)
-	if goal == _search:
-		if _flat_to(goal) < CATCH_RANGE + 0.5:
+	_face(goal)
+	if is_instance_valid(_search):
+		if _flat_to(_search) < CATCH_RANGE + 0.5:
 			_take_from(_search)
 			return
-	elif global_position.distance_to(target.global_position) < CATCH_RANGE and _can_reach(target):
+	elif target and global_position.distance_to(target.global_position) < CATCH_RANGE and _can_reach(target):
 		_cooldown = CATCH_COOLDOWN
 		velocity = Vector3.ZERO
 		caught.emit(target)
 		return
-	_agent.target_position = goal.global_position
+	_agent.target_position = goal
 	var next := _agent.get_next_path_position()
 	var dir := next - global_position
 	dir.y = 0
 	if dir.length() < 0.05:
-		dir = goal.global_position - global_position
+		dir = goal - global_position
 		dir.y = 0
 	dir = dir.normalized()
-	velocity.x = dir.x * speed * pace
-	velocity.z = dir.z * speed * pace
+	velocity.x = dir.x * _speed_now * pace
+	velocity.z = dir.z * _speed_now * pace
 	move_and_slide()
+
+
+## Hunting (host): a sound at `at` (world space), `loudness` in HEAR_RANGE units. It
+## walks there next, whatever it was doing. Asleep, it hears nothing.
+func hear(at: Vector3, loudness: float) -> bool:
+	if not hunts or not active or global_position.distance_to(at) > loudness * HEAR_RANGE:
+		return false
+	heard_at = at
+	_listen = 0.0
+	_drift_at = Vector3.INF
+	return true
+
+
+## Hunting, one frame: where it's going (Vector3.INF: it stands and listens), and how
+## fast (_speed_now). Someone in sight first, then the last sound, then a drift.
+func _hunt_goal(target: Node3D, delta: float) -> Vector3:
+	if target and global_position.distance_to(target.global_position) < SIGHT_RANGE and _can_reach(target):
+		heard_at = Vector3.INF
+		_listen = 0.0
+		_speed_now = HEARD_SPEED
+		return target.global_position
+	if heard_at != Vector3.INF:
+		if _flat_dist(heard_at) < _agent.target_desired_distance + 0.2:
+			heard_at = Vector3.INF
+			_listen = LISTEN_TIME
+		else:
+			_speed_now = HEARD_SPEED
+			return heard_at
+	if _listen > 0.0:
+		_listen -= delta
+		return Vector3.INF
+	if target == null:
+		return Vector3.INF
+	_drift_left -= delta
+	if _drift_at == Vector3.INF or _drift_left <= 0.0 or _flat_dist(_drift_at) < _agent.target_desired_distance + 0.2:
+		_drift_at = _drift_point(target.global_position)
+		_drift_left = DRIFT_EVERY
+	_speed_now = SEARCH_SPEED
+	return _drift_at
+
+
+## DRIFT_STEP metres along its way to `toward` (or there, if that's closer).
+func _drift_point(toward: Vector3) -> Vector3:
+	var path := NavigationServer3D.map_get_path(get_world_3d().navigation_map, global_position, toward, true)
+	if path.size() < 2:
+		return toward
+	var left := DRIFT_STEP
+	for i in range(1, path.size()):
+		var leg := path[i] - path[i - 1]
+		if leg.length() >= left:
+			return path[i - 1] + leg.normalized() * left
+		left -= leg.length()
+	return path[path.size() - 1]
+
+
+func _flat_dist(p: Vector3) -> float:
+	return Vector2(p.x - global_position.x, p.z - global_position.z).length()
+
+
+## Host: every body's speed says how loud it is (puppets have no footsteps of their own),
+## the Shredder's way. A hidden or downed body makes no sound.
+func _listen_to_bodies(delta: float) -> void:
+	var seen_now := {}
+	for p in _players():
+		seen_now[p] = true
+		var now: Vector3 = p.global_position
+		if _last_pos.has(p) and Counterplay.hidden_in(p) == null and not CrewVitals.is_down(p):
+			var moved: Vector3 = now - _last_pos[p]
+			moved.y = 0.0
+			var v := moved.length() / maxf(delta, 0.001)
+			if v > Player.WALK_SPEED + 0.5 and v < TELEPORT_SPEED:
+				hear(now, SPRINT_LOUDNESS * Player.loudness_of(p))
+		_last_pos[p] = now
+	for p in _last_pos.keys():
+		if not seen_now.has(p):
+			_last_pos.erase(p)
 
 
 ## Stasis, one frame (host): who's watching now, the timer, the holders' restarts and

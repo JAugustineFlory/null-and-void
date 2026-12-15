@@ -2468,7 +2468,9 @@ func test_security_floor_places() -> void:
 		var r: Rect2 = sf.all_rooms()[sf.DOOR_ROOMS[id]]
 		check(r.grow(0.3).has_point(Vector2(spot.x, spot.z)) and not r.grow(-0.3).has_point(Vector2(spot.x, spot.z)),
 			"door %s is in a wall of the room it opens into, %s" % [id, sf.DOOR_ROOMS[id]])
-		if not id in sf.DB_DOORS:
+		if id == sf.BACK_DOOR:
+			check(door.locked and level.geo.get_node_or_null("Sign_" + id) == null, "the office's back door is locked until it wakes, with no sign")
+		elif not id in sf.DB_DOORS:
 			var shut: bool = sf.DOOR_ROOMS[id] in sf.STAFF_ROOMS and not sf.DOOR_ROOMS[id] in sf.OPEN_ROOMS
 			check(door.locked == shut and level.geo.get_node_or_null("Sign_" + id) is Label3D and level.geo.get_node("Sign_" + id).text == sf.SIGNS[id],
 				"door %s is %s, with its approved sign over it" % [id, "locked tonight" if shut else "open"])
@@ -5310,6 +5312,7 @@ func test_level_2_scene() -> void:
 	await physics_frame
 	check(level.stage == "near" and w.global_position.distance_to(level.to_global(level.STAGES.near[0])) < 0.2, "closer to the PIN, it creeps closer while nobody looks")
 	check(w.active, "finding the badge wakes it: the PIN search is typed while it hunts")
+	check(level.back_door.is_open and not level.back_door.locked and w.hunts, "it wakes: the office's back door bangs open, and it hunts the floor")
 	ui.close()
 	p.input_locked = false
 	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 7.4))
@@ -5336,7 +5339,16 @@ func test_level_2_scene() -> void:
 	p.input_locked = false
 	for i in 240:
 		await physics_frame
-	check(w.global_position.distance_to(watched) > 1.0 and level.to_local(w.global_position).z < SecurityFloor.OFFICE.end.y and p.health > 0.0, "unseen, it hunts, but the locked office door keeps it in")
+	check(w.global_position.distance_to(watched) > 0.3 and level.to_local(w.global_position).z < SecurityFloor.OFFICE.end.y and p.health > 0.0, "unseen, it hunts, slowly: still in the office, and the door and glass hold")
+	# Caught alone once it's loose: you come to at the booth corridor's east end, and it
+	# goes back to the far end of the floor and waits there before it hunts again.
+	var hunting_at: Vector3 = w.global_position
+	level.on_player_died()
+	await physics_frame
+	check(p.global_position.distance_to(level.global_transform * SecurityFloor.at("corridor_respawn")) < 0.5, "caught once it's loose: you come to at the booth corridor's east end")
+	check(level.to_local(w.global_position).distance_to(SecurityFloor.WATCHER_RESET[0]) < 0.5 and w._cooldown > SecurityFloor.WATCHER_WAIT - 1.0, "and it's back at the floor's far end, waiting %d s" % SecurityFloor.WATCHER_WAIT)
+	w.rest(0.0)
+	w.place(hunting_at, hunting_at + Vector3(0, 0, 1))  # back where it was, for the rest of the floor
 	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 6.35))
 	p.head.rotation = Vector3.ZERO
 	w.place(level.to_global(Vector3(-3, 0, 5.6)), p.global_position)
@@ -5691,7 +5703,7 @@ func test_level_2_main_route() -> void:
 	p.head.rotation = Vector3.ZERO
 	var start: Vector3 = sec.watcher.global_position
 	var passed_door := false
-	for i in 1500:  # the office is 18 m deep now
+	for i in 3600:  # the office is 18 m deep now, and it drifts at half a metre a second
 		await physics_frame
 		passed_door = passed_door or sec.to_local(sec.watcher.global_position).z < SecurityFloor.OFFICE.position.y
 		if p.health <= 0.0:
