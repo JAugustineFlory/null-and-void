@@ -360,6 +360,7 @@ func _group_floor_18() -> void:
 	await test_level_3_safe_room()
 	await test_level_3_shredder()
 	await test_level_3_hides()
+	await test_level_3_stuck_lift()
 	await test_level_3_book_huddles()
 	await test_level_3_stairs_from_22()
 	await test_coop_level_3()
@@ -8974,6 +8975,82 @@ func test_level_3_shredder() -> void:
 	check(level.to_local(p.global_position).distance_to(Vector3(1.0, 0.1, -50)) > 2.0 and p.combat.grabbed_by == null, "you land well away from it, out of its hands")
 	check(s.held == null and s.state != "grabbing", "after the throw it has let go, and goes back to listening for you (%s)" % s.state)
 	level.queue_free()
+	await process_frame
+
+
+## E9 at floor 18 (Augustine 2026-12-14, call 4): in the World, floor 22's lift sticks
+## as it comes into car 4, a metre over its sill. The floor keeps the kit's shaft, its
+## bay and the opening in front of the car free; the pry gets the crew out.
+func test_level_3_stuck_lift() -> void:
+	print("Level 3: floor 22's lift sticks at car 4's landing (E9)")
+	_game().new_run(8)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	await _frames(20)
+	var sec = world.load_wing(world.route_index("level_2"))
+	var f18 = world.load_wing(world.route_index("level_3"))
+	await _frames(10)
+	var car: Elevator = f18.lift_car4
+	var st: ElevatorStall = car.stall if car else null
+	check(st != null and st.at_landing and st.should_stall() and st.side < 0.0, "car 4 is set to stick at its landing, its shaft bay on its left")
+	check(st != null and st.pry is PryDoors and st.pry.get_parent() == car and st.hatch_climb is MovementVolume and not st.pry.enabled and not st.hatch_climb.active,
+		"Movement's pry and hatch climb are fitted in the car, off while it isn't stuck")
+	# Nothing of the floor's runs into the shaft's walls, its bay, the opening in front
+	# of the car or the clear height over them.
+	var space: PhysicsDirectSpaceState3D = f18.get_world_3d().direct_space_state
+	var ours := func(n: Node) -> bool: return n == car or car.is_ancestor_of(n) or st.is_ancestor_of(n) \
+		or (st._shaft and st._shaft.is_ancestor_of(n)) or (st._shell and (st._shell == n or st._shell.is_ancestor_of(n)))
+	var hits := {}
+	var probes := []  # [what, transform, size]
+	for b in st._shaft.find_children("*", "StaticBody3D", true, false):
+		for c in b.get_children():
+			if c is CollisionShape3D and c.shape is BoxShape3D:
+				probes.append([String(b.name), c.global_transform, (c.shape as BoxShape3D).size])
+	var bay := st.bay_rect()
+	probes.append(["the bay", car.global_transform * Transform3D(Basis(), bay.get_center()), bay.size])
+	var w := Elevator.DOORWAY
+	probes.append(["the opening", car.global_transform * Transform3D(Basis(), Vector3(0, ElevatorStall.OPENING_TOP / 2.0, 0)), Vector3(w, ElevatorStall.OPENING_TOP, 0.4)])
+	var over_x0 := bay.position.x - 0.2
+	var over_x1 := Elevator.SIZE.x / 2.0 + 0.3
+	probes.append(["the clear height", car.global_transform * Transform3D(Basis(), Vector3((over_x0 + over_x1) / 2.0, (ElevatorStall.LANDING_CLEAR + Elevator.SIZE.y) / 2.0 + 0.2, Elevator.SIZE.z / 2.0 + 0.1)),
+		Vector3(over_x1 - over_x0, ElevatorStall.LANDING_CLEAR - Elevator.SIZE.y - 0.4, Elevator.SIZE.z - 0.2)])  # behind the lobby wall, which is the floor's own over the opening
+	for pr in probes:
+		var q := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		var sz: Vector3 = pr[2]
+		box.size = Vector3(maxf(sz.x - 0.06, sz.x * 0.5), maxf(sz.y - 0.06, sz.y * 0.5), maxf(sz.z - 0.06, sz.z * 0.5))
+		q.shape = box
+		q.transform = pr[1]
+		for h in space.intersect_shape(q, 64):
+			var n: Node = h.collider
+			if not ours.call(n) and not (n is Area3D):
+				hits["%s: %s" % [pr[0], n.name]] = true
+	check(hits.is_empty(), "floor 18 keeps the shaft, the bay, the opening and the height over them free (%s)" % [hits.keys()])
+	# Down from 22: the crew lands in car 4, stuck a metre over its sill, doors shut.
+	var p: Player = world.player
+	await _out_of_van([world])
+	var lift: Elevator = sec.exit_lift
+	lift.link_to(car)
+	p.global_transform = lift.global_transform * Transform3D(Basis(), Vector3(0, 0.1, 1.2))
+	await _frames(3)
+	var aboard := lift.contains(p.global_position)
+	await lift.ride(0.5)
+	await _frames(10)
+	var rise: float = f18.to_local(car.global_position).y  # its sill is the lobby floor, y 0
+	check(aboard and st.stalled and car.contains(p.global_position) and absf(rise - ElevatorStall.RISE) < 0.01 and car.open_amount == 0.0,
+		"riding down from 22, the crew is in car 4, stuck %.2f m over its sill, its doors shut (stuck %s, in %s, doors %.2f)" % [rise, st.stalled, car.contains(p.global_position), car.open_amount])
+	check(st.pry.enabled and st.hatch_climb.a.distance_to(st.hatch_rim()) < 0.01 and st.hatch_climb.b.distance_to(st.roof_spot()) < 0.01,
+		"stuck: the doors can be pried, and the hatch climb is where the raised car's hatch is")
+	st.pry.pried_open.emit()
+	await _until(func(): return car.open_amount > 0.95, 4.0)
+	check(not st.stalled and car.open_amount > 0.95, "prying the doors gets the crew out: they open on the lobby")
+	# The hatch way down ends on floor at the ladder's foot, in the bay, behind its door.
+	var foot: Vector3 = car.global_transform * Vector3(bay.end.x - 0.3, 0.1 - ElevatorStall.RISE, bay.end.z - 0.5)  # off the ladder
+	p.global_position = foot
+	p.velocity = Vector3.ZERO
+	await _frames(30)
+	check(p.is_on_floor() and absf(f18.to_local(p.global_position).y) < 0.05, "at the foot of the shaft's ladder there's floor to stand on (y %.2f)" % f18.to_local(p.global_position).y)
+	world.queue_free()
 	await process_frame
 
 
