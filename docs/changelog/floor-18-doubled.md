@@ -1,0 +1,2 @@
+- **Changed:** Floor 18, the Records Archive, is twice as long each way: a bigger reading room with eight reading tables, the stacks in two runs either side of a cross aisle, long staff halls, bigger compact-shelving rooms, and a wider shredding room and microfiche room.
+- **Added:** Floor 18's staff rooms line the halls (workroom, archivist, processing, conservation, darkroom, legal hold, plant room, break room, restrooms, janitor), locked for now.

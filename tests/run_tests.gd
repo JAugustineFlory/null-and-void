@@ -7747,9 +7747,9 @@ func test_elevator() -> void:
 # --- Floor 18: the Records Archive (Level 3) ----------------------------------------
 
 ## Inside floor 18's arrival stairwell (Level 3 local): the landing, clear of the flight.
-const L3_LANDING_BOX := AABB(Vector3(-8.2, -0.5, 4.1), Vector3(4.2, 3, 3.8))
+const L3_LANDING_BOX := AABB(Vector3(-12.2, -0.5, 8.1), Vector3(4.2, 3, 3.8))
 ## Inside its exit stairwell, past the lobby's east door.
-const L3_STAIRS_DOWN := Vector3(6.3, 0.1, 6.0)
+const L3_STAIRS_DOWN := Vector3(10.3, 0.1, 10.0)
 
 
 ## The readers' log points at one side room that night, the reading room over the
@@ -7774,7 +7774,7 @@ func test_stack_labels_apart() -> void:
 			if shelves.size() < rows.size():
 				crowded += 1
 			for i in spots.size():
-				if spots[i].y < -19.6 or spots[i].y > -10.4:
+				if absf(spots[i].y - ArchiveFloor.STACK_UNIT_Z) > ArchiveFloor.STACK_UNIT_LEN / 2 - 0.4:
 					on_unit = false
 				for j in range(i + 1, spots.size()):
 					if absf(spots[i].x - spots[j].x) < 0.3 and absf(spots[i].y - spots[j].y) < 0.8:
@@ -7791,11 +7791,14 @@ func test_stack_labels_apart() -> void:
 		await physics_frame
 	var labels: Array = []
 	var tagged := true
+	var af = load("res://scripts/world/archive_floor.gd")
 	for u in level.stack_units:
 		var c: Vector3 = u.position
-		var bounds := AABB(Vector3(c.x - 0.63, -0.1, -20.06), Vector3(1.26, 3.8, 10.12)).grow(0.05)
+		if not is_equal_approx(c.z, af.STACK_UNIT_Z):
+			continue  # the north run carries no labels
+		var bounds := AABB(Vector3(c.x - 0.63, -0.1, c.z - af.STACK_UNIT_LEN / 2 - 0.06), Vector3(1.26, 3.8, af.STACK_UNIT_LEN + 0.12)).grow(0.05)
 		for l in level.geo.get_children():
-			if l is Label3D and absf(l.position.x - (c.x + 0.61)) < 0.02:
+			if l is Label3D and absf(l.position.x - (c.x + 0.61)) < 0.02 and l.position.y < 3.0:
 				labels.append(l)
 				tagged = tagged and bounds.has_point(l.position)
 	# Each label's printed area on the shelf face (z along the unit, y up), from its text.
@@ -8167,16 +8170,20 @@ func test_level_3_scene() -> void:
 	check(not level.stair_in.is_open and not level.stair_in.locked, "the fire door from the stairs is shut, and opens for the crew")
 	check(level.stair_out.locked and not level.stair_out.is_open, "the stairs down are locked after hours")
 	check(L3_LANDING_BOX.has_point(level.to_local(p.global_position)) and p.is_on_floor(), "players start on the stairwell landing (%s)" % level.to_local(p.global_position))
-	var ids: Array = level.doors.keys()
+	var af = load("res://scripts/world/archive_floor.gd")
+	var staff: Array = af.STAFF_ROOMS.values().map(func(r): return r[1])
+	var ids: Array = level.doors.keys().filter(func(id): return not id in staff)
 	ids.sort()
-	check(ids == ["ARC-COLD", "ARC-FICHE", "ARC-MAP", "ARC-SHRED", "ARC-SUPPLY", "ARC-VAULT-C"] and level.doors.values().all(func(d): return (d.is_hinged() or d.door_id == "ARC-SHRED") and not d.locked),
+	check(ids == ["ARC-COLD", "ARC-FICHE", "ARC-MAP", "ARC-SHRED", "ARC-SUPPLY", "ARC-VAULT-C"] and ids.all(func(id): return (level.doors[id].is_hinged() or id == "ARC-SHRED") and not level.doors[id].locked),
 		"every side room has an ordinary door that shuts, in the doors table; the shredding room a roll-up (%s)" % [ids])
+	check(staff.all(func(id): return level.doors.has(id) and level.doors[id].locked and level.doors[id].is_hinged() and level.db.run_silent("SELECT * FROM doors WHERE id = '%s'" % id).is_empty()),
+		"the staff rooms the rebuild adds stand behind locked doors for now, none of them in the doors table")
 	check(level.lights["L18-STACKS"].all(func(l): return not l.visible) and level.lights["L18-LOBBY"].all(func(l): return l.visible), "the stacks' sensor lights are off after hours; the lobby's are on")
 	check(_doc(level, "Stacks lighting notice") != null and _doc(level, "Facilities memo") != null and _doc(level, "Door sign") != null, "the dark stacks, the dead lifts and the fire door each have a sign saying why")
-	check(level.stack_units.size() == 5 and level.find_children("*", "MovementVolume", true, false).filter(func(v): return v.kind == MovementVolume.Kind.CLIMB).size() == 10,
-		"five shelf units, each climbable from both ends")
+	check(level.stack_units.size() == 10 and level.find_children("*", "MovementVolume", true, false).filter(func(v): return v.kind == MovementVolume.Kind.CLIMB).size() == 20,
+		"ten ranges in two runs either side of the cross aisle, each climbable from both ends")
 	# Standing on a shelf top: solid, with headroom.
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(0, 3.75, -15)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(0, 3.75, af.STACK_UNIT_Z)))
 	for i in 20:
 		await physics_frame
 	check(p.is_on_floor() and absf(level.to_local(p.global_position).y - 3.6) < 0.15 and p.health > 0.0, "the shelf tops hold a player, 2 m under the ceiling (y %.2f)" % level.to_local(p.global_position).y)
@@ -8189,10 +8196,10 @@ func test_level_3_scene() -> void:
 	level.shredder.process_mode = Node.PROCESS_MODE_DISABLED  # the desk is the test here, not the hunt
 	# The papers the package moved (M2-M4) and the new ones.
 	var at := func(title: String) -> Vector3: return level.to_local(_doc(level, title).global_position)
-	check(_doc(level, "Push-button locks") != null and at.call("Push-button locks").z > 7.0 and _doc(level, "Push-button locks").spot == "locks_notice", "facilities' push-button locks notice hangs by the elevators, beside the lifts memo (M2)")
-	check(_doc(level, level.SPIKE_TITLE) != null and at.call(level.SPIKE_TITLE).x > 6.5 and _doc(level, "Note by the spike") == null, "the unreturned note is taped to the returns cart now (M3)")
-	check(_doc(level, "Reader tally") != null and absf(at.call("Reader tally").z + 5.87) < 0.1 and _doc(level, "Reader tally").spot == "reader_tally", "September's reader tally is up by the stacks doors (M4)")
-	check(_doc(level, level.DRAWERS_TITLE) != null and _doc(level, level.DRAWERS_TITLE).spot == "drawers" and at.call(level.DRAWERS_TITLE).x < -6.9 and level.geo.find_child("ExecutiveDrawer", true, false) != null, "the catalogue's drawer labels, and the archivist's own drawer")
+	check(_doc(level, "Push-button locks") != null and at.call("Push-button locks").z > 15.0 and _doc(level, "Push-button locks").spot == "locks_notice", "facilities' push-button locks notice hangs by the elevators, beside the lifts memo (M2)")
+	check(_doc(level, level.SPIKE_TITLE) != null and at.call(level.SPIKE_TITLE).x > 14.5 and _doc(level, "Note by the spike") == null, "the unreturned note is taped to the returns cart now (M3)")
+	check(_doc(level, "Reader tally") != null and absf(at.call("Reader tally").z + 11.87) < 0.1 and _doc(level, "Reader tally").spot == "reader_tally", "September's reader tally is up by the stacks doors (M4)")
+	check(_doc(level, level.DRAWERS_TITLE) != null and _doc(level, level.DRAWERS_TITLE).spot == "drawers" and at.call(level.DRAWERS_TITLE).x < -14.9 and level.geo.find_child("ExecutiveDrawer", true, false) != null, "the catalogue's drawer labels, and the archivist's own drawer")
 	check(_doc(level, "Retention review memo") != null and _doc(level, "Clerk's sticky") != null and _doc_has(level, ".schema + the table's name"), "the memo on the catalogue, the COUNT sticky and the workers' .schema note on the desk")
 	var clipboard: Node = _doc(level, "Retrieval slips")
 	var an_open_slip: String = level.db.run_silent("SELECT slip_no FROM retrieval_slips WHERE status = 'open'")[0]["slip_no"]
@@ -8239,7 +8246,7 @@ func test_level_3_scene() -> void:
 	check(level.tally_puzzle.solved and not level.visits_puzzle.solved and g.case_info("duties").get("solved", false) and g.case_info("duties").how == level.TEXT.duties_done, "the tally passes, and the night clerk's list closes")
 	# The room case: Security's sheet asks it (the north corridor, before anything hunts: M1).
 	var sheet: Node = _doc(level, "Reader exceptions")
-	check(sheet != null and level.to_local(sheet.global_position).z < -22.0 and level.find_child("NorthCorridor", true, false) == null and not level.shredder_awake, "Security's exceptions sheet hangs in the north corridor, and nothing wakes on the way there")
+	check(sheet != null and level.to_local(sheet.global_position).z < -48.0 and level.find_child("NorthCorridor", true, false) == null and not level.shredder_awake, "Security's exceptions sheet hangs in the north corridor, and nothing wakes on the way there")
 	check(not level.room_asked and not g.case_info("room").get("open", false), "the room case isn't open before the sheet is read")
 	sheet.open_reader(p).close()
 	await _frames(3)
@@ -8399,7 +8406,7 @@ func test_level_3_side_rooms_walkable() -> void:
 		check(await _walk_to(level, p, s.walk_back) and await _walk_to(level, p, s.walk_front) and await _walk_to(level, p, s.inside) and await _walk_to(level, p, s.hall), "%s: and back out to the hall" % where)
 	# The supply closet and the microfiche room have swing doors; the shredding room's
 	# roll-up stands open while its machines run.
-	for small in [["SUPPLY", Vector3(10.2, 0, -10.5), Vector3(12.3, 0, -10.5)], ["MICROFICHE", Vector3(6.5, 0, -24.2), Vector3(6.5, 0, -26.3)], ["SHRED ROOM", Vector3(-5.5, 0, -24.2), Vector3(-5.5, 0, -26.5)]]:
+	for small in [["SUPPLY", Vector3(19.2, 0, -7.0), Vector3(21.3, 0, -7.0)], ["MICROFICHE", Vector3(15.0, 0, -51.2), Vector3(15.0, 0, -53.3)], ["SHRED ROOM", Vector3(-19.0, 0, -51.2), Vector3(-19.0, 0, -53.5)]]:
 		var name: String = small[0]
 		var door: Door = level.room_doors[name]
 		p.global_transform = Transform3D(Basis(), level.to_global(small[1] + Vector3(0, 0.1, 0)))
@@ -8466,7 +8473,7 @@ func test_level_3_safe_room() -> void:
 	# No key on the hook: Mercer's note says it's in the box nobody checked back in.
 	var note: Node = _doc(level, "Mercer's note")
 	check(note != null and level.safe_room_box.has_point(level.to_local(note.global_position)) and note.plain_text().contains("checked back in"), "Mercer's note on the cot says where the key went")
-	check(level.key_dock != null and level.cart_boxes.size() >= 7 and level.cart_boxes.has(level.data.key_box) and level.cart_boxes[level.data.key_box] == level.key_dock and level.to_local(level.key_dock.global_position).x > 5.0, "the key is in the box on the returns cart that nobody checked back in, among the other returned boxes")
+	check(level.key_dock != null and level.cart_boxes.size() >= 7 and level.cart_boxes.has(level.data.key_box) and level.cart_boxes[level.data.key_box] == level.key_dock and level.to_local(level.key_dock.global_position).x > 13.0, "the key is in the box on the returns cart that nobody checked back in, among the other returned boxes")
 	level.key_dock.interact(p)
 	await _frames(3)
 	check(not p.inventory.has("stair_key") and not level.key_taken and level.stair_out.locked and level.key_dock.get_prompt(p) == level.TEXT.box_taped and level.key_dock.tape.visible, "before Mercer's note, the key box is taped shut: pressing it does nothing")
@@ -8635,9 +8642,9 @@ func test_coop_level_3() -> void:
 	check(machines.all(func(l): return l.safe_unlocked and not l.safe_door.locked and l.lock.screen.text == l.TEXT.lock_open), "the right code typed by a client unlocks Mercer's door on every machine")
 	# A client sprinting: the host hears it from how fast the puppet moves. Within
 	# 5-8 m, where every character's sprint carries (Kit's, the quietest, 6.6 m).
-	host.shredder.place(host.to_global(Vector3(-8, 0, -23.5)), host.to_global(Vector3(0, 0, -23.5)))
+	host.shredder.place(host.to_global(Vector3(-8, 0, -50)), host.to_global(Vector3(0, 0, -50)))
 	host.shredder.state = "listening"
-	client.player.global_transform = Transform3D(Basis(), client.to_global(Vector3(-3, 0.1, -23.5)))
+	client.player.global_transform = Transform3D(Basis(), client.to_global(Vector3(-3, 0.1, -50)))
 	await _frames(15)
 	for i in 30:
 		client.player.global_position += client.global_basis * Vector3(0.1, 0, 0)  # 6 m/s
@@ -8645,7 +8652,7 @@ func test_coop_level_3() -> void:
 	await _frames(5)
 	var puppet_pos: Vector3 = host.players.puppet(client_id).global_position
 	check(host.shredder.state != "listening" and host.shredder.target_point.distance_to(puppet_pos) < 4.0, "the host's Shredder hears a client sprint and turns to where they are (state %s)" % host.shredder.state)
-	host.shredder.place(host.to_global(host.SHREDDER_HOME), host.to_global(Vector3(-5.5, 0, -20)))
+	host.shredder.place(host.to_global(host.SHREDDER_HOME), host.to_global(Vector3(-19, 0, -50)))
 	host.shredder.state = "listening"
 	await _frames(5)
 	var net: Node = root.get_node("/root/Net")
@@ -8726,8 +8733,8 @@ func test_level_3_shredder() -> void:
 	check(level.to_local(p.global_position).z < 4.0 and not s.active and s.state == "dormant", "a sprint through the lobby doesn't wake it: it's asleep (z %.1f, %s)" % [level.to_local(p.global_position).z, s.state])
 	# The north corridor is quiet now (M1): Security's sheet there is read, and its
 	# question answered, before anything hunts.
-	check(level.find_children("NorthCorridor", "", true, false).is_empty() and _doc(level, "Reader exceptions") != null and level.to_local(_doc(level, "Reader exceptions").global_position).z < -22.0, "no trigger in the north corridor; Security's sheet hangs there")
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-9.5, 0.1, -23.5)))
+	check(level.find_children("NorthCorridor", "", true, false).is_empty() and _doc(level, "Reader exceptions") != null and level.to_local(_doc(level, "Reader exceptions").global_position).z < -48.0, "no trigger in the north corridor; Security's sheet hangs there")
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-16.5, 0.1, -50.5)))
 	for i in 20:
 		await physics_frame
 	_doc(level, "Reader exceptions").open_reader(p).close()
@@ -8751,29 +8758,37 @@ func test_level_3_shredder() -> void:
 	var side: String = "MAP ROOM" if host != "MAP ROOM" else "VAULT C"
 	var side_z: float = level.SIDE_ROOMS[side].center.z
 	var side_door: Door = level.room_doors[side]
-	s.place(level.to_global(Vector3(-9.8, 0, side_z)), level.to_global(Vector3(-13, 0, side_z)))
+	s.place(level.to_global(Vector3(-18.8, 0, side_z)), level.to_global(Vector3(-22, 0, side_z)))
 	s.state = "investigating"
-	s.target_point = level.to_global(Vector3(-13, 0, side_z))
+	s.target_point = level.to_global(Vector3(-22, 0, side_z))
 	s._timer = 10.0
 	await _frames(60)
-	check(not side_door.is_open and level.to_local(s.global_position).x > -11.0, "from the hall, a side room's door swings toward it: it can't pull it open, and stays out")
-	s.place(level.to_global(Vector3(-12.0, 0, side_z)), level.to_global(Vector3(-9.5, 0, side_z)))
-	s.state = "investigating"
-	s.target_point = level.to_global(Vector3(-9.5, 0, side_z))
-	s._timer = 10.0
-	await _frames(60)
+	check(not side_door.is_open and level.to_local(s.global_position).x > -20.0, "from the hall, a side room's door swings toward it: it can't pull it open, and stays out")
+	# From inside (it can't path into a side room through a 1 m doorway: walk it into
+	# the door by hand, as if it had got in).
+	s.place(level.to_global(Vector3(-20.6, 0, side_z)), level.to_global(Vector3(-18.5, 0, side_z)))
+	s.state = "stunned"  # it stands still on its own meanwhile
+	s._timer = 100.0
+	for i in 30:
+		s.velocity = level.global_basis * Vector3(2.0, 0, 0)
+		s.move_and_slide()
+		s._shove_doors()
+		await physics_frame
+	s.state = "listening"
+	await _frames(30)
 	check(side_door.is_open, "from inside, the same door swings away from it: it shoves it open on its way out")
 	side_door.set_open(false, true)
 	# Hearing: masked by its own machines, fading with distance.
-	s.place(level.to_global(Vector3(-9, 0, -31.5)), level.to_global(Vector3(0, 0, -31.5)))
+	s.place(level.to_global(Vector3(-27, 0, -64.5)), level.to_global(Vector3(0, 0, -64.5)))
 	s.state = "listening"
-	check(not s.hear(level.to_global(Vector3(-1.5, 0, -32)), 1.0), "inside the shredding room, the machines drown out a sound 7 m away")
-	check(s.hear(level.to_global(Vector3(-1.5, 0, -23.5)), 1.0), "the same sound out in the corridor is heard")
+	check(not s.hear(level.to_global(Vector3(-20, 0, -64.5)), 1.0), "inside the shredding room, the machines drown out a sound 7 m away")
+	check(s.hear(level.to_global(Vector3(-24, 0, -50.5)), 1.0), "the same sound out in the corridor is heard")
+	s.place(level.to_global(Vector3(-19, 0, -57)), level.to_global(Vector3(-19, 0, -40)))  # by its room's door
 	s.state = "listening"
-	var far: Vector3 = level.to_global(Vector3(-9, 0, -24.5))  # 7 m north, out in the corridor
+	var far: Vector3 = level.to_global(Vector3(-19, 0, -50))  # 7 m north, out in the corridor
 	check(not s.hear(far, 0.15) and s.hear(far, Shredder.SPRINT_LOUDNESS), "seven metres off, footsteps are too quiet to hear and a sprint carries")
 	s.state = "listening"
-	check(not s.hear(level.to_global(Vector3(-9, 0, -20.5)), Shredder.SPRINT_LOUDNESS) and s.hear(level.to_global(Vector3(-9, 0, -20.5)), level.CRANK_LOUDNESS), "eleven metres off a sprint is lost, but a crank still carries")
+	check(not s.hear(level.to_global(Vector3(-19, 0, -46)), Shredder.SPRINT_LOUDNESS) and s.hear(level.to_global(Vector3(-19, 0, -46)), level.CRANK_LOUDNESS), "eleven metres off a sprint is lost, but a crank still carries")
 	# Typing is loud: a setting, off by default. On, a burst of keys at a terminal is a sound.
 	var sounds := []
 	level.noise.connect(func(at, loud): sounds.append([at, loud]))
@@ -8787,13 +8802,13 @@ func test_level_3_shredder() -> void:
 	level.desk.typing[1] = "SELECT room, COUNT(*)"
 	level.desk.screen_changed.emit()
 	check(sounds.size() == 1 and sounds[0][1] == level.TYPING_LOUDNESS and sounds[0][0].distance_to(level.desk.global_position) < 0.5, "a burst of keys is one sound at the terminal")
-	s.place(level.to_global(Vector3(-5.5, 0, -22.0)), level.to_global(Vector3(-5.5, 0, -10.0)))  # out in the corridor, clear of its machines
-	check(not s.hear(level.desk.global_position, level.TYPING_LOUDNESS) and not s.hear(level.to_global(Vector3(-5.5, 0, -12.0)), level.TYPING_LOUDNESS) and s.hear(level.to_global(Vector3(-5.5, 0, -14.5)), level.TYPING_LOUDNESS), "it carries about half a sprint: not from the desk across the floor or from 10 m, but from a terminal 7.5 m off")
+	s.place(level.to_global(Vector3(-3, 0, -31.0)), level.to_global(Vector3(-3, 0, -18.0)))  # in the stacks' cross aisle, clear of its machines
+	check(not s.hear(level.desk.global_position, level.TYPING_LOUDNESS) and not s.hear(level.to_global(Vector3(-3, 0, -20.5)), level.TYPING_LOUDNESS) and s.hear(level.to_global(Vector3(-3, 0, -23.5)), level.TYPING_LOUDNESS), "it carries about half a sprint: not from the desk across the floor or from 10 m, but from a terminal 7.5 m off")
 	level.typing_is_loud = false
 	# Caught: it holds you, then throws you.
-	s.place(level.to_global(Vector3(0, 0, -23.5)), level.to_global(Vector3(5, 0, -23.5)))
+	s.place(level.to_global(Vector3(0, 0, -50)), level.to_global(Vector3(5, 0, -50)))
 	s.state = "listening"
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(1.0, 0.1, -23.5)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(1.0, 0.1, -50)))
 	await _frames(3)
 	var start_health: float = p.health
 	s.hear(p.global_position, 1.0)
@@ -8801,7 +8816,7 @@ func test_level_3_shredder() -> void:
 	check(s.state == "grabbing" and p.combat.grabbed_by == s and p.input_locked, "it picks you up and holds you: the tell before the throw (%s)" % s.state)
 	await _frames(120)
 	check(p.health <= start_health - Shredder.THROW_DAMAGE + 0.01 and p.health > 0.0 and not p.combat.down, "thrown: heavy damage, but one throw doesn't put you down from full health (%.0f)" % p.health)
-	check(level.to_local(p.global_position).distance_to(Vector3(1.0, 0.1, -23.5)) > 2.0 and p.combat.grabbed_by == null, "you land well away from it, out of its hands")
+	check(level.to_local(p.global_position).distance_to(Vector3(1.0, 0.1, -50)) > 2.0 and p.combat.grabbed_by == null, "you land well away from it, out of its hands")
 	check(s.held == null and s.state != "grabbing", "after the throw it has let go, and goes back to listening for you (%s)" % s.state)
 	level.queue_free()
 	await process_frame

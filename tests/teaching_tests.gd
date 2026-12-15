@@ -44,6 +44,9 @@ var gaps := 0
 const Curriculum := preload("res://tests/curriculum.gd")
 ## How far from a terminal a sign or paper still counts as in its room, in metres.
 const ROOM_REACH := 8.0
+## The same, on the floor being walked: a doubled floor's rooms are bigger (floor
+## 18's reading room holds the desk's papers within 16.5 m, the tally beyond them).
+var room_reach := ROOM_REACH
 
 ## Everything the player has been shown so far on terminals and sticky notes: the
 ## lines it could have written into its notebook. It remembers all of it.
@@ -181,7 +184,7 @@ func queries_in(text: String) -> Array[String]:
 
 ## Is this sign or paper within reach of the terminal `at` (null: anywhere)?
 func in_room(n: Node3D, at: Node3D) -> bool:
-	return at == null or n.global_position.distance_to(at.global_position) <= ROOM_REACH
+	return at == null or n.global_position.distance_to(at.global_position) <= room_reach
 
 
 ## A query on screen with a blank in it ("SELECT * FROM table_name;") is filled in
@@ -1988,6 +1991,7 @@ func walk_level_3(seed_value: int, route: String) -> void:
 	for i in 20:
 		await t.physics_frame
 	var where := "records archive (seed %d, %s route)" % [seed_value, route]
+	room_reach = 16.5  # the desk's papers are on the reading room's walls; the tally by the stacks doors is beyond
 	check_case_clues(level, where)
 	check_jots(level, where)
 	check_no_copy_under_pressure(level, where)
@@ -1999,7 +2003,7 @@ func walk_level_3(seed_value: int, route: String) -> void:
 	var seen := screen(ui) + "\n" + world_text(level, level.desk)
 	check(seen.contains("retrieval_slips") and seen.contains("access_log") and seen.contains("catalogue"), "%s: the desk's papers and boot screen name the three tables" % where)
 	check(seen.contains(Level3Data.NIGHT), "%s: the night's date is written on the desk the way the readers log it" % where)
-	check(seen.contains("COUNT") and seen.contains("DISTINCT") and not seen.contains("GROUP BY") and _doc(level, "Reader tally").plain_text().contains("GROUP BY"), "%s: COUNT and DISTINCT are found on papers within reach of the desk; GROUP BY on the tally by the stacks doors (M4)" % where)
+	check(seen.contains("COUNT") and seen.contains("DISTINCT") and not seen.contains("GROUP BY") and _doc(level, "Reader tally").plain_text().contains("GROUP BY"), "%s: COUNT and DISTINCT are found on papers in the desk's reading room; GROUP BY on the tally by the stacks doors (M4)" % where)
 	check(not seen.contains("IS NULL"), "%s: IS NULL is not on the desk: it's the word the crew looks up in Mercer's room" % where)
 	# The desk's chores, asked by the clipboard, the memo and the note by the spike.
 	var asks := world_text(level, level.desk)
@@ -2154,6 +2158,7 @@ func walk_level_3(seed_value: int, route: String) -> void:
 		await t.physics_frame
 	check(level.key_taken and not level.stair_out.locked, "%s: the key is in the box the query named, and it unlocks the stairs down" % where)
 	board_verdict(where)
+	room_reach = ROOM_REACH
 	level.queue_free()
 	await t.process_frame
 
