@@ -148,7 +148,14 @@ static func index_of(id: int, mp: MultiplayerAPI) -> int:
 static func look_for(from: Node, id: int) -> Dictionary:
 	var fallback := index_of(id, from.multiplayer)
 	var net := from.get_node_or_null("/root/Net")
-	return loadout_look(net.look_of(id, fallback) if net else Cosmetics.default_loadout(fallback))
+	var look := loadout_look(net.look_of(id, fallback) if net else Cosmetics.default_loadout(fallback))
+	# Sat for a badge photo on the ground floor (GroundBadgeCam): the visitor badge
+	# is clipped where it shows, with their picture on it.
+	var game := from.get_node_or_null("/root/Game")
+	if game and (game.badge_photos as Array).has(id):
+		look.badge = true
+		look.badge_photo = true
+	return look
 
 
 ## A loadout (Cosmetics.clean) as a CharacterLooks dictionary. `tools` holds

@@ -16,8 +16,9 @@ signal selected(item: String)
 const HOTBAR_SIZE := 4
 ## Always carried, with their own keys; listed in the inventory but never on the hotbar.
 const FIXED := ["notebook", "flashlight"]
-## Clipped on, not held: carried and listed, but never on the hotbar.
-const WORN := ["visitor_badge"]
+## Clipped on, not held: carried and listed, but never on the hotbar (the ground
+## floor's staff keys hang from a belt loop).
+const WORN := ["visitor_badge", "staff_keys"]
 ## Everything a player can carry: id -> name and a line about it.
 const ITEMS := {
 	"notebook": {"name": "Notebook", "key": "Tab", "about": "Notes, tables and the work order."},
@@ -29,6 +30,7 @@ const ITEMS := {
 	"floppy_disk": {"name": "Floppy disk", "about": "3.5\", hand-labelled. The first thing in this building that isn't on its network."},
 	"stair_key": {"name": "Key ring", "about": "Brass. STAIR 1 / 18. Opens the stairwell door on floor 18."},
 	"first_aid_kit": {"name": "First-aid kit", "about": "Bandages, gauze, smelling salts. One use: you, or a teammate who's down."},
+	"staff_keys": {"name": "Staff keys", "about": "Three keys on a ring, tagged VISITOR BADGES, JANITOR and KITCHEN."},
 	"deck": {"name": "Portable deck", "about": "A rugged laptop, built to be dropped. Carry it: fitted and in range of a network, it's a terminal in your hands."},
 	# Gear (GEAR below): the environment kit's parts and tools (scripts/world/kit/).
 	"keyboard": {"name": "Keyboard", "about": "Beige, with a coiled cord. Plugs into a terminal."},

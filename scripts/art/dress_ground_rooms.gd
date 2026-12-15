@@ -67,8 +67,8 @@ static func visitor_badges(geo: Node3D, dress: Node3D) -> void:
 	var photo_e := 7.9
 	ArtDress.trim(dress, GroundFloor.at(room, photo_e, 1.55, 0.115), Vector3(1.3, 1.3, 0.02), ArtPalette.flat(Color(0.62, 0.72, 0.8), 0.9))
 	ArtDress.trim(dress, GroundFloor.at(room, photo_e, 2.22, 0.12), Vector3(1.36, 0.04, 0.04), ArtPalette.flat(Color(0.3, 0.31, 0.33), 0.5, 0.4))  # its roller
-	ArtProps.bar_stool(dress, GroundFloor.at(room, photo_e, 0, 0.8), 0.6, Color(0.14, 0.15, 0.18)).rotation_degrees.y = 180.0  # whoever sits faces the camera
-	_id_camera(geo, GroundFloor.at(room, photo_e, 0, 2.7))
+	ArtProps.bar_stool(dress, Vector3(GroundFloor.PHOTO_STOOL.x, 0, GroundFloor.PHOTO_STOOL.z), GroundFloor.PHOTO_STOOL.y, Color(0.14, 0.15, 0.18)).rotation_degrees.y = 180.0  # whoever sits faces the camera
+	_id_camera(geo, GroundFloor.ID_CAMERA)
 	# Waiting: three chairs under the window, two against the south wall.
 	var shells := [Color(0.28, 0.42, 0.55), Color(0.28, 0.42, 0.55), Color(0.72, 0.45, 0.2)]
 	for i in 3:
