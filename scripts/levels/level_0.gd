@@ -67,6 +67,10 @@ var cameras: GroundCameras
 var keys: GroundKeys
 ## Small change in the drawers and the kitchen's jar (GroundFinds).
 var finds: GroundFinds
+## The ID camera in visitor badges (GroundBadgeCam), and the staff rooms' papers
+## by name (GroundPapers).
+var badge_cam: GroundBadgeCam
+var papers := {}
 ## Receiving's platform scale, which weighs whoever stands on it (GroundScale).
 var parcel_scale: GroundScale
 var cable_run: CableAnchor
@@ -416,6 +420,8 @@ func build() -> void:
 	cameras = GroundCameras.fit(self)
 	keys = GroundKeys.fit(self, doors)
 	finds = GroundFinds.fit(self)
+	badge_cam = GroundBadgeCam.fit(self)
+	papers = GroundPapers.fit(geo, doors)
 	finds.found.connect(func(_amount, _peer): vending.enabled = true)  # even after Rourke's coffee
 	parcel_scale = GroundScale.fit(self)
 	cable_run = GroundFloor.cable_anchor(geo)

@@ -146,6 +146,10 @@ const EXTINGUISHERS := [
 const EXTINGUISHER_FOOT := Vector3(0, -0.25, -0.09)
 ## The security post's locker, in the corner past its door (the floor under it;
 ## its door is to the south).
+## Visitor badges' photo corner: the foot of the ID camera's stand, and the top
+## of the stool it looks at (DressGroundRooms.visitor_badges, GroundBadgeCam).
+const ID_CAMERA := Vector3(VISITOR_BADGES.position.x + 7.9, 0, VISITOR_BADGES.position.y + 2.7)
+const PHOTO_STOOL := Vector3(ID_CAMERA.x, 0.6, VISITOR_BADGES.position.y + 0.8)
 ## The key cabinet on the security post's east wall: the middle of its back, 1 cm
 ## off the wall (the dressing hangs it, GroundKeys hangs the staff keys in it).
 const KEY_CABINET := Vector3(SECURITY.position.x + SECURITY.size.x - 0.11, 1.55, SECURITY.position.y + 3.4)

@@ -123,6 +123,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_scale_tests.gd")
 			await _run_file("res://tests/ground_keys_tests.gd")
 			await _run_file("res://tests/ground_finds_tests.gd")
+			await _run_file("res://tests/ground_rooms_tests.gd")
 		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 

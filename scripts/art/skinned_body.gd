@@ -119,6 +119,8 @@ var _lower := 1.0
 var _clip := ""
 var _stoop := 0.0  # look.stoop
 
+## The grey of a badge's blank photo square in the model's vertex colours.
+const PHOTO_GREY := 0.549
 static var _scaled := {}  # "body|build|shape|mesh" -> [Mesh, Skin]
 static var _materials := {}
 
@@ -148,6 +150,8 @@ static func attach(rig: CharacterRig, look: Dictionary) -> SkinnedBody:
 			var m: Array = _shaped(body, build, shape, part, mi.mesh, mi.skin)
 			mi.mesh = m[0]
 			mi.skin = m[1]
+		if look.get("badge_photo", false) and (part.begins_with("Badge") or part.begins_with("Lanyard_badge")):
+			mi.mesh = _photo_badge(mi.mesh, look.hair, look.skin)
 		mi.material_override = _material(part, keep[part])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _casts_shadow(part) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sb._bind()
@@ -604,6 +608,34 @@ func _in_rig(node: Node3D, cache: Dictionary) -> Transform3D:
 	var t := _in_rig(node.get_parent_node_3d(), cache) * node.transform
 	cache[node] = t
 	return t
+
+
+## A copy of a badge's mesh with this character's picture in its photo square: the
+## square is the model's PHOTO_GREY vertices, and the picture is their hair over
+## their face, top to bottom (the ground floor's ID camera, GroundBadgeCam).
+static func _photo_badge(mesh: Mesh, hair: Color, skin: Color) -> Mesh:
+	var key := "photo|%d|%s|%s" % [mesh.get_instance_id(), hair.to_html(), skin.to_html()]
+	if _scaled.has(key):
+		return _scaled[key][0]
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		var low := INF
+		var high := -INF
+		for v in colors.size():
+			if absf(colors[v].r - PHOTO_GREY) < 0.02:
+				low = minf(low, verts[v].y)
+				high = maxf(high, verts[v].y)
+		for v in colors.size():
+			if absf(colors[v].r - PHOTO_GREY) < 0.02:
+				colors[v] = hair if verts[v].y > (low + high) / 2.0 else skin
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_TANGENT] = null
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_scaled[key] = [out, null]
+	return out
 
 
 ## A copy of a body part `build` times wider, with the skin moved to match, and

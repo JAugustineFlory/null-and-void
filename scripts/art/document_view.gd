@@ -264,7 +264,9 @@ func add_lines(lines: Array) -> void:
 ##   {"before", "filled", "after", "author"}         a printed blank filled in by hand
 ##   {"columns": ["NAME", "BADGE", ...], "widths"}   starts a ruled printed table (add "text": the names joined)
 ##   {"row": ["PIKE, H.", "", "22:00"], "text", "over"}  a table row filled in by hand;
-##       "over" is written across it in red pen ("NO SHOW")
+##       "over" is written across it in red pen ("NO SHOW"); "printed": n makes its
+##       first n cells part of the printed form, and "pen": i picks the hand (HANDS)
+##       instead of a pen of the row's own, for a sheet one person filled in
 ##   {"stamp": "RECEIVED 10/15", "color": "blue"}    a rubber stamp over the lines above
 ## Any line can add "stain": "coffee" (with "stain_at": a cell index on a row): a
 ## spill over it that hides what's under it. Copying a line copies its "text".
@@ -274,7 +276,7 @@ func add_entry(l: Variant) -> Control:
 	if d.has("columns"):
 		row = add_columns(d.columns, d.get("widths", []))
 	elif d.has("row"):
-		row = add_table_row(d.row, str(d.get("text", "")), str(d.get("over", "")))
+		row = add_table_row(d.row, str(d.get("text", "")), str(d.get("over", "")), int(d.get("printed", 0)), int(d.get("pen", -1)))
 	elif d.has("stamp"):
 		row = add_stamp(str(d.stamp), STAMP_BLUE if d.get("color", "") == "blue" else STAMP_RED)
 	elif d.has("filled"):
@@ -330,17 +332,24 @@ func add_columns(names: Array, widths: Array = []) -> Control:
 
 
 ## A row of the table, filled in by hand: each name in its own pen, with blank
-## cells left empty. `over` is written across the row in red ("NO SHOW").
-func add_table_row(values: Array, copy_text := "", over := "") -> Control:
+## cells left empty. `over` is written across the row in red ("NO SHOW"). The
+## first `printed` cells are the form's own print; `pen` (an index into HANDS)
+## is whose hand filled in the rest, when every row is the same person's.
+func add_table_row(values: Array, copy_text := "", over := "", printed := 0, pen_index := -1) -> Control:
 	if _columns.is_empty():
 		add_columns(values.map(func(_v): return ""))
 	var text := copy_text if copy_text != "" else "  ".join(values.filter(func(v): return str(v) != ""))
 	var row := _row(text)
 	var cells := _Cells.new()
 	cells.widths = _columns.duplicate()
-	var pen: Array = HANDS[absi(str(values[0] if values.size() > 0 else "").hash()) % HANDS.size()]
+	var pen: Array = HANDS[(pen_index if pen_index >= 0 else absi(str(values[0] if values.size() > 0 else "").hash())) % HANDS.size()]
 	for i in _columns.size():
 		var v := str(values[i]) if i < values.size() else ""
+		if i < printed:
+			var typed := NotebookArt.code(v, 15, ArtProps.PRINT_INK)
+			typed.autowrap_mode = TextServer.AUTOWRAP_OFF
+			cells.add_cell(typed, 46.0)
+			continue
 		var l := NotebookArt.hand(v, 25, pen[1])
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		if pen[0] == "old":
