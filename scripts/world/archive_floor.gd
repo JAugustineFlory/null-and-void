@@ -305,6 +305,67 @@ const MONITOR_DESK := Vector3(20.8, 0.4, -59.0)
 ## The microfiche room's fiche cabinets along its west wall (middles' z).
 const FICHE_CABINETS_Z := [-61.2, -59.0, -56.8]
 
+## The staff rooms open tonight: all of them, furnished.
+const OPEN_STAFF := ["women", "men", "workroom", "conservation", "processing", "darkroom", "break_room", "archivist", "janitor", "legal_hold", "plant"]
+## Where the night shift stepped out (Augustine 12-14 22:05Z): Voice's idle lines play
+## once someone walks in. Room id -> its floor area (x, z, width, depth).
+const IDLE_SPOTS := {
+	"records_desk": Rect2(-2.2, 1.3, 4.4, 2.5),
+	"microfiche": Rect2(9, -65, 12, 12),
+	"workroom": Rect2(-29.5, -9.5, 9, 13),
+	"conservation": Rect2(-29.5, -47.5, 9, 7),
+	"processing": Rect2(-7.5, -65.5, 15, 13),
+	"darkroom": Rect2(22.5, -65.5, 7, 13),
+	"archivist": Rect2(20.5, -3.5, 9, 7),
+	"break_room": Rect2(20.5, 4.5, 9, 11),
+}
+
+## The open staff rooms' solid furniture: room -> [name, block middle, size]. level_3
+## builds each as a block (navigation and the Shredder see it), the dressing hides
+## and draws it. Chairs and small things are drawn only.
+const STAFF_FURNITURE := {
+	"women": [["StallPanel", Vector3(-29.14, 1.05, 5.45), Vector3(1.5, 1.8, 0.03)], ["StallPanel", Vector3(-29.14, 1.05, 6.75), Vector3(1.5, 1.8, 0.03)], ["StallPanel", Vector3(-29.14, 1.05, 8.05), Vector3(1.5, 1.8, 0.03)]],
+	"men": [["StallPanel", Vector3(-29.14, 1.05, 11.45), Vector3(1.5, 1.8, 0.03)], ["StallPanel", Vector3(-29.14, 1.05, 12.75), Vector3(1.5, 1.8, 0.03)], ["StallPanel", Vector3(-29.14, 1.05, 14.05), Vector3(1.5, 1.8, 0.03)]],
+	"workroom": [
+		["WorkDesk", Vector3(-29.5, 0.38, -8.0), Vector3(0.75, 0.76, 1.5)], ["WorkDesk", Vector3(-29.5, 0.38, -5.6), Vector3(0.75, 0.76, 1.5)],
+		["WorkTable", Vector3(-25.0, 0.38, -7.0), Vector3(0.76, 0.76, 1.8)], ["WorkTable", Vector3(-25.0, 0.38, -5.0), Vector3(0.76, 0.76, 1.8)],
+		["WorkCabinet", Vector3(-28.6, 0.66, 3.57), Vector3(0.47, 1.32, 0.62)], ["WorkCabinet", Vector3(-28.1, 0.66, 3.57), Vector3(0.47, 1.32, 0.62)], ["WorkCabinet", Vector3(-27.6, 0.66, 3.57), Vector3(0.47, 1.32, 0.62)],
+	],
+	"conservation": [["ConservationBench", Vector3(-25.5, 0.45, -44.0), Vector3(2.6, 0.9, 1.1)], ["DryingRack", Vector3(-26.0, 0.95, -47.54), Vector3(2.4, 1.9, 0.6)]],
+	"processing": [
+		["SortingTable", Vector3(-3.5, 0.45, -60.0), Vector3(3.0, 0.9, 1.2)], ["SortingTable", Vector3(3.5, 0.45, -60.0), Vector3(3.0, 0.9, 1.2)],
+		["NewBoxes", Vector3(4.5, 0.6, -65.15), Vector3(1.2, 1.2, 1.2)], ["ProcDesk", Vector3(-5.5, 0.38, -65.3), Vector3(1.5, 0.76, 0.75)],
+		["FlatbedTrolley", Vector3(4.5, 0.25, -56.5), Vector3(1.2, 0.5, 0.7)],
+	],
+	"darkroom": [["WetBench", Vector3(22.46, 0.45, -60.5), Vector3(0.7, 0.9, 6.0)], ["EnlargerBench", Vector3(29.54, 0.45, -60.0), Vector3(0.7, 0.9, 4.0)]],
+	"break_room": [
+		["BreakCounter", Vector3(29.58, 0.45, 10.0), Vector3(0.6, 0.9, 3.0)], ["BreakFridge", Vector3(29.53, 0.9, 13.0), Vector3(0.7, 1.8, 0.7)],
+		["BreakVending", Vector3(22.5, 0.9, 4.52), Vector3(1.0, 1.8, 0.8)], ["BreakTable", Vector3(24.5, 0.38, 10.5), Vector3(1.6, 0.76, 0.9)],
+		["BreakSofa", Vector3(24.5, 0.4, 15.43), Vector3(2.6, 0.8, 0.9)],
+	],
+	"archivist": [
+		["ArchDesk", Vector3(27.2, 0.38, 0.0), Vector3(0.75, 0.76, 1.6)], ["ArchShelf", Vector3(25.5, 1.05, -3.64), Vector3(3.0, 2.1, 0.4)],
+		["ArchCabinet", Vector3(28.4, 0.66, 3.57), Vector3(0.47, 1.32, 0.62)], ["ArchCabinet", Vector3(28.9, 0.66, 3.57), Vector3(0.47, 1.32, 0.62)],
+	],
+	"janitor": [["JanShelf", Vector3(29.63, 1.0, -7.0), Vector3(0.5, 2.0, 2.0)], ["JanSink", Vector3(27.0, 0.3, -4.47), Vector3(0.8, 0.6, 0.7)]],
+	"legal_hold": [
+		["LegalCage", Vector3(25.0, 1.2, -22.45), Vector3(0.05, 2.4, 6.9)], ["LegalCage", Vector3(25.0, 1.2, -13.55), Vector3(0.05, 2.4, 6.9)],
+		["LegalShelf", Vector3(29.6, 1.1, -23.0), Vector3(0.5, 2.2, 4.0)], ["LegalShelf", Vector3(29.6, 1.1, -18.0), Vector3(0.5, 2.2, 4.0)], ["LegalShelf", Vector3(29.6, 1.1, -13.0), Vector3(0.5, 2.2, 4.0)],
+	],
+	"plant": [["PlantAHU", Vector3(27.0, 1.1, -44.0), Vector3(3.0, 2.2, 2.4)], ["PlantPump", Vector3(22.5, 0.4, -41.0), Vector3(1.0, 0.8, 0.6)]],
+}
+
+
+## The `i`th piece called `label` in a staff room's furniture: [middle, size].
+static func staff_piece(room: String, label: String, i := 0) -> Array:
+	var n := 0
+	for f in STAFF_FURNITURE[room]:
+		if f[0] == label:
+			if n == i:
+				return [f[1], f[2]]
+			n += 1
+	return [Vector3.ZERO, Vector3.ZERO]
+
 ## The kept rooms' furniture: [name, block middle, block size, the way its front faces
 ## (yaw, 0 = +z)]. level_3 builds each as a solid block, the dressing draws it by name.
 ## Backs stand 6 cm off the wall (clear of the panelling and skirting).

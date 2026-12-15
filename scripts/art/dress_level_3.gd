@@ -93,6 +93,7 @@ static func apply(level: LevelBase) -> void:
 	_microfiche(level, dress)
 	_safe_room(level, dress)
 	_furniture(level, dress)
+	_staff_rooms(level, dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -1047,3 +1048,367 @@ static func _prints(dress: Node3D, mesh_name: String, spots: Array, out: Vector3
 		fr.box(Vector3(-0.06, -0.02, 0.035), Vector3(0.18, 0.2, 0.002), tones[(k + 1) % tones.size()].darkened(0.3))
 		m.commit(dress, mesh_name, false, 0.5)
 		k += 1
+
+
+# --- Staff rooms (west column, north band) ----------------------------------------------
+
+## The staff rooms open tonight, furnished as the night shift left them: a lamp still
+## on, a coat on a chair. Solid pieces are blocks in the level (named by one first
+## word), drawn here; props are the shared kit's.
+static func _staff_rooms(level: LevelBase, dress: Node3D) -> void:
+	# Tiles to shoulder height in the restrooms, skirting everywhere else.
+	var tiles := ArtPalette.surface("floor_tile", Color(0.92, 0.95, 0.95))
+	for k in F.OPEN_STAFF:
+		var r: Rect2 = F.STAFF_ROOMS[k][0]
+		if k in ["women", "men"]:
+			ArtDress.skirting(dress, F.mid(r), F.box_size(r, F.ROOM_H), F.gaps(k), 1.5, tiles)
+		else:
+			ArtDress.skirting(dress, F.mid(r), F.box_size(r, F.ROOM_H), F.gaps(k))
+	var wr: Rect2 = F.STAFF_ROOMS["workroom"][0]
+	_prints(dress, "WorkroomPrints", [Vector3(F.east(wr) - 0.1, 1.7, -7.0), Vector3(F.east(wr) - 0.1, 1.7, 1.0)], Vector3.LEFT)
+	var cr: Rect2 = F.STAFF_ROOMS["conservation"][0]
+	_prints(dress, "ConservationPrints", [Vector3(F.mid(cr).x + 2.5, 1.7, F.south(cr) - 0.1)], Vector3.FORWARD)
+	var pr: Rect2 = F.STAFF_ROOMS["processing"][0]
+	_prints(dress, "ProcessingPrints", [Vector3(F.west(pr) + 0.1, 1.7, -60.0)], Vector3.RIGHT)
+	_prints(dress, "ProcessingPrints", [Vector3(F.east(pr) - 0.1, 1.7, -61.0)], Vector3.LEFT)
+	_restroom(level, dress, F.STAFF_ROOMS["women"][0], false)
+	_restroom(level, dress, F.STAFF_ROOMS["men"][0], true)
+	_workroom(level, dress, F.STAFF_ROOMS["workroom"][0])
+	_conservation(level, dress, F.STAFF_ROOMS["conservation"][0])
+	_processing(level, dress, F.STAFF_ROOMS["processing"][0])
+	_darkroom(level, dress, F.STAFF_ROOMS["darkroom"][0])
+	_break_room(level, dress, F.STAFF_ROOMS["break_room"][0])
+	_archivist(level, dress, F.STAFF_ROOMS["archivist"][0])
+	_janitor(level, dress, F.STAFF_ROOMS["janitor"][0])
+	_legal_hold(level, dress, F.STAFF_ROOMS["legal_hold"][0])
+	_plant(level, dress, F.STAFF_ROOMS["plant"][0])
+
+
+## A staff room's furniture block (F.STAFF_FURNITURE), its greybox hidden; the frame
+## to draw it in (centre at the block's middle, front toward `yaw`).
+static func _solid(level: LevelBase, m: ArtMesh, room: String, label: String, yaw: float, i := 0) -> Frame:
+	var center: Vector3 = F.staff_piece(room, label, i)[0]
+	_hide(level.geo, label, center)
+	return Frame.new(m, center, yaw)
+
+
+## A desk lamp left on: the model and a small warm light under its shade.
+static func _lamp_on(dress: Node3D, at: Vector3, yaw: float) -> void:
+	ArtProps.model(dress, "desk_lamp", at, yaw, Vector3.ONE, false)
+	var l := OmniLight3D.new()
+	l.name = "LampLeftOn"
+	l.light_color = ArtPalette.LIGHT_WARM
+	l.light_energy = 0.9
+	l.omni_range = 4.5
+	l.position = at + Vector3(0, 0.35, 0)
+	dress.add_child(l)
+
+
+## A coat slung over a chair back (`at` the chair's seat point, `yaw` the chair's).
+static func _coat(m: ArtMesh, at: Vector3, yaw: float, tone: Color) -> void:
+	var fr := Frame.new(m, at, yaw)
+	fr.box(Vector3(0, 0.38, 0.23), Vector3(0.44, 0.5, 0.05), tone)
+	fr.box(Vector3(0, 0.62, 0.21), Vector3(0.4, 0.04, 0.1), tone.darkened(0.15))
+	for sx in [-0.17, 0.17]:
+		fr.box(Vector3(sx, 0.2, 0.18), Vector3(0.1, 0.42, 0.06), tone.darkened(0.08))
+
+
+## Restrooms: three stalls on the west wall, basins and a mirror on the far wall,
+## a dryer by the door. The men's get two urinals on the shared wall.
+static func _restroom(level: LevelBase, dress: Node3D, r: Rect2, men: bool) -> void:
+	var m := ArtMesh.new()
+	var wx := F.west(r) + 0.1
+	var far := F.south(r) - 0.1
+	var near := F.north(r) + 0.1
+	var tile := Color(0.82, 0.84, 0.8)
+	var panel := Color(0.55, 0.6, 0.66) if men else Color(0.62, 0.52, 0.56)
+	# Stalls: partitions 1.5 m out from the west wall, raised off the floor.
+	var z0 := near + 0.05
+	for k in 3:
+		var za := z0 + k * 1.3
+		ArtDress.visual_only(ArtProps.toilet(dress, Vector3(wx + 0.29, 0, za + 0.65), -90))
+		_hide(level.geo, "StallPanel", Vector3(wx + 0.76, 1.05, za + 1.3))
+		m.box(Vector3(wx + 0.76, 1.05, za + 1.3), Vector3(1.5, 1.8, 0.03), panel)
+		# The front: a post each side of the open door.
+		m.box(Vector3(wx + 1.52, 1.05, za + 0.1), Vector3(0.03, 1.8, 0.2), panel)
+		m.box(Vector3(wx + 1.52, 1.05, za + 1.2), Vector3(0.03, 1.8, 0.2), panel)
+		m.box(Vector3(wx + 1.1, 1.05, za + 0.31), Vector3(0.82, 1.7, 0.025), panel.lightened(0.08), -70.0)  # the door, swung in
+	# Basins on the far wall, a mirror over them, the dryer by the door.
+	var bz := far - 0.28
+	m.box(Vector3(wx + 4.0, 0.84, bz), Vector3(2.6, 0.06, 0.56), Color(0.86, 0.84, 0.8))
+	for bx in [wx + 3.3, wx + 4.7]:
+		m.box(Vector3(bx, 0.86, bz), Vector3(0.4, 0.03, 0.32), Color(0.95, 0.95, 0.94))
+		m.rod(Vector3(bx, 0.87, far - 0.04), Vector3(bx, 0.98, far - 0.1), 0.012, Color(0.75, 0.76, 0.78))
+	m.box(Vector3(wx + 4.0, 0.42, bz + 0.2), Vector3(2.6, 0.78, 0.02), tile.darkened(0.1))
+	ArtProps.restroom_mirror(dress, Vector3(wx + 4.0, 1.62, far - 0.04), 0, 2.4)
+	ArtProps.hand_dryer(dress, Vector3(F.east(r) - 1.0, 1.2, far - 0.035), 0)
+	if men:
+		for ux in [wx + 4.4, wx + 5.2]:
+			m.box(Vector3(ux, 0.75, near + 0.17), Vector3(0.38, 0.6, 0.32), Color(0.93, 0.93, 0.91))
+	m.commit(dress, "Restroom", true, 0.25, 0.1)
+	Greybox.ceiling_light(level.geo, Vector3(F.mid(r).x + 1.5, F.ROOM_H - 0.02, F.mid(r).z), 6.0, 0.8)
+
+
+## The records workroom: desks along the west wall (one lamp left on, a coat on its
+## chair), two tables pushed together for sorting, filing cabinets by the far wall.
+static func _workroom(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var wx := F.west(r) + 0.1
+	for z in [-8.0, -5.6]:
+		_hide(level.geo, "WorkDesk", Vector3(wx + 0.4, 0.38, z))
+		ArtDress.visual_only(ArtProps.desk(dress, Vector3(wx + 0.4, 0, z), -90, 1.5))
+		ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(wx + 1.15, 0, z), 90))
+	_lamp_on(dress, Vector3(wx + 0.25, 0.76, -8.5), 60.0)
+	_coat(m, Vector3(wx + 1.15, 0.46, -8.0), 90.0, Color(0.32, 0.28, 0.22))
+	m.box(Vector3(wx + 0.5, 0.8, -7.7), Vector3(0.09, 0.1, 0.09), Color(0.85, 0.85, 0.82))  # a cold coffee
+	for z in [-7.0, -5.0]:
+		_hide(level.geo, "WorkTable", Vector3(-25.0, 0.38, z))
+		ArtDress.visual_only(ArtKit.folding_table(dress, Vector3(-25.0, 0, z), 90, 1.8))
+	for z in [-7.4, -6.2, -5.4, -4.4]:
+		ArtDress.visual_only(ArtKit.folding_chair(dress, Vector3(-24.2, 0, z), 90))
+	for k in 6:
+		m.box(Vector3(-25.0 + (k % 2) * 0.4 - 0.2, 0.86 + floori(k / 2.0) * 0.0, -7.6 + k * 0.5), Vector3(0.34, 0.2, 0.44), BOX_TONES[k % BOX_TONES.size()])
+	var sz := F.south(r) - 0.1
+	for x in [-28.6, -28.1, -27.6]:
+		_hide(level.geo, "WorkCabinet", Vector3(x, 0.66, sz - 0.33))
+		ArtDress.visual_only(ArtProps.filing_cabinet(dress, Vector3(x, 0, sz - 0.33), 0))
+	m.commit(dress, "WorkroomBits", true, 0.6)
+	Greybox.ceiling_light(level.geo, Vector3(-25.0, F.ROOM_H - 0.02, -2.0), 6.0, 0.5)
+
+
+## Conservation: a bench under a magnifier lamp, a wire drying rack with a water-
+## damaged box drying on it, a sink, and a lanyard on the bench with no badge in it.
+static func _conservation(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var c := F.mid(r)
+	var fr := _solid(level, m, "conservation", "ConservationBench", 0.0)
+	fr.box(Vector3(0, 0.43, 0), Vector3(2.6, 0.04, 1.1), Color(0.86, 0.86, 0.84))
+	fr.box(Vector3(0, -0.02, 0), Vector3(2.5, 0.86, 1.0), Color(0.5, 0.52, 0.5))
+	fr.box(Vector3(-0.5, 0.46, 0.1), Vector3(0.5, 0.01, 0.36), Color(0.85, 0.8, 0.66))  # a page laid flat to dry
+	fr.box(Vector3(0.6, 0.455, 0.25), Vector3(0.5, 0.008, 0.018), Color(0.15, 0.3, 0.6))  # the lanyard
+	fr.box(Vector3(0.88, 0.457, 0.25), Vector3(0.05, 0.01, 0.035), Color(0.7, 0.7, 0.72))  # its clip, empty
+	_lamp_on(dress, Vector3(c.x - 1.5, 0.9, c.z - 0.35), 140.0)
+	ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(c.x - 0.5, 0, c.z + 0.9), 0))
+	# The drying rack on the north wall: wire shelves, sheets on each, the box on top.
+	var nz := F.north(r) + 0.1
+	var rack := _solid(level, m, "conservation", "DryingRack", 0.0)
+	for k in 5:
+		rack.box(Vector3(0, -0.85 + k * 0.42, 0), Vector3(2.36, 0.012, 0.56), Color(0.7, 0.72, 0.74))
+		rack.box(Vector3(-0.4 + (k % 2) * 0.6, -0.84 + k * 0.42, 0), Vector3(0.6, 0.006, 0.42), Color(0.9, 0.86, 0.72))
+	for x in [-1.17, 1.17]:
+		rack.box(Vector3(x, 0, 0), Vector3(0.025, 1.9, 0.58), Color(0.6, 0.62, 0.64))
+	rack.box(Vector3(0.5, 0.99, 0), Vector3(0.5, 0.34, 0.38), Color(0.45, 0.36, 0.24))  # the box, water-stained dark
+	rack.box(Vector3(0.5, 0.88, 0.191), Vector3(0.48, 0.1, 0.004), Color(0.3, 0.24, 0.16))  # the tide mark
+	# A sink on the west wall.
+	var wx := F.west(r) + 0.1
+	ArtProps.kitchen_counter(dress, Vector3(wx + 0.31, 0, c.z + 1.6), -90, 1.4, 0.6, 0.9)
+	m.box(Vector3(wx + 0.31, 0.89, c.z + 1.6), Vector3(0.4, 0.02, 0.5), Color(0.75, 0.76, 0.78))
+	m.commit(dress, "ConservationBits", true, 0.6)
+
+
+## Records processing: sorting tables, a pallet of new boxes, a flatbed trolley, the
+## supervisor's desk with its lamp on.
+static func _processing(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var c := F.mid(r)
+	for k in 2:
+		var t := _solid(level, m, "processing", "SortingTable", 0.0, k)
+		t.box(Vector3(0, 0.43, 0), Vector3(3.0, 0.04, 1.2), Color(0.62, 0.6, 0.55))
+		for sx in [-1.4, 1.4]:
+			for sz in [-0.5, 0.5]:
+				t.box(Vector3(sx, -0.02, sz), Vector3(0.05, 0.86, 0.05), Color(0.25, 0.25, 0.26))
+		for j in 5:
+			t.box(Vector3(-1.1 + j * 0.55, 0.47 + (j % 2) * 0.02, -0.2 + (j % 3) * 0.15), Vector3(0.36, 0.04 + (j % 2) * 0.04, 0.28), [CARD, Color(0.8, 0.85, 0.92), BOX_TONES[j % 5]][j % 3])
+	var nz := F.north(r) + 0.1
+	var pal := _solid(level, m, "processing", "NewBoxes", 0.0)
+	for layer in 3:
+		for i in 2:
+			pal.box(Vector3(-0.3 + i * 0.6, -0.4 + layer * 0.4, 0), Vector3(0.58, 0.38, 1.18), Color(0.86, 0.84, 0.78) if layer % 2 == 0 else BOX_TONES[0])
+	var desk_at: Vector3 = F.staff_piece("processing", "ProcDesk")[0] * Vector3(1, 0, 1)
+	_hide(level.geo, "ProcDesk", desk_at + Vector3(0, 0.38, 0))
+	ArtDress.visual_only(ArtProps.desk(dress, desk_at, 180, 1.5))
+	ArtDress.visual_only(ArtProps.office_chair(dress, desk_at + Vector3(0, 0, 0.75), 0))
+	_lamp_on(dress, desk_at + Vector3(0.5, 0.76, -0.15), 200.0)
+	_coat(m, Vector3(desk_at.x, 0.46, desk_at.z + 0.75), 0.0, Color(0.2, 0.24, 0.3))
+	var trolley := _solid(level, m, "processing", "FlatbedTrolley", 0.0)
+	trolley.box(Vector3(0, -0.05, 0), Vector3(1.2, 0.04, 0.7), Color(0.3, 0.4, 0.6))
+	trolley.rod(Vector3(0.58, -0.05, -0.3), Vector3(0.58, 0.25, -0.3), 0.015, Color(0.3, 0.4, 0.6))
+	trolley.rod(Vector3(0.58, -0.05, 0.3), Vector3(0.58, 0.25, 0.3), 0.015, Color(0.3, 0.4, 0.6))
+	trolley.box(Vector3(-0.2, 0.15, 0), Vector3(0.6, 0.36, 0.44), BOX_TONES[1])
+	m.commit(dress, "ProcessingBits", true, 0.6)
+	Greybox.ceiling_light(level.geo, Vector3(c.x, F.ROOM_H - 0.02, c.z - 1.0), 7.0, 0.5)
+
+
+## The darkroom: wet bench with trays and a sink on the west wall, enlargers on the
+## east bench, a line of prints drying (blank, no faces), the red safelight on.
+static func _darkroom(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var c := F.mid(r)
+	var wx := F.west(r) + 0.1
+	var ex := F.east(r) - 0.1
+	var wet := _solid(level, m, "darkroom", "WetBench", 90.0)
+	wet.box(Vector3(0, 0.43, 0), Vector3(6.0, 0.04, 0.7), Color(0.2, 0.2, 0.22))
+	wet.box(Vector3(0, -0.02, 0), Vector3(5.9, 0.86, 0.62), Color(0.32, 0.3, 0.28))
+	for k in 3:
+		wet.box(Vector3(-1.6 + k * 0.7, 0.47, 0.05), Vector3(0.5, 0.04, 0.4), [Color(0.85, 0.85, 0.85), Color(0.75, 0.2, 0.15), Color(0.2, 0.35, 0.6)][k])
+	var dry := _solid(level, m, "darkroom", "EnlargerBench", -90.0)
+	dry.box(Vector3(0, 0.43, 0), Vector3(4.0, 0.04, 0.7), Color(0.2, 0.2, 0.22))
+	dry.box(Vector3(0, -0.02, 0), Vector3(3.9, 0.86, 0.62), Color(0.32, 0.3, 0.28))
+	for k in 2:
+		var x := -1.0 + k * 2.0
+		dry.box(Vector3(x, 0.47, 0.0), Vector3(0.5, 0.04, 0.45), Color(0.9, 0.9, 0.9))
+		dry.rod(Vector3(x, 0.49, -0.2), Vector3(x, 1.4, -0.2), 0.03, Color(0.15, 0.15, 0.15))
+		dry.box(Vector3(x, 1.05, -0.05), Vector3(0.24, 0.3, 0.3), Color(0.12, 0.12, 0.13))
+	# The drying line across the room, prints pegged on it (blank).
+	m.rod(Vector3(wx + 0.05, 2.45, c.z + 2.5), Vector3(ex - 0.05, 2.45, c.z + 2.5), 0.004, Color(0.8, 0.8, 0.8))
+	for k in 7:
+		var x := wx + 1.0 + k * 0.85
+		m.box(Vector3(x, 2.3, c.z + 2.5), Vector3(0.24, 0.3, 0.004), Color(0.92, 0.92, 0.9) if k % 3 else Color(0.35, 0.35, 0.36))
+	var safe := OmniLight3D.new()
+	safe.name = "Safelight"
+	safe.light_color = Color(1.0, 0.18, 0.1)
+	safe.light_energy = 0.8
+	safe.omni_range = 6.0
+	safe.position = Vector3(c.x, F.ROOM_H - 0.4, c.z)
+	dress.add_child(safe)
+	m.box(Vector3(c.x, F.ROOM_H - 0.2, c.z), Vector3(0.22, 0.14, 0.22), Color(0.5, 0.08, 0.06))
+	m.commit(dress, "DarkroomBits", true, 0.6)
+
+
+# --- Staff rooms (east column) ---------------------------------------------------------
+
+## The break room: a counter with the coffee maker and microwave, a fridge, a
+## vending machine and a water cooler (both work, for a few), a table, a sofa.
+static func _break_room(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var counter := _solid(level, m, "break_room", "BreakCounter", -90.0)
+	ArtDress.visual_only(ArtProps.kitchen_counter(dress, counter.c - Vector3(0, 0.45, 0), 90, 3.0, 0.6, 0.9))
+	ArtDress.visual_only(ArtProps.coffee_maker(dress, counter.c + Vector3(0.05, 0.45, -0.8), 90))
+	ArtDress.visual_only(ArtProps.microwave(dress, counter.c + Vector3(0.05, 0.45, 0.7), 90))
+	var fridge := _solid(level, m, "break_room", "BreakFridge", -90.0)
+	fridge.box(Vector3.ZERO, Vector3(0.7, 1.8, 0.7), Color(0.88, 0.88, 0.86))
+	fridge.box(Vector3(0, 0.45, 0.352), Vector3(0.66, 0.02, 0.004), Color(0.6, 0.6, 0.6))
+	fridge.box(Vector3(0.28, 0.1, 0.37), Vector3(0.03, 0.5, 0.03), Color(0.7, 0.7, 0.72))
+	var vend := _solid(level, m, "break_room", "BreakVending", 0.0)
+	vend.box(Vector3(0, 0, -0.01), Vector3(1.0, 1.8, 0.78), Color(0.55, 0.12, 0.1))
+	ArtProps.vending_front(dress, vend.c + Vector3(0, 0, 0.405), 180, Vector2(0.96, 1.76), Color(0.55, 0.12, 0.1))
+	_aim_only(PropUse.make(dress, "arc_vending", "snack_machine", vend.c + Vector3(0, 0, 0.5), Vector3(0.9, 1.6, 0.3)).serves(PropUse.seeded_count("arc_vending", 0, 5)))
+	var cooler := F.west(r) + 4.0
+	ArtDress.visual_only(ArtProps.water_cooler(dress, Vector3(cooler, 0, F.north(r) + 0.3), 180))
+	_aim_only(PropUse.make(dress, "arc_cooler", "water_cooler", Vector3(cooler, 1.0, F.north(r) + 0.35), Vector3(0.36, 0.5, 0.36)).serves(5))
+	var table := _solid(level, m, "break_room", "BreakTable", 0.0)
+	table.box(Vector3(0, 0.36, 0), Vector3(1.6, 0.04, 0.9), Color(0.75, 0.72, 0.66))
+	for sx in [-0.7, 0.7]:
+		for sz in [-0.38, 0.38]:
+			table.box(Vector3(sx, -0.02, sz), Vector3(0.04, 0.72, 0.04), Color(0.25, 0.25, 0.26))
+	table.box(Vector3(0.3, 0.43, 0.1), Vector3(0.09, 0.1, 0.09), Color(0.8, 0.3, 0.2))  # a mug left out
+	for k in 4:
+		var side := -1.0 if k < 2 else 1.0
+		var x := table.c.x - 0.4 + (k % 2) * 0.8
+		ArtDress.visual_only(ArtProps.cafe_chair(dress, Vector3(x, 0, table.c.z + side * 0.8), 0.0 if side > 0 else 180.0))
+	_hide(level.geo, "BreakSofa", F.staff_piece("break_room", "BreakSofa")[0])
+	ArtDress.visual_only(ArtProps.sofa(dress, F.staff_piece("break_room", "BreakSofa")[0] * Vector3(1, 0, 1), 0, 2.6, 0.9))
+	m.commit(dress, "BreakBits", true, 0.5)
+	Greybox.ceiling_light(level.geo, Vector3(F.mid(r).x, F.ROOM_H - 0.02, F.mid(r).z), 6.0, 0.6)
+
+
+## Something to press that nobody bumps into: the aim layer only.
+static func _aim_only(press: CollisionObject3D) -> void:
+	press.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)
+	press.collision_mask = 0
+
+
+## The archivist's office: a desk facing the door, the lamp still on, reference
+## shelving, filing, two visitor chairs.
+static func _archivist(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var desk: Vector3 = F.staff_piece("archivist", "ArchDesk")[0]
+	_hide(level.geo, "ArchDesk", desk)
+	ArtDress.visual_only(ArtProps.desk(dress, desk * Vector3(1, 0, 1), -90, 1.6))
+	ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(desk.x + 0.8, 0, desk.z), 90))
+	_coat(m, Vector3(desk.x + 0.8, 0.46, desk.z), 90.0, Color(0.36, 0.2, 0.18))
+	for z in [-0.5, 0.5]:
+		ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(desk.x - 0.95, 0, desk.z + z), -90), WOOD_SEAT)
+	_lamp_on(dress, Vector3(desk.x - 0.1, 0.76, desk.z + 0.6), 250.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1880
+	var shelf := _solid(level, m, "archivist", "ArchShelf", 0.0)
+	_bookcase(shelf, Vector3(3.0, 2.1, 0.4), rng)
+	for k in 2:
+		var at: Vector3 = F.staff_piece("archivist", "ArchCabinet", k)[0]
+		_hide(level.geo, "ArchCabinet", at)
+		ArtDress.visual_only(ArtProps.filing_cabinet(dress, at * Vector3(1, 0, 1), 0))
+	m.commit(dress, "ArchivistBits", true, 0.6)
+
+
+## The janitor's closet, through the supply closet: a mop sink, a steel shelf of
+## cleaning supplies, a bucket and a wet floor sign.
+static func _janitor(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var sink := _solid(level, m, "janitor", "JanSink", 180.0)
+	sink.box(Vector3(0, 0, 0), Vector3(0.8, 0.6, 0.7), Color(0.85, 0.85, 0.83))
+	sink.box(Vector3(0, 0.29, 0.03), Vector3(0.66, 0.02, 0.52), Color(0.5, 0.52, 0.53))
+	sink.rod(Vector3(0, 0.3, -0.3), Vector3(0, 0.75, -0.33), 0.015, Color(0.7, 0.71, 0.73))
+	var shelf := _solid(level, m, "janitor", "JanShelf", -90.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1881
+	_shred_shelf(shelf, Vector3(2.0, 2.0, 0.5), rng)
+	m.rod(Vector3(25.0, 0, -5.0), Vector3(25.1, 1.4, -4.3), 0.015, Color(0.55, 0.42, 0.26))  # a mop against the wall
+	m.box(Vector3(25.6, 0.17, -5.4), Vector3(0.4, 0.34, 0.32), ArtPalette.SAFETY_YELLOW)  # the bucket
+	ArtDress.visual_only(ArtProps.wet_floor_sign(dress, Vector3(26.0, 0, -8.6), 30.0))
+	m.commit(dress, "JanitorBits", true, 0.5)
+	Greybox.ceiling_light(level.geo, Vector3(F.mid(r).x, F.ROOM_H - 0.02, F.mid(r).z), 4.0, 0.4)
+
+
+## Legal hold: a wire cage across the room (its gate opening), steel shelving of
+## sealed boxes inside, red tape across every lid.
+static func _legal_hold(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var wire := Color(0.55, 0.57, 0.58)
+	for k in 2:
+		var cage := _solid(level, m, "legal_hold", "LegalCage", 90.0, k)
+		var half := 3.45
+		for p in 11:
+			cage.box(Vector3(-half + p * 0.69, 0, 0), Vector3(0.04, 2.4, 0.04), wire)
+		for y in [-1.18, 0.0, 1.18]:
+			cage.box(Vector3(0, y, 0), Vector3(6.9, 0.03, 0.03), wire)
+		for w in 45:
+			cage.box(Vector3(-half + 0.15 + w * 0.15, 0, 0), Vector3(0.006, 2.3, 0.006), wire.darkened(0.2))  # the mesh
+	for k in 3:
+		var shelf := _solid(level, m, "legal_hold", "LegalShelf", -90.0, k)
+		var w := 2.0
+		for x in [-w + 0.02, w - 0.02]:
+			for z in [-0.23, 0.23]:
+				shelf.box(Vector3(x, 0, z), Vector3(0.035, 2.2, 0.035), ENAMEL)
+		for lv in 4:
+			var y := -0.98 + lv * 0.6
+			shelf.box(Vector3(0, y, 0), Vector3(3.96, 0.03, 0.46), DECK)
+			for b in 7:
+				var bx := -1.65 + b * 0.55
+				shelf.box(Vector3(bx, y + 0.2, 0), Vector3(0.44, 0.37, 0.4), BOX_TONES[(b + lv + k) % BOX_TONES.size()])
+				shelf.box(Vector3(bx, y + 0.386, 0), Vector3(0.05, 0.004, 0.41), Color(0.75, 0.1, 0.08))  # the seal tape
+	m.commit(dress, "LegalBits", true, 0.6, 0.2)
+	Greybox.ceiling_light(level.geo, Vector3(F.mid(r).x, F.ROOM_H - 0.02, F.mid(r).z), 7.0, 0.45)
+
+
+## The plant room: an air handler humming, a pump, pipes along the ceiling and an
+## electrical panel.
+static func _plant(level: LevelBase, dress: Node3D, r: Rect2) -> void:
+	var m := ArtMesh.new()
+	var ahu := _solid(level, m, "plant", "PlantAHU", -90.0)
+	ahu.box(Vector3.ZERO, Vector3(2.4, 2.2, 3.0), Color(0.6, 0.62, 0.6))
+	for k in 3:
+		ahu.box(Vector3(-0.8 + k * 0.8, 0.0, 1.505), Vector3(0.7, 1.9, 0.01), Color(0.55, 0.57, 0.55))
+		ahu.box(Vector3(-0.5 + k * 0.8, 0.0, 1.52), Vector3(0.04, 0.2, 0.03), Color(0.2, 0.2, 0.2))
+	ahu.rod(Vector3(0, 1.1, 0), Vector3(0, F.ROOM_H - 1.1, 0), 0.35, Color(0.62, 0.64, 0.66))  # the duct up
+	var pump := _solid(level, m, "plant", "PlantPump", 0.0)
+	pump.box(Vector3(0, -0.3, 0), Vector3(1.0, 0.2, 0.6), Color(0.2, 0.22, 0.25))
+	pump.rod(Vector3(-0.4, 0.05, 0), Vector3(0.2, 0.05, 0), 0.22, Color(0.2, 0.35, 0.6))
+	pump.box(Vector3(0.35, 0.05, 0), Vector3(0.3, 0.45, 0.4), Color(0.2, 0.35, 0.6))
+	var nz := F.north(r) + 0.1
+	for k in 3:
+		m.rod(Vector3(F.west(r) + 0.2, 2.7 - k * 0.18, nz + 0.2 + k * 0.2), Vector3(F.east(r) - 0.2, 2.7 - k * 0.18, nz + 0.2 + k * 0.2), 0.06, [Color(0.2, 0.45, 0.25), Color(0.6, 0.15, 0.1), Color(0.55, 0.57, 0.58)][k], 8)
+	m.box(Vector3(F.west(r) + 1.5, 1.4, nz + 0.11), Vector3(0.9, 1.2, 0.2), Color(0.5, 0.52, 0.5))  # the electrical panel
+	m.box(Vector3(F.west(r) + 1.5, 1.4, nz + 0.215), Vector3(0.84, 1.14, 0.01), Color(0.45, 0.47, 0.45))
+	m.commit(dress, "PlantBits", true, 0.5, 0.3)
+	Greybox.ceiling_light(level.geo, Vector3(F.mid(r).x - 2.0, F.ROOM_H - 0.02, F.mid(r).z + 1.5), 6.0, 0.45)
