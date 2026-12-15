@@ -1,0 +1,1 @@
+- **Added:** The security floor's breaker box has a fifth breaker. Reset it and the dead lift past the exit door comes back to life, offering another way down to the floor below.

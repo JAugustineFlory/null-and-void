@@ -29,6 +29,10 @@ const CRATE_H := 1.2
 ## How loud the floor's big noises are to the Watcher (1 = carries HEAR_RANGE metres).
 const GLASS_LOUDNESS := 1.0
 const GRATE_LOUDNESS := 0.8
+## The breaker box: B-1 to B-4 are the door puzzle's (one of them runs SEC-EXIT's
+## actuator); B-5 runs the exit lift's hoist, off since the lockdown (X5, E9).
+const BREAKERS := 5
+const LIFT_BREAKER := 5
 ## Where the SEC-EXIT door's bolt and motor are: its sounds come from here.
 var SEC_EXIT_FRAME := SecurityFloor.door_at("SEC-EXIT", 1.2)
 ## Where each camera can see, as boxes in the level's own space (see _in()).
@@ -559,8 +563,8 @@ func _build_panel() -> void:
 	Greybox.label(geo, SecurityFloor.at("breaker_box") + Vector3(0.03, 0.42, 0), "BREAKERS", 26, Color(0.9, 0.9, 0.8), 90)
 	breaker_status = Greybox.label(geo, SecurityFloor.at("breaker_box") + Vector3(0.03, 0.56, 0), "", 22, Color(1.0, 0.4, 0.33), 90)
 	breaker_status.name = "BreakerStatus"
-	for i in range(1, 5):
-		var at := SecurityFloor.at("breaker_box") + Vector3(0.04, -0.05, -0.5 + (i - 1) * 0.33)
+	for i in range(1, BREAKERS + 1):
+		var at := SecurityFloor.at("breaker_box") + Vector3(0.04, -0.05, 0.5 - (i - 1) * 0.25)  # B-1 on the left as you face it
 		var b := Interactable.create(geo, at, Vector3(0.06, 0.18, 0.12), "Reset breaker B-%d" % i, Color(0.1, 0.1, 0.1))
 		b.used.connect(_on_breaker.bind(i))
 		breakers[i] = b
@@ -1675,6 +1679,9 @@ func _on_breaker(_p: Node, i: int) -> void:
 
 
 func _breaker_flipped(i: int) -> void:
+	if i == LIFT_BREAKER:
+		_power_exit_lift()
+		return
 	if i == data.breaker:
 		db.run_silent("UPDATE doors SET actuator_fault = 0 WHERE id = 'SEC-EXIT'")
 		db.run_silent("UPDATE door_status SET actuator = 'ok', note = 'normal' WHERE door_id = 'SEC-EXIT'")
@@ -1700,6 +1707,47 @@ func _breaker_flipped(i: int) -> void:
 	breaker_status.text = ""
 	for l in lights.get("vestibule", []):
 		l.visible = true
+
+
+## Every machine: B-5 is reset. Past SEC-EXIT the exit lift's hoist hums back, its
+## doors open, and its button works: an optional way down to 18 (X5). WARDEN's
+## lockdown still has the hoist, so on the way down it sticks (floor 18's E9).
+func _power_exit_lift() -> void:
+	if exit_lift.button.enabled:
+		return
+	var b: Interactable = breakers[LIFT_BREAKER]
+	b.enabled = false
+	b.rotation.z = 0.5  # the switch stays thrown
+	hud.notice("> BREAKER B-%d: RESET" % LIFT_BREAKER, 3.5, ThemeUtil.GREEN)
+	Level2FX.sound(geo, b.position, "click")
+	Level2FX.sound(geo, exit_lift.position + Vector3(0, 1.2, 0), "clunk")
+	exit_lift.button.enabled = true
+	exit_lift.closed.connect(_on_exit_lift_closed, CONNECT_ONE_SHOT)
+	exit_lift.open()
+
+
+## Every machine: the whole crew is in the exit lift and its doors have shut. In the
+## World it rides down into floor 18's car 4 (where 18's stuck-lift set piece takes
+## over); on its own, Field Notes leads on to 18, as by the stairs.
+func _on_exit_lift_closed() -> void:
+	var next: Node = world.wings.get("level_3") if world else null
+	if world and next == null:
+		prepare_next()
+		next = world.wings.get("level_3")
+	if next and next.get("lift_car4") is Elevator:
+		exit_lift.link_to(next.lift_car4)
+	await exit_lift.ride()
+	get_node("/root/Net").earn("achievement:floor_22", hud)
+	Game.completed_level = "level_2"
+	Game.next_level = "level_3"
+	if next:
+		finish_level("level_3")
+		return
+	if not player or player.health <= 0.0:
+		return
+	player.input_locked = true
+	await get_tree().create_timer(1.2).timeout
+	completed.emit()
 
 
 ## Is the door physically open now? Keeps door_status in step with the world.
