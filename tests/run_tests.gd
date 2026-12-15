@@ -2342,7 +2342,9 @@ func test_server_floor_places() -> void:
 			"%s: its door is %s, under its sign %s" % [k, "open" if k in sf.OPEN_ROOMS else "locked for the night", sf.SIGNS[k]])
 	var spot: Vector3 = sf.at("print_room_printer")
 	var printer: Array = level.geo.find_children("LinePrinter*", "StaticBody3D", false, false).filter(func(b):
-		return absf(b.position.x - spot.x) < 0.3 and absf(b.position.z - spot.z) < 0.5 and absf(b.position.y * 2.0 - spot.y) < 0.05)
+		return absf(b.position.x - spot.x) < 0.3 and absf(b.position.z - spot.z) < 0.5 and absf(b.position.y) < 0.01)
+	# The paper spot is on the printer's lid (ArtProps.line_printer: its top is about 1.01 m up).
+	check(spot.y > 1.01 and spot.y < 1.015, "the paper spot sits on the line printer's lid (top 1.01 m), clear of it but not floating (%.3f)" % spot.y)
 	check(printer.size() == 1, "the print room's line printer stands under its paper spot")
 	for name in ["bank_card", "bank_clipboard", "print_room_printer"]:
 		var at: Vector3 = sf.at(name)
