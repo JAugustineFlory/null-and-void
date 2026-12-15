@@ -2507,6 +2507,22 @@ func test_security_floor_places() -> void:
 	check(sf.at("vestibule_cupboard").distance_to(sf.at("vestibule_panel")) < 12.0 and sf.at("vestibule_cupboard").distance_to(sf.door_at("SEC-EXIT", 0.0)) < 12.0,
 		"the cupboard is within 12 m of the panel and SEC-EXIT (watcher.md)")
 	check(level.get_node_or_null("IdleSpot_badge") != null, "the badge office's staff just stepped out (an idle spot)")
+	# The first hiding spot once it wakes: the supply cupboard by the booth, with the
+	# approved scratch on the inside of its doors, read only from inside.
+	var booth_hide = level.get_node_or_null("Hide_booth_cupboard")
+	var booth_at: Vector3 = sf.at("booth_terminal")
+	var hides: Array = level.find_children("Hide_*", "HidingSpot", false, false)
+	hides.sort_custom(func(a, b): return level.to_local(a.global_position).distance_to(booth_at) < level.to_local(b.global_position).distance_to(booth_at))
+	check(booth_hide is HidingSpot and hides[0] == booth_hide and level.to_local(booth_hide.global_position).distance_to(booth_at) < 6.0,
+		"the booth's supply cupboard is the nearest hide to the booth (%.1f m)" % (level.to_local(booth_hide.global_position).distance_to(booth_at) if booth_hide else -1.0))
+	var scratch: Node3D = level.geo.get_node_or_null("Scratch_booth_cupboard")
+	var words: Label3D = scratch.find_child("Words", true, false) if scratch else null
+	check(words != null and words.text == "IF YOU'RE LOOKING AT IT, IT WON'T GO AWAY!" and not words.double_sided and words.visibility_range_end <= Level2Floor.CUPBOARD.z + 0.31,
+		"inside its doors, scratched: \"If you're looking at it, it won't go away!\", seen only from inside")
+	if scratch and booth_hide:
+		var into: Vector3 = scratch.global_transform.basis.z  # a Label3D faces +Z
+		var to_seat: Vector3 = (booth_hide.global_position - scratch.global_position) * Vector3(1, 0, 1)
+		check(into.dot(to_seat.normalized()) > 0.9 and to_seat.length() < Level2Floor.CUPBOARD.z, "it faces whoever is hiding in there")
 	var stairs: GDScript = load("res://scripts/world/stairwell.gd")  # loaded here: it reaches the Game autoload
 	check(sf.LIFT_DOOR == Vector2(Elevator.DOORWAY, Elevator.DOOR_H) and sf.STAIR_DOOR == Vector2(stairs.DOOR_W, stairs.DOOR_H),
 		"the lift and stair doorways written out in SecurityFloor match the lifts' and the stairs'")

@@ -318,6 +318,7 @@ const PLACES := {
 	"crate": [Vector3(-11.3, 0, 6.6), 0.0],  # under the vent's grate
 	# Hiding places (the floor under each, its open side's facing; watcher.md's 12 m rule).
 	"badge_counter": [Vector3(-13.4, 0, -2.6), 180.0],  # the badge office's counter, its kneehole facing the room
+	"booth_cupboard": [Vector3(-6.6, 0, 9.59), 0.0],  # a tall supply cupboard on the booth corridor's south wall, west of the booth, doors north
 	"vestibule_cupboard": [Vector3(-3.59, 0, -17.6), -90.0],  # a tall supply cupboard on the vestibule's west wall, doors east
 	"vent_grate": [Vector3(-11.3, 3.1, 6.05), 0.0],  # the corridor end of the duct, screwed shut (a north wall)
 	"vent_hatch": [Vector3(-3.95, 3.1, -16.3), 90.0],  # the vestibule end, hinged (a west wall)

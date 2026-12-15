@@ -1,0 +1,1 @@
+- **Added:** On the security floor, a tall supply cupboard by the booth gives you somewhere to hide. Look closely once you're inside.
