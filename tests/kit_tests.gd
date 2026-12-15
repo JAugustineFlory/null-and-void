@@ -23,6 +23,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_item_lock()
 	await test_rollup_door()
 	await test_elevator_stall()
+	await test_elevator_landing()
 	await test_openable()
 	await test_prop_use()
 	await test_every_piece_sounds()
@@ -380,6 +381,97 @@ func test_elevator_stall() -> void:
 	await _free(level)
 
 
+## E9 at the landing: the car sticks a metre above its sill, no jump cut.
+func test_elevator_landing() -> void:
+	print("A lift that sticks at its own landing: the crew drops out, or climbs down the shaft bay")
+	var level = await _bench()
+	var a: Elevator = level.lift_a
+	var b: Elevator = level.lift_b
+	var st: ElevatorStall = level.landing
+	var p: Player = level.player
+	var sill: float = b.global_position.y
+	var big := CrewBody.largest()
+	check(ElevatorStall.OPENING_TOP - ElevatorStall.RISE >= big.crouch and Elevator.DOORWAY >= big.radius * 2.0 + 0.1,
+		"the gap between the raised car and the lobby opening fits the largest crew body (%.2f m)" % (ElevatorStall.OPENING_TOP - ElevatorStall.RISE))
+	check(ElevatorStall.BAY >= big.radius * 2.0 + 0.1 and ElevatorStall.ACCESS_DOOR.x >= big.radius * 2.0 + 0.1 and ElevatorStall.ACCESS_DOOR.y >= big.stand,
+		"the shaft bay and its access door fit the largest crew body")
+	# Unarmed, a ride is a ride, into the car on its sill.
+	p.global_position = a.to_global(Vector3(0, 0.1, 1.0))
+	a.open(true)
+	await _frames(2)
+	level._ride_landing()
+	await _until(func(): return level.landing_rides == 1, 600)
+	check(level.landing_rides == 1 and b.contains(p.global_position) and not st.raised and not st.stalled, "unarmed, it arrives at the landing as always")
+	# Armed: the crew is handed over into the raised car, doors shut, and it sticks.
+	await _until(func(): return b.open_amount >= 1.0, 120)
+	p.global_position = a.to_global(Vector3(0, 0.1, 1.0))
+	a.riding = false
+	a.open(true)
+	level._arm_landing()
+	await _frames(2)
+	var hows := []
+	st.released_by.connect(func(how): hows.append(how))
+	level._ride_landing()
+	await _until(func(): return st.stalled, 600)
+	await _frames(30)
+	check(st.raised and is_equal_approx(b.global_position.y, sill + ElevatorStall.RISE) and b.contains(p.global_position) and b.open_amount == 0.0,
+		"armed, the crew arrives in the car stuck a metre above the sill, its doors shut")
+	check(p.global_position.y > sill + ElevatorStall.RISE - 0.2, "and the car's floor holds them up there")
+	check(not b.press(p) and b.refusal == "The buttons do nothing.", "the buttons do nothing")
+	check(st.hatch.enabled and st.hatch.get_prompt(p) == "[E] Push the hatch open", "the roof hatch can be pushed open")
+	# The pry: Movement's PryDoors (stood in by a stub) opens the doors on the gap.
+	var pry := PryStub.new()
+	st.link_pry(pry)
+	check(pry.enabled, "stuck, the pry is on")
+	pry.pried_open.emit()
+	await _until(func(): return b.open_amount >= 1.0, 120)
+	check(hows == ["pry"] and b.open_amount >= 1.0 and not st.stalled and st.raised, "prying them, the doors open on the gap and the car stays stuck")
+	p.global_position = b.to_global(Vector3(0, 0.1, -0.5))
+	await _frames(60)
+	check(p.global_position.y < sill + 0.3, "out of the doorway, you drop into the lobby")
+	pry.free()
+	await _free(level)
+	# The hatch route, on a fresh bench.
+	level = await _bench()
+	a = level.lift_a
+	b = level.lift_b
+	st = level.landing
+	p = level.player
+	p.global_position = a.to_global(Vector3(0, 0.1, 1.0))
+	a.open(true)
+	level._arm_landing()
+	await _frames(2)
+	var ways := []
+	st.released_by.connect(func(how): ways.append(how))
+	level._ride_landing()
+	await _until(func(): return st.stalled, 600)
+	await _press(level, st.hatch)
+	check(st.hatch.is_open, "pushed open, the hatch is a way out")
+	p.global_position = b.to_global(Vector3(-0.6, st.roof_y() + 0.1, 1.0))
+	await _frames(10)
+	check(b.to_local(p.global_position).y > Elevator.SIZE.y, "the car's roof holds you")
+	var bay := st.bay_rect()
+	var foot := st._shaft.to_global(Vector3(bay.get_center().x, 0.1, 0.5))
+	p.global_position = foot
+	await _frames(10)
+	check(p.global_position.y < sill + 0.3 and absf(p.global_position.x - foot.x) < 0.3, "down the ladder: the bay's floor is the lobby's")
+	check(st.door_release.get_prompt(p) == "[E] Pull the door release", "at its foot: the access door's release")
+	await _press(level, st.door_release)
+	await _frames(45)
+	check(absf(st.access_door.rotation_degrees.y) > 80.0 and ways == ["hatch"] and not st.stalled, "pulling it swings the access door open, and the stall is over")
+	var leaf_tip: Vector3 = st.access_door.get_child(0).global_position
+	check(leaf_tip.z < st._shaft.global_position.z - 0.2, "it swings out into the lobby, not into the shaft")
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(big.radius * 2.0, big.stand - 0.1, 0.3)
+	q.shape = box
+	q.transform = Transform3D(Basis.IDENTITY, st._shaft.to_global(Vector3(bay.get_center().x, big.stand / 2.0 + 0.05, -0.05)))
+	q.exclude = [p.get_rid()]
+	check(space.intersect_shape(q).is_empty(), "and the doorway is clear for the largest body: step out")
+	await _free(level)
+
+
 class PryStub extends Node:
 	signal pried_open
 	var enabled := true
@@ -609,8 +701,9 @@ func test_coop() -> void:
 	await _frames(10)
 	check(machines.all(func(l): return not l.rig.missing.has("power") and not l.rig.missing.has("power_cord")), "a client plugs in the cord and switches it on, for everyone")
 	# The stuck lift: the host arms it, a client gets everyone out by the roof.
-	for l in machines:
-		l.player.global_position = l.lift.to_global(Vector3(0, 0.1, 1.0))
+	for i in machines.size():
+		var l = machines[i]
+		l.player.global_position = l.lift.to_global(Vector3(-0.6 + 1.2 * i, 0.1, 1.0))
 		l.lift.open(true)
 	await _frames(5)
 	host.sync.event("_arm_stall")
@@ -639,6 +732,26 @@ func test_coop() -> void:
 	(client.get_meta("water") as PropUse).interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.get_meta("water").left == 0), 60) and client.player.stamina > 95.0 and host.player.stamina < 50.0,
 		"a client drinks the last cup: it's gone on every machine, and only the drinker is refreshed")
+	# The lift that sticks at its landing: the host arms it, a client climbs down the bay.
+	# Side by side (two bodies on one spot push each other out of the car).
+	for i in machines.size():
+		var l = machines[i]
+		l.player.global_position = l.lift_a.to_global(Vector3(-0.6 + 1.2 * i, 0.1, 1.0))
+		l.player.velocity = Vector3.ZERO
+		l.lift_a.open(true)
+	await _frames(5)
+	host.sync.event("_arm_landing")
+	host.sync.event("_ride_landing")
+	check(await _until(func(): return machines.all(func(l): return l.landing.stalled and l.landing.raised and l.lift_b.contains(l.player.global_position)), 600),
+		"the lift sticks a metre above its landing on every machine, with everyone in it")
+	client.landing.hatch.interact(client.player)
+	check(await _until(func(): return machines.all(func(l): return l.landing.hatch.is_open), 60), "a client pushes the hatch open for everyone")
+	var bay: AABB = client.landing.bay_rect()
+	client.player.global_position = client.landing._shaft.to_global(Vector3(bay.get_center().x, 0.1, 0.5))
+	await _frames(5)
+	client.landing.door_release.interact(client.player)
+	check(await _until(func(): return machines.all(func(l): return not l.landing.stalled and absf(l.landing.access_door.rotation_degrees.y) > 80.0), 120),
+		"the client pulls the release at the bay's foot: the access door swings open on every machine")
 	ArtProps.drawers_of(client.filing)[2].interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return ArtProps.drawers_of(l.filing)[2].is_open), 60), "a client opens a drawer, and it's open on every machine")
 	await t._coop_close(worlds)
