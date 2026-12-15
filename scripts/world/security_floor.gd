@@ -32,7 +32,10 @@ const VESTIBULE := Rect2(-4, -20, 8, 7.4)
 const EXIT_LOBBY := Rect2(-6, -32, 12, 12)
 ## The guards' rooms along the patrol corridor's east side.
 const BADGE := Rect2(-16, -4, 4, 10)
-const EQUIPMENT := Rect2(-16, -14, 4, 10)
+const EQUIPMENT := Rect2(-16, -14, 4, 8)
+## The office's back hall: from its back door (SEC-OFFICE-BACK) out to the patrol
+## corridor, low under the vent's duct. The Watcher leaves the office this way at M7.
+const BACK_HALL := Rect2(-16, -6, 5.4, 2)
 const BREAK := Rect2(-16, -22, 10, 8)
 ## The CCTV room: the time-lapse recorders, and the tapes nobody pulled.
 const CAMERA_ROOM := Rect2(-16, -32, 10, 10)
@@ -75,8 +78,18 @@ static func rooms() -> Dictionary:
 		"landing": LANDING, "reception": RECEPTION, "corridor": CORRIDOR, "office": OFFICE, "vestibule": VESTIBULE,
 		"exit_lobby": EXIT_LOBBY, "camera_room": CAMERA_ROOM, "patrol": PATROL,
 		"lockers": LOCKERS, "briefing": BRIEFING, "lab_b": LAB_B, "interview": INTERVIEW,
-		"service": SERVICE, "north_hall": NORTH_HALL, "south_hall": SOUTH_HALL,
+		"service": SERVICE, "north_hall": NORTH_HALL, "south_hall": SOUTH_HALL, "back_hall": BACK_HALL,
 	}
+
+
+## Rooms that aren't ROOM_H tall: the booth corridor and the vestibule reach up to the
+## vent's grate and hatch; the back hall is low under the duct.
+const HEIGHTS := {"corridor": 3.8, "vestibule": 3.8, "back_hall": 2.28}
+
+
+## A room's height, by name.
+static func height(k: String) -> float:
+	return HEIGHTS.get(k, ROOM_H)
 
 
 ## The rooms the rebuild adds. Each stands bare behind its shut door until its own PR
@@ -172,6 +185,8 @@ const DOORS := {
 	"RESEARCH": Vector3(-32, 0, -9),
 	"LAB-C": Vector3(-32, 0, 3),
 	"LAB-STORES": Vector3(-32, 0, 14),
+	# The office's back door, onto the back hall: shut and locked until the Watcher wakes.
+	"SEC-OFFICE-BACK": Vector3(-10.6, 0, -5),
 }
 ## Which room each door opens into.
 const DOOR_ROOMS := {
@@ -180,11 +195,16 @@ const DOOR_ROOMS := {
 	"BADGE": "badge", "EQUIPMENT": "equipment", "BREAK": "break", "SECURITY-SYSTEMS": "server",
 	"OBSERVATION": "observation", "WOMEN": "women", "MEN": "men", "JANITOR": "janitor",
 	"LAB-A": "lab_a", "LAB-SUPPORT": "lab_support", "RESEARCH": "research", "LAB-C": "lab_c", "LAB-STORES": "lab_stores",
+	"SEC-OFFICE-BACK": "office",
 }
 ## The facility's own doors (FacilityDB's doors table, Level2Data): full width.
 const DB_DOORS := ["SEC-OFFICE", "SEC-EXIT", "SECLAB-B", "SECLAB-B-REAR"]
 ## The doors in walls running east-west; every other door is in a wall running north-south.
 const EW_DOORS := ["SEC-OFFICE", "SEC-EXIT"]
+## The office's back door: wide enough for the Watcher, as low as the back hall. Level 2
+## hangs it; it has no sign.
+const BACK_DOOR := "SEC-OFFICE-BACK"
+const BACK_DOOR_SIZE := Vector2(1.8, 2.2)
 ## Each door's sign, word for word as approved (plan/approvals/floor-22-door-signs.md),
 ## over the door on the side you come from.
 const SIGNS := {
@@ -209,9 +229,10 @@ const OPENINGS := [
 	[Vector3(-19, 0, 16.5), "z", 1.6, 2.4, 0.0],  # patrol corridor to the south hall
 	[Vector3(-30.5, 0, 15), "x", 1.6, 2.4, 0.0],  # south hall to the lab corridor
 	[Vector3(-3, 0, 6), "x", 2.4, 2.2, 1.0],  # the office's window onto the corridor (Level2Glass)
-	[Vector3(-11.3, 0, 6), "x", 1.0, 3.0, 2.0],  # the vent's grate, high in the corridor's north wall
+	[Vector3(-11.3, 0, 6), "x", 1.0, 3.6, 2.6],  # the vent's grate, high in the corridor's north wall
 	[Vector3(12, 0, 8), "z", 1.1, 1.0, 0.0],  # the corridor's low outside window, onto the ledge
-	[Vector3(-4, 0, -16.3), "z", 1.0, 3.0, 2.0],  # the vent's hatch, high in the vestibule's west wall
+	[Vector3(-4, 0, -16.3), "z", 1.0, 3.6, 2.6],  # the vent's hatch, high in the vestibule's west wall
+	[Vector3(-16, 0, -5), "z", 1.8, 2.28, 0.0],  # the back hall onto the patrol corridor
 	[Vector3(4, 0, -13.35), "z", 1.2, 1.0, 0.0],  # the vestibule's low window, the ledge's way back in
 ]
 
@@ -233,6 +254,9 @@ static func gaps(r: Rect2, extra := []) -> Array:
 	var all: Array = OPENINGS + extra
 	for id in DOORS:
 		var db: bool = id in DB_DOORS
+		if id == BACK_DOOR:
+			all.append([DOORS[id], "z", BACK_DOOR_SIZE.x, height("back_hall"), 0.0])
+			continue
 		all.append([DOORS[id], "x" if id in EW_DOORS else "z", 1.8 if db else SIDE_DOOR, 2.4 if db else 2.3, 0.0])
 	var out := []
 	var c := mid(r)
@@ -286,8 +310,8 @@ const PLACES := {
 	"spare_walkies": [Vector3(9.2, 0.9, 2.75), 0.0],  # beside it
 	"key_box": [Vector3(11.75, 1.4, 16.6), -90.0],  # the break-glass screwdrivers, on the arrival lobby's east wall by the car
 	"crate": [Vector3(-11.3, 0, 6.6), 0.0],  # under the vent's grate
-	"vent_grate": [Vector3(-11.3, 2.5, 6.05), 0.0],  # the corridor end of the duct, screwed shut (a north wall)
-	"vent_hatch": [Vector3(-3.95, 2.5, -16.3), 90.0],  # the vestibule end, hinged (a west wall)
+	"vent_grate": [Vector3(-11.3, 3.1, 6.05), 0.0],  # the corridor end of the duct, screwed shut (a north wall)
+	"vent_hatch": [Vector3(-3.95, 3.1, -16.3), 90.0],  # the vestibule end, hinged (a west wall)
 	# Glass.
 	"office_glass": [Vector3(-3, 2.1, 6), 0.0],  # the office's window onto the corridor
 	"ledge_glass": [Vector3(12.0, 0.5, 8.0), 90.0],  # the corridor's low outside window, onto the ledge
@@ -373,12 +397,13 @@ static func _carry_axis(v: float, lo: float, size: float, now_lo: float, now_siz
 ## The vent: from the grate high in the booth corridor's north wall, north up the
 ## chase between the guards' rooms and the office, east along the band between the
 ## break room and the office, then south-west down the chase beside the vestibule to
-## its hatch. Each leg: [one end, the other end], the middle of the duct's floor (y 2.0),
-## 1.0 m wide inside, 1.5 m tall inside.
+## its hatch. Each leg: [one end, the other end], the middle of the duct's floor
+## (VENT_FLOOR up, clear over the back hall), 1.0 m wide inside, 1.5 m tall inside.
+const VENT_FLOOR := 2.6
 const VENT_LEGS := [
-	[Vector3(-11.3, 2.0, 5.9), Vector3(-11.3, 2.0, -13.8)],
-	[Vector3(-11.8, 2.0, -13.3), Vector3(-4.5, 2.0, -13.3)],
-	[Vector3(-5.0, 2.0, -12.8), Vector3(-5.0, 2.0, -16.8)],
+	[Vector3(-11.3, 2.6, 5.9), Vector3(-11.3, 2.6, -13.8)],
+	[Vector3(-11.8, 2.6, -13.3), Vector3(-4.5, 2.6, -13.3)],
+	[Vector3(-5.0, 2.6, -12.8), Vector3(-5.0, 2.6, -16.8)],
 ]
 ## The ledge: half a metre of concrete outside the corridor's window, north along the
 ## office's east wall, then west along its north wall into the setback, to a landing by

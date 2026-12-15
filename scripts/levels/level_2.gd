@@ -24,6 +24,11 @@ extends LevelBase
 signal completed
 
 const CLOCK_START := 41 * 60  # 00:41:00
+## The vent's crate: tall enough to reach the grate, now that the duct runs higher.
+const CRATE_H := 1.2
+## How loud the floor's big noises are to the Watcher (1 = carries HEAR_RANGE metres).
+const GLASS_LOUDNESS := 1.0
+const GRATE_LOUDNESS := 0.8
 ## Where the SEC-EXIT door's bolt and motor are: its sounds come from here.
 var SEC_EXIT_FRAME := SecurityFloor.door_at("SEC-EXIT", 1.2)
 ## Where each camera can see, as boxes in the level's own space (see _in()).
@@ -35,6 +40,8 @@ var _vestibule_box := SecurityFloor.space(SecurityFloor.VESTIBULE, 6)
 
 var data: Dictionary
 var watcher: Watcher
+## The office's back door into the back hall: locked until the Watcher wakes and bangs it open.
+var back_door: Door
 var booth: Terminal
 var panel: Terminal
 var api: FacilityAPI
@@ -280,6 +287,9 @@ func build() -> void:
 	# side build one wall between them, each half painted its own room's colour.
 	Greybox.share_walls(geo)
 	Level2Floor.build(self)
+	var bs := SecurityFloor.BACK_DOOR_SIZE
+	back_door = Door.create(self, SecurityFloor.BACK_DOOR, SecurityFloor.door_at(SecurityFloor.BACK_DOOR, bs.y / 2.0), Vector3(0.1, bs.y, bs.x)).make_hinged(Vector3(0, 0, -bs.x / 2.0), -90.0)
+	back_door.locked = true
 	Greybox.label(geo, SecurityFloor.carry(Vector3(4, 2.7, 9.88)), "FROM SERVER ROOM A", 40, Color(0.2, 0.2, 0.2), 180)
 	Greybox.label(geo, Vector3(0, 2.75, 6.12), "SECURITY OFFICE", 64, Color(0.75, 0.75, 0.7))
 	office_glass = _glass_pane(SecurityFloor.at("office_glass"), Vector3(2.38, 2.18, 0.05), false, "OfficeGlass")  # a centimetre inside its opening
@@ -337,11 +347,11 @@ func build() -> void:
 	for x in [4.5, 9.5]:
 		add_light("landing", Vector3(x, 3.2, 14), 6.0, 0.8)
 	for x in [-13.0, -8.0, -3.0, 2.0, 7.0]:
-		add_light("corridor", Vector3(x, 3.2, 8), 6.0, 0.9)
+		add_light("corridor", Vector3(x, SecurityFloor.height("corridor"), 8), 6.0, 0.9)
 	for x in [-6.0, 0.5, 7.0]:
 		for z in [-8.5, -2.5, 3.0]:
 			add_light("office", Vector3(x, 3.2, z), 7.0, 1.0)
-	add_light("vestibule", SecurityFloor.mid(SecurityFloor.VESTIBULE, 3.2), 7.0, 0.9)
+	add_light("vestibule", SecurityFloor.mid(SecurityFloor.VESTIBULE, SecurityFloor.height("vestibule")), 7.0, 0.9)
 	FlickerLight.attach(add_light("stairs", SecurityFloor.mid(SecurityFloor.EXIT_LOBBY, 3.2), 8.0, 0.7), 0.25)
 
 	watcher = Watcher.new()
@@ -352,6 +362,7 @@ func build() -> void:
 	watcher.see_through = _glass
 	watcher.stasis_rule = true  # watching only buys time (Augustine 2026-12-14, plan/floor-22/watcher.md)
 	watcher.speed = Watcher.HEARD_SPEED  # slow: heard coming long before it arrives
+	watcher.hunts = true  # it hears and drifts; it doesn't know where you are (watcher.md section 4)
 	watcher.caught.connect(_on_caught)
 	watcher.started_moving.connect(_on_watcher_moving)
 	spawn = SecurityFloor.anchor("spawn")  # in the arrival car, facing out
@@ -456,7 +467,7 @@ func _build_booth() -> void:
 		{"case": "pin", "text": "Only know part of a name? WHERE name LIKE 'Ro%' finds every name starting Ro."},
 	]
 	# A crate under the vent, so one person can climb up alone.
-	Greybox.box(geo, SecurityFloor.at("crate") + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), Color(0.45, 0.35, 0.2), "Crate")
+	Greybox.box(geo, SecurityFloor.at("crate") + Vector3(0, CRATE_H / 2.0, 0), Vector3(0.9, CRATE_H, 0.9), Color(0.45, 0.35, 0.2), "Crate")
 	# On the landing, safe from anything: a break-glass box with a screwdriver inside.
 	# Players learn here that glass breaks with a strike, and pick up the tool the vent needs.
 	# On the arrival lobby's east wall, a step from the car (not in its doorway).
@@ -558,7 +569,8 @@ func _build_panel() -> void:
 
 func _build_office() -> void:
 	# Monitor wall (west) and desks.
-	var wall := SecurityFloor.carry(Vector3(-5.53, 0, -3))  # the monitor wall's middle
+	# The monitor wall's middle: south of the back door (SEC-OFFICE-BACK) in the same wall.
+	var wall := SecurityFloor.carry(Vector3(-5.53, 0, -3)) + Vector3(0, 0, 2.8)
 	Greybox.box(geo, wall + Vector3(0, 0.4, 0), Vector3(0.7, 0.8, 5), Color(0.3, 0.3, 0.32), "MonitorDesk")  # clear of the wall's face
 	for i in 5:
 		var z := wall.z - 2.0 + i * 1.0
@@ -591,15 +603,16 @@ func _build_vent() -> void:
 	# low to stand, high enough to climb in from the crate. Floors and tops span the
 	# inside only; the walls stand beside them, 2 cm off the rooms' walls.
 	var duct := Color(0.42, 0.44, 0.46)
+	var y := SecurityFloor.VENT_FLOOR  # high enough to clear the back hall under it
 	for b in [
 		[Vector3(-11.3, 0, -3.95), Vector3(1.0, 0, 19.7)],  # up the chase
 		[Vector3(-8.15, 0, -13.3), Vector3(5.3, 0, 1.0)],  # along the band
 		[Vector3(-5.0, 0, -14.8), Vector3(1.0, 0, 4.0)],  # down beside the vestibule
 		[Vector3(-4.3, 0, -16.3), Vector3(0.4, 0, 1.0)],  # to the hatch
 	]:
-		Greybox.box(geo, b[0] + Vector3(0, 1.95, 0), Vector3(b[1].x, 0.1, b[1].z), duct, "VentFloor")
-		Greybox.box(geo, b[0] + Vector3(0, 3.55, 0), Vector3(b[1].x, 0.1, b[1].z), duct, "VentTop")
-		MovementVolume.create(geo, b[0] + Vector3(0, 2.75, 0), Vector3(b[1].x, 1.5, b[1].z), MovementVolume.Kind.VENT)
+		Greybox.box(geo, b[0] + Vector3(0, y - 0.05, 0), Vector3(b[1].x, 0.1, b[1].z), duct, "VentFloor")
+		Greybox.box(geo, b[0] + Vector3(0, y + 1.55, 0), Vector3(b[1].x, 0.1, b[1].z), duct, "VentTop")
+		MovementVolume.create(geo, b[0] + Vector3(0, y + 0.75, 0), Vector3(b[1].x, 1.5, b[1].z), MovementVolume.Kind.VENT)
 	for w in [
 		[Vector3(-11.84, 0, -3.99), Vector3(0.08, 0, 19.78)],  # the chase's west side
 		[Vector3(-10.76, 0, -3.41), Vector3(0.08, 0, 18.62)],  # its east side
@@ -610,7 +623,7 @@ func _build_vent() -> void:
 		[Vector3(-4.84, 0, -16.84), Vector3(1.48, 0, 0.08)],  # the far end
 		[Vector3(-4.26, 0, -15.76), Vector3(0.32, 0, 0.08)],  # beside the hatch
 	]:
-		Greybox.box(geo, w[0] + Vector3(0, 2.75, 0), Vector3(w[1].x, 1.6, w[1].z), duct, "VentWall")
+		Greybox.box(geo, w[0] + Vector3(0, y + 0.75, 0), Vector3(w[1].x, 1.6, w[1].z), duct, "VentWall")
 	# Corridor end: a grate screwed shut. Vestibule end: a hinged hatch, opened from inside.
 	vent_grate = Interactable.create(geo, SecurityFloor.at("vent_grate"), Vector3(0.06, 1.0, 1.0), "Vent grate (screwed shut: needs a screwdriver)", Color(0.16, 0.17, 0.18))
 	vent_grate.rotation_degrees.y = 90.0  # in a north wall: its thin side along z
@@ -621,9 +634,9 @@ func _build_vent() -> void:
 	vent_hatch.used.connect(func(_p): sync.event("set_hatch", [not hatch_open]))
 	# The duct's lamp: on its ceiling, running along it (a room's 1.2 m panel across
 	# it would poke out through both its sides).
-	Greybox.panel(geo, Vector3(-11.3, 3.47, -3.95), Vector3(0.3, 0.05, 1.2), Color(0.92, 0.95, 1.0), 2.5)
+	Greybox.panel(geo, Vector3(-11.3, y + 1.47, -3.95), Vector3(0.3, 0.05, 1.2), Color(0.92, 0.95, 1.0), 2.5)
 	var l := OmniLight3D.new()
-	l.position = Vector3(-11.3, 2.55, -3.95)
+	l.position = Vector3(-11.3, y + 0.55, -3.95)
 	l.omni_range = 4.0
 	l.light_energy = 0.25
 	l.light_color = Color(0.6, 0.7, 0.9)
@@ -700,6 +713,8 @@ func _glass_broken(pane: String) -> void:
 	var g := geo.get_node_or_null(pane) as Level2Glass
 	if g:
 		g.shatter()
+		if sync.is_host():
+			watcher.hear(g.global_position, GLASS_LOUDNESS)
 
 
 ## Every machine: someone took their screwdriver (the dock gives it to the taker).
@@ -750,6 +765,8 @@ func open_vent_grate() -> void:
 	Level2FX.drop(vent_grate, crate + Vector3(1.1, 0.03, 0.3), Vector3(0, PI / 2, PI / 2))
 	Level2FX.sound(geo, vent_grate.position, "unscrew")
 	Sfx.play_later(geo, "clatter", crate + Vector3(0.5, 1.0, 0.3), 0.45)  # as it lands
+	if sync.is_host():
+		watcher.hear(to_global(crate), GRATE_LOUDNESS)
 
 
 ## The hinged hatch at the vestibule end swings up out of the way, or back down.
@@ -768,6 +785,9 @@ func _camera_box(pos: Vector3) -> void:
 
 func net_setup() -> void:
 	sync.replicate(watcher, watcher.sync_properties())
+	# This machine's player's own sounds (landings, a thrown thing); other players'
+	# sprints it hears from how fast their bodies move (Watcher._listen_to_bodies).
+	player.noise_made.connect(func(at, loudness): if sync.is_host(): watcher.hear(at, loudness))
 	lab.net_setup()
 
 
@@ -1498,6 +1518,18 @@ func wake_watcher() -> void:
 		return
 	_stage_pending = ""
 	watcher.active = true
+	if sync.is_host():
+		sync.event("_back_door_bang")
+
+
+## Every machine, as it wakes: the office's back door bangs open, and it's loose on the
+## whole floor (Augustine 2026-12-14, call c: a bang, no words).
+func _back_door_bang() -> void:
+	if back_door.is_open:
+		return
+	back_door.locked = false
+	back_door.set_open(true, false, 0.0, true)
+	Sfx.play(geo, "clunk", SecurityFloor.door_at(SecurityFloor.BACK_DOOR, 1.1))
 
 
 func _on_watcher_moving() -> void:

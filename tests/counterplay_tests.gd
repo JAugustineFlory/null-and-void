@@ -23,6 +23,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_shredder()
 	await test_watcher()
 	await test_watcher_stasis()
+	await test_watcher_hunt()
 	await test_mimic()
 	await test_coop()
 
@@ -667,6 +668,58 @@ func test_watcher_stasis() -> void:
 	await frames(5)
 	check(Counterplay.hidden_in(p) == near and w._search == near, "you hide 2 m from it: it heard, it comes to the spot")
 	await done(a)
+
+## Floor 22's hunting Watcher: it drifts toward you slower than a walk, walks a little
+## faster to whatever it hears, stands and listens there, hears a sprint behind a wall
+## but not a walk, and rests after a wipe.
+func test_watcher_hunt() -> void:
+	print("Counterplay: the Watcher hunts (floor 22)")
+	var r := arena(Vector3(0, 0.1, 22))
+	var a: Node3D = r[0]
+	var p: Player = r[1]
+	p.rotation.y = PI  # looking away from it
+	var w := watcher(a, Vector3(0, 0.1, 0))
+	w.hunts = true
+	w.active = false
+	check(not w.hear(Vector3(0, 0.1, 2), 1.0), "asleep, it hears nothing")
+	w.active = true
+	await frames(20)
+	var flat := Vector2(w.velocity.x, w.velocity.z)
+	check(absf(flat.length() - Watcher.SEARCH_SPEED) < 0.05 and flat.y > 0.0, "nobody near: it drifts your way at %.1f m/s, slower than you walk" % flat.length())
+	check(Watcher.SEARCH_SPEED < Player.WALK_SPEED and Watcher.HEARD_SPEED < Player.WALK_SPEED, "even what it hears, it walks to slower than you walk")
+	check(not w.hear(Vector3(30, 0.1, 0), 1.0), "a bang 30 m off is too far to hear")
+	var bang := w.global_position + Vector3(4, 0, 0)
+	check(w.hear(bang, 1.0), "a bang 4 m off it hears")
+	await frames(10)
+	flat = Vector2(w.velocity.x, w.velocity.z)
+	check(absf(flat.length() - Watcher.HEARD_SPEED) < 0.05 and flat.x > 0.0, "and walks to it at %.1f m/s" % flat.length())
+	check(await until(func(): return w.heard_at == Vector3.INF, 600), "it gets there")
+	await frames(30)
+	var at := w.global_position
+	await frames(60)
+	check(w.global_position.distance_to(at) < 0.05, "and stands there, listening")
+	# A wall between: it doesn't see you, but it hears you run, not walk.
+	w.place(Vector3(0, 0.1, 0), Vector3(0, 0.1, 6))
+	w.rest(0.0)
+	Greybox.box(a, Vector3(0, 1.5, 3), Vector3(6, 3, 0.3), Color.GRAY, "Wall")
+	p.global_position = Vector3(0, 0.1, 6)
+	await frames(2)
+	check(not w._can_reach(p), "a wall between: it can't see you")
+	p.noise_made.connect(w.hear)
+	p._noise(0.15)
+	check(w.heard_at == Vector3.INF, "you walk behind the wall: it doesn't hear it")
+	p._noise(0.5)
+	check(w.heard_at != Vector3.INF, "you run: it does")
+	p.noise_made.disconnect(w.hear)
+	# A wipe: it rests where it's put before it hunts again.
+	w.rest(1.0)
+	check(w.heard_at == Vector3.INF, "resting, it forgets what it heard")
+	at = w.global_position
+	await frames(40)
+	check(w.global_position.distance_to(at) < 0.05, "and stands still while it rests")
+	check(await until(func(): return w.global_position.distance_to(at) > 0.1, 120), "then hunts again")
+	await done(a)
+
 
 
 ## The Mimic: a strobe pins it, a blast or a throw sends it off, and with its way

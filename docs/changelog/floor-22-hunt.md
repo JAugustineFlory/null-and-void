@@ -1,0 +1,1 @@
+- **Changed:** On the security floor, once it wakes, the thing in the office bangs open a back door and roams the whole floor. It drifts slowly toward the crew, follows any loud noise (a running step, breaking glass, a vent grate) and stops to listen.
