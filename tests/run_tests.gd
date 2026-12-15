@@ -2313,7 +2313,7 @@ func test_server_floor_places() -> void:
 	root.add_child(level)
 	await process_frame
 	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "bank_card", "Reminders": "reminders",
-		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "bank_clipboard", "Fire interlock": "interlock_plate",
+		"WARDEN DIAGNOSTICS": "print_room_printer", "CONTROLLER RESET - SIGN-OFF": "bank_clipboard", "Fire interlock": "interlock_plate",
 		"SERVER ROOM B - RACK MONITORING": "rack_card", "FACILITIES - LIGHTING CIRCUITS": "facilities_card", "Coffee fund": "coffee_fund",
 		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign", "COUNTY ELEVATOR SAFETY BOARD": "lobby_certificate"}
 	var docs: Array = level.find_children("*", "Document", true, false)

@@ -111,7 +111,7 @@ const STUCK_PIECES := [
 	{"id": "doors", "label": "The table of doors", "value": "doors", "task": "Find the table that lists every door", "where": "The NOC shift log", "seen_in": "doors", "blank": "enter_table_name"},
 	{"id": "locked", "label": "What locked reads for a stuck door", "value": "1", "task": "Find the number a door that won't release shows", "where": "The NOC shift log", "blank": "enter_number"},
 ]
-const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout on the desk"}
+const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout, on the printer"}
 ## The case's steps after its pieces, each the notebook page's Next line in its
 ## turn, with where to do it (Playtest fixes' one-page mock-up; Teaching's walk,
 ## plan/teaching/guidance-walks.md, adds the count's line, W8). Drafts for
@@ -121,7 +121,7 @@ const CONTROLLER_STEPS := [
 	{"id": "zone", "text": "Point at the stuck doors' zone", "where": "The answer list on the screen"},
 	{"id": "run", "text": "Type it at the terminal, then point at the controller", "where": "Server Room A"},
 	{"id": "count", "text": "Type it at the terminal, then point at the count", "where": "Server Room A"},
-	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The controller's rack, with the sign-off form on it"},
+	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The faulted controller's rack"},
 ]
 const DARK_PIECES := [
 	{"id": "table", "label": "The table", "value": "lights", "task": "Find the table the lights are in", "where": "Someone's grumbling, near the break room", "seen_in": "lights", "blank": "enter_table_name"},
@@ -162,7 +162,7 @@ const NO_LINE := ["\u0001"]
 const SPOT_LOG := "Night shift logs every alarm. Their shift log is on a desk in the NOC."
 const SPOT_CARD := "There's a reference card on the door controllers. It's in a holder at the end of the controller racks, facing the center aisle."  # W15
 const SPOT_REMINDERS := "Someone left handwritten reminders beside this keyboard about what the statuses mean."
-const SPOT_PRINTOUT := "WARDEN's diagnostics printout on this desk shows how to count rows."
+const SPOT_PRINTOUT := "WARDEN's diagnostics printout shows how to count rows. It's on the line printer in the print room, across the corridor."  # W16
 const SPOT_RACK_CARD := "Server Room B has a monitoring card just inside its door."
 ## The crew's commentary: the case's first step has the zone's lines, the rest the controller's.
 const COMMENTARY_IDS := {"controller": "stuck_doors"}
@@ -355,11 +355,12 @@ func build() -> void:
 		{"case": "controller", "text": "status 'fault' means the lock relay is stuck. 'offline' means switched off on purpose: leave it alone."},
 		{"case": "controller", "text": "Zone first, then status. Plenty of faults in this building aren't yours. - H.M."},
 	]
-	# COUNT, seen first on another table: WARDEN's diagnostics left on the desk. Its
-	# numbers come from the racks table, so the paper never goes out of date.
+	# COUNT, seen first on another table: WARDEN's diagnostics, still on the print
+	# room's line printer (W16). Its numbers come from the racks table, so the paper
+	# never goes out of date.
 	var racks_all: int = db.run_silent("SELECT COUNT(*) AS n FROM racks")[0]["n"]
 	var racks_c: int = db.run_silent("SELECT COUNT(*) AS n FROM racks WHERE room = 'Server Room C'")[0]["n"]
-	var printout := Document.place(geo, F.at("warden_printout"), F.yaw("warden_printout"), "WARDEN DIAGNOSTICS", [
+	var printout := Document.place(geo, F.at("print_room_printer"), F.yaw("print_room_printer"), "WARDEN DIAGNOSTICS", [
 		"WARDEN DIAGNOSTICS - FLOOR 14 - 23:40",
 		"> SELECT COUNT(*) FROM racks;",
 		"  COUNT(*): %d" % racks_all,
@@ -587,7 +588,7 @@ static func count_puzzle_for() -> Puzzle:
 		"  FROM enter_table_name   from the table that lists the controllers\n" +
 		"  WHERE status = 'fault'  count only the faulted ones\n" +
 		"Replace enter_table_name with the table you found the faulted controller in.",
-		"The DOOR CONTROLLERS card on the controller racks names the table. COUNT(*) counts rows, like WARDEN's printout on the desk. The sign-off form says 'offline' units don't count.",
+		"The DOOR CONTROLLERS card on the controller racks names the table. COUNT(*) counts rows, like WARDEN's printout on the printer. The sign-off form says 'offline' units don't count.",
 		"Type this exactly and press Enter:\n" +
 		"    [color=#ffffff]SELECT COUNT(*) FROM door_controllers WHERE status = 'fault';[/color]\n" +
 		"Then point at the number and add it to your notebook, and reset the faulted controller at its rack.",
