@@ -1,0 +1,1 @@
+- **Changed:** The security floor is twice the size: a night-desk reception, a long patrol corridor lined with the guards' rooms, a west block with restrooms and an observation room, a back corridor, and a wing of secure labs behind it. The new rooms stay locked tonight for now.

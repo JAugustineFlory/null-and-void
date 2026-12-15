@@ -11,7 +11,7 @@ var failed := 0
 ## test script that fails to parse, or a test that dies halfway, would otherwise go green.
 var _errors := ScriptErrors.new()
 ## Inside the floor 22 stairwell, past the lift lobby's stair door (Level 2 local).
-const STAIRS := Vector3(4.5, 0.1, -15.0)  # on the landing, clear of the flight
+const STAIRS := Vector3(8.5, 0.1, -26.5)  # on the landing, clear of the flight
 
 
 func _initialize() -> void:
@@ -2467,12 +2467,23 @@ func test_security_floor_places() -> void:
 		var at: Vector3 = level.to_local(door.global_position)
 		var spot: Vector3 = sf.DOORS[id]
 		check(Vector2(at.x, at.z).distance_to(Vector2(spot.x, spot.z)) < 0.8, "door %s stands in its doorway" % id)
-		var r: Rect2 = sf.rooms()[sf.DOOR_ROOMS[id]]
+		var r: Rect2 = sf.all_rooms()[sf.DOOR_ROOMS[id]]
 		check(r.grow(0.3).has_point(Vector2(spot.x, spot.z)) and not r.grow(-0.3).has_point(Vector2(spot.x, spot.z)),
 			"door %s is in a wall of the room it opens into, %s" % [id, sf.DOOR_ROOMS[id]])
-	for rid in sf.rooms():
-		var r: Rect2 = sf.rooms()[rid]
+		if not id in sf.DB_DOORS:
+			var shut: bool = sf.DOOR_ROOMS[id] in sf.STAFF_ROOMS and not sf.DOOR_ROOMS[id] in sf.OPEN_ROOMS
+			check(door.locked == shut and level.geo.get_node_or_null("Sign_" + id) is Label3D and level.geo.get_node("Sign_" + id).text == sf.SIGNS[id],
+				"door %s is %s, with its approved sign over it" % [id, "locked tonight" if shut else "open"])
+	var rooms: Dictionary = sf.all_rooms()
+	for rid in rooms:
+		var r: Rect2 = rooms[rid]
 		check(r.size.x > 0 and r.size.y > 0, "room %s has a size" % rid)
+		for other in rooms:
+			if other != rid:
+				check(r.intersection(rooms[other]).get_area() < 0.001, "rooms %s and %s don't overlap" % [rid, other])
+	var stairs: GDScript = load("res://scripts/world/stairwell.gd")  # loaded here: it reaches the Game autoload
+	check(sf.LIFT_DOOR == Vector2(Elevator.DOORWAY, Elevator.DOOR_H) and sf.STAIR_DOOR == Vector2(stairs.DOOR_W, stairs.DOOR_H),
+		"the lift and stair doorways written out in SecurityFloor match the lifts' and the stairs'")
 	for stage in sf.STAGES:
 		var at: Vector3 = sf.STAGES[stage][0]
 		check(sf.OFFICE.has_point(Vector2(at.x, at.z)), "the Watcher's %s stage is in the office" % stage)
@@ -4975,19 +4986,19 @@ func test_coop_level_2() -> void:
 	check(machines.all(func(l): return l.office_open and l.doors["SEC-OFFICE"].is_open) and host.watcher.active, "a client's PIN opens the office door on every machine, and it's free")
 	host.watcher.holders.append(func(_w): return true)  # hold it still for the rest of the test
 	await _frames(2)
-	host.watcher.place(host.to_global(Vector3(0, 0, 4)), host.to_global(Vector3(3, 0, 4)))
+	host.watcher.place(host.to_global(Vector3(0, 0, 8)), host.to_global(Vector3(3, 0, 8)))
 	await _frames(20)
 	check(client.watcher.global_position.distance_to(host.watcher.global_position) < 0.2, "when it moves, clients see it move")
 
 	# Someone on another machine looking at it holds it too.
-	client.player.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), client.to_global(Vector3(3, 0.1, 4)))
+	client.player.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), client.to_global(Vector3(3, 0.1, 8)))
 	client.player.head.rotation = Vector3.ZERO
 	await _frames(20)
 	var puppet = host.players.puppet(client_id)
 	host.watcher.holders.clear()
 	host.watcher.active = false
 	check(puppet != null and host.watcher.player_sees(puppet), "the host knows a client is looking at it")
-	host.watcher.place(host.to_global(Vector3(5.5, 0, 4)), host.to_global(Vector3(3, 0, 4)))
+	host.watcher.place(host.to_global(Vector3(5.5, 0, 8)), host.to_global(Vector3(3, 0, 8)))
 	await physics_frame
 	check(not host.watcher.player_sees(puppet), "and that it's behind them when it is")
 	host.watcher.holders.append(func(_w): return true)
@@ -5240,21 +5251,21 @@ func test_level_2_scene() -> void:
 	# The side rooms hold leads: Rourke's blank statement, and tonight's roster.
 	var statement: Node = _doc(level, "Incident statement")
 	var roster: Node = _doc(level, "Night shift roster")
-	check(statement != null and statement.plain_text().contains("at __:__") and statement.plain_text().contains("night desk") and AABB(Vector3(-16, -1, 4), Vector3(6, 4, 4)).has_point(level.to_local(statement.global_position)),
+	check(statement != null and statement.plain_text().contains("at __:__") and statement.plain_text().contains("night desk") and SecurityFloor.space(SecurityFloor.INTERVIEW, 4).has_point(level.to_local(statement.global_position)),
 		"the interview room's table has Rourke's statement, the time left blank")
-	check(roster != null and roster.plain_text().contains(level.data.name + "  " + level.data.badge) and AABB(Vector3(-16, -1, -10), Vector3(6, 4, 6)).has_point(level.to_local(roster.global_position)),
+	check(roster != null and roster.plain_text().contains(level.data.name + "  " + level.data.badge) and SecurityFloor.space(SecurityFloor.BRIEFING, 4).has_point(level.to_local(roster.global_position)),
 		"the briefing room's board lists the night lead's name by their badge")
 	var pin_last: String = _hint_query(level.har_puzzle.hints[-1])
 	check(pin_last.contains("'%s'" % level.data.badge) and level.har_puzzle.matches(level.db, level.db.execute(pin_last)),
 		"the PIN's last hint, as this run shows it, names this run's badge and solves it (%s)" % pin_last)
 	check(level.find_children("CableCoil", "", true, false).is_empty(), "the lab has no cable of its own")
 	# At the window, looking in: the office looks empty.
-	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 3.4))
+	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 7.4))
 	p.head.rotation = Vector3.ZERO
 	await physics_frame
 	check(not w.player_sees(p), "at first it's out of sight from the window")
 	# Player at the booth, facing the terminal: the office is behind them.
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 4.6))
+	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 8.6))
 	var g := _game()
 	var ui: TerminalUI = level.terminal_ui
 	var miss := func(id: String) -> String: return str(g.case_info(id).get("blank", {}).get("miss", ""))
@@ -5303,7 +5314,7 @@ func test_level_2_scene() -> void:
 	check(w.active, "finding the badge wakes it: the PIN search is typed while it hunts")
 	ui.close()
 	p.input_locked = false
-	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 3.4))
+	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 7.4))
 	p.head.rotation = Vector3.ZERO
 	await physics_frame
 	await physics_frame
@@ -5313,7 +5324,7 @@ func test_level_2_scene() -> void:
 		await physics_frame
 	check(w.global_position.distance_to(watched) < 0.05, "it doesn't move while someone is watching it")
 	# Back at the booth, typing with it behind them: it comes, but the door and glass hold.
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 4.6))
+	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 8.6))
 	ui.open(level.booth, p)
 	ui.run("SELECT name, pin FROM guards WHERE name LIKE 'Pike%'")
 	check(not _point_at(ui, "pin", level.data.pike_pin) and miss.call("pin") == level.LEAD_PIKE, "Pike's PIN on step 3: suspended (T51)")
@@ -5327,10 +5338,10 @@ func test_level_2_scene() -> void:
 	p.input_locked = false
 	for i in 240:
 		await physics_frame
-	check(w.global_position.distance_to(watched) > 1.0 and level.to_local(w.global_position).z < 2.0 and p.health > 0.0, "unseen, it hunts, but the locked office door keeps it in")
-	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 2.35))
+	check(w.global_position.distance_to(watched) > 1.0 and level.to_local(w.global_position).z < SecurityFloor.OFFICE.end.y and p.health > 0.0, "unseen, it hunts, but the locked office door keeps it in")
+	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 6.35))
 	p.head.rotation = Vector3.ZERO
-	w.place(level.to_global(Vector3(-3, 0, 1.6)), p.global_position)
+	w.place(level.to_global(Vector3(-3, 0, 5.6)), p.global_position)
 	w.holders.append(func(_w): return false)
 	p.input_locked = true  # not looking: only the glass is between them
 	for i in 30:
@@ -5349,7 +5360,7 @@ func test_level_2_scene() -> void:
 			twice.append(said.replace("\n", " / "))
 	check(twice.is_empty(), "a refused PIN names the guard's shift once (%s)" % ", ".join(twice))
 	# Open the office from the east end of the corridor, then look away.
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(3, 0.1, 4.6))
+	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(3, 0.1, 8.6))
 	level.type_pin("office", level.data.pin)
 	for i in 5:
 		await physics_frame
@@ -5366,8 +5377,8 @@ func test_level_2_scene() -> void:
 	var cam2: Dictionary = cams["cameras"][1]
 	check(cam2["status"] == "live" and cam2["last_frame"] == frame and cams["server_time"] != frame, "the lie: CAM-2 says live but its frame is stuck")
 	# It slips out into the corridor. Turn around and look at it: it stops.
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 4.6))
-	w.place(Vector3(2.5, 0, 4.0), p.global_position)
+	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 8.6))
+	w.place(Vector3(2.5, 0, 8.0), p.global_position)
 	p.look_at(w.global_position + Vector3.UP * 1.2, Vector3.UP)
 	p.rotation.x = 0
 	await physics_frame
@@ -5427,9 +5438,9 @@ func test_level_2_scene() -> void:
 	check(taps.size() == 1 and taps[0].pos == level.SEC_EXIT_FRAME and level.hud._subtitle.text == "",
 		"leaving, there's one tap on the metal behind SEC-EXIT, and no narration (%d taps, subtitle \"%s\")" % [taps.size(), level.hud._subtitle.text])
 	p.input_locked = false
-	p.global_transform = Transform3D(Basis(), Vector3(0, 0.1, 4.0))
+	p.global_transform = Transform3D(Basis(), Vector3(0, 0.1, 8.0))
 	# Caught: put it right behind the player, out of sight.
-	w.place(Vector3(0, 0, 5.2), p.global_position)
+	w.place(Vector3(0, 0, 9.2), p.global_position)
 	# It may still be breaking out of being watched (5 s of bursts, Watcher.stasis_rule):
 	# it moves in jerks with stops between, so wait on the catch, counted in physics
 	# frames (game time, not the runner's clock), with room for the whole break-out.
@@ -5510,7 +5521,8 @@ func test_level_2_routes() -> void:
 	check(level.key_glass.get_prompt(p).contains("Strike") and level.ledge_glass.get_prompt(p).contains("Strike"), "breakable glass says to strike it")
 	check(level.spawn_point().origin.distance_to(level.key_glass.global_position) < 5.0, "the first breakable glass is on the landing, by the arrival elevator")
 	var box_at: Vector3 = level.to_local(level.geo.get_node("KeyBox").global_position)
-	check(absf(box_at.z - 8.0) > 0.9 + 0.25, "the break-glass box hangs on the landing's wall, not in the doorway to the night desk")
+	check([SecurityFloor.OPENINGS[0][0].z, SecurityFloor.at("arrival_lift").z].all(func(z): return absf(box_at.z - z) > 0.9 + 0.25),
+		"the break-glass box hangs on the landing's wall, not in the doorway to the night desk or the lift's")
 	# Vent: the grate is screwed shut until someone finds the screwdriver.
 	level._on_vent_grate(p)
 	await process_frame
@@ -5536,7 +5548,7 @@ func test_level_2_routes() -> void:
 	check(not level.hatch_open, "and closes again")
 	level.set_hatch(true)
 	# Climb the crate, then into the duct.
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-4.4, 0.1, 4.0))
+	p.global_transform = Transform3D(Basis(), SecurityFloor.at("crate") + Vector3(0, 0.1, 1.0))
 	for i in 5:
 		await physics_frame
 	check(p._try_ledge(false), "you can climb onto the crate")
@@ -5552,29 +5564,30 @@ func test_level_2_routes() -> void:
 	await process_frame
 	check(is_instance_valid(level.office_glass) and not is_instance_valid(level.ledge_glass), "the outside window breaks; the office window doesn't")
 	# Out the broken window and along the east wall, back to the wall.
-	p.global_transform = Transform3D(Basis(), Vector3(6.44, 0.05, 4.0))
+	p.global_transform = Transform3D(Basis(), Vector3(12.44, 0.05, 8.0))
 	for i in 5:
 		await physics_frame
 	p.controls.move = Vector2(0, -1)
 	var shuffled := false
 	var lowest := 10.0
-	for i in 900:
+	var corner: float = SecurityFloor.LEDGE[0][1].z + 1.0
+	for i in 1800:
 		await physics_frame
 		shuffled = shuffled or p.state == Player.Move.LEDGE
 		lowest = min(lowest, p.global_position.y)
-		if p.global_position.z < -7.5:
+		if p.global_position.z < corner:
 			break
 	p.controls.move = Vector2.ZERO
-	check(shuffled and lowest > -0.5 and p.global_position.z < -7.5, "the east ledge shuffles to the far corner without falling (z %.1f)" % p.global_position.z)
+	check(shuffled and lowest > -0.5 and p.global_position.z < corner, "the east ledge shuffles to the far corner without falling (z %.1f)" % p.global_position.z)
 	check(level.wind.playing and level.wind.volume_db > -12.0, "out on the ledge the wind is loud (%.0f dB)" % level.wind.volume_db)
 	check(level.wind.bus == Sfx.AMBIENCE, "the wind plays on the Ambience bus, under its slider")
 	check(absf(p.head.rotation.z) > 0.0005, "and the view sways a little")
 	# A step off the edge, 80 m up, is the end of that player: they come to at the floor's checkpoint.
 	p.state = Player.Move.WALK  # off the ledge, a step clear of it
 	p._ledge = null
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(9.0, 0.5, -2.0)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(15.0, 0.5, -4.0)))
 	p.velocity = Vector3.ZERO
-	check(await _until(func(): return p.health == 100.0 and [level.spawn_point().origin, level.to_global(Vector3(0, 0.1, -10.8))].any(func(c): return p.global_position.distance_to(c) < 1.5), 15.0), "falling off the ledge kills you, and you come to back inside")
+	check(await _until(func(): return p.health == 100.0 and [level.spawn_point().origin, level.to_global(SecurityFloor.at("vestibule_respawn"))].any(func(c): return p.global_position.distance_to(c) < 1.5), 15.0), "falling off the ledge kills you, and you come to back inside")
 	check(await _until(func(): return level.hud._notice.text == level.FALL_NOTICE, 5.0), "and the notice says how you got there")
 	check(await _until(func(): return not level.wind.playing, 10.0) and absf(p.head.rotation.z) < 0.002, "back inside, the wind dies away and the view is level")
 	level.loose = true
@@ -5583,12 +5596,12 @@ func test_level_2_routes() -> void:
 	level.watcher.active = false
 	# Navigation: the Watcher can walk from the office to the vestibule and the corridor.
 	var map: RID = level.watcher.get_world_3d().navigation_map
-	var to_vest := NavigationServer3D.map_get_path(map, level.watcher_home, Vector3(0, 0, -10.5), true)
-	var to_booth := NavigationServer3D.map_get_path(map, level.watcher_home, Vector3(-3, 0, 4.5), true)
-	check(to_vest.size() > 0 and to_vest[-1].distance_to(Vector3(0, 0, -10.5)) < 0.8, "the Watcher can reach the vestibule")
-	check(to_booth.size() > 0 and to_booth[-1].distance_to(Vector3(-3, 0, 4.5)) < 0.8, "the Watcher can reach the booth")
-	var to_ledge := NavigationServer3D.map_get_path(map, level.watcher_home, Vector3(6.35, 0, -2), true)
-	check(to_ledge.is_empty() or to_ledge[-1].distance_to(Vector3(6.35, 0, -2)) > 0.8, "the Watcher can't follow onto the ledge")
+	var to_vest := NavigationServer3D.map_get_path(map, level.watcher_home, Vector3(0, 0, -16.8), true)
+	var to_booth := NavigationServer3D.map_get_path(map, level.watcher_home, Vector3(-3, 0, 8.5), true)
+	check(to_vest.size() > 0 and to_vest[-1].distance_to(Vector3(0, 0, -16.8)) < 0.8, "the Watcher can reach the vestibule")
+	check(to_booth.size() > 0 and to_booth[-1].distance_to(Vector3(-3, 0, 8.5)) < 0.8, "the Watcher can reach the booth")
+	var to_ledge := NavigationServer3D.map_get_path(map, level.watcher_home, Vector3(12.35, 0, -4), true)
+	check(to_ledge.is_empty() or to_ledge[-1].distance_to(Vector3(12.35, 0, -4)) > 0.8, "the Watcher can't follow onto the ledge")
 	level.queue_free()
 	await process_frame
 
@@ -5668,7 +5681,7 @@ func test_level_2_main_route() -> void:
 	check(world.current == sec and sec.active, "play is in the security wing")
 	var p: Player = world.player
 	await _out_of_van([world])  # the run began belted into the van on the ground floor
-	p.global_position = sec.to_global(Vector3(-3, 0.1, 4.4))
+	p.global_position = sec.to_global(Vector3(-3, 0.1, 8.4))
 	sec._on_cameras_found("booth")
 	sec._on_pike_found("booth")
 	sec._on_har_found("booth")
@@ -5676,13 +5689,13 @@ func test_level_2_main_route() -> void:
 	await _frames(5)
 	check(sec.office_open and sec.watcher.active, "the main route opens the office and frees it")
 	# Into the vestibule, back to the office.
-	p.global_transform = sec.global_transform * Transform3D(Basis(), Vector3(0, 0.1, -10.5))
+	p.global_transform = sec.global_transform * Transform3D(Basis(), Vector3(0, 0.1, -16.8))
 	p.head.rotation = Vector3.ZERO
 	var start: Vector3 = sec.watcher.global_position
 	var passed_door := false
-	for i in 900:
+	for i in 1500:  # the office is 18 m deep now
 		await physics_frame
-		passed_door = passed_door or sec.to_local(sec.watcher.global_position).z < -3.0
+		passed_door = passed_door or sec.to_local(sec.watcher.global_position).z < SecurityFloor.OFFICE.position.y
 		if p.health <= 0.0:
 			break
 	check(start.distance_to(sec.watcher.global_position) > 3.0 and passed_door, "it walks out through the open office door")
@@ -5797,27 +5810,27 @@ func test_level_2_lab_doors() -> void:
 	level.watcher.active = false
 	var lab: Level2Lab = level.lab
 	var p: Player = level.player
-	await _until(func(): return lab.phase == "badge", 40.0)
+	await _until(func(): return lab.phase == "badge", 90.0)  # a 60 m walk up from the car
 	lab.reader.interact(p)
 	await _until(func(): return level.doors["SECLAB-B"].is_open, 10.0)
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-12.5, 0.1, 1.5)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-21.5, 0.1, -10.5)))
 	check(await _until(func(): return lab._steps.has("crew_in"), 40.0), "the crew is in the lab with him")
 	# Follow him out of the main door: face east and keep walking.
 	p.local_control = false
-	p.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), level.to_global(Vector3(-11.2, 0.1, 0)))
+	p.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), level.to_global(Vector3(-20.2, 0.1, -12)))
 	p.controls.move = Vector2(0, -1)
 	var furthest := -100.0
 	for i in 60:
 		await physics_frame
 		furthest = maxf(furthest, level.to_local(p.global_position).x)
 	p.controls.move = Vector2.ZERO
-	check(furthest < -10.0, "walking out after him, the doorway stops you (got to x %.2f)" % furthest)
+	check(furthest < -19.0, "walking out after him, the doorway stops you (got to x %.2f)" % furthest)
 	# Got out anyway (lag, a squeeze past him): you're brought back before the door locks.
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-8.5, 0.1, 1.5)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-17.5, 0.1, -10.5)))
 	check(await _until(func(): return lab.phase == "locked", 40.0) and _in_lab_room(level, p), "he's out, and the door locks with the whole crew inside, even someone who got out")
 	# Out of the rear door as he comes back in: the safety net brings you back.
 	check(await _until(func(): return level.doors["SECLAB-B-REAR"].is_open, 80.0), "he opens the rear door to come back in")
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), level.to_global(Vector3(-15.2, 0.1, 0)))
+	p.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), level.to_global(Vector3(-28.2, 0.1, -12)))
 	p.controls.move = Vector2(0, -1)
 	furthest = 100.0
 	for i in 400:
@@ -5826,7 +5839,7 @@ func test_level_2_lab_doors() -> void:
 		if lab.phase != "locked":
 			break
 	p.controls.move = Vector2.ZERO
-	check(furthest > -16.0, "walking out of the rear door past him, the doorway stops you too (got to x %.2f)" % furthest)
+	check(furthest > -29.0, "walking out of the rear door past him, the doorway stops you too (got to x %.2f)" % furthest)
 	check(await _until(func(): return lab.phase == "fight", 40.0) and _in_lab_room(level, p) and not level.doors["SECLAB-B-REAR"].is_open,
 		"the fight starts with you inside and the rear door shut")
 	Engine.time_scale = 1.0
@@ -5851,10 +5864,10 @@ func test_level_2_lab(outcome: String) -> void:
 	check(await _until(func(): return _game().book_chapters.has("easy_sql_9"), 20.0) and lab.phase != "escape", "on the quiet walk up, the book's review goes in the notebook: Under pressure (M1)")
 	await _crew_reads([level])
 	check(level.booth.locked, "the night desk terminal stays locked while he's their escort")
-	check(await _until(func(): return lab.phase == "badge", 40.0), "at the lab door he asks them to badge in")
+	check(await _until(func(): return lab.phase == "badge", 90.0), "at the lab door he asks them to badge in")
 	check(level.doors["SECLAB-B"].is_open == false and lab.reader.enabled, "the lab door waits for everyone's badge")
 	var r_at: Vector3 = level.to_local(r.global_position)
-	check(r_at.z < level.to_local(lab.reader.global_position).z - 0.8 and r_at.z < -0.9, "he waits past the door, so the reader is on the crew's side of him, not behind him")
+	check(r_at.z < level.to_local(lab.reader.global_position).z - 0.8 and r_at.z < SecurityFloor.DOORS["SECLAB-B"].z - 0.9, "he waits past the door, so the reader is on the crew's side of him, not behind him")
 	check(p.inventory.has("visitor_badge") and _game().visitor_badge_no == "VIS-01", "started on its own, Level 2 clips a visitor badge on the player")
 	p.inventory.remove("visitor_badge")
 	lab.reader.interact(p)
@@ -5868,7 +5881,7 @@ func test_level_2_lab(outcome: String) -> void:
 	check(swipes.size() == 1 and str(swipes[0]["time"]).begins_with("1997-10-16"), "the swipe is in badge_log: the crew's own badge, at her door, tonight")
 	check(swipes.size() == 1 and swipes[0]["badge_id"] == _game().visitor_badge_no, "the reader logs the number on the player's own badge")
 	check(await _until(func(): return level.doors["SECLAB-B"].is_open, 10.0), "once everyone has badged, the door opens")
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-12.5, 0.1, 1.5)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-21.5, 0.1, -10.5)))
 	check(await _until(func(): return lab.phase == "locked", 40.0), "with everyone inside and Rourke out, the door locks")
 	check(level.doors["SECLAB-B"].is_open == false and lab.terminal.locked, "locked in, and her terminal is locked too")
 	# Augustine, 2026-11-05: a few beats after he frames the crew, nobody's at a terminal;
@@ -6009,7 +6022,7 @@ func test_level_2_lab(outcome: String) -> void:
 	level.terminal_ui.run("SELECT * FROM guards")
 	check(lab.terminal.transcript[-1].contains("42501"), "and won't list the whole guard roster any more")
 	level.terminal_ui.close()
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-3, 0.1, 4.0)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-3, 0.1, 8.0)))
 	check(await _until(func(): return lab.phase == "done" and not level.booth.locked, 20.0), "out of the lab, it's over, and the night desk terminal works")
 	check(await _until(func(): return heard.has("l2_sealed"), 40.0), "WARDEN seals the floor as the crew steps out")
 	check(heard.has("l2_lockdown_tied") == (outcome == "tied") and (outcome != "tied" or heard.find("l2_lockdown_tied") < heard.find("l2_sealed")),
@@ -6348,7 +6361,7 @@ func test_coop_level_2_lab() -> void:
 	var client_id: int = get_multiplayer(worlds[1].get_path()).get_unique_id()
 	Engine.time_scale = 4.0
 	host.player.input_locked = true
-	check(await _until(func(): return machines.all(func(l): return l.lab.phase == "badge"), 40.0), "Rourke leads both players to the lab door")
+	check(await _until(func(): return machines.all(func(l): return l.lab.phase == "badge"), 90.0), "Rourke leads both players to the lab door")
 	client.lab.reader.interact(client.player)
 	await _frames(10)
 	check(machines.all(func(l): return l.lab.badged.size() == 1 and not l.doors["SECLAB-B"].is_open), "one badge in, the door waits for the other player")
@@ -6677,13 +6690,13 @@ func test_world() -> void:
 	check(sec.lab.rourke.global_position.distance_to(sec.arrival_lift.to_global(rourke_up)) < 1.0 and not is_instance_valid(sra.rourke), "the Rourke who rode up from the server floor is the one who leads them on")
 	check(sec.lab.cable_holders.has(sec.players.id_of(world.player)), "cable carried up from the server floor still ties him up")
 	check(sec.watcher.global_position.distance_to(sec.to_global(sec.watcher_home)) < 0.1, "the Watcher stands in the office")
-	sec.player.global_position = sec.to_global(Vector3(0, 0.1, -10.5))
+	sec.player.global_position = sec.to_global(Vector3(0, 0.1, -16.8))
 	await physics_frame
 	await physics_frame
 	sec._process(0.0)
 	check(sec.reached_vestibule, "the vestibule camera zone works at the wing's position")
 	sec.on_player_died()
-	check(sec.player.global_position.distance_to(sec.to_global(Vector3(0, 0.1, -10.8))) < 0.2, "dying past the office respawns in the vestibule")
+	check(sec.player.global_position.distance_to(sec.to_global(SecurityFloor.at("vestibule_respawn"))) < 0.2, "dying past the office respawns in the vestibule")
 	var map: RID = sec.watcher.get_world_3d().navigation_map
 	for i in 5:
 		await physics_frame

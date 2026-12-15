@@ -22,7 +22,7 @@ signal checkpoint_reached(wing_id: String)
 const ROUTE := [
 	{"key": "level_0", "scene": "res://scenes/level_0.tscn", "at": Transform3D.IDENTITY},
 	{"key": "level_1", "scene": "res://scenes/level_1.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(38, 0, 100))},
-	{"key": "level_2", "scene": "res://scenes/level_2.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(90, 0, -1))},
+	{"key": "level_2", "scene": "res://scenes/level_2.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(170, 0, 0))},
 	# Floor 18 is reached by the stairs down from 22. It sits apart like the other
 	# floors: StairLinks makes 22's stairwell and 18's one flight of stairs.
 	# Doubled for v0.10 (80 x 82 m), it stands out east of 22 and 14, clear of every sky.

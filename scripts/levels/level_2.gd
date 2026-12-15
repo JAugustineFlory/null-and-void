@@ -79,7 +79,7 @@ var _lie_fresh := false  # just explained: someone who died to it hears why
 var _warned := {}
 var _glass: Array[RID] = []
 ## Corridor and landing: leaving it another way also wakes the Watcher (level space).
-var _corridor_box := AABB(Vector3(-6, -1, 2), Vector3(12, 3, 8.5))
+var _corridor_box := SecurityFloor.space(SecurityFloor.CORRIDOR.merge(SecurityFloor.RECEPTION).merge(SecurityFloor.LANDING).grow_individual(0, 0, 0, 0.5), 3)
 ## Just the booth's corridor, not the landing or the night desk.
 var _booth_corridor := SecurityFloor.space(SecurityFloor.CORRIDOR, 4)
 var arrival_lift: Elevator
@@ -276,31 +276,12 @@ func build() -> void:
 	game.answer_found.connect(_on_answer_found)
 	game.cell_missed.connect(_on_cell_missed)
 
-	var floor_c := Color(0.27, 0.27, 0.3)
-	var wall_c := Color(0.52, 0.53, 0.5)
-	var office_wall := Color(0.46, 0.48, 0.5)
-	# Elevator landing (spawn). Server Room A's elevator rides here.
-	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.LANDING), SecurityFloor.box_size(SecurityFloor.LANDING), {"floor": floor_c, "wall": wall_c}, [
-		{"wall": "n", "at": 0.0, "width": 1.8, "height": 2.4},
-		{"wall": "w", "at": 0.0, "width": 1.8, "height": 2.4},  # to the night desk
-		{"wall": "e", "at": 0.0, "width": Elevator.DOORWAY, "height": Elevator.DOOR_H},  # the arrival elevator
-	])
-	Greybox.label(geo, Vector3(4, 2.7, 9.88), "FROM SERVER ROOM A", 40, Color(0.2, 0.2, 0.2), 180)
-	# The booth corridor.
-	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.CORRIDOR), SecurityFloor.box_size(SecurityFloor.CORRIDOR), {"floor": floor_c, "wall": wall_c}, [
-		{"wall": "s", "at": 4.0, "width": 1.8, "height": 2.4},
-		{"wall": "n", "at": 0.0, "width": 1.8, "height": 2.4},
-		{"wall": "n", "at": -3.0, "width": 2.4, "height": 2.2, "bottom": 1.0},
-		{"wall": "w", "at": 0.0, "width": 1.0, "height": 3.0, "bottom": 2.0},
-		{"wall": "e", "at": 0.0, "width": 1.1, "height": 1.0},
-	])
-	# Security Office.
-	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.OFFICE), SecurityFloor.box_size(SecurityFloor.OFFICE), {"floor": Color(0.2, 0.22, 0.26), "wall": office_wall}, [
-		{"wall": "s", "at": 0.0, "width": 1.8, "height": 2.4},
-		{"wall": "s", "at": -3.0, "width": 2.4, "height": 2.2, "bottom": 1.0},
-		{"wall": "n", "at": 0.0, "width": 1.6, "height": 2.4},
-	])
-	Greybox.label(geo, Vector3(0, 2.75, 2.12), "SECURITY OFFICE", 64, Color(0.75, 0.75, 0.7))
+	# Every room, wall and door of the floor (SecurityFloor's room table): rooms side by
+	# side build one wall between them, each half painted its own room's colour.
+	Greybox.share_walls(geo)
+	Level2Floor.build(self)
+	Greybox.label(geo, SecurityFloor.carry(Vector3(4, 2.7, 9.88)), "FROM SERVER ROOM A", 40, Color(0.2, 0.2, 0.2), 180)
+	Greybox.label(geo, Vector3(0, 2.75, 6.12), "SECURITY OFFICE", 64, Color(0.75, 0.75, 0.7))
 	office_glass = _glass_pane(SecurityFloor.at("office_glass"), Vector3(2.38, 2.18, 0.05), false, "OfficeGlass")  # a centimetre inside its opening
 	add_door("SEC-OFFICE", SecurityFloor.door_at("SEC-OFFICE", 1.2), Vector3(1.8, 2.4, 0.15))
 	office_pad = Level2Keypad.mount(geo, SecurityFloor.at("office_pad"), SecurityFloor.yaw("office_pad"), "office", "SEC-OFFICE\nENTER GUARD PIN")
@@ -312,19 +293,6 @@ func build() -> void:
 	], false, "laminated", Vector2(0.5, 0.36)).clues = [
 		{"case": "pin", "text": "In lockdown, only night-shift guards who badged in tonight have working PINs."},
 	]
-	# Exit vestibule.
-	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.VESTIBULE), SecurityFloor.box_size(SecurityFloor.VESTIBULE), {"floor": floor_c, "wall": wall_c}, [
-		{"wall": "s", "at": 0.0, "width": 1.6, "height": 2.4},
-		{"wall": "n", "at": 0.0, "width": 1.8, "height": 2.4},
-		{"wall": "w", "at": 0.0, "width": 1.0, "height": 3.0, "bottom": 2.0},
-		{"wall": "e", "at": 1.25, "width": 1.2, "height": 1.0},
-	])
-	# Elevator lobby past SEC-EXIT.
-	Greybox.room(geo, SecurityFloor.mid(SecurityFloor.EXIT_LOBBY), SecurityFloor.box_size(SecurityFloor.EXIT_LOBBY), {"floor": floor_c, "wall": wall_c}, [
-		{"wall": "s", "at": 0.0, "width": 1.8, "height": 2.4},
-		{"wall": "n", "at": 0.0, "width": Elevator.DOORWAY, "height": Elevator.DOOR_H},
-		{"wall": "e", "at": 0.0, "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},  # the stairs
-	])
 	# After the frame the lifts are dead (Act 2): the way out is the emergency stairs,
 	# down toward the Records Archive on 18. The stairwell PIN unlocks their door too.
 	exit_lift = Elevator.create(self, geo, SecurityFloor.at("exit_lift"), SecurityFloor.yaw("exit_lift"), "22", ["22", "18"], "18")
@@ -348,32 +316,33 @@ func build() -> void:
 	arrival_lift.name = "ArrivalElevator"
 	arrival_lift.button.enabled = false
 	add_door("SEC-EXIT", SEC_EXIT_FRAME, Vector3(1.8, 2.4, 0.15))
-	Greybox.label(geo, Vector3(0, 2.75, -11.88), "SEC-EXIT", 56, Color(0.85, 0.2, 0.15))
+	Greybox.label(geo, SEC_EXIT_FRAME + Vector3(0, 1.55, 0.12), "SEC-EXIT", 56, Color(0.85, 0.2, 0.15))
 
 	api = _make_api()
 	_build_booth()
 	_build_office()
 	_build_vent()
 	_build_ledge()
-	Level2Floor.build(self)
 	lab = Level2Lab.create(self, data)
 
 	exit_pad = Level2Keypad.mount(geo, SecurityFloor.at("exit_pad"), SecurityFloor.yaw("exit_pad"), "exit", "SEC-EXIT\nENTER GUARD PIN")
 	exit_pad.key_pressed.connect(_on_pad_key.bind("exit"))
 	_build_panel()
 	# Closing a door needs no PIN: a big button on the far side shuts and locks it.
-	Greybox.panel(geo, Vector3(1.3, 1.3, -12.13), Vector3(0.16, 0.2, 0.02), Color(0.13, 0.13, 0.12))
+	Greybox.panel(geo, SecurityFloor.at("seal_button") + Vector3(0, 0, 0.03), Vector3(0.16, 0.2, 0.02), Color(0.13, 0.13, 0.12))
 	seal_button = Interactable.create(geo, SecurityFloor.at("seal_button"), Vector3(0.09, 0.09, 0.03), "Close and lock SEC-EXIT", Color(0.7, 0.12, 0.1))
 	seal_button.name = "SealButton"
 	seal_button.used.connect(func(_p): sync.event("_seal_pressed"))
 
-	add_light("landing", Vector3(4, 3.2, 8), 6.0, 0.8)
-	for x in [-4.0, 0.0, 4.0]:
-		add_light("corridor", Vector3(x, 3.2, 4), 6.0, 0.9)
-	for p in [Vector3(-3, 3.2, -5.5), Vector3(3, 3.2, -5.5), Vector3(-3, 3.2, -0.5), Vector3(3, 3.2, -0.5)]:
-		add_light("office", p, 7.0, 1.0)
-	add_light("vestibule", Vector3(0, 3.2, -10), 6.0, 0.9)
-	FlickerLight.attach(add_light("stairs", Vector3(0, 3.2, -14.5), 6.0, 0.7), 0.25)
+	for x in [4.5, 9.5]:
+		add_light("landing", Vector3(x, 3.2, 14), 6.0, 0.8)
+	for x in [-13.0, -8.0, -3.0, 2.0, 7.0]:
+		add_light("corridor", Vector3(x, 3.2, 8), 6.0, 0.9)
+	for x in [-6.0, 0.5, 7.0]:
+		for z in [-8.5, -2.5, 3.0]:
+			add_light("office", Vector3(x, 3.2, z), 7.0, 1.0)
+	add_light("vestibule", SecurityFloor.mid(SecurityFloor.VESTIBULE, 3.2), 7.0, 0.9)
+	FlickerLight.attach(add_light("stairs", SecurityFloor.mid(SecurityFloor.EXIT_LOBBY, 3.2), 8.0, 0.7), 0.25)
 
 	watcher = Watcher.new()
 	watcher.name = "Watcher"
@@ -392,7 +361,7 @@ func build() -> void:
 
 
 func _build_booth() -> void:
-	Greybox.box(geo, Vector3(-3, 0.45, 5.5), Vector3(2.0, 0.9, 0.8), Color(0.38, 0.36, 0.33), "BoothDesk")
+	Greybox.box(geo, SecurityFloor.carry(Vector3(-3, 0.45, 5.5)), Vector3(2.0, 0.9, 0.8), Color(0.38, 0.36, 0.33), "BoothDesk")
 	booth = Terminal.spawn(geo, SecurityFloor.at("booth_terminal"), SecurityFloor.yaw("booth_terminal"), "SECURITY BOOTH", db, terminal_ui)
 	booth.api = api
 	booth.puzzles = [cameras_puzzle, pike_puzzle, last_puzzle, har_puzzle, statement_puzzle]
@@ -421,8 +390,8 @@ func _build_booth() -> void:
 	# The night lead also keeps a paper sheet, in case the reader goes down.
 	# Laid out along the wall so nothing overlaps (the poster at x -1 is Graphics'):
 	# manual x -5.3, camera card -4.3, monitor -3, sign-in sheet -2.3, reader and its card -1.6.
-	Greybox.panel(geo, Vector3(-1.6, 1.3, 5.9), Vector3(0.1, 0.15, 0.04), Color(0.12, 0.12, 0.13))
-	Greybox.panel(geo, Vector3(-1.6, 1.34, 5.875), Vector3(0.02, 0.02, 0.01), Color(0.1, 1.0, 0.2), 3.0)
+	Greybox.panel(geo, SecurityFloor.carry(Vector3(-1.6, 1.3, 5.9)), Vector3(0.1, 0.15, 0.04), Color(0.12, 0.12, 0.13))
+	Greybox.panel(geo, SecurityFloor.carry(Vector3(-1.6, 1.34, 5.875)), Vector3(0.02, 0.02, 0.01), Color(0.1, 1.0, 0.2), 3.0)
 	var reader_card := Document.place(geo, SecurityFloor.at("reader_card"), SecurityFloor.yaw("reader_card"), "Badge reader card", [
 		"BADGE IN AT THE START OF EVERY SHIFT",
 		"The reader logs every swipe in badge_log: the time, your badge, the door.",
@@ -490,8 +459,9 @@ func _build_booth() -> void:
 	Greybox.box(geo, SecurityFloor.at("crate") + Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.9), Color(0.45, 0.35, 0.2), "Crate")
 	# On the landing, safe from anything: a break-glass box with a screwdriver inside.
 	# Players learn here that glass breaks with a strike, and pick up the tool the vent needs.
-	# On the landing's west wall, beside the doorway to the night desk (not in it).
-	Greybox.box(geo, Vector3(2.66, 1.4, 9.4), Vector3(0.12, 0.55, 0.45), Color(0.7, 0.12, 0.1), "KeyBox")
+	# On the arrival lobby's east wall, a step from the car (not in its doorway).
+	var key_at := SecurityFloor.at("key_box")
+	Greybox.box(geo, key_at + Vector3(0.09, 0, 0), Vector3(0.12, 0.55, 0.45), Color(0.7, 0.12, 0.1), "KeyBox")
 	# One each, hanging in a row: optional, and whoever takes one can open the vent.
 	screwdrivers = ItemDock.make(geo, SecurityFloor.at("key_box"), Vector3(0.38, 0.3, 0.04), "Take a screwdriver", "screwdriver")
 	screwdrivers.name = "Screwdriver"
@@ -500,7 +470,7 @@ func _build_booth() -> void:
 	screwdrivers.already = "You already have a screwdriver."
 	screwdrivers.taken.connect(_on_screwdriver_taken)
 	key_glass = _glass_pane(SecurityFloor.at("key_glass"), Vector3(0.02, 0.45, 0.38), true, "KeyBoxGlass")
-	Greybox.label(geo, Vector3(2.62, 1.82, 9.4), "MAINTENANCE\nBREAK GLASS", 26, Color(0.95, 0.95, 0.9), 90)
+	Greybox.label(geo, key_at + Vector3(0.13, 0.42, 0), "MAINTENANCE\nBREAK GLASS", 26, Color(0.95, 0.95, 0.9), -90)
 	# Low outside window at the east end, onto the ledge. Plain glass: it breaks.
 	ledge_glass = _glass_pane(SecurityFloor.at("ledge_glass"), Vector3(0.05, 1.0, 1.1), true, "LedgeGlass")
 
@@ -542,7 +512,7 @@ func _booth_desk_papers() -> void:
 
 func _build_panel() -> void:
 	# A wall terminal in the vestibule, under CAM-3: the place to check your work.
-	Greybox.box(geo, Vector3(-1.4, 0.45, -11.4), Vector3(1.4, 0.9, 0.7), Color(0.38, 0.36, 0.33), "PanelDesk")
+	Greybox.box(geo, SecurityFloor.at("vestibule_panel") + Vector3(0, -0.45, 0), Vector3(1.4, 0.9, 0.7), Color(0.38, 0.36, 0.33), "PanelDesk")
 	panel = Terminal.spawn(geo, SecurityFloor.at("vestibule_panel"), SecurityFloor.yaw("vestibule_panel"), "VESTIBULE PANEL", db, terminal_ui)
 	panel.api = api
 	panel.puzzles = [door_puzzle]
@@ -575,37 +545,38 @@ func _build_panel() -> void:
 	# The ledge's way back in: a low window onto the vestibule.
 	vestibule_glass = _glass_pane(SecurityFloor.at("vestibule_glass"), Vector3(0.05, 1.0, 1.2), true, "VestibuleGlass")
 	Greybox.panel(geo, SecurityFloor.at("breaker_box"), Vector3(0.04, 0.6, 1.3), Color(0.3, 0.32, 0.3))
-	Greybox.label(geo, Vector3(-2.34, 1.72, -8.95), "BREAKERS", 26, Color(0.9, 0.9, 0.8), 90)
-	breaker_status = Greybox.label(geo, Vector3(-2.34, 1.86, -8.95), "", 22, Color(1.0, 0.4, 0.33), 90)
+	Greybox.label(geo, SecurityFloor.at("breaker_box") + Vector3(0.03, 0.42, 0), "BREAKERS", 26, Color(0.9, 0.9, 0.8), 90)
+	breaker_status = Greybox.label(geo, SecurityFloor.at("breaker_box") + Vector3(0.03, 0.56, 0), "", 22, Color(1.0, 0.4, 0.33), 90)
 	breaker_status.name = "BreakerStatus"
 	for i in range(1, 5):
-		var z := -9.45 + (i - 1) * 0.33
-		var b := Interactable.create(geo, Vector3(-2.33, 1.25, z), Vector3(0.06, 0.18, 0.12), "Reset breaker B-%d" % i, Color(0.1, 0.1, 0.1))
+		var at := SecurityFloor.at("breaker_box") + Vector3(0.04, -0.05, -0.5 + (i - 1) * 0.33)
+		var b := Interactable.create(geo, at, Vector3(0.06, 0.18, 0.12), "Reset breaker B-%d" % i, Color(0.1, 0.1, 0.1))
 		b.used.connect(_on_breaker.bind(i))
 		breakers[i] = b
-		Greybox.label(geo, Vector3(-2.3, 1.42, z), "B-%d" % i, 20, Color(0.9, 0.9, 0.8), 90)
+		Greybox.label(geo, at + Vector3(0.03, 0.17, 0), "B-%d" % i, 20, Color(0.9, 0.9, 0.8), 90)
 
 
 func _build_office() -> void:
 	# Monitor wall (west) and desks.
-	Greybox.box(geo, Vector3(-5.53, 0.4, -3), Vector3(0.7, 0.8, 5), Color(0.3, 0.3, 0.32), "MonitorDesk")  # clear of the wall's face (-5.9)
+	var wall := SecurityFloor.carry(Vector3(-5.53, 0, -3))  # the monitor wall's middle
+	Greybox.box(geo, wall + Vector3(0, 0.4, 0), Vector3(0.7, 0.8, 5), Color(0.3, 0.3, 0.32), "MonitorDesk")  # clear of the wall's face
 	for i in 5:
-		var z := -5.0 + i * 1.0
+		var z := wall.z - 2.0 + i * 1.0
 		var id := "CAM-%d" % (i + 1)
 		var live := id in ["CAM-2", "CAM-3", "CAM-5"]
-		Greybox.panel(geo, Vector3(-5.86, 1.6, z), Vector3(0.04, 0.6, 0.8), Color(0.3, 0.45, 0.4) if live else Color(0.05, 0.05, 0.06), 1.2 if live else 0.0)
-		Greybox.label(geo, Vector3(-5.82, 2.05, z), id, 26, Color(0.8, 0.8, 0.8), 90)
-	Greybox.box(geo, Vector3(2.5, 0.4, -1.0), Vector3(2.4, 0.8, 1.0), Color(0.36, 0.3, 0.25), "Desk")
+		Greybox.panel(geo, Vector3(wall.x - 0.33, 1.6, z), Vector3(0.04, 0.6, 0.8), Color(0.3, 0.45, 0.4) if live else Color(0.05, 0.05, 0.06), 1.2 if live else 0.0)
+		Greybox.label(geo, Vector3(wall.x - 0.29, 2.05, z), id, 26, Color(0.8, 0.8, 0.8), 90)
+	Greybox.box(geo, SecurityFloor.carry(Vector3(2.5, 0.4, -1.0)), Vector3(2.4, 0.8, 1.0), Color(0.36, 0.3, 0.25), "Desk")
 	# Spare walkies on the night desk for anyone who left theirs downstairs.
 	spare_walkies = ItemDock.walkies(geo, SecurityFloor.at("spare_walkies"))
 	spare_walkies.prompt = "Take a spare walkie-talkie"
-	Greybox.box(geo, Vector3(-2.0, 0.4, -6.0), Vector3(2.4, 0.8, 1.0), Color(0.36, 0.3, 0.25), "Desk")
+	Greybox.box(geo, SecurityFloor.carry(Vector3(-2.0, 0.4, -6.0)), Vector3(2.4, 0.8, 1.0), Color(0.36, 0.3, 0.25), "Desk")
 	# Gear lockers across the back corner: the window can't see behind them.
-	Greybox.box(geo, Vector3(4.2, 1.3, -6.2), Vector3(3.2, 2.6, 0.5), Color(0.3, 0.34, 0.3), "Lockers")
-	Greybox.label(geo, Vector3(4.2, 2.3, -5.94), "GEAR", 40, Color(0.85, 0.85, 0.8))
+	Greybox.box(geo, SecurityFloor.carry(Vector3(4.2, 1.3, -6.2)), Vector3(3.2, 2.6, 0.5), Color(0.3, 0.34, 0.3), "Lockers")
+	Greybox.label(geo, SecurityFloor.carry(Vector3(4.2, 2.3, -5.94)), "GEAR", 40, Color(0.85, 0.85, 0.8))
 	# The night desk's answering machine: one new message.
 	var machine := Interactable.create(geo, SecurityFloor.at("answering_machine"), Vector3(0.3, 0.1, 0.25), "Play message (1 new)", Color(0.12, 0.12, 0.12))
-	Greybox.panel(geo, Vector3(2.62, 0.91, -1.0), Vector3(0.03, 0.02, 0.03), Color(1, 0.2, 0.1), 4.0)
+	Greybox.panel(geo, SecurityFloor.at("answering_machine") + Vector3(0.12, 0.06, 0), Vector3(0.03, 0.02, 0.03), Color(1, 0.2, 0.1), 4.0)
 	machine.name = "AnsweringMachine"
 	machine.used.connect(func(_p): sync.event("_play_message"))
 	# Camera housings with a red light when they're running.
@@ -614,32 +585,45 @@ func _build_office() -> void:
 
 
 func _build_vent() -> void:
-	# Duct from the corridor's west wall, north past the office, east into the vestibule.
-	# Inside it's 1.5 m tall: too low to stand, high enough to climb in from the crate.
+	# The duct (SecurityFloor.VENT_LEGS): from the grate high in the booth corridor's
+	# north wall, up the chase beside the office, along the band behind it and down the
+	# chase beside the vestibule to its hatch. Inside it's 1.0 m wide and 1.5 m tall: too
+	# low to stand, high enough to climb in from the crate. Floors and tops span the
+	# inside only; the walls stand beside them, 2 cm off the rooms' walls.
 	var duct := Color(0.42, 0.44, 0.46)
-	Greybox.box(geo, Vector3(-6.6, 1.95, -3.0), Vector3(1.0, 0.1, 15.1), duct, "VentFloor")
-	Greybox.box(geo, Vector3(-6.6, 3.55, -3.0), Vector3(1.0, 0.1, 15.1), duct, "VentTop")
-	Greybox.box(geo, Vector3(-7.15, 2.75, -3.0), Vector3(0.1, 1.6, 15.2), duct, "VentWall")
-	Greybox.box(geo, Vector3(-6.05, 2.75, -8.75), Vector3(0.1, 1.6, 1.5), duct, "VentWall")
-	Greybox.box(geo, Vector3(-6.6, 2.75, 4.55), Vector3(1.1, 1.6, 0.1), duct, "VentCap")
-	Greybox.box(geo, Vector3(-4.8, 1.95, -10.0), Vector3(4.6, 0.1, 1.0), duct, "VentFloor")
-	Greybox.box(geo, Vector3(-4.8, 3.55, -10.0), Vector3(4.6, 0.1, 1.0), duct, "VentTop")
-	Greybox.box(geo, Vector3(-4.85, 2.75, -10.55), Vector3(4.7, 1.6, 0.1), duct, "VentWall")
-	Greybox.box(geo, Vector3(-4.3, 2.75, -9.45), Vector3(3.6, 1.6, 0.1), duct, "VentWall")
+	for b in [
+		[Vector3(-11.3, 0, -3.95), Vector3(1.0, 0, 19.7)],  # up the chase
+		[Vector3(-8.15, 0, -13.3), Vector3(5.3, 0, 1.0)],  # along the band
+		[Vector3(-5.0, 0, -14.8), Vector3(1.0, 0, 4.0)],  # down beside the vestibule
+		[Vector3(-4.3, 0, -16.3), Vector3(0.4, 0, 1.0)],  # to the hatch
+	]:
+		Greybox.box(geo, b[0] + Vector3(0, 1.95, 0), Vector3(b[1].x, 0.1, b[1].z), duct, "VentFloor")
+		Greybox.box(geo, b[0] + Vector3(0, 3.55, 0), Vector3(b[1].x, 0.1, b[1].z), duct, "VentTop")
+		MovementVolume.create(geo, b[0] + Vector3(0, 2.75, 0), Vector3(b[1].x, 1.5, b[1].z), MovementVolume.Kind.VENT)
+	for w in [
+		[Vector3(-11.84, 0, -3.99), Vector3(0.08, 0, 19.78)],  # the chase's west side
+		[Vector3(-10.76, 0, -3.41), Vector3(0.08, 0, 18.62)],  # its east side
+		[Vector3(-8.69, 0, -13.84), Vector3(6.22, 0, 0.08)],  # the band's north side
+		[Vector3(-7.57, 0, -12.76), Vector3(6.3, 0, 0.08)],  # its south side
+		[Vector3(-5.54, 0, -15.34), Vector3(0.08, 0, 3.08)],  # down beside the vestibule: west
+		[Vector3(-4.46, 0, -14.26), Vector3(0.08, 0, 3.08)],  # east
+		[Vector3(-4.84, 0, -16.84), Vector3(1.48, 0, 0.08)],  # the far end
+		[Vector3(-4.26, 0, -15.76), Vector3(0.32, 0, 0.08)],  # beside the hatch
+	]:
+		Greybox.box(geo, w[0] + Vector3(0, 2.75, 0), Vector3(w[1].x, 1.6, w[1].z), duct, "VentWall")
 	# Corridor end: a grate screwed shut. Vestibule end: a hinged hatch, opened from inside.
 	vent_grate = Interactable.create(geo, SecurityFloor.at("vent_grate"), Vector3(0.06, 1.0, 1.0), "Vent grate (screwed shut: needs a screwdriver)", Color(0.16, 0.17, 0.18))
+	vent_grate.rotation_degrees.y = 90.0  # in a north wall: its thin side along z
 	_slats(vent_grate)
 	vent_grate.used.connect(_on_vent_grate)
 	vent_hatch = Interactable.create(geo, SecurityFloor.at("vent_hatch"), Vector3(0.06, 1.0, 1.0), "Push the vent hatch open", Color(0.16, 0.17, 0.18))
 	_slats(vent_hatch)
 	vent_hatch.used.connect(func(_p): sync.event("set_hatch", [not hatch_open]))
-	MovementVolume.create(geo, Vector3(-6.6, 2.75, -3.0), Vector3(1.0, 1.5, 15.1), MovementVolume.Kind.VENT)
-	MovementVolume.create(geo, Vector3(-4.3, 2.75, -10.0), Vector3(3.6, 1.5, 1.0), MovementVolume.Kind.VENT)
 	# The duct's lamp: on its ceiling, running along it (a room's 1.2 m panel across
 	# it would poke out through both its sides).
-	Greybox.panel(geo, Vector3(-6.6, 3.47, -3.0), Vector3(0.3, 0.05, 1.2), Color(0.92, 0.95, 1.0), 2.5)
+	Greybox.panel(geo, Vector3(-11.3, 3.47, -3.95), Vector3(0.3, 0.05, 1.2), Color(0.92, 0.95, 1.0), 2.5)
 	var l := OmniLight3D.new()
-	l.position = Vector3(-6.6, 2.55, -3.0)
+	l.position = Vector3(-11.3, 2.55, -3.95)
 	l.omni_range = 4.0
 	l.light_energy = 0.25
 	l.light_color = Color(0.6, 0.7, 0.9)
@@ -651,11 +635,11 @@ func _build_vent() -> void:
 func _build_ledge() -> void:
 	# Half a meter of concrete outside the east wall, and nothing below it.
 	# Along the east wall, then west along the office's north wall to a landing by the vestibule window.
-	Traversal.ledge(geo, Vector3(6.1, 0, 4.55), Vector3(6.1, 0, -8.55), Vector3(1, 0, 0))
-	Traversal.ledge(geo, Vector3(6.55, 0, -8.1), Vector3(3.6, 0, -8.1), Vector3(0, 0, -1))
-	Greybox.box(geo, Vector3(3.1, -0.1, -8.85), Vector3(1.0, 0.2, 1.5), Traversal.CONCRETE, "LedgeLanding")
-	var moon := add_light("outside", Vector3(9, 4, -2), 12.0, 0.35)
-	moon.light_color = Color(0.5, 0.6, 0.9)
+	for run in SecurityFloor.LEDGE:
+		Traversal.ledge(geo, run[0], run[1], run[2])
+	Greybox.box(geo, SecurityFloor.LEDGE_LANDING, Vector3(1.0, 0.2, 1.5), Traversal.CONCRETE, "LedgeLanding")
+	for z in [2.0, -9.0]:
+		add_light("outside", Vector3(15, 4, z), 12.0, 0.35).light_color = Color(0.5, 0.6, 0.9)
 	# Twenty-two floors up, the wind never stops. Each machine hears it for its own player.
 	wind = AudioStreamPlayer.new()
 	wind.name = "LedgeWind"
@@ -762,9 +746,10 @@ func open_vent_grate() -> void:
 	for c in vent_grate.get_children():
 		if c is CollisionShape3D:
 			c.disabled = true
-	Level2FX.drop(vent_grate, Vector3(-4.75, 0.03, 4.0), Vector3(0, 0, PI / 2))
+	var crate := SecurityFloor.at("crate")
+	Level2FX.drop(vent_grate, crate + Vector3(1.1, 0.03, 0.3), Vector3(0, PI / 2, PI / 2))
 	Level2FX.sound(geo, vent_grate.position, "unscrew")
-	Sfx.play_later(geo, "clatter", Vector3(-5.5, 1.0, 4.0), 0.45)  # as it lands
+	Sfx.play_later(geo, "clatter", crate + Vector3(0.5, 1.0, 0.3), 0.45)  # as it lands
 
 
 ## The hinged hatch at the vestibule end swings up out of the way, or back down.
