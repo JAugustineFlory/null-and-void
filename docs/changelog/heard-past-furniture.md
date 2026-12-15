@@ -1,0 +1,2 @@
+- **Fixed:** footsteps in the same room no longer sound muffled just because a desk or a row of lockers stands between you; only real walls and shut doors muffle them.
+- **Changed:** hiding shut in a locker or a cabinet, you hear what's outside muffled.

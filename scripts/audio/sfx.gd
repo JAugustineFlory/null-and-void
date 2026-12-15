@@ -262,13 +262,17 @@ static func play_heard(parent: Node, kind: String, pos: Vector3, volume_db := 0.
 	return p
 
 
-## Is there a wall (anything static) between this machine's listener (its camera)
-## and `at` (world)? Walls, shut doors and shutters do; players and NPCs don't.
+## Is there a wall between this machine's listener (its camera) and `at` (world)?
+## Walls, shut doors and shutters are; players, NPCs and furniture standing in the
+## room (a desk, a locker row that stops short of the ceiling) aren't. Hiding shut
+## in a locker or a cabinet, everything outside is behind a wall.
 static func walled(at: Vector3, skip: CollisionObject3D = null) -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var cam := tree.root.get_viewport().get_camera_3d() if tree else null
 	if cam == null or not cam.is_inside_tree():
 		return false
+	if shut_in(cam):
+		return true
 	var space := cam.get_world_3d().direct_space_state
 	var ex: Array[RID] = []
 	if skip:
@@ -278,10 +282,54 @@ static func walled(at: Vector3, skip: CollisionObject3D = null) -> bool:
 		if hit.is_empty():
 			return false
 		var c: Object = hit.collider
-		if c is StaticBody3D and not (c as Node).is_in_group("player") and not (c as Node).is_in_group("npc"):
+		if c is StaticBody3D and not (c as Node).is_in_group("player") and not (c as Node).is_in_group("npc") and _wall_like(space, hit):
 			return true  # a wall, a shut door, a shutter
 		ex.append(hit.rid)
 	return false
+
+
+## Hiding spots you're shut inside (HidingSpot.spot_kind); under a desk is open.
+const SHUT_HIDES := ["locker", "cabinet"]
+
+
+## Is the player this camera belongs to hiding shut in a locker or a cabinet?
+static func shut_in(cam: Node) -> bool:
+	var n := cam.get_parent()
+	while n:
+		if "seat" in n:
+			var seat = n.get("seat")
+			return is_instance_valid(seat) and seat.get("spot_kind") in SHUT_HIDES
+		n = n.get_parent()
+	return false
+
+
+## A gap above furniture's top that sound goes over; a wall meets the ceiling.
+const OVER_GAP := 0.15
+## With no ceiling over it (outdoors), a box this tall is a wall.
+const OPEN_WALL_H := 2.0
+
+
+## Is what a ray hit a wall, or furniture in the room? Doors and shutters (they
+## move) are walls; so is any solid that isn't a plain box. A box is furniture when
+## the room's ceiling is clear of its top by more than OVER_GAP.
+static func _wall_like(space: PhysicsDirectSpaceState3D, hit: Dictionary) -> bool:
+	var body := hit.collider as CollisionObject3D
+	if body is AnimatableBody3D:
+		return true
+	var owner_id := body.shape_find_owner(hit.shape)
+	var box := body.shape_owner_get_shape(owner_id, 0) as BoxShape3D if body.shape_owner_get_shape_count(owner_id) > 0 else null
+	if box == null:
+		return true
+	var xf := body.global_transform * body.shape_owner_get_transform(owner_id)
+	var top := (xf * Vector3(0, box.size.y / 2, 0)).y
+	var height := box.size.y * xf.basis.get_scale().y
+	var above := Vector3(hit.position.x, top + 0.02, hit.position.z)
+	var q := PhysicsRayQueryParameters3D.create(above, above + Vector3.UP * 3.0, 0xFFFFFFFF, [body.get_rid()])
+	q.hit_from_inside = true  # a wall's top meets the ceiling slab's underside
+	var lid := space.intersect_ray(q)
+	if lid.is_empty():
+		return height >= OPEN_WALL_H
+	return lid.position.y - top <= OVER_GAP
 
 
 ## play(), `secs` from now, if `parent` is still there: something landing after it falls.

@@ -586,6 +586,41 @@ func test_heard_through_walls() -> void:
 	await t.physics_frame
 	await t.physics_frame
 	check(not Sfx.walled(Vector3(12, 1.0, -8)), "through the open door, it's clear")
+	# Furniture isn't a wall: sound goes over a locker row that stops short of the
+	# ceiling, but not through a partition that meets it.
+	Greybox.box(room, Vector3(-8, 3.1, 0), Vector3(10, 0.2, 10), Color.GRAY, "Ceiling")
+	Greybox.box(room, Vector3(-6, 1.0, 0), Vector3(0.5, 2.0, 3.6), Color.GRAY, "LockerRow")
+	Greybox.box(room, Vector3(-10, 1.5, 0), Vector3(0.2, 3.0, 6), Color.GRAY, "Partition")
+	await t.physics_frame
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(-8, 1.0, 0)), "behind a locker row in the same room, it isn't muffled")
+	check(Sfx.walled(Vector3(-12, 1.0, 0)), "behind a partition up to the ceiling, it is")
+	# Hiding shut in a locker or a cabinet, everything outside is muffled; tucked under
+	# a desk (open on one side), it isn't.
+	var gs := GDScript.new()
+	gs.source_code = "extends Node3D\nvar seat: Node3D\n"
+	gs.reload()
+	var hider := Node3D.new()
+	hider.set_script(gs)
+	hider.position = Vector3(0, 0, 0)
+	room.add_child(hider)
+	var hide_cam := Camera3D.new()
+	hide_cam.position = Vector3(0, 1.6, 0)
+	hider.add_child(hide_cam)
+	hide_cam.make_current()
+	var hides := {}
+	for what in ["locker", "cabinet", "desk"]:
+		hides[what] = HidingSpot.make(room, Vector3(2 + hides.size() * 2, 0, 0), 0.0, what)
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(0, 1.0, 6)), "out in the room, a step nearby is clear")
+	hider.set("seat", hides.locker)
+	check(Sfx.walled(Vector3(0, 1.0, 6)), "hiding in a locker, it's muffled")
+	hider.set("seat", hides.cabinet)
+	check(Sfx.walled(Vector3(0, 1.0, 6)), "and in a cabinet")
+	hider.set("seat", hides.desk)
+	check(not Sfx.walled(Vector3(0, 1.0, 6)), "but not tucked under a desk, open on one side")
+	hider.set("seat", null)
+	cam.make_current()
 	var near := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, 6))
 	var far := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, -8))
 	check(near.bus == Sfx.SFX and far.bus == Sfx.MUFFLED, "a step in this room plays clear; one behind the wall, muffled")
