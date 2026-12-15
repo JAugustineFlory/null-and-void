@@ -1,0 +1,1 @@
+- **Added:** On floor 18 the restrooms, the records workroom, conservation, records processing and the darkroom are open, and they're furnished the way the night shift left them, with a lamp still on and a coat on a chair.

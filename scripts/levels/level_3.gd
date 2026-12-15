@@ -569,6 +569,10 @@ func build() -> void:
 	_build_supply(colors)
 	_build_north(colors)
 	_build_furniture()
+	# Where the night shift stepped out: the crew may say something walking in.
+	for room in F.IDLE_SPOTS:
+		var a: Rect2 = F.IDLE_SPOTS[room]
+		idle_spot(room, Vector3(a.get_center().x, 1.0, a.get_center().y), Vector3(a.size.x, 2.0, a.size.y))
 	_build_staff_rooms(colors)
 	_build_safe_room()
 
@@ -1024,11 +1028,14 @@ func _build_north(colors: Dictionary) -> void:
 ## The staff rooms the rebuild adds (ArchiveFloor.STAFF_ROOMS): bare and unlit
 ## behind locked doors until each one's PR furnishes it. Each door has its sign on
 ## the corridor side; none has a reader (access_log stays as approved).
-## The kept rooms' furniture (F.FURNITURE, the fiche cabinets): solid blocks, drawn by
-## the dressing.
+## The rooms' furniture (F.FURNITURE, the open staff rooms', the fiche cabinets): solid
+## blocks, drawn by the dressing.
 func _build_furniture() -> void:
 	for f in F.FURNITURE:
 		Greybox.box(geo, f[1], f[2], Color(0.45, 0.4, 0.34), f[0])
+	for room in F.STAFF_FURNITURE:
+		for f in F.STAFF_FURNITURE[room]:
+			Greybox.box(geo, f[1], f[2], Color(0.45, 0.42, 0.38), f[0])
 	for z in F.FICHE_CABINETS_Z:
 		Greybox.box(geo, Vector3(F.west(F.FICHE) + 0.42, 0.5, z), Vector3(0.6, 1.0, 1.6), Color(0.55, 0.57, 0.55), "FicheCabinet")
 
@@ -1063,7 +1070,7 @@ func _build_staff_rooms(colors: Dictionary) -> void:
 			leaf.make_hinged(Vector3(-0.5, 0, 0), 90.0 * out.z)
 		else:
 			leaf.make_hinged(Vector3(0, 0, 0.5), -90.0 * out.x)
-		leaf.locked = true
+		leaf.locked = not (k in F.OPEN_STAFF)
 		Greybox.label(geo, at + out * 0.12 + Vector3(0, 2.6, 0), F.STAFF_ROOMS[k][2], 36, Color(0.2, 0.2, 0.2), rad_to_deg(atan2(out.x, out.z)))
 
 
