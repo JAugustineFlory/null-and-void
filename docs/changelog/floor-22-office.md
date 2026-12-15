@@ -1,0 +1,1 @@
+- **Changed:** The security floor's office now looks like the night shift just stepped out: chairs at every desk, the shift lead's and dispatchers' desks, the day shift's desk pods, a printer and fax, filing cabinets that open, and a coffee counter.
