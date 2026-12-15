@@ -1823,11 +1823,11 @@ func walk_lab(seed_value: int) -> void:
 	var lab = level.lab
 	var p: Player = level.player
 	var ui: TerminalUI = level.terminal_ui
-	check(await _until(func(): return lab.phase == "badge", 40.0), "lab: Rourke leads the crew to the lab door")
+	check(await _until(func(): return lab.phase == "badge", 90.0), "lab: Rourke leads the crew to the lab door")
 	check(world_text(level).contains("CTRL ZONE " + level.data.lab_zone), "lab: the door plate shows the lab's controller zone before anyone goes in")
 	lab.reader.interact(p)
 	await _until(func(): return level.doors["SECLAB-B"].is_open, 10.0)
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-12.5, 0.1, 1.5)))
+	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-21.5, 0.1, -10.5)))
 	await _until(func(): return lab.phase == "fight", 100.0)
 	p.health = 100000.0
 	for i in 30:
@@ -1882,7 +1882,7 @@ func walk_level_2(seed_value: int) -> void:
 	var ui: TerminalUI = level.terminal_ui
 	var p: Player = level.player
 	p.local_control = false
-	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 4.6))  # at the booth
+	p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 8.6))  # at the booth
 	await _until(func(): return _game().case_info("cameras").has("blank"), 30.0)  # the crew's arrival lines first
 	ui.open(level.booth, p)
 	var h := await solve(level, ui, level.cameras_puzzle, level.loose, 3, "", false, func(): return level.cams_listed)

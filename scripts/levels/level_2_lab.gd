@@ -61,7 +61,7 @@ const BEHIND_REAR := SecurityFloor.BEHIND_REAR
 const INSIDE_REAR := SecurityFloor.INSIDE_REAR
 ## Well inside the lab, clear of the main doorway's guard: where the whole crew has to
 ## be before he walks out and the door locks.
-const INSIDE_BOX := AABB(Vector3(-16, -1, -4), Vector3(5.7, 4, 8))
+const INSIDE_BOX := AABB(Vector3(-29, -1, -19), Vector3(9.6, 4, 14))
 
 var level: Node3D  # the Level 2 wing (untyped: tests load this script)
 var data: Dictionary
@@ -182,24 +182,24 @@ func _build() -> void:
 	level.add_door("SECLAB-B", SecurityFloor.door_at("SECLAB-B", 1.2), Vector3(0.15, 2.4, 1.8))
 	level.add_door("SECLAB-B-REAR", SecurityFloor.door_at("SECLAB-B-REAR", 1.2), Vector3(0.15, 2.4, 1.8))
 	# Outside, in the patrol corridor: the room's name, its door plate, and the badge reader.
-	Greybox.label(geo, Vector3(-9.88, 2.7, 0), "SECURE LAB B", 48, Color(0.75, 0.75, 0.7), 90)
-	Greybox.panel(geo, Vector3(-9.89, 1.75, -1.25), Vector3(0.01, 0.16, 0.36), Color(0.75, 0.72, 0.6))
-	Greybox.panel(geo, Vector3(-9.88, 1.3, 1.2), Vector3(0.02, 0.16, 0.1), Color(0.12, 0.12, 0.13))
-	reader = Interactable.create(geo, Vector3(-9.86, 1.3, 1.2), Vector3(0.02, 0.07, 0.07), "Badge in", Color(0.1, 0.6, 0.2))
+	Greybox.label(geo, Vector3(-18.88, 2.7, -12), "SECURE LAB B", 48, Color(0.75, 0.75, 0.7), 90)
+	Greybox.panel(geo, Vector3(-18.89, 1.75, -13.25), Vector3(0.01, 0.16, 0.36), Color(0.75, 0.72, 0.6))
+	Greybox.panel(geo, Vector3(-18.88, 1.3, -10.8), Vector3(0.02, 0.16, 0.1), Color(0.12, 0.12, 0.13))
+	reader = Interactable.create(geo, Vector3(-18.86, 1.3, -10.8), Vector3(0.02, 0.07, 0.07), "Badge in", Color(0.1, 0.6, 0.2))
 	reader.name = "LabReader"
 	reader.enabled = false
 	reader.local_only = true  # the badge is on the presser's machine: check it there first
 	reader.used.connect(_on_reader)
 	# What a badged press tells the host: a reader nobody can see or aim at, which a
 	# client's press is forwarded through like any other.
-	reader_relay = Interactable.create(geo, Vector3(-9.95, 1.3, 1.2), Vector3(0.02, 0.07, 0.07), "", Color.BLACK, false)
+	reader_relay = Interactable.create(geo, Vector3(-18.95, 1.3, -10.8), Vector3(0.02, 0.07, 0.07), "", Color.BLACK, false)
 	reader_relay.name = "LabReaderRelay"
 	reader_relay.remove_from_group("interactable")
 	reader_relay.collision_layer = 0
 	reader_relay.used.connect(_on_badge_swiped)
 
 	# Inside: her desk and terminal on the north wall, the bench along the south.
-	Greybox.box(geo, Vector3(-13, 0.4, -3.2), Vector3(2.4, 0.8, 0.9), Color(0.4, 0.4, 0.42), "ValeDesk")
+	Greybox.box(geo, Vector3(-24, 0.4, -18.2), Vector3(2.4, 0.8, 0.9), Color(0.4, 0.4, 0.42), "ValeDesk")
 	terminal = Terminal.spawn(geo, SecurityFloor.at("vale_terminal"), SecurityFloor.yaw("vale_terminal"), "VALE_I  -  SECURE LAB B", level.db, level.terminal_ui)
 	terminal.puzzles = [door_puzzle]
 	terminal.boot_lines = [
@@ -214,23 +214,24 @@ func _build() -> void:
 	terminal.query_failed.connect(_on_query_failed)
 	terminal.opened.connect(_on_opened)
 	# The struggle: blood on the desk's edge and on the floor, the chair on its side, the coat.
-	Greybox.panel(geo, Vector3(-12.3, 0.81, -2.78), Vector3(0.35, 0.01, 0.08), Color(0.35, 0.02, 0.02))
-	Greybox.panel(geo, Vector3(-12.1, 0.005, -2.2), Vector3(0.6, 0.01, 0.4), Color(0.3, 0.02, 0.02))
-	var chair := Greybox.box(geo, Vector3(-11.8, 0.25, -1.7), Vector3(0.45, 0.5, 0.45), Color(0.25, 0.25, 0.27), "TippedChair")
+	Greybox.panel(geo, Vector3(-23.3, 0.81, -17.78), Vector3(0.35, 0.01, 0.08), Color(0.35, 0.02, 0.02))
+	Greybox.panel(geo, Vector3(-23.1, 0.005, -17.2), Vector3(0.6, 0.01, 0.4), Color(0.3, 0.02, 0.02))
+	var chair := Greybox.box(geo, Vector3(-22.8, 0.25, -16.7), Vector3(0.45, 0.5, 0.45), Color(0.25, 0.25, 0.27), "TippedChair")
 	chair.rotation_degrees = Vector3(0, 25, 90)
-	Greybox.panel(geo, Vector3(-15.66, 1.5, -2.6), Vector3(0.04, 0.05, 0.12), Color(0.5, 0.5, 0.5))  # hook
-	Greybox.panel(geo, Vector3(-15.62, 1.0, -2.6), Vector3(0.1, 0.95, 0.45), Color(0.7, 0.62, 0.48))  # her coat
-	Greybox.box(geo, Vector3(-13, 0.45, 3.25), Vector3(4.2, 0.9, 0.8), Color(0.4, 0.4, 0.42), "LabBench")
+	Greybox.panel(geo, Vector3(-28.66, 1.5, -17.6), Vector3(0.04, 0.05, 0.12), Color(0.5, 0.5, 0.5))  # hook
+	Greybox.panel(geo, Vector3(-28.62, 1.0, -17.6), Vector3(0.1, 0.95, 0.45), Color(0.7, 0.62, 0.48))  # her coat
+	Greybox.box(geo, Vector3(-24, 0.45, -5.75), Vector3(4.2, 0.9, 0.8), Color(0.4, 0.4, 0.42), "LabBench")
 	# No cable in here: only a coil carried up from the server floor ties him up.
 	# The reset switches for this zone's controllers, on the west wall. No sign: the
 	# card says they're here, and the hint says where.
-	Greybox.panel(geo, Vector3(-15.68, 1.3, -1.6), Vector3(0.05, 0.5, 0.75), Color(0.3, 0.32, 0.3))
+	Greybox.panel(geo, Vector3(-28.68, 1.3, -16.6), Vector3(0.05, 0.5, 0.75), Color(0.3, 0.32, 0.3))
 	_place_zone()
 	# The response clock, over the main door on the inside.
-	clock = Greybox.label(geo, Vector3(-10.32, 2.75, 0), "", 40, RED, -90)
+	clock = Greybox.label(geo, Vector3(-19.32, 2.75, -12), "", 40, RED, -90)
 	clock.name = "ResponseClock"
-	level.add_light("lab", Vector3(-13, 3.2, -1.5), 7.0, 1.1)
-	level.add_light("lab", Vector3(-13, 3.2, 2.5), 7.0, 0.9)
+	level.add_light("lab", Vector3(-24, 3.2, -16), 7.0, 1.1)
+	level.add_light("lab", Vector3(-24, 3.2, -11.5), 7.0, 1.0)
+	level.add_light("lab", Vector3(-24, 3.2, -7), 7.0, 0.9)
 
 	rourke = Rourke.new()
 	rourke.name = "LabRourke"
@@ -264,7 +265,7 @@ func _place_zone() -> void:
 			n.queue_free()
 	_stamps.clear()
 	switches.clear()
-	_plate = Greybox.label(geo, Vector3(-9.88, 1.75, -1.25), "SECLAB-B\nCTRL ZONE %s" % zone, 22, Color(0.2, 0.2, 0.2), 90)
+	_plate = Greybox.label(geo, Vector3(-18.88, 1.75, -13.25), "SECLAB-B\nCTRL ZONE %s" % zone, 22, Color(0.2, 0.2, 0.2), 90)
 	_card = Document.place(geo, SecurityFloor.at("lab_door_card"), SecurityFloor.yaw("lab_door_card"), "Secure Lab B door card", [
 		"SECURE LAB B  -  DOORS",
 		"Main and rear doors: controller zone %s" % zone,
@@ -276,13 +277,13 @@ func _place_zone() -> void:
 	_card.spot = CARD_SPOT
 	var ids: Array = data.lab_switches
 	for i in ids.size():
-		var z := -1.85 + i * 0.25
-		var s := Interactable.create(geo, Vector3(-15.64, 1.25, z), Vector3(0.05, 0.14, 0.08), "Reset %s" % ids[i], Color(0.1, 0.1, 0.1))
+		var z := -16.85 + i * 0.25
+		var s := Interactable.create(geo, Vector3(-28.64, 1.25, z), Vector3(0.05, 0.14, 0.08), "Reset %s" % ids[i], Color(0.1, 0.1, 0.1))
 		s.name = "Switch_" + str(ids[i])
 		s.enabled = false
 		s.used.connect(_on_switch.bind(ids[i]))
 		switches[ids[i]] = s
-		var stamp := Greybox.label(geo, Vector3(-15.62, 1.42, z), str(ids[i]), 16, Color(0.9, 0.9, 0.8), 90)
+		var stamp := Greybox.label(geo, Vector3(-28.62, 1.42, z), str(ids[i]), 16, Color(0.9, 0.9, 0.8), 90)
 		stamp.name = "Stamp_" + str(ids[i])
 		_stamps.append(stamp)
 
@@ -305,7 +306,7 @@ func skip() -> void:
 	phase = "done"
 	rourke.visible = false
 	rourke.process_mode = Node.PROCESS_MODE_DISABLED
-	rourke.position = Vector3(-13, -20, 0)
+	rourke.position = Vector3(-24, -20, -12)
 	_set_door("SECLAB-B", false)
 	powered = true
 	for s in switches.values():
@@ -348,7 +349,7 @@ func run() -> void:
 	phase = "inside"
 	rourke.watch = null
 	if sync.is_host():
-		_walk_path([Vector3(-9, 0, 0), Vector3(-11.5, 0, 0), BY_COAT], "by_coat")
+		_walk_path([Vector3(-17.5, 0, -12), Vector3(-21, 0, -12), BY_COAT], "by_coat")
 	await _gate("crew_in")
 	# From here he's the only one who leaves: the doorway holds the crew in.
 	_guard("SECLAB-B", true)
@@ -359,7 +360,7 @@ func run() -> void:
 	await _line("l2_lab_terminal")
 	hud.todo("What's on her screen?", "Check Dr. Vale's terminal")
 	if sync.is_host():
-		_walk_path([Vector3(-11.5, 0, 0), Vector3(-9, 0, 0), OUTSIDE], "outside")
+		_walk_path([Vector3(-21, 0, -12), Vector3(-17.5, 0, -12), OUTSIDE], "outside")
 	await _gate("outside")
 	await _gate("trapped")
 	_keeping_in = false

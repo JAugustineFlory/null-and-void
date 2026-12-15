@@ -28,7 +28,7 @@ const MOON := Vector3(0.75, 0.38, 0.22)
 const VIEWS := {
 	"level_0": {"center": Vector2(2, 0), "radius": 220.0, "tower": Vector2(9.9, -17.1), "half": Vector2(50.5, 23.3)},
 	"level_1": {"center": Vector2(0, -9.0), "radius": 64.0, "tower": Vector2(0, -9.0), "half": Vector2(44.2, 39.2)},
-	"level_2": {"center": Vector2(-6, -5), "radius": 30.0, "tower": Vector2(-6.1, -5), "half": Vector2(12.2, 15.1)},
+	"level_2": {"center": Vector2(-14, -11), "radius": 42.0, "tower": Vector2(-14, -11), "half": Vector2(26.2, 29.2)},
 	"level_3": {"center": Vector2(0, -12.5), "radius": 32.0, "tower": Vector2(0, -12.5), "half": Vector2(21.0, 20.5)},
 	"level_4": {"center": Vector2(0, -5), "radius": 26.0, "tower": Vector2(0, -5), "half": Vector2(14.0, 15.0)},
 	"level_5": {"center": Vector2(0, -13), "radius": 28.0, "tower": Vector2(0, -13), "half": Vector2(14.0, 25.0)},
