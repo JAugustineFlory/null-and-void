@@ -1171,7 +1171,7 @@ func _on_hot_rack_found() -> void:
 		return
 	hot_rack_found = true
 	get_node("/root/Game").tick_step("hot_rack", "run")
-	terminal.print_line("> FAN TRAY LATCH RELEASED: RACK %s RUNNING HOT." % hot_rack)
+	screen.print_line("> FAN TRAY LATCH RELEASED: RACK %s RUNNING HOT." % hot_rack)
 
 
 ## The stuck doors are on screen: SYSOP says what they share (S29).
