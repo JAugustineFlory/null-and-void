@@ -80,8 +80,8 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.tape_library[0], 3.5), "mat": machine_wall},
 		{"names": ["Floor", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
 		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.electrical[0], 3.5), "mat": ArtPalette.surface("concrete")},
-		{"names": ["Floor", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
-		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.cooling_plant[0], 4.0), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Floor", "Ceiling"], "zone": F.zone(F.STAFF_ROOMS.cooling_plant[0], F.PLANT_H + 0.4), "mat": ArtPalette.surface("concrete")},
+		{"names": ["Wall_"], "zone": _back_walls(F.STAFF_ROOMS.cooling_plant[0], F.PLANT_H + 0.4), "mat": ArtPalette.surface("concrete")},
 		{"names": ["Floor"], "zone": F.zone(F.STAFF_ROOMS.staging[0], 3.5), "mat": ArtPalette.surface("concrete", Color(0.9, 0.92, 0.95))},
 		# ...carpet in the operations room, bare concrete in the cable vault,
 		# lino in the break room...

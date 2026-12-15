@@ -665,7 +665,7 @@ func _build_staff_rooms(c: Dictionary, door: Dictionary) -> void:
 		var id: String = F.STAFF_ROOMS[k][1]
 		var d := F.door(id)
 		var wall := "s" if is_equal_approx(d.z, F.south(r)) else "n"
-		var h := F.ROOM_H if k != "cooling_plant" else F.SERVER_ROOM_A_H
+		var h := F.ROOM_H if k != "cooling_plant" else F.PLANT_H
 		Greybox.room(geo, F.mid(r), F.box_size(r, h), c, [_door_gap(r, wall, id, door)])
 		var leaf := add_door(id, d + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08))
 		leaf.make_hinged(Vector3(-0.675, 0, 0), 90.0 if wall == "s" else -90.0)
@@ -679,7 +679,7 @@ func _build_staff_rooms(c: Dictionary, door: Dictionary) -> void:
 			for i in nx:
 				for j in nz:
 					var at := Vector3(r.position.x + r.size.x * (i + 0.5) / nx, h - 0.1, r.position.y + r.size.y * (j + 0.5) / nz)
-					add_light(k, at, 8.0, 1.0, Color(0.95, 0.93, 0.85))
+					add_light(k, at, 8.0 if h < 4.0 else 11.0, 1.0 if h < 4.0 else 1.3, Color(0.95, 0.93, 0.85))  # the plant's reach further down
 	_build_restrooms()
 	_build_print_room()
 	_build_engineering()
@@ -753,6 +753,21 @@ func _build_machine_rooms() -> void:
 		Greybox.box(geo, Vector3((cm.x - 2.0 + pipe_end) / 2.0, 3.0, cm.z + z), Vector3(pipe_end - cm.x + 2.0, 0.3, 0.3), Color(0.25, 0.4, 0.3), "Pipe")
 	for z in [-7.0, 0.0, 7.0]:
 		Greybox.box(geo, Vector3(cp.end.x - 0.92, 1.3, cm.z + z), Vector3(1.6, 2.6, 3.0), Color(0.78, 0.78, 0.74), "AirHandler")
+	# Up in the double height: air handlers 1 and 3 blow up into a supply header along
+	# the east wall, high over air handler 2 (standing room under it on that one's top).
+	var galv := Color(0.62, 0.64, 0.66)
+	var duct_x: float = cp.end.x - 0.12 - 0.005 - 0.6
+	for z in [-7.0, 7.0]:
+		Greybox.box(geo, Vector3(duct_x, (2.6 + 5.2) / 2.0, cm.z + z), Vector3(1.0, 5.2 - 2.6, 2.0), galv, "SupplyDuct")
+	Greybox.box(geo, Vector3(duct_x, 5.5, cm.z), Vector3(1.2, 0.6, 16.0), galv, "SupplyDuctHeader")
+	# Chiller 2's chilled water into air handler 2, a lagged pair low on stands: a
+	# step up off the floor, and from it onto the air handler's top.
+	var run: Array = F.CHW_RUN
+	var dia := 0.36
+	for dz in [-0.2, 0.2]:
+		Greybox.box(geo, Vector3((run[0] + run[1]) / 2.0, run[3] - dia / 2.0, run[2] + dz), Vector3(run[1] - run[0], dia, dia), Color(0.82, 0.83, 0.8), "ChwPipe")
+	for x in [run[0] + 0.8, (run[0] + run[1]) / 2.0, run[1] - 0.8]:
+		Greybox.box(geo, Vector3(x, (run[3] - dia) / 2.0, run[2]), Vector3(0.12, run[3] - dia, 0.6), Color(0.35, 0.36, 0.34), "ChwStand")
 	for z in [-3.0, -1.5]:
 		Greybox.box(geo, Vector3(cp.position.x + 0.55, 0.5, cm.z + z), Vector3(0.7, 1.0, 0.9), Color(0.2, 0.35, 0.55), "Pump")
 	Greybox.box(geo, Vector3(cp.position.x + 0.25, 1.4, F.south(cp) - 3.0), Vector3(0.3, 1.2, 0.9), Color(0.7, 0.7, 0.66), "ControlPanel")
