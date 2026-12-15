@@ -464,6 +464,7 @@ const CREW := {
 			"coffee": {"refuses": true, "text": "Nah. I don't want coffee.", "how": "Easy, no fuss. He won't drink it."},
 			"phone": {"text": "Dial tone.", "how": "Hangs it up gently."},
 			"snack_jam": {"text": "Easy does it.", "how": "One gentle shove, like moving a fridge for a customer."},
+			"scale": {"text": "Lighter than a piano.", "how": "Pleased. A mover's yardstick."},
 		},
 		"idle": {
 			"stepped_out": [
@@ -493,6 +494,7 @@ const CREW := {
 		"props": {
 			"coffee": {"text": "Cold. And this machine needs descaling.", "how": "The handyman notices the machine first."},
 			"phone": {"text": "Line works. That's one thing in here that does.", "how": ""},
+			"scale": {"text": "Needle sticks a little. I could fix that.", "how": "Tapping the glass."},
 		},
 		"idle": {
 			"stepped_out": [
@@ -552,6 +554,7 @@ const CREW := {
 			"coffee": {"text": "Cold. Seen worse. Drank worse.", "how": "Unimpressed."},
 			"phone": {"text": "Phone works. Doesn't mean anybody's answering.", "how": ""},
 			"radio": {"text": "Hear that buzz? Ground's bad on this outlet.", "how": ""},
+			"scale": {"text": "Still under the bucket limit.", "how": "Dry. A lineman checking his truck's rating."},
 		},
 		"idle": {
 			"stepped_out": [
@@ -581,7 +584,7 @@ const BARKS := {
 ## word 2026-12-14 19:49Z, plan/approvals/prop-reactions-draft.md). Each crew member's
 ## `props` holds only the ones they speak: the coffee and the phone are everyone's,
 ## the radio is June's and Walt's, the punch clock Marcus's, the jammed snack
-## machine Sam's and Dana's. A line plays the first
+## machine Sam's and Dana's, the receiving scale Sam's, Walt's and Luis's. A line plays the first
 ## time that character uses the prop in a run; the Environment kit's prop-use
 ## component plays it (Voice.play_prop). Files are crew_<slug>/prop_<prop>.wav.
 ## `refuses: true` marks the five who won't drink the coffee: only a crew member
@@ -594,6 +597,10 @@ const PROPS := {
 	# Props part 2, approved 2026-12-14 21:39Z (prop-reactions-2-draft.md): anyone
 	# can shove a jammed snack machine; only Sam and Dana say something.
 	"snack_jam": {"prompt": "Shove the machine", "when": "Your snack caught on the coil of a vending machine. You shove the machine to knock it free."},
+	# Floor G's eggs, approved 2026-12-15 22:44Z (floor-g-eggs-draft.md 1a): the first
+	# time a character stands alone on Receiving's platform scale in a run and the needle
+	# settles. Only Sam, Walt and Luis speak. No prompt: you just step on.
+	"scale": {"prompt": "", "when": "You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight."},
 }
 
 ## Idle lines a crew member says now and then, picked at random, in their own voice.

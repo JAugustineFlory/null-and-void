@@ -1,6 +1,6 @@
 # Walt Henley
 
-*Your script for Null & Void: 82 recordings.*
+*Your script for Null & Void: 83 recordings.*
 
 ## Who you are
 
@@ -123,6 +123,12 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *You switch on a radio on a desk or shelf. A station comes in, or static.*
 
 "Hear that buzz? Ground's bad on this outlet."
+
+**[ ] `prop_scale.wav`**
+
+*You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Dry. A lineman checking his truck's rating.*
+
+"Still under the bucket limit."
 
 **[ ] `idle_stepped_out_1.wav`**
 

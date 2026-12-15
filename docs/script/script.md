@@ -248,6 +248,7 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Nah. I don't want coffee." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Easy, no fuss. He won't drink it.)* `[prop_coffee]`
 - "Dial tone." *(You pick up a desk phone and hear the dial tone, then hang it up. Hangs it up gently.)* `[prop_phone]`
 - "Easy does it." *(Your snack caught on the coil of a vending machine. You shove the machine to knock it free. One gentle shove, like moving a fridge for a customer.)* `[prop_snack_jam]`
+- "Lighter than a piano." *(You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Pleased. A mover's yardstick.)* `[prop_scale]`
 - "Quiet in here." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Low and calm.)* `[idle_stepped_out_1]`
 - "They'll be back for that coat." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Gentle, reassuring the others, not quite sure himself.)* `[idle_stepped_out_2]`
 
@@ -266,6 +267,7 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Shh. Something's out there." *(Something is close. You warn the others to keep their voices down)* `[quiet]`
 - "Cold. And this machine needs descaling." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. The handyman notices the machine first.)* `[prop_coffee]`
 - "Line works. That's one thing in here that does." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
+- "Needle sticks a little. I could fix that." *(You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Tapping the glass.)* `[prop_scale]`
 - "Somebody left the lamp on. That's how you get a big electric bill." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Warm, chatty.)* `[idle_stepped_out_1]`
 - "Hello? Don't mind us, just the computer guys!" *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Friendly, to an empty room.)* `[idle_stepped_out_2]`
 
@@ -303,6 +305,7 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 - "Cold. Seen worse. Drank worse." *(You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Unimpressed.)* `[prop_coffee]`
 - "Phone works. Doesn't mean anybody's answering." *(You pick up a desk phone and hear the dial tone, then hang it up.)* `[prop_phone]`
 - "Hear that buzz? Ground's bad on this outlet." *(You switch on a radio on a desk or shelf. A station comes in, or static.)* `[prop_radio]`
+- "Still under the bucket limit." *(You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Dry. A lineman checking his truck's rating.)* `[prop_scale]`
 - "Half a coffee and a coat. Nobody walks out on half a coffee." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Unhurried, suspicious.)* `[idle_stepped_out_1]`
 - "Great. Now the building's haunted." *(You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Annoyed it's happening again.)* `[idle_stepped_out_2]`
 
