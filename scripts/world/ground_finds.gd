@@ -25,9 +25,8 @@ const PILE := 1
 const JAR := 3
 ## What the machine says when it's fed a lone quarter (approved, Level 0's line).
 const EATS := "The machine takes your quarter and keeps it."
-## What a coffee does for whoever buys it (Augustine, 2026-12-14): their wind,
-## and on Normal some health back too. On Hard it's the wind alone.
-const COFFEE_HEALS := 25.0
+## What a coffee does for whoever buys it is the kit's, like every drink in the
+## building (PropUse.refresh, "drink": their wind, and on Normal some health too).
 ## The most the machine ever holds. A run's stock is anything from none to this.
 const STOCK_MAX := 5
 ## The machine's "empty" lamp, beside its coin slot (ArtProps.vending_front).
@@ -105,9 +104,10 @@ func _jar() -> void:
 	jar.toggled.connect(_on_opened.bind("jar", JAR))
 
 
-## How many drinks the coffee machine holds this run (Game.run_seed).
+## How many drinks the coffee machine holds this run (Game.run_seed), counted as
+## the kit counts any vending machine's.
 static func stock() -> int:
-	return KitPiece.seeded("ground coffee machine", STOCK_MAX + 1)
+	return PropUse.seeded_count("ground coffee machine", 0, STOCK_MAX)
 
 
 ## The machine's lamp: dark while it has a drink left, red once it's empty.
@@ -225,10 +225,8 @@ func pour(level: Node, machine: Node3D, peer: int) -> bool:
 	if heard:
 		Sfx.play(holder, "clunk", machine.position)
 	var mine: bool = level.get("players") == null or level.players.id_of(level.player) == peer
-	if mine and level.get("player") != null and level.player.health > 0.0:
-		if not CrewVitals.hard_mode():
-			level.player.health = minf(PlayerCombat.MAX_HEALTH, level.player.health + COFFEE_HEALS)
-		level.player.restore_stamina(Player.STAMINA_MAX)
+	if mine and level.get("player") != null:
+		PropUse.refresh(level.player, "drink")
 	return true
 
 
