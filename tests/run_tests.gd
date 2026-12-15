@@ -328,6 +328,7 @@ func _group_floor_22() -> void:
 	await test_level_2_routes()
 	await test_level_2_wall_controls()
 	await test_level_2_main_route()
+	await test_level_2_exit_lift()
 	await test_level_2_cases()
 	await test_level_2_book_huddles()
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
@@ -5668,6 +5669,49 @@ func test_level_2_wall_controls() -> void:
 	check(done[0] and level.get_node_or_null("EndCard") == null, "down the stairs, the wing is complete, with no \"To be continued.\" card")
 	check(_game().next_level == "level_3", "and Field Notes' Continue goes on to floor 18")
 	level.queue_free()
+	await process_frame
+
+
+## X5: B-5 on the vestibule's breaker box powers the exit lift. In the World, the whole
+## crew rides it down into floor 18's car 4 (where 18's stuck-lift set piece takes over),
+## and play moves to floor 18.
+func test_level_2_exit_lift() -> void:
+	print("Level 2 exit lift, in the World")
+	_game().new_run(6)
+	var world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	await _frames(30)
+	world.load_next(world.current)
+	var sra = world.wings["level_1"]
+	world.wing_finished(world.current)
+	world.load_next(sra)
+	var sec = world.wings["level_2"]
+	_books_read([sec])
+	world.wing_finished(sra)
+	await _frames(10)
+	var p: Player = world.player
+	await _out_of_van([world])
+	sec.watcher.active = false
+	var lift: Elevator = sec.exit_lift
+	check(not lift.button.enabled and lift.open_amount == 0.0 and sec.breakers.size() == sec.BREAKERS, "the exit lift is dead, and the breaker box has %d breakers" % sec.BREAKERS)
+	sec._on_breaker(null, sec.LIFT_BREAKER)
+	await _frames(120)
+	check(lift.button.enabled and lift.open_amount > 0.99 and not sec.breakers[sec.LIFT_BREAKER].enabled, "B-5 reset: the exit lift's doors open and its button works")
+	check(sec.db.run_silent("SELECT actuator_fault FROM doors WHERE id = 'SEC-EXIT'")[0]["actuator_fault"] == 1 and not sec.frozen_cams.has("CAM-3"), "and it leaves the door puzzle alone")
+	p.global_transform = lift.global_transform * Transform3D(Basis(), Vector3(0, 0.1, 1.2))
+	await _frames(3)
+	check(lift.press(p), "the whole crew inside, the button shuts the doors")
+	var ok := false
+	for i in int((Elevator.CLOSE_TIME + Elevator.RIDE_TIME + 3.0) * 60):
+		await physics_frame
+		if world.current != sec:
+			ok = true
+			break
+	var f18 = world.wings.get("level_3")
+	check(ok and f18 != null and world.current == f18, "after the ride, play is on floor 18")
+	check(f18 != null and lift.destination == f18.lift_car4 and f18.lift_car4.contains(p.global_position), "and the crew is in floor 18's car 4")
+	check(root.get_node("Net").profile.earned.has("achievement:floor_22"), "riding down finishes floor 22")
+	world.queue_free()
 	await process_frame
 
 
