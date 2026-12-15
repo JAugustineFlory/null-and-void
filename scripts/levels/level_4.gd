@@ -408,6 +408,8 @@ var g_dock: GroundDock
 var g_cameras: GroundCameras
 var g_keys: GroundKeys
 var g_finds: GroundFinds
+var g_badge_cam: GroundBadgeCam
+var g_papers := {}
 ## The cafeteria's coffee machine, as on Level 0.
 var g_vending: Interactable
 var g_parcel_scale: GroundScale
@@ -1582,6 +1584,8 @@ func _build_ground() -> void:
 	g_cameras = GroundCameras.fit(g_root, "G-")
 	g_keys = GroundKeys.fit(g_root, g_doors, "G-")
 	g_finds = GroundFinds.fit(g_root, "G-")
+	g_badge_cam = GroundBadgeCam.fit(g_root, "G-")
+	g_papers = GroundPapers.fit(g_geo, g_doors)
 	g_vending = Interactable.create(g_geo, GroundFloor.VENDING_AT + Vector3(0, 0.1, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.03), Vector3(0.6, 0.6, 0.06), "Buy a coffee", Color.WHITE, false)
 	g_vending.name = "G-Vending"
 	g_vending.used.connect(_on_g_vending)

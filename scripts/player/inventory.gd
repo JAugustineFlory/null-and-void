@@ -16,8 +16,9 @@ signal selected(item: String)
 const HOTBAR_SIZE := 4
 ## Always carried, with their own keys; listed in the inventory but never on the hotbar.
 const FIXED := ["notebook", "flashlight"]
-## Clipped on, not held: carried and listed, but never on the hotbar.
-const WORN := ["visitor_badge"]
+## Clipped on, not held: carried and listed, but never on the hotbar (the ground
+## floor's staff keys hang from a belt loop).
+const WORN := ["visitor_badge", "staff_keys"]
 ## Everything a player can carry: id -> name and a line about it.
 const ITEMS := {
 	"notebook": {"name": "Notebook", "key": "Tab", "about": "Notes, tables and the work order."},
@@ -29,6 +30,7 @@ const ITEMS := {
 	"floppy_disk": {"name": "Floppy disk", "about": "3.5\", hand-labelled. The first thing in this building that isn't on its network."},
 	"stair_key": {"name": "Key ring", "about": "Brass. STAIR 1 / 18. Opens the stairwell door on floor 18."},
 	"first_aid_kit": {"name": "First-aid kit", "about": "Bandages, gauze, smelling salts. One use: you, or a teammate who's down."},
+	"staff_keys": {"name": "Staff keys", "about": "Three keys on a ring, tagged VISITOR BADGES, JANITOR and KITCHEN."},
 	"deck": {"name": "Portable deck", "about": "A rugged laptop, built to be dropped. Carry it: fitted and in range of a network, it's a terminal in your hands."},
 	# Gear (GEAR below): the environment kit's parts and tools (scripts/world/kit/).
 	"keyboard": {"name": "Keyboard", "about": "Beige, with a coiled cord. Plugs into a terminal."},
@@ -37,11 +39,14 @@ const ITEMS := {
 	# "throwable": Combat's throw (right-click, or G) works on it (scripts/combat/).
 	"crowbar": {"name": "Crowbar", "about": "Pries open what's stuck. Heavy.", "throwable": true},
 	"fire_extinguisher": {"name": "Fire extinguisher", "about": "Three good blasts.", "throwable": true},
+	# Approved by Augustine 2026-12-14 (plan/approvals/batch-2026-12-14b.md). The water
+	# cooler leaves you holding one; thrown, it's only a noise (Counterplay.NOISE_ONLY).
+	"paper_cup": {"name": "Paper cup", "about": "Empty. It'll make a noise wherever it lands.", "throwable": true},
 }
 ## Gear: bulky things carried in your hands, not in a pocket. You carry at most
 ## MAX_GEAR pieces at once (one per hotbar slot), so what to carry is a choice: a full
 ## set of hands swaps for what's on the floor (GearPickup).
-const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher"]
+const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher", "paper_cup"]
 const MAX_GEAR := HOTBAR_SIZE
 
 ## Every item carried, in the order picked up (the fixed ones first).

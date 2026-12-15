@@ -1780,9 +1780,9 @@ func test_dressed_level_3() -> void:
 	# The stacks: one mesh per unit, the placeholder pieces gone, still climbable at both ends.
 	var units: Array = dressing.find_children("StackUnit*", "MeshInstance3D", false, false)
 	var leftovers: Array = level.geo.get_children().filter(func(c): return c is MeshInstance3D and DressLevel3.STACKS.has_point(c.position) and c.position.y < 3.7)
-	check(units.size() == 5 and leftovers.is_empty(), "the five stack units are five meshes, boxes and all (%d left over)" % leftovers.size())
+	check(units.size() == 10 and leftovers.is_empty(), "the ten stack ranges are ten meshes, boxes and all (%d left over)" % leftovers.size())
 	var climbs: Array = level.find_children("*", "MovementVolume", true, false).filter(func(v): return v.kind == MovementVolume.Kind.CLIMB)
-	check(climbs.size() == 10 and level.stack_units.all(func(u): return u.find_children("*", "CollisionShape3D", false, false).size() == 1),
+	check(climbs.size() == 20 and level.stack_units.all(func(u): return u.find_children("*", "CollisionShape3D", false, false).size() == 1),
 		"the shelf units still stand solid and climbable at both ends")
 	# The rolling shelving carries its look with it when cranked.
 	var looks := 0
@@ -1790,7 +1790,7 @@ func test_dressed_level_3() -> void:
 		for unit in level.shelving[room]:
 			if unit.get_node_or_null("Look"):
 				looks += 1
-	check(looks == 12, "every rolling unit wears its shelving and rolls with it (%d of 12)" % looks)
+	check(looks == 18, "every rolling unit wears its shelving and rolls with it (%d of 18)" % looks)
 	_check_polish(level, "Level 3")
 	level.free()
 

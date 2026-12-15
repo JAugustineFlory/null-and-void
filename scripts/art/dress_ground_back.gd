@@ -60,8 +60,8 @@ static func kitchen(geo: Node3D, dress: Node3D) -> void:
 	_range(geo, GroundFloor.at(room, 12.4, 0, 0.5))
 	_fryer(geo, GroundFloor.at(room, 14.1, 0, 0.5))
 	_hood(dress, GroundFloor.at(room, 13.0, 0, 0.6), 3.4)
-	for east in [6.3, 7.25]:
-		_fridge(geo, GroundFloor.at(room, east, 0, 0.5))
+	_fridge(geo, GroundFloor.at(room, 6.3, 0, 0.5), true)  # the staff's: their lunches, labelled
+	_fridge(geo, GroundFloor.at(room, 7.25, 0, 0.5))
 	# Prep, down the middle.
 	var prep := [7.5, 12.0, 17.5]
 	for i in prep.size():
@@ -176,15 +176,48 @@ static func _hood(parent: Node3D, pos: Vector3, wide: float) -> void:
 	root.add_child(light)
 
 
-## An upright refrigerator, its door to the south.
-static func _fridge(geo: Node3D, pos: Vector3) -> void:
+## The staff fridge's lunches (plan/approvals/batch-2026-12-14.md, 4c: Augustine's
+## OK 2026-12-14, word for word): masking tape on each, in its owner's hand. Each
+## is [the label, what it's on, its shelf (0 the lowest), east of the middle].
+## Rourke's dish has a shelf to itself; Pike's bag is Tuesday's, still here.
+const LUNCHES := [
+	["NADIA", "bag", 2, -0.24],
+	["P. BRANDT  -  HANDS OFF", "box", 2, 0.11],
+	["RUTH O.", "foil", 1, -0.21],
+	["PIKE  -  NIGHTS  -  TUE", "big_bag", 1, 0.16],
+	["D. ROURKE. DO NOT TOUCH.", "glass", 0, 0.0],
+]
+## The sticky inside the staff fridge's door.
+const FRIDGE_STICKY := "Anything without a name goes Friday.  - N.F."
+const FRIDGE_SHELVES := [0.55, 0.95, 1.35]
+const TAPE := Color(0.87, 0.82, 0.66)
+
+
+## An upright refrigerator, its door to the south: a real cabinet behind the
+## door, wire shelves, and a lamp that comes on when it's opened. `staff` is the
+## one the staff keep their lunches in (LUNCHES); the other is the kitchen's.
+static func _fridge(geo: Node3D, pos: Vector3, staff := false) -> void:
 	var body := ArtProps._body(geo, pos, 0, "Fridge", Vector3(0.85, 2.0, 0.8), Vector3(0, 1.0, 0))
+	var steel := STEEL.lightened(0.08)
+	var liner := Color(0.82, 0.84, 0.84)
 	var m := ArtMesh.new()
-	m.box(Vector3(0, 1.03, 0), Vector3(0.85, 1.94, 0.8), STEEL.lightened(0.08))
 	m.box(Vector3(0, 0.03, -0.02), Vector3(0.75, 0.06, 0.7), DARK)
-	m.box(Vector3(0, 0.95, 0.398), Vector3(0.73, 1.5, 0.004), Color(0.82, 0.84, 0.84))  # its white inside, behind the door
-	for y in [0.55, 0.95, 1.35]:
-		m.box(Vector3(0, y, 0.394), Vector3(0.7, 0.012, 0.01), STEEL.darkened(0.2))  # wire shelves
+	# The cabinet: back, sides, floor and top round a space 0.73 wide, 1.5 high and
+	# 0.64 deep, open to the south.
+	m.box(Vector3(0, 1.03, -0.32), Vector3(0.85, 1.94, 0.16), steel)
+	for side in [-1.0, 1.0]:
+		m.box(Vector3(side * 0.395, 1.03, 0.08), Vector3(0.06, 1.94, 0.64), steel)
+		m.box(Vector3(side * 0.363, 0.95, 0.08), Vector3(0.004, 1.5, 0.64), liner)
+	m.box(Vector3(0, 0.13, 0.08), Vector3(0.73, 0.14, 0.64), steel)
+	m.box(Vector3(0, 1.85, 0.08), Vector3(0.73, 0.3, 0.64), steel)
+	m.box(Vector3(0, 0.95, -0.238), Vector3(0.73, 1.5, 0.004), liner)
+	m.box(Vector3(0, 0.202, 0.08), Vector3(0.73, 0.004, 0.64), liner)
+	m.box(Vector3(0, 1.698, 0.08), Vector3(0.73, 0.004, 0.64), liner)
+	for y in FRIDGE_SHELVES:  # wire shelves: a rim and rods front to back
+		m.box(Vector3(0, y - 0.006, 0.37), Vector3(0.72, 0.012, 0.01), STEEL.darkened(0.2))
+		m.box(Vector3(0, y - 0.006, -0.22), Vector3(0.72, 0.012, 0.01), STEEL.darkened(0.2))
+		for i in 13:
+			m.box(Vector3(-0.33 + i * 0.055, y - 0.004, 0.075), Vector3(0.006, 0.006, 0.6), STEEL.darkened(0.1))
 	m.box(Vector3(0, 1.87, 0.402), Vector3(0.79, 0.2, 0.01), DARK)  # the compressor's grille
 	m.commit(body, "Fridge", true, 0.35, 0.6)
 	# The door, hinged on its left (west) edge, opens out to the south.
@@ -193,7 +226,84 @@ static func _fridge(geo: Node3D, pos: Vector3) -> void:
 	var dm := ArtMesh.new()
 	dm.box(Vector3(0.395, 0.95, 0), Vector3(0.79, 1.55, 0.012), STEEL.lightened(0.14))
 	dm.box(Vector3(0.725, 1.0, 0.018), Vector3(0.025, 0.5, 0.03), STEEL.darkened(0.3))  # its handle
+	dm.box(Vector3(0.395, 0.95, -0.008), Vector3(0.71, 1.47, 0.004), liner)  # the door's white inside
 	dm.commit(door.part, "Door", true, 0.35, 0.6)
+	# Its lamp, in the roof of the cabinet: on while the door stands open.
+	var lamp := OmniLight3D.new()
+	lamp.name = "FridgeLamp"
+	lamp.position = Vector3(0, 1.62, 0.2)
+	lamp.light_color = Color(1.0, 0.96, 0.86)
+	lamp.light_energy = 0.5
+	lamp.omni_range = 1.8
+	lamp.shadow_enabled = false
+	lamp.visible = false
+	body.add_child(lamp)
+	door.toggled.connect(func(open, _peer): lamp.visible = open)
+	if staff:
+		_lunches(body)
+		var sticky := ArtProps.sticky_note(door.part, Vector3(0.43, 1.33, -0.0115), 0.0, FRIDGE_STICKY)
+		sticky.name = "FridgeSticky"
+		sticky.scale = Vector3.ONE * 1.5
+		(sticky.find_child("Text", true, false) as Label3D).font_size = 20
+	else:  # the kitchen's own: two covered pans and a crate of milk
+		var s := ArtMesh.new()
+		s.box(Vector3(-0.14, FRIDGE_SHELVES[1] + 0.05, 0.05), Vector3(0.32, 0.1, 0.5), STEEL.lightened(0.2))
+		s.box(Vector3(0.1, FRIDGE_SHELVES[0] + 0.05, 0.05), Vector3(0.32, 0.1, 0.5), STEEL.lightened(0.2))
+		s.box(Vector3(0.0, FRIDGE_SHELVES[2] + 0.11, 0.02), Vector3(0.34, 0.22, 0.34), Color(0.2, 0.3, 0.6))
+		s.commit(body, "Stock", false, 0.4, 0.5)
+
+
+## The staff's lunches on the shelves of their fridge (LUNCHES), each with its
+## strip of masking tape facing the door, and its owner's name on it.
+static func _lunches(fridge: Node3D) -> void:
+	var m := ArtMesh.new()
+	var brown := Color(0.66, 0.5, 0.33)
+	for i in LUNCHES.size():
+		var l: Array = LUNCHES[i]
+		var at := Vector3(l[3], FRIDGE_SHELVES[l[2]], 0.2)
+		var size := Vector3(0.3, 0.09, 0.17)
+		match l[1]:
+			"bag":  # a paper bag, its top rolled over
+				size = Vector3(0.17, 0.22, 0.1)
+				m.box(at + Vector3(0, size.y / 2.0, 0), size, brown)
+				m.box(at + Vector3(0, size.y + 0.008, 0.01), Vector3(size.x, 0.02, 0.05), brown.darkened(0.12))
+			"big_bag":  # a bigger one, at the back of its shelf
+				size = Vector3(0.28, 0.26, 0.12)
+				at.z = -0.05
+				m.box(at + Vector3(0, size.y / 2.0, 0), size, brown.darkened(0.06))
+				m.box(at + Vector3(0, size.y + 0.01, 0.012), Vector3(size.x, 0.024, 0.06), brown.darkened(0.18))
+			"box":  # a plastic lunch box, its lid another colour
+				m.box(at + Vector3(0, 0.035, 0), Vector3(size.x, 0.07, size.z), Color(0.2, 0.42, 0.62))
+				m.box(at + Vector3(0, 0.08, 0), Vector3(size.x + 0.008, 0.02, size.z + 0.008), Color(0.85, 0.85, 0.8))
+			"foil":  # a foil dish, crimped over
+				size = Vector3(0.22, 0.05, 0.15)
+				m.box(at + Vector3(0, size.y / 2.0, 0), size, Color(0.78, 0.79, 0.8))
+				m.box(at + Vector3(0, size.y + 0.003, 0), Vector3(size.x + 0.012, 0.006, size.z + 0.012), Color(0.86, 0.87, 0.88))
+			"glass":  # a glass dish with a lid, alone on its shelf
+				size = Vector3(0.32, 0.08, 0.2)
+				m.box(at + Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Color(0.62, 0.74, 0.76))
+				m.box(at + Vector3(0, 0.07, 0), Vector3(size.x + 0.01, 0.02, size.z + 0.01), Color(0.3, 0.45, 0.7))
+		# The tape across its front, and the name in marker.
+		var front := at + Vector3(0, minf(size.y * 0.5, 0.1), size.z / 2.0)
+		var words := Label3D.new()
+		words.name = "FridgeLabel_%d" % i
+		words.text = l[0]
+		words.font = NotebookArt.hand_font()
+		words.font_size = 32
+		words.pixel_size = 0.0006
+		while words.font_size > 14 and words.font.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, words.font_size).x * words.pixel_size > size.x - 0.02:
+			words.font_size -= 2
+		var wide := words.font.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, words.font_size).x * words.pixel_size
+		m.box(front + Vector3(0, 0, 0.001), Vector3(minf(wide + 0.02, size.x), 0.03, 0.002), TAPE, 0.0)
+		words.modulate = Color(0.1, 0.1, 0.14)
+		words.outline_size = 0
+		words.double_sided = false
+		words.shaded = true
+		words.position = front + Vector3(0, 0, 0.0025)
+		words.rotation_degrees.z = float(i % 3 - 1) * 2.0
+		words.visibility_range_end = 3.5
+		fridge.add_child(words)
+	m.commit(fridge, "Lunches", false, 0.7)
 
 
 ## A steel prep table `long` metres, east-west, a shelf of pots under it. `k`
@@ -353,6 +463,7 @@ static func janitors_closet(geo: Node3D, dress: Node3D) -> void:
 	_shelving(geo, GroundFloor.JANITOR_SHELVES, 1.4, true, "clean", "JanitorShelves", 0.4)
 	_janitor_cart(geo, GroundFloor.at(room, 0.45, 0, 2.3))
 	_mop_bucket(geo, GroundFloor.at(room, 2.05, 0, 1.5))
+	_upturned_bucket(geo, GroundFloor.at(room, 2.2, 0, 3.65))
 	_broom_hooks(dress, GroundFloor.at(room, room.size.x - 0.11, 1.55, 2.7))
 	var tile := ArtPalette.surface("floor_tile", Color(1.3, 1.33, 1.34))
 	ArtDress.skirting(dress, GroundFloor.mid(room), GroundFloor.span(room, GroundFloor.BACK_H), GroundFloor.gaps_of(room), 1.2, tile)
@@ -406,6 +517,19 @@ static func _mop_bucket(geo: Node3D, pos: Vector3) -> void:
 		for sz in [-1.0, 1.0]:
 			m.rod(Vector3(sx * 0.13, 0, sz * 0.2), Vector3(sx * 0.13, 0.06, sz * 0.2), 0.03, DARK, 6, true)
 	m.commit(body, "Bucket", true)
+
+
+## A plain bucket turned over in the corner by the door, to sit on (the cleaner's
+## own seat; whoever sits there faces the back of the door).
+static func _upturned_bucket(geo: Node3D, pos: Vector3) -> void:
+	var body := ArtProps._body(geo, pos, 110, "UpturnedBucket", Vector3(0.3, 0.3, 0.3), Vector3(0, 0.15, 0))
+	var m := ArtMesh.new()
+	var grey := Color(0.5, 0.53, 0.56)
+	m.rod(Vector3(0, 0, 0), Vector3(0, 0.02, 0), 0.155, grey.darkened(0.15), 12, true)  # its rim, on the floor
+	m.rod(Vector3(0, 0.02, 0), Vector3(0, 0.3, 0), 0.135, grey, 12, true)
+	m.rod(Vector3(-0.15, 0.03, 0), Vector3(0.15, 0.03, 0), 0.006, DARK, 4)  # the handle, fallen flat
+	m.commit(body, "Bucket", true, 0.5, 0.3)
+	ArtProps.sittable(body, 0.3, Vector2(0.3, 0.3))
 
 
 ## Hooks on the east wall (facing west): a broom, a dust mop and a dustpan.

@@ -25,7 +25,8 @@ const ROUTE := [
 	{"key": "level_2", "scene": "res://scenes/level_2.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(170, 0, 0))},
 	# Floor 18 is reached by the stairs down from 22. It sits apart like the other
 	# floors: StairLinks makes 22's stairwell and 18's one flight of stairs.
-	{"key": "level_3", "scene": "res://scenes/level_3.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(74, 0, -70))},
+	# Doubled for v0.10 (80 x 82 m), it stands out east of 22 and 14, clear of every sky.
+	{"key": "level_3", "scene": "res://scenes/level_3.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(200, 0, -120))},
 	# Floor 10, down STAIR 1 from 18 the same way. Its ground-floor beat is built inside
 	# it, where Level 0 stands.
 	{"key": "level_4", "scene": "res://scenes/level_4.tscn", "at": Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(74, 0, -140))},

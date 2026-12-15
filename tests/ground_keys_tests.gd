@@ -109,7 +109,7 @@ func test_first_night() -> void:
 	await _frames(30)
 	check(keys.cabinet.is_open and ring.get_prompt(p) == "[E] Pick up the key ring" and not keys.ring.aim.disabled,
 		"open the cabinet and the ring is there to take: \"%s\"" % ring.get_prompt(p))
-	check(ring.get_prompt(p) == "[E] " + KitWords.say("pick_up", [Inventory.item_name("stair_key").to_lower()]) and not Inventory.ITEMS.has("staff_keys"),
+	check(ring.get_prompt(p) == "[E] " + KitWords.say("pick_up", [Inventory.item_name("stair_key").to_lower()]),
 		"in words the game already has: the kit's pick-up line and floor 18's key ring")
 	var tags: Array = ring.find_children("KeyTag_*", "Label3D", true, false).map(func(l): return l.text)
 	var signs: Array = level.find_children("*", "Label3D", true, false).map(func(l): return l.text)
@@ -120,12 +120,16 @@ func test_first_night() -> void:
 	check(not keys.cabinet.is_open and ring.get_prompt(p) == "" and keys.ring.aim.disabled, "shut the cabinet again and the ring is out of reach again")
 	keys.cabinet.interact(p)
 	await _frames(30)
-	var carried_before: Array = Array(p.inventory.items)
+	var carried_before: Array = Array(p.inventory.items).duplicate()
+	var hotbar_before: Array = Array(p.inventory.hotbar).duplicate()
 	ring.interact(p)
 	await _frames(10)
 	check(keys.taken and not ring.visible and ring.get_prompt(p) == "" and keys.ring.aim.disabled and _heard(level, "keys") == 1,
 		"E takes the ring off its hook, with a jingle, and it's gone from the cabinet")
-	check(Array(p.inventory.items) == carried_before, "it takes up no hand and no place in the inventory: the ring is the crew's")
+	check(Array(p.inventory.items) == carried_before + ["staff_keys"] and Inventory.WORN.has("staff_keys") and Array(p.inventory.hotbar) == hotbar_before and not Inventory.GEAR.has("staff_keys"),
+		"whoever takes it carries it, worn like the visitor badge: it takes up no hand and no hotbar slot %s" % [Array(p.inventory.items)])
+	check(Inventory.item_name("staff_keys") == "Staff keys" and Inventory.ITEMS["staff_keys"].about == "Three keys on a ring, tagged VISITOR BADGES, JANITOR and KITCHEN.",
+		"the inventory names it as approved: \"%s  -  %s\"" % [Inventory.item_name("staff_keys"), Inventory.ITEMS["staff_keys"].about])
 	check(GroundKeys.DOORS.all(func(id): return not level.doors[id].locked and level.doors[id].get_prompt(p) == "[E] Open the door"),
 		"and the three doors on its tags are ordinary doors now: \"Open the door\"")
 	var others: Array = G.LOCKED.filter(func(id): return not GroundKeys.DOORS.has(id))

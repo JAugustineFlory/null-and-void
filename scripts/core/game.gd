@@ -46,6 +46,9 @@ var inventory := Inventory.new()
 ## (GroundCarry.read, written as Level 0's lift doors close; {} for a floor nobody
 ## has been through, as in a run started later).
 var ground := {}
+## Peer ids of the crew who have sat for a badge photo this run (GroundBadgeCam):
+## their visitor badge shows it (NetPlayers.look_for).
+var badge_photos: Array = []
 ## Did the players lock the Watcher in behind them in Level 2?
 var watcher_sealed := false
 ## Did the players lock the Custodian out in its bay on floor 10 (Level 4)? If not,
@@ -213,6 +216,7 @@ func new_run(seed_value: int = -1) -> void:
 	has_walkie = false
 	visitor_badge_no = ""
 	ground = {}
+	badge_photos = []
 	watcher_sealed = false
 	custodian_sealed = false
 	first_aid = ""

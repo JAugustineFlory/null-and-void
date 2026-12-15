@@ -1,0 +1,2 @@
+- **Added:** the crew react in their own words when they use some everyday things around the building.
+- **Added:** a drink refreshes your stamina, and on Normal mends some health too; a snack gives back a little stamina. Each one runs out for the whole crew.

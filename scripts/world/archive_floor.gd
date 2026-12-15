@@ -11,24 +11,25 @@ extends RefCounted
 
 # --- The rooms --------------------------------------------------------------------
 
-## Where the stairs from 22 come in: the dead lifts on its south wall.
-const LOBBY := Rect2(-4, 4, 8, 4)
+## Where the stairs from 22 come in: lifts 1-4 on its south wall (car 4 is the one
+## that comes down from 22, in the World).
+const LOBBY := Rect2(-8, 4, 16, 12)
 ## The reading room: the records desk, the returns cart, the card catalogue.
-const READING := Rect2(-8, -6, 16, 10)
+const READING := Rect2(-16, -12, 32, 16)
 ## The stacks: a tall room (the shelf tops are 2 m under its ceiling).
-const STACKS := Rect2(-8, -22, 16, 16)
+const STACKS := Rect2(-16, -48, 32, 36)
 const STACKS_H := 5.6
 ## The halls down each side of the stacks, with the side rooms off them.
-const HALL_W := Rect2(-11, -22, 3, 20)
-const HALL_E := Rect2(8, -22, 3, 20)
+const HALL_W := Rect2(-20, -48, 4, 64)
+const HALL_E := Rect2(16, -48, 4, 64)
 ## Behind the stacks, joining the halls: the exceptions sheet hangs here.
-const NORTH := Rect2(-11, -25, 22, 3)
+const NORTH := Rect2(-30, -52, 60, 4)
 ## The Shredder's room.
-const SHRED := Rect2(-11, -33, 11, 8)
+const SHRED := Rect2(-30, -66, 22, 14)
 const SHRED_H := 3.6
-const FICHE := Rect2(2, -31, 9, 6)
+const FICHE := Rect2(8, -66, 14, 14)
 ## A closet with a door that shuts: somewhere to hide.
-const SUPPLY := Rect2(11, -12, 3, 3)
+const SUPPLY := Rect2(20, -10, 4, 6)
 ## Every other room's height.
 const ROOM_H := 3.2
 
@@ -36,19 +37,43 @@ const ROOM_H := 3.2
 ## their back wall: `back` points from the room into it. Mercer's room is beyond the
 ## night's (Level3Data's host) back wall.
 const SIDE_ROOMS := {
-	"VAULT C": {"center": Vector3(-13.5, 0, -19), "back": Vector3(-1, 0, 0), "door_id": "ARC-VAULT-C", "label": "VAULT C"},
-	"MAP ROOM": {"center": Vector3(-13.5, 0, -11), "back": Vector3(-1, 0, 0), "door_id": "ARC-MAP", "label": "MAP ROOM"},
-	"COLD STORE": {"center": Vector3(13.5, 0, -19), "back": Vector3(1, 0, 0), "door_id": "ARC-COLD", "label": "COLD STORE"},
+	"VAULT C": {"center": Vector3(-25, 0, -33), "back": Vector3(-1, 0, 0), "door_id": "ARC-VAULT-C", "label": "VAULT C"},
+	"MAP ROOM": {"center": Vector3(-25, 0, -19), "back": Vector3(-1, 0, 0), "door_id": "ARC-MAP", "label": "MAP ROOM"},
+	"COLD STORE": {"center": Vector3(25, 0, -33), "back": Vector3(1, 0, 0), "door_id": "ARC-COLD", "label": "COLD STORE"},
 }
-const SIDE_ROOM_SIZE := Vector3(5, 3.2, 6)
-const SAFE_ROOM_SIZE := Vector3(5, 3, 6)
+const SIDE_ROOM_SIZE := Vector3(10, 3.2, 14)
+## Mercer's room: the foot of a stair up to a sealed hatch (the hub floor above),
+## twice a room's height.
+const SAFE_ROOM_SIZE := Vector3(10, 6.4, 12)
+
+## The staff rooms the rebuild adds: [floor plan, door id, sign (word for word as
+## approved, plan/approvals/floor-18-door-signs.md)]. Bare behind locked doors
+## until each one's PR furnishes it. None has a badge reader: access_log stays
+## exactly as approved.
+const STAFF_ROOMS := {
+	"women": [Rect2(-30, 4, 10, 6), "ARC-WOMEN", "WOMEN"],
+	"men": [Rect2(-30, 10, 10, 6), "ARC-MEN", "MEN"],
+	"workroom": [Rect2(-30, -10, 10, 14), "ARC-WORKROOM", "WORKROOM"],
+	"conservation": [Rect2(-30, -48, 10, 8), "ARC-CONSERVATION", "CONSERVATION"],
+	"break_room": [Rect2(20, 4, 10, 12), "ARC-BREAK", "BREAK ROOM"],
+	"archivist": [Rect2(20, -4, 10, 8), "ARC-ARCHIVIST", "ARCHIVIST"],
+	"janitor": [Rect2(24, -10, 6, 6), "ARC-JANITOR", "JANITOR"],
+	"legal_hold": [Rect2(20, -26, 10, 16), "ARC-LEGAL", "LEGAL HOLD"],
+	"plant": [Rect2(20, -48, 10, 8), "ARC-PLANT", "PLANT ROOM"],
+	"processing": [Rect2(-8, -66, 16, 14), "ARC-PROCESSING", "PROCESSING"],
+	"darkroom": [Rect2(22, -66, 8, 14), "ARC-DARKROOM", "DARKROOM"],
+}
 
 
-## Every room you can walk into tonight, by name, for sweeps and tests (the side
-## rooms and Mercer's room are side_room() and safe_room()).
+## Every room on the floor by name, for sweeps and tests, the staff rooms (locked
+## tonight) among them (the side rooms and Mercer's room are side_room() and
+## safe_room()).
 static func rooms() -> Dictionary:
-	return {"lobby": LOBBY, "reading": READING, "stacks": STACKS, "hall_w": HALL_W, "hall_e": HALL_E,
+	var out := {"lobby": LOBBY, "reading": READING, "stacks": STACKS, "hall_w": HALL_W, "hall_e": HALL_E,
 		"north": NORTH, "shred": SHRED, "fiche": FICHE, "supply": SUPPLY}
+	for k in STAFF_ROOMS:
+		out[k] = STAFF_ROOMS[k][0]
+	return out
 
 
 ## A room's height.
@@ -71,6 +96,29 @@ static func safe_center(room: String) -> Vector3:
 static func safe_room(room: String) -> Rect2:
 	var c := safe_center(room)
 	return Rect2(c.x - SAFE_ROOM_SIZE.x / 2, c.z - SAFE_ROOM_SIZE.z / 2, SAFE_ROOM_SIZE.x, SAFE_ROOM_SIZE.z)
+
+
+## A spot in Mercer's room if `room` is the night's: `u` metres from its middle
+## toward its far wall (away from the door), `v` metres south, `y` up.
+static func safe_at(room: String, u: float, v: float, y := 0.0) -> Vector3:
+	return safe_center(room) + SIDE_ROOMS[room].back * u + Vector3(0, y, v)
+
+
+## Mercer's stair, up the room's far wall: its middle's u and its width; it starts
+## on the floor at v FOOT and climbs north to the landing at v TOP, LANDING_Y up,
+## which runs on to the north wall. The sealed hatch is in the ceiling over it.
+const MERCER_STAIR_U := 4.3
+const MERCER_STAIR_W := 1.2
+const MERCER_STAIR_FOOT := 4.6
+const MERCER_STAIR_TOP := -3.4
+const MERCER_LANDING_Y := 4.0
+const MERCER_HATCH_V := -4.65
+## The generator and the battery bank along the north wall, as [u, v] (safe_at):
+## the bank's first battery, the next two 0.9 m apart toward the door. His desk,
+## cot and the rest stand where they always did from the room's middle.
+const MERCER_GENERATOR := Vector2(1.0, -5.2)
+const MERCER_BATTERY := Vector2(-0.5, -5.55)
+const MERCER_BATTERY_STEP := -0.9
 
 
 ## The middle of a room's floor (at height `y`).
@@ -100,15 +148,32 @@ static func zone(r: Rect2, top: float, inset := 0.1) -> AABB:
 const STAIR_DOOR := Vector2(1.2, 2.2)
 
 const DOORWAYS := {
-	"lobby": [["n", 0.0, 2.4, 2.4], ["w", 6.0, STAIR_DOOR.x, STAIR_DOOR.y], ["e", 6.0, STAIR_DOOR.x, STAIR_DOOR.y]],
-	"reading": [["s", 0.0, 2.4, 2.4], ["n", -4.0, 2.0, 2.6], ["n", 4.0, 2.0, 2.6], ["w", -4.0, 1.0, 2.3], ["e", -4.0, 1.0, 2.3]],
-	"stacks": [["s", -4.0, 2.0, 2.6], ["s", 4.0, 2.0, 2.6], ["n", -4.0, 2.0, 2.6], ["n", 4.0, 2.0, 2.6], ["w", -14.0, 1.0, 2.3], ["e", -14.0, 1.0, 2.3]],
-	"hall_w": [["e", -4.0, 1.0, 2.3], ["e", -14.0, 1.0, 2.3], ["n", -9.5, 1.6, 2.4], ["w", -19.0, 1.0, 2.3], ["w", -11.0, 1.0, 2.3]],
-	"hall_e": [["w", -4.0, 1.0, 2.3], ["w", -14.0, 1.0, 2.3], ["n", 9.5, 1.6, 2.4], ["e", -19.0, 1.0, 2.3], ["e", -10.5, 1.0, 2.3]],
-	"north": [["s", -9.5, 1.6, 2.4], ["s", 9.5, 1.6, 2.4], ["s", -4.0, 2.0, 2.6], ["s", 4.0, 2.0, 2.6], ["n", -5.5, 2.4, 2.4], ["n", 6.5, 1.0, 2.3]],
-	"shred": [["s", -5.5, 2.4, 2.4]],
-	"fiche": [["s", 6.5, 1.0, 2.3]],
-	"supply": [["w", -10.5, 1.0, 2.3]],
+	"lobby": [["n", 0.0, 2.4, 2.4], ["w", 10.0, STAIR_DOOR.x, STAIR_DOOR.y], ["e", 10.0, STAIR_DOOR.x, STAIR_DOOR.y]],
+	"reading": [["s", 0.0, 2.4, 2.4], ["n", -8.0, 2.0, 2.6], ["n", 8.0, 2.0, 2.6], ["w", -4.0, 1.0, 2.3], ["e", -4.0, 1.0, 2.3]],
+	"stacks": [["s", -8.0, 2.0, 2.6], ["s", 8.0, 2.0, 2.6], ["n", -8.0, 2.0, 2.6], ["n", 8.0, 2.0, 2.6], ["w", -31.0, 1.0, 2.3], ["e", -31.0, 1.0, 2.3]],
+	"hall_w": [["e", -4.0, 1.0, 2.3], ["e", -31.0, 1.0, 2.3], ["n", -18.0, 2.0, 2.4],
+		["w", -33.0, 1.0, 2.3], ["w", -19.0, 1.0, 2.3],  # VAULT C, MAP ROOM
+		["w", 7.0, 1.0, 2.3], ["w", 13.0, 1.0, 2.3], ["w", -3.0, 1.0, 2.3], ["w", -44.0, 1.0, 2.3]],  # WOMEN, MEN, WORKROOM, CONSERVATION
+	"hall_e": [["w", -4.0, 1.0, 2.3], ["w", -31.0, 1.0, 2.3], ["n", 18.0, 2.0, 2.4],
+		["e", -33.0, 1.0, 2.3], ["e", -7.0, 1.0, 2.3],  # COLD STORE, SUPPLY
+		["e", 10.0, 1.0, 2.3], ["e", 0.0, 1.0, 2.3], ["e", -18.0, 1.4, 2.3], ["e", -44.0, 1.0, 2.3]],  # BREAK ROOM, ARCHIVIST, LEGAL HOLD, PLANT ROOM
+	"north": [["s", -18.0, 2.0, 2.4], ["s", 18.0, 2.0, 2.4], ["s", -8.0, 2.0, 2.6], ["s", 8.0, 2.0, 2.6],
+		["n", -19.0, 2.4, 2.4], ["n", 15.0, 1.0, 2.3],  # SHREDDING, MICROFICHE
+		["n", 0.0, 1.8, 2.4], ["n", 26.0, 1.0, 2.3]],  # PROCESSING, DARKROOM
+	"shred": [["s", -19.0, 2.4, 2.4]],
+	"fiche": [["s", 15.0, 1.0, 2.3]],
+	"supply": [["w", -7.0, 1.0, 2.3], ["e", -9.0, 1.0, 2.3]],  # the hall; the janitor's closet behind it
+	"women": [["e", 7.0, 1.0, 2.3]],
+	"men": [["e", 13.0, 1.0, 2.3]],
+	"workroom": [["e", -3.0, 1.0, 2.3]],
+	"conservation": [["e", -44.0, 1.0, 2.3]],
+	"break_room": [["w", 10.0, 1.0, 2.3]],
+	"archivist": [["w", 0.0, 1.0, 2.3]],
+	"janitor": [["w", -9.0, 1.0, 2.3]],
+	"legal_hold": [["w", -18.0, 1.4, 2.3]],
+	"plant": [["w", -44.0, 1.0, 2.3]],
+	"processing": [["s", 0.0, 1.8, 2.4]],
+	"darkroom": [["s", 26.0, 1.0, 2.3]],
 }
 ## A side room's door (in the wall opposite its back wall, at its middle) and, in
 ## the night's room, the opening onto Mercer's door (in the back wall).
@@ -152,8 +217,8 @@ static func east(r: Rect2) -> float:
 const PLACES := {
 	# The lift lobby.
 	"floor_sign": [Vector3(0, 2.75, 4.12), 0.0],
-	"facilities_memo": [Vector3(0, 1.5, 7.87), 0.0],  # by the lifts
-	"locks_notice": [Vector3(0.5, 1.5, 7.87), 0.0],  # beside facilities' memo (M2)
+	"facilities_memo": [Vector3(0, 1.5, 15.87), 0.0],  # by the lifts
+	"locks_notice": [Vector3(0.5, 1.5, 15.87), 0.0],  # beside facilities' memo (M2)
 	# The records desk, facing the lobby door.
 	"records_desk": [Vector3(0, 0.5, 1.6), 0.0],
 	"desk_terminal": [Vector3(-0.8, 1.0, 1.6), 0.0],
@@ -164,54 +229,79 @@ const PLACES := {
 	"desk_partition": [Vector3(-0.8, 1.35, 1.17), 0.0],
 	"policy_card": [Vector3(-1.5, 1.45, 1.2), 180.0],  # on the partition (P5)
 	"clerk_chair": [Vector3(-0.6, 0, 2.55), 0.0],
-	# The returns cart (its middle on the floor) and the note taped to it (M3).
-	"returns_cart": [Vector3(7.1, 0, 1.3), 0.0],
-	"cart_note": [Vector3(6.74, 0.92, 1.9), 90.0],
+	# The returns cart against the east wall (its middle on the floor) and the note taped to it (M3).
+	"returns_cart": [Vector3(15.1, 0, 1.3), 0.0],
+	"cart_note": [Vector3(14.74, 0.92, 1.9), 90.0],
 	# The card catalogue on the reading room's west wall, and what's pinned on it.
-	"card_catalogue": [Vector3(-7.45, 0.7, 1.0), 0.0],
-	"retention_memo": [Vector3(-7.02, 1.15, 2.3), -90.0],
-	"drawer_labels": [Vector3(-7.02, 0.95, 0.9), -90.0],
-	"exec_card": [Vector3(-7.02, 0.45, -0.3), -90.0],
-	# Reading tables: a top on four legs, room to hide under (their middles on the floor).
-	"reading_table_w": [Vector3(-4.5, 0, -3), 0.0],
-	"reading_table_e": [Vector3(4.5, 0, -3), 0.0],
+	"card_catalogue": [Vector3(-15.45, 0.7, 1.0), 0.0],
+	"retention_memo": [Vector3(-15.02, 1.15, 2.3), -90.0],
+	"drawer_labels": [Vector3(-15.02, 0.95, 0.9), -90.0],
+	"exec_card": [Vector3(-15.02, 0.45, -0.3), -90.0],
+	# Reading tables: a top on four legs, room to hide under (their middles on the
+	# floor). Two rows of four; the west one in the back row is the farthest from the desk.
+	"reading_table_w": [Vector3(-10, 0, -8), 0.0],
+	"reading_table_e": [Vector3(10, 0, -8), 0.0],
 	# The stacks doors: September's tally beside a reader (M4), the lighting notice.
-	"reader_tally": [Vector3(6.3, 1.45, -5.87), 180.0],
-	"lighting_notice": [Vector3(-1.6, 1.5, -5.88), 180.0],
-	"records_cart": [Vector3(1.5, 0.45, -12), 0.0],  # left in an aisle of the stacks
+	"reader_tally": [Vector3(10.3, 1.45, -11.87), 180.0],
+	"lighting_notice": [Vector3(-10.4, 1.5, -11.88), 180.0],
+	"records_cart": [Vector3(3.0, 0.45, -22), 0.0],  # left in aisle A4
 	# The north corridor: the exceptions sheet by the shredding room's door.
-	"exceptions_sheet": [Vector3(-3.3, 1.5, -24.88), 180.0],
-	"supply_shelf": [Vector3(13.6, 1.0, -10.5), 0.0],
+	"exceptions_sheet": [Vector3(-16.8, 1.5, -51.88), 180.0],
+	"supply_shelf": [Vector3(23.6, 1.0, -6.0), 0.0],
 }
+## All eight reading tables (their middles on the floor); reading_table_w and _e are two of them.
+const READING_TABLES := [
+	Vector3(-10, 0, -8), Vector3(-4, 0, -8), Vector3(4, 0, -8), Vector3(10, 0, -8),
+	Vector3(-10, 0, -3), Vector3(-4, 0, -3), Vector3(4, 0, -3), Vector3(10, 0, -3),
+]
 
 ## Where the stairs meet the lobby's walls: in from 22 (west), down to 10 (east).
-const STAIR_IN_AT := Vector3(-4, 0, 6)
+const STAIR_IN_AT := Vector3(-8, 0, 10)
 const STAIR_IN_YAW := 90.0
-const STAIR_OUT_AT := Vector3(4, 0, 6)
+const STAIR_OUT_AT := Vector3(8, 0, 10)
 const STAIR_OUT_YAW := -90.0
-## The dead lifts on the lobby's south wall (their doors' middles, x).
-const LIFTS_X := [-1.5, 1.5]
+## Lifts 1-3 on the lobby's south wall, dead (their doors' middles, x), and car 4:
+## in the World a real car (the one that comes down from 22, E9), its doorway's
+## middle on the wall and its facing (Elevator.create); on its own, a dead door too.
+const LIFTS_X := [-6.0, -2.0, 2.0]
+const LIFT_CAR4 := [Vector3(6, 0, 16), 0.0]
 
-## The stacks: five shelf units (aisles A1-A5, the catalogue's own), their middles'
-## x, and the units' middle z and length.
-const STACK_UNITS_X := [-6.0, -3.0, 0.0, 3.0, 6.0]
-const STACK_UNIT_Z := -15.0
-const STACK_UNIT_LEN := 10.0
+
+## The lifts that are dead doors: all four, unless car 4 is real (`world`).
+static func dead_lifts(world: bool) -> Array:
+	return LIFTS_X if world else LIFTS_X + [LIFT_CAR4[0].x]
+
+
+## The stacks: five double-sided ranges (aisles A1-A5 run beside them, the
+## catalogue's own), their middles' x, in two runs either side of a cross aisle.
+## The south run (nearer the reading room) carries the catalogue's box labels.
+const STACK_UNITS_X := [-12.0, -6.0, 0.0, 6.0, 12.0]
+const STACK_UNIT_W := 1.2
+const STACK_RUNS_Z := [-23.0, -39.0]
+const STACK_UNIT_Z := -23.0
+const STACK_UNIT_LEN := 14.0
+## The cross aisle between the runs (its middle z), where the hall doors open.
+const CROSS_AISLE_Z := -31.0
 
 ## The Shredder: its bed among the machines, and where it wanders once awake.
-const SHREDDER_HOME := Vector3(-5.5, 0, -27)
-const ROAM_POINTS := [Vector3(0, 0, -23.5), Vector3(-4.5, 0, -14), Vector3(4.5, 0, -14), Vector3(-9.5, 0, -8), Vector3(9.5, 0, -8), Vector3(0, 0, -1)]
+const SHREDDER_HOME := Vector3(-19, 0, -60)
+const ROAM_POINTS := [
+	Vector3(-18, 0, -50), Vector3(0, 0, -50), Vector3(18, 0, -50),  # the north corridor
+	Vector3(-9, 0, -31), Vector3(9, 0, -31),  # the cross aisle
+	Vector3(-18, 0, -20), Vector3(18, 0, -20), Vector3(-18, 0, 6), Vector3(18, 0, 6),  # the halls
+	Vector3(0, 0, -6),  # the reading room
+]
 ## The shredding room's machines (block middles): two shredders, the conveyor
 ## feeding them, the bins, the paper bale.
-const SHREDDERS := [Vector3(-9.0, 0.9, -31.5), Vector3(-6.5, 0.9, -31.5)]
-const CONVEYOR := Vector3(-4.5, 0.4, -29.5)
-const BINS := [Vector3(-2.0, 0.55, -32.0), Vector3(-0.9, 0.55, -32.0)]
-const PAPER_BALE := Vector3(-9.5, 0.6, -27.0)
-## The microfiche room: three reader desks along its north wall, the dead monitor's desk.
-const FICHE_DESKS_X := [3.5, 5.5, 7.5]
-const FICHE_DESK_Z := -30.3
-const FICHE_READER_Z := -30.5
-const MONITOR_DESK := Vector3(9.8, 0.4, -27.5)
+const SHREDDERS := [Vector3(-27.0, 0.9, -64.5), Vector3(-24.5, 0.9, -64.5)]
+const CONVEYOR := Vector3(-20.5, 0.4, -62.5)
+const BINS := [Vector3(-14.0, 0.55, -65.0), Vector3(-12.9, 0.55, -65.0)]
+const PAPER_BALE := Vector3(-27.5, 0.6, -56.0)
+## The microfiche room: reader desks along its north wall, the dead monitor's desk.
+const FICHE_DESKS_X := [10.5, 13.0, 15.5, 18.0]
+const FICHE_DESK_Z := -65.3
+const FICHE_READER_Z := -65.5
+const MONITOR_DESK := Vector3(20.8, 0.4, -59.0)
 
 
 ## Whether `name` is a named place.
@@ -245,12 +335,12 @@ static func names() -> Array:
 # A side room's reader is placed from its door (side_reader()).
 
 const READERS := [
-	[Vector3(5.4, 1.3, -5.88), 180.0, "STACKS", Vector3(0, 0, 1)],  # the stacks doors, reading room side
-	[Vector3(-8.12, 1.3, -14.9), 90.0, "STACKS", Vector3(-1, 0, 0)],  # the stacks' hall doors
-	[Vector3(8.12, 1.3, -14.9), -90.0, "STACKS", Vector3(1, 0, 0)],
-	[Vector3(10.88, 1.3, -9.6), -90.0, "SUPPLY", Vector3(-1, 0, 0)],
-	[Vector3(-4.3, 1.3, -24.88), 180.0, "SHRED ROOM", Vector3(0, 0, 1)],
-	[Vector3(7.4, 1.3, -24.88), 180.0, "MICROFICHE", Vector3(0, 0, 1)],
+	[Vector3(9.4, 1.3, -11.88), 180.0, "STACKS", Vector3(0, 0, 1)],  # the stacks doors, reading room side
+	[Vector3(-16.12, 1.3, -31.9), 90.0, "STACKS", Vector3(-1, 0, 0)],  # the stacks' hall doors
+	[Vector3(16.12, 1.3, -31.9), -90.0, "STACKS", Vector3(1, 0, 0)],
+	[Vector3(19.88, 1.3, -6.1), -90.0, "SUPPLY", Vector3(-1, 0, 0)],
+	[Vector3(-17.8, 1.3, -51.88), 180.0, "SHRED ROOM", Vector3(0, 0, 1)],
+	[Vector3(15.9, 1.3, -51.88), 180.0, "MICROFICHE", Vector3(0, 0, 1)],
 ]
 
 
@@ -272,22 +362,36 @@ static func side_reader(room: String) -> Array:
 # follows: [id, position, range, energy]. The side rooms' and the microfiche room's
 # hang in their own rooms (Level 3).
 const LIGHTS := [
-	["L18-LOBBY", Vector3(0, 3.2, 6), 6.0, 0.9],
+	["L18-LOBBY", Vector3(-4, 3.2, 10), 7.0, 0.9],
+	["L18-LOBBY", Vector3(4, 3.2, 10), 7.0, 0.9],
 	["L18-DESK", Vector3(0, 3.2, 1.5), 7.0, 1.0],
-	["L18-READ", Vector3(-5, 3.2, -3), 7.0, 0.9],
-	["L18-READ", Vector3(5, 3.2, -3), 7.0, 0.9],
-	["L18-STACKS", Vector3(0, 5.6, -9), 9.0, 0.9],
-	["L18-STACKS", Vector3(0, 5.6, -14), 9.0, 0.9],
-	["L18-STACKS", Vector3(0, 5.6, -19), 9.0, 0.9],
-	["L18-HALL-W", Vector3(-9.5, 3.2, -6), 6.0, 0.8],
-	["L18-HALL-E", Vector3(9.5, 3.2, -6), 6.0, 0.8],
-	["L18-HALL-W", Vector3(-9.5, 3.2, -16), 6.0, 0.8],
-	["L18-HALL-E", Vector3(9.5, 3.2, -16), 6.0, 0.8],
-	["L18-NORTH", Vector3(-7, 3.2, -23.5), 6.0, 0.8],
-	["L18-NORTH", Vector3(0, 3.2, -23.5), 6.0, 0.8],
-	["L18-NORTH", Vector3(7, 3.2, -23.5), 6.0, 0.8],
-	["L18-SHRED", Vector3(-8.5, 3.6, -29), 8.0, 1.1],
-	["L18-SHRED", Vector3(-2.5, 3.6, -29), 8.0, 1.1],
+	["L18-READ", Vector3(-10, 3.2, -5.5), 7.0, 0.9],
+	["L18-READ", Vector3(-4, 3.2, -5.5), 7.0, 0.9],
+	["L18-READ", Vector3(4, 3.2, -5.5), 7.0, 0.9],
+	["L18-READ", Vector3(10, 3.2, -5.5), 7.0, 0.9],
+	["L18-STACKS", Vector3(-9, 5.6, -18), 9.0, 0.9],
+	["L18-STACKS", Vector3(9, 5.6, -18), 9.0, 0.9],
+	["L18-STACKS", Vector3(-9, 5.6, -31), 9.0, 0.9],
+	["L18-STACKS", Vector3(9, 5.6, -31), 9.0, 0.9],
+	["L18-STACKS", Vector3(-9, 5.6, -43), 9.0, 0.9],
+	["L18-STACKS", Vector3(9, 5.6, -43), 9.0, 0.9],
+	["L18-HALL-W", Vector3(-18, 3.2, 10), 7.0, 0.8],
+	["L18-HALL-E", Vector3(18, 3.2, 10), 7.0, 0.8],
+	["L18-HALL-W", Vector3(-18, 3.2, -4), 7.0, 0.8],
+	["L18-HALL-E", Vector3(18, 3.2, -4), 7.0, 0.8],
+	["L18-HALL-W", Vector3(-18, 3.2, -18), 7.0, 0.8],
+	["L18-HALL-E", Vector3(18, 3.2, -18), 7.0, 0.8],
+	["L18-HALL-W", Vector3(-18, 3.2, -32), 7.0, 0.8],
+	["L18-HALL-E", Vector3(18, 3.2, -32), 7.0, 0.8],
+	["L18-HALL-W", Vector3(-18, 3.2, -44), 7.0, 0.8],
+	["L18-HALL-E", Vector3(18, 3.2, -44), 7.0, 0.8],
+	["L18-NORTH", Vector3(-24, 3.2, -50), 7.0, 0.8],
+	["L18-NORTH", Vector3(-12, 3.2, -50), 7.0, 0.8],
+	["L18-NORTH", Vector3(0, 3.2, -50), 7.0, 0.8],
+	["L18-NORTH", Vector3(12, 3.2, -50), 7.0, 0.8],
+	["L18-NORTH", Vector3(24, 3.2, -50), 7.0, 0.8],
+	["L18-SHRED", Vector3(-25, 3.6, -59), 8.0, 1.1],
+	["L18-SHRED", Vector3(-14, 3.6, -59), 8.0, 1.1],
 ]
 ## The microfiche room's flickering tube.
-const FICHE_LIGHT := Vector3(6.5, 3.2, -28)
+const FICHE_LIGHT := Vector3(15, 3.2, -59)
