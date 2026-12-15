@@ -110,7 +110,7 @@ const STAFF_ROOMS := {
 	"lab_stores": [LAB_STORES, "LAB-STORES"],
 }
 ## The staff rooms that stand open (furnished); the rest stay locked for the night.
-const OPEN_ROOMS := []
+const OPEN_ROOMS := ["badge"]
 
 
 ## Every staff room's Rect2, by name.
@@ -298,6 +298,12 @@ const PLACES := {
 	"incident_statement": [Vector3(-24.5, 0.76, -1.9), 90.0],  # on the interview table
 	"night_roster": [Vector3(-28.85, 1.5, -23.0), -90.0],  # on the briefing room's whiteboard
 	"lab_door_card": [Vector3(-23.2, 1.4, -5.32), 0.0],  # over Secure Lab B's bench
+	# Where Teaching's paper spread (plan/floor-22/paper-spread-draft.md) moves papers to;
+	# Playtest fixes moves them. Facings are for a paper on a wall (Document.place).
+	"night_desk_sheet": [Vector3(-5.0, 1.45, 10.14), 180.0],  # the wall behind the night desk, under its label, facing the desk
+	"badge_office_reader": [Vector3(-12.12, 1.3, 1.0), 90.0],  # the badge office's east wall, facing its door
+	"badge_office_card": [Vector3(-12.14, 1.0, 1.0), 90.0],  # under that reader
+	"badge_office_notice": [Vector3(-12.14, 1.72, 1.0), 90.0],  # above it
 	# Terminals, keypads and things to use.
 	"booth_terminal": [Vector3(-3, 0.9, 9.5), 180.0],  # on the booth desk, facing the corridor
 	"vestibule_panel": [Vector3(-2.9, 0.9, -19.4), 0.0],  # under CAM-3
@@ -310,6 +316,9 @@ const PLACES := {
 	"spare_walkies": [Vector3(9.2, 0.9, 2.75), 0.0],  # beside it
 	"key_box": [Vector3(11.75, 1.4, 16.6), -90.0],  # the break-glass screwdrivers, on the arrival lobby's east wall by the car
 	"crate": [Vector3(-11.3, 0, 6.6), 0.0],  # under the vent's grate
+	# Hiding places (the floor under each, its open side's facing; watcher.md's 12 m rule).
+	"badge_counter": [Vector3(-13.4, 0, -2.6), 180.0],  # the badge office's counter, its kneehole facing the room
+	"vestibule_cupboard": [Vector3(-3.59, 0, -17.6), -90.0],  # a tall supply cupboard on the vestibule's west wall, doors east
 	"vent_grate": [Vector3(-11.3, 3.1, 6.05), 0.0],  # the corridor end of the duct, screwed shut (a north wall)
 	"vent_hatch": [Vector3(-3.95, 3.1, -16.3), 90.0],  # the vestibule end, hinged (a west wall)
 	# Glass.
