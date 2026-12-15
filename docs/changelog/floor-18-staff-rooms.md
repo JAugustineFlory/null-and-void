@@ -1,0 +1,1 @@
+- **Added:** Floor 18's staff rooms are open: the restrooms, records workroom, conservation, records processing, darkroom, break room, archivist's office, janitor's closet, legal hold and plant room, furnished the way the night shift left them (a lamp still on, a coat on a chair). The break room's vending machine and water cooler work, while they last.

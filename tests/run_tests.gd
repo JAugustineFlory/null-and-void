@@ -8183,7 +8183,7 @@ func test_level_3_scene() -> void:
 		"the staff rooms the rebuild adds have ordinary doors, none of them in the doors table: the furnished ones open, the rest locked for now")
 	var spots: Array = level.find_children("IdleSpot_*", "", false, false).map(func(t): return String(t.name).trim_prefix("IdleSpot_"))
 	spots.sort()
-	check(spots == ["conservation", "darkroom", "microfiche", "processing", "records_desk", "workroom"], "every place the night shift stepped out from has its idle-line spot (%s)" % [spots])
+	check(spots == ["archivist", "break_room", "conservation", "darkroom", "microfiche", "processing", "records_desk", "workroom"], "every place the night shift stepped out from has its idle-line spot (%s)" % [spots])
 	check(level.lights["L18-STACKS"].all(func(l): return not l.visible) and level.lights["L18-LOBBY"].all(func(l): return l.visible), "the stacks' sensor lights are off after hours; the lobby's are on")
 	check(_doc(level, "Stacks lighting notice") != null and _doc(level, "Facilities memo") != null and _doc(level, "Door sign") != null, "the dark stacks, the dead lifts and the fire door each have a sign saying why")
 	check(level.stack_units.size() == 10 and level.find_children("*", "MovementVolume", true, false).filter(func(v): return v.kind == MovementVolume.Kind.CLIMB).size() == 20,
