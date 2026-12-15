@@ -123,22 +123,23 @@ static func _lobby(level: LevelBase, dress: Node3D) -> void:
 	var m := ArtMesh.new()
 	var frame := Color(0.62, 0.64, 0.66)
 	var leaf := Color(0.55, 0.57, 0.6)
-	for x in F.LIFTS_X:
+	var wz := F.south(F.LOBBY) - 0.1  # the south wall's face
+	for x in F.dead_lifts(level.world != null):
 		# Brushed-steel doors in a frame, taped across: out of service (the memo).
 		for side in [-1.0, 1.0]:
-			m.box(Vector3(x + side * 0.33, 1.1, 7.855), Vector3(0.64, 2.18, 0.02), leaf, 0.0, ["-z"])
-		m.box(Vector3(x, 1.1, 7.85), Vector3(0.008, 2.18, 0.03), Color(0.2, 0.2, 0.22))  # the seam
+			m.box(Vector3(x + side * 0.33, 1.1, wz - 0.045), Vector3(0.64, 2.18, 0.02), leaf, 0.0, ["-z"])
+		m.box(Vector3(x, 1.1, wz - 0.05), Vector3(0.008, 2.18, 0.03), Color(0.2, 0.2, 0.22))  # the seam
 		for side in [-1.0, 1.0]:
-			m.box(Vector3(x + side * 0.72, 1.12, 7.84), Vector3(0.1, 2.3, 0.08), frame)
-		m.box(Vector3(x, 2.3, 7.84), Vector3(1.54, 0.12, 0.08), frame)
+			m.box(Vector3(x + side * 0.72, 1.12, wz - 0.06), Vector3(0.1, 2.3, 0.08), frame)
+		m.box(Vector3(x, 2.3, wz - 0.06), Vector3(1.54, 0.12, 0.08), frame)
 		for tilt in [-24.0, 24.0]:
 			var tape := Basis(Vector3.FORWARD, deg_to_rad(tilt))
-			m.plate(Vector3(x, 1.25, 7.83), tape * Vector3(-0.62, 0, 0), tape * Vector3(0, 0.035, 0), ArtPalette.SAFETY_YELLOW)
+			m.plate(Vector3(x, 1.25, wz - 0.07), tape * Vector3(-0.62, 0, 0), tape * Vector3(0, 0.035, 0), ArtPalette.SAFETY_YELLOW)
 		# The call buttons, dark: the lifts have no power.
-		var px: float = x + signf(x) * 0.95
-		m.box(Vector3(px, 1.1, 7.885), Vector3(0.12, 0.26, 0.02), frame)
+		var px: float = x + (0.95 if x >= 0.0 else -0.95)
+		m.box(Vector3(px, 1.1, wz - 0.015), Vector3(0.12, 0.26, 0.02), frame)
 		for y in [1.04, 1.16]:
-			m.box(Vector3(px, y, 7.873), Vector3(0.04, 0.04, 0.01), Color(0.25, 0.25, 0.26))
+			m.box(Vector3(px, y, wz - 0.027), Vector3(0.04, 0.04, 0.01), Color(0.25, 0.25, 0.26))
 	# A bench either side of the way in, under the archive's name.
 	for x in [-2.4, 2.4]:
 		m.box(Vector3(x, 0.44, 4.45), Vector3(1.4, 0.05, 0.42), Color(0.55, 0.4, 0.26))
@@ -149,7 +150,8 @@ static func _lobby(level: LevelBase, dress: Node3D) -> void:
 	ArtProps.fire_extinguisher(dress, Vector3(3.5, 1.1, 4.11), 180)
 	ArtProps.poster(dress, Vector3(2.4, 1.55, 4.11), 180,
 		"IN CASE OF FIRE\nDO NOT USE ELEVATOR\n\nUSE STAIRS", Vector2(0.5, 0.4), Color(0.93, 0.92, 0.86), 22)
-	ArtDress.visual_only(ArtProps.potted_plant(dress, Vector3(-3.55, 0, 7.5)))
+	ArtDress.visual_only(ArtProps.potted_plant(dress, Vector3(-7.45, 0, 5.4)))
+	ArtDress.visual_only(ArtProps.potted_plant(dress, Vector3(7.45, 0, 5.4)))
 
 
 ## A wall clock with its back on the wall at `pos` (its bottom edge), face out,
@@ -190,36 +192,42 @@ static func _reading_room(level: LevelBase, dress: Node3D) -> void:
 		m.box(Vector3(-1.9 + k * 0.2, 0.55, 1.195), Vector3(0.012, 0.88, 0.012), dark_wood)
 	# Card catalogue: a hundred little drawers, each with a brass pull and a card frame.
 	var brass := Color(0.72, 0.58, 0.3)
+	var cat := F.at("card_catalogue")
 	for row in 9:
 		for col in 12:
 			var y := 0.12 + row * 0.14
-			var z := 1.0 - 1.8 + 0.15 + col * 0.3
-			m.box(Vector3(-7.047, y + 0.06, z), Vector3(0.006, 0.124, 0.29), Color(0.42, 0.29, 0.17), 0.0, ["-x"])
-			m.box(Vector3(-7.04, y + 0.085, z), Vector3(0.004, 0.035, 0.08), CARD, 0.0, ["-x"])
-			m.box(Vector3(-7.037, y + 0.04, z), Vector3(0.012, 0.018, 0.05), brass, 0.0, ["-x"])
-	m.box(Vector3(-7.46, 1.415, 1.0), Vector3(0.87, 0.03, 3.66), dark_wood)  # back clear of the wall (-7.9)
-	m.box(Vector3(-7.465, 0.03, 1.0), Vector3(0.85, 0.06, 3.62), Color(0.15, 0.13, 0.12))
+			var z := cat.z - 1.8 + 0.15 + col * 0.3
+			m.box(Vector3(cat.x + 0.403, y + 0.06, z), Vector3(0.006, 0.124, 0.29), Color(0.42, 0.29, 0.17), 0.0, ["-x"])
+			m.box(Vector3(cat.x + 0.41, y + 0.085, z), Vector3(0.004, 0.035, 0.08), CARD, 0.0, ["-x"])
+			m.box(Vector3(cat.x + 0.413, y + 0.04, z), Vector3(0.012, 0.018, 0.05), brass, 0.0, ["-x"])
+	m.box(Vector3(cat.x - 0.01, 1.415, cat.z), Vector3(0.87, 0.03, 3.66), dark_wood)  # back clear of the wall
+	m.box(Vector3(cat.x - 0.015, 0.03, cat.z), Vector3(0.85, 0.06, 3.62), Color(0.15, 0.13, 0.12))
 	# The returns cart: a handle, castors under its lower shelf.
-	for z in [0.05, 2.55]:
-		for x in [6.8, 7.4]:
-			m.rod(Vector3(x, 0.0, z), Vector3(x, 0.08, z), 0.04, Color(0.12, 0.12, 0.12), 6, true)
-	m.rod(Vector3(7.42, 0.95, 0.0), Vector3(7.42, 0.95, 2.6), 0.015, Color(0.15, 0.15, 0.16))
+	var cart := F.at("returns_cart")
+	for z in [-1.25, 1.25]:
+		for x in [-0.3, 0.3]:
+			m.rod(Vector3(cart.x + x, 0.0, cart.z + z), Vector3(cart.x + x, 0.08, cart.z + z), 0.04, Color(0.12, 0.12, 0.12), 6, true)
+	m.rod(Vector3(cart.x + 0.32, 0.95, cart.z - 1.3), Vector3(cart.x + 0.32, 0.95, cart.z + 1.3), 0.015, Color(0.15, 0.15, 0.16))
 	m.commit(dress, "ReadingRoom", true, 0.6)
 	# Chairs round the reading tables and a lamp on each, off after hours.
-	for tx in [-4.5, 4.5]:
+	for t in F.READING_TABLES:
+		var tx: float = t.x
+		var tz: float = t.z
 		for dx in [-0.7, 0.7]:
-			ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, -3.0 - 0.85), 180), WOOD_SEAT)
-			ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, -3.0 + 0.85), 0), WOOD_SEAT)
-		ArtProps.model(dress, "desk_lamp", Vector3(tx - 0.8, 0.75, -3.25), 30.0, Vector3.ONE, false)
-		ArtProps.model(dress, "desk_lamp", Vector3(tx + 0.8, 0.75, -2.75), 210.0, Vector3.ONE, false)
+			ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, tz - 0.85), 180), WOOD_SEAT)
+			ArtProps.sittable(ArtProps.model(dress, "wood_chair", Vector3(tx + dx, 0, tz + 0.85), 0), WOOD_SEAT)
+		ArtProps.model(dress, "desk_lamp", Vector3(tx - 0.8, 0.75, tz - 0.25), 30.0, Vector3.ONE, false)
+		ArtProps.model(dress, "desk_lamp", Vector3(tx + 0.8, 0.75, tz + 0.25), 210.0, Vector3.ONE, false)
 	# Behind the desk: the clerk's chair, a lamp and an in-tray.
 	ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(-0.6, 0, 2.55), 0))
 	ArtProps.model(dress, "desk_lamp", Vector3(-1.5, 1.03, 1.35), 200.0, Vector3.ONE, false)
 	_clock(dress, Vector3(3.2, 2.45, 3.89), 0, 7.4)
 	ArtProps.poster(dress, Vector3(-3.2, 1.6, 3.89), 0, "QUIET PLEASE\n\nThe reading room is\nfor study.", Vector2(0.45, 0.5))
-	ArtProps.poster(dress, Vector3(-7.89, 1.6, -1.2), -90,
+	var wx := F.west(F.READING) + 0.11
+	var ex := F.east(F.READING) - 0.11
+	ArtProps.poster(dress, Vector3(wx, 1.6, -7.0), -90,
 		"READING ROOM\n\nNo food or drink.\nPencils only.\nReturn all boxes\nto the desk.", Vector2(0.45, 0.6))
-	ArtProps.fire_extinguisher(dress, Vector3(7.89, 1.1, -5.0), 90)
+	ArtProps.fire_extinguisher(dress, Vector3(ex, 1.1, -8.0), 90)
 
 
 # --- The stacks ---------------------------------------------------------------------
@@ -235,7 +243,7 @@ static func _stacks(level: LevelBase, dress: Node3D) -> void:
 	var tags: Array[Label3D] = []
 	for u in units:
 		var c: Vector3 = (u as Node3D).position
-		var bounds := AABB(Vector3(c.x - 0.63, -0.1, F.STACK_UNIT_Z - F.STACK_UNIT_LEN / 2 - 0.06), Vector3(1.26, 3.8, F.STACK_UNIT_LEN + 0.12))
+		var bounds := AABB(Vector3(c.x - F.STACK_UNIT_W / 2 - 0.03, -0.1, c.z - F.STACK_UNIT_LEN / 2 - 0.06), Vector3(F.STACK_UNIT_W + 0.06, 3.8, F.STACK_UNIT_LEN + 0.12))
 		for child in geo.get_children():
 			if child is MeshInstance3D and bounds.has_point(child.position):
 				child.free()
@@ -266,13 +274,15 @@ static func _stacks(level: LevelBase, dress: Node3D) -> void:
 	# Overhead: sprinkler mains above the aisles, and the occupancy sensors that keep
 	# the stacks dark after hours.
 	var o := ArtMesh.new()
-	for x in [-4.5, 1.5]:
-		o.rod(Vector3(x, 5.56, -21.8), Vector3(x, 5.56, -6.2), 0.025, Color(0.5, 0.2, 0.16), 6)
-		for z in range(-20, -6, 3):
+	var n := F.north(F.STACKS)
+	var s := F.south(F.STACKS)
+	for x in [-9.0, 3.0]:
+		o.rod(Vector3(x, 5.56, n + 0.2), Vector3(x, 5.56, s - 0.2), 0.025, Color(0.5, 0.2, 0.16), 6)
+		for z in range(int(n) + 2, int(s), 3):
 			o.rod(Vector3(x, 5.56, z), Vector3(x, 5.48, z), 0.01, Color(0.7, 0.7, 0.68), 5, true)
-	for z in [-9.0, -14.0, -19.0]:
-		o.rod(Vector3(1.0, 5.6, z), Vector3(1.0, 5.55, z), 0.05, Color(0.9, 0.9, 0.88), 8, true)
-		o.box(Vector3(1.0, 5.545, z + 0.03), Vector3(0.012, 0.008, 0.012), Color(0.6, 0.1, 0.08))
+	for z in [-16.0, -24.0, -31.0, -38.0, -45.0]:
+		o.rod(Vector3(-2.0, 5.6, z), Vector3(-2.0, 5.55, z), 0.05, Color(0.9, 0.9, 0.88), 8, true)
+		o.box(Vector3(-2.0, 5.545, z + 0.03), Vector3(0.012, 0.008, 0.012), Color(0.6, 0.1, 0.08))
 	o.commit(dress, "StacksCeiling")
 
 
@@ -356,17 +366,23 @@ static func _halls(dress: Node3D) -> void:
 	for room in ["hall_w", "hall_e", "north"]:
 		var r: Rect2 = F.rooms()[room]
 		ArtDress.skirting(dress, F.mid(r), F.box_size(r, F.ROOM_H), F.gaps(room))
-	ArtProps.fire_extinguisher(dress, Vector3(-10.89, 1.1, -3.2), -90)
-	ArtProps.fire_extinguisher(dress, Vector3(10.89, 1.1, -21.2), 90)
-	ArtProps.poster(dress, Vector3(-8.11, 1.6, -9.0), 90,
+	var ww := F.west(F.HALL_W) + 0.11  # the west hall's outer wall's face
+	var we := F.east(F.HALL_E) - 0.11
+	ArtProps.fire_extinguisher(dress, Vector3(ww, 1.1, -9.0), -90)
+	ArtProps.fire_extinguisher(dress, Vector3(we, 1.1, -25.0), 90)
+	ArtProps.fire_extinguisher(dress, Vector3(ww, 1.1, -38.0), -90)
+	ArtProps.fire_extinguisher(dress, Vector3(we, 1.1, 6.0), 90)
+	ArtProps.poster(dress, Vector3(F.east(F.HALL_W) - 0.11, 1.6, -20.0), 90,
 		"RECORDS ARE COMPANY PROPERTY\n\nNo box leaves this floor\nwithout a signed slip.", Vector2(0.45, 0.55))
-	ArtProps.poster(dress, Vector3(8.11, 1.6, -18.0), -90,
+	ArtProps.poster(dress, Vector3(F.west(F.HALL_E) + 0.11, 1.6, -40.0), -90,
 		"SAFETY FIRST\n\nUse the step stools.\nNever climb the shelving.", Vector2(0.45, 0.55))
-	ArtProps.model(dress, "utility_box", Vector3(10.9 - 0.18, 0.95, -6.5), 90, Vector3(1, 0.8, 1), false)
+	ArtProps.model(dress, "utility_box", Vector3(we + 0.01 - 0.18, 0.95, -12.0), 90, Vector3(1, 0.8, 1), false)
 	# North corridor: hearing protection by the shredding room, the roll-up's slats.
-	ArtProps.poster(dress, Vector3(-8.2, 1.6, -24.89), 180,
+	var nz := F.north(F.NORTH) + 0.11
+	var shred_door: float = F.DOORWAYS["shred"][0][1]
+	ArtProps.poster(dress, Vector3(shred_door - 2.7, 1.6, nz), 180,
 		"HEARING PROTECTION\nREQUIRED\n\nShredders in use.", Vector2(0.42, 0.5), Color(0.2, 0.36, 0.62), 30)
-	ArtProps.fire_extinguisher(dress, Vector3(1.5, 1.1, -24.89), 180)
+	ArtProps.fire_extinguisher(dress, Vector3(3.0, 1.1, nz), 180)
 
 
 # --- Side rooms: compact rolling shelving --------------------------------------------
@@ -397,8 +413,9 @@ static func _side_rooms(level: LevelBase, dress: Node3D) -> void:
 					child.visible = false
 		# Two more floor rails for the carriages.
 		var r := ArtMesh.new()
-		for dz in [-2.2, 2.2]:
-			r.box(Vector3(c.x, 0.01, c.z + dz), Vector3(4.6, 0.02, 0.08), Color(0.45, 0.47, 0.48))
+		var uz: float = (units[0] as Node3D).position.z
+		for dz in [-1.0, 1.0]:
+			r.box(Vector3(c.x, 0.01, uz + dz * (size.z / 2 - 1.2)), Vector3(l3.SIDE_ROOM_SIZE.x - 0.4, 0.02, 0.08), Color(0.45, 0.47, 0.48))
 		r.commit(dress, "Rails", false, 0.4, 0.6)
 
 
@@ -445,7 +462,7 @@ static func _rolling_unit(body: Node3D, size: Vector3, paint: Color, room: Strin
 							z += 0.24
 					_:
 						var w := rng.randf_range(0.3, 0.34)
-						_archive_box(stock, Vector3(face * 0.155, y + 0.01, z + w / 2.0), Vector3(0.27, rng.randf_range(0.25, 0.28), w), BOX_TONES[rng.randi_range(0, BOX_TONES.size() - 1)], face, rng.randf() < 0.8)
+						_archive_box(stock, Vector3(face * (h.x / 2.0 + 0.03), y + 0.01, z + w / 2.0), Vector3(0.27, rng.randf_range(0.25, 0.28), w), BOX_TONES[rng.randi_range(0, BOX_TONES.size() - 1)], face, rng.randf() < 0.8)
 						z += w + 0.012
 	if front:
 		# The crank: a three-spoke wheel with a handle, on the end by the door.
@@ -469,14 +486,16 @@ static func _rolling_unit(body: Node3D, size: Vector3, paint: Color, room: Strin
 static func _supply(level: LevelBase, dress: Node3D) -> void:
 	_hide(level.geo, "SupplyShelf", F.at("supply_shelf"))
 	var m := ArtMesh.new()
-	for z in [-11.0, -10.0]:
-		ArtProps.model(dress, "metal_rack", Vector3(13.6, 0, z), 90)
+	var shelf := F.at("supply_shelf")
+	for z in [shelf.z - 0.5, shelf.z + 0.5]:
+		ArtProps.model(dress, "metal_rack", Vector3(shelf.x, 0, z), 90)
 		for k in 3:
 			var y := 0.47 + k * 0.48
-			m.box(Vector3(13.6, y + 0.1, z - 0.2), Vector3(0.28, 0.2, 0.22), Color(0.92, 0.92, 0.9))  # reams of paper
-			m.box(Vector3(13.6, y + 0.12, z + 0.18), Vector3(0.36, 0.24, 0.3), BOX_TONES[k])
-	m.rod(Vector3(12.0, 0, -11.6), Vector3(12.0, 0.3, -11.6), 0.15, Color(0.75, 0.6, 0.15), 8, true)  # a mop bucket
-	m.rod(Vector3(12.0, 0.25, -11.6), Vector3(11.75, 1.4, -11.75), 0.015, Color(0.6, 0.5, 0.35))
+			m.box(Vector3(shelf.x, y + 0.1, z - 0.2), Vector3(0.28, 0.2, 0.22), Color(0.92, 0.92, 0.9))  # reams of paper
+			m.box(Vector3(shelf.x, y + 0.12, z + 0.18), Vector3(0.36, 0.24, 0.3), BOX_TONES[k])
+	var bucket := Vector3(F.west(F.SUPPLY) + 0.6, 0, F.south(F.SUPPLY) - 0.5)  # a mop bucket in the corner
+	m.rod(bucket, bucket + Vector3(0, 0.3, 0), 0.15, Color(0.75, 0.6, 0.15), 8, true)
+	m.rod(bucket + Vector3(0, 0.25, 0), bucket + Vector3(-0.25, 1.4, 0.15), 0.015, Color(0.6, 0.5, 0.35))
 	m.commit(dress, "Supplies", true)
 
 
@@ -549,12 +568,15 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 	# Paper scraps on the floor, and hazard lines round the machines.
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 1997
-	for k in 40:
-		m.box(Vector3(rng2.randf_range(-10.5, -0.5), 0.004, rng2.randf_range(-32.6, -25.5)), Vector3(0.12, 0.004, 0.06), [CARD, Color(0.8, 0.85, 0.92)][k % 2], rng2.randf_range(0, 180))
-	for z in [-30.6, -32.85]:
-		m.box(Vector3(-7.75, 0.003, z), Vector3(3.5, 0.004, 0.06), ArtPalette.SAFETY_YELLOW)
-	for x in [-10.0, -5.5]:
-		m.box(Vector3(x, 0.003, -31.72), Vector3(0.06, 0.004, 2.25), ArtPalette.SAFETY_YELLOW)
+	var sr := F.SHRED
+	for k in 80:
+		m.box(Vector3(rng2.randf_range(sr.position.x + 0.5, sr.end.x - 0.5), 0.004, rng2.randf_range(sr.position.y + 0.4, sr.end.y - 0.5)), Vector3(0.12, 0.004, 0.06), [CARD, Color(0.8, 0.85, 0.92)][k % 2], rng2.randf_range(0, 180))
+	var sx: float = (F.SHREDDERS[0].x + F.SHREDDERS[1].x) / 2.0
+	var sz: float = F.SHREDDERS[0].z
+	for z in [sz + 0.9, sz - 1.35]:
+		m.box(Vector3(sx, 0.003, z), Vector3(3.5, 0.004, 0.06), ArtPalette.SAFETY_YELLOW)
+	for x in [sx - 2.25, sx + 2.25]:
+		m.box(Vector3(x, 0.003, sz - 0.22), Vector3(0.06, 0.004, 2.25), ArtPalette.SAFETY_YELLOW)
 	# The roll-up door's slats (on the door, so they go up with it).
 	var door: Node3D = level.doors.get("ARC-SHRED")
 	if door:
@@ -571,10 +593,12 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 		if b:
 			ArtDress.hide_block(b)
 			ArtProps.model(dress, "wheelie_bin", b.position - Vector3(0, 0.55, 0), 180, Vector3(1.15, 1, 1))
-	ArtProps.model(dress, "hand_truck", Vector3(-10.5, 0, -29.6), -90)
-	ArtProps.poster(dress, Vector3(-3.0, 1.7, -32.89), 180,
+	ArtProps.model(dress, "hand_truck", Vector3(sr.position.x + 0.5, 0, -58.0), -90)
+	var bin_x: float = F.BINS[0].x
+	var nw := sr.position.y + 0.11  # the north wall's face
+	ArtProps.poster(dress, Vector3(bin_x - 1.0, 1.7, nw), 180,
 		"DANGER\n\nKeep hands, ties and\nlanyards clear of the\nfeed throat.", Vector2(0.45, 0.55), ArtPalette.SAFETY_YELLOW, 30)
-	ArtProps.poster(dress, Vector3(-1.45, 1.75, -32.89), 180, "CONFIDENTIAL\nWASTE ONLY", Vector2(0.5, 0.3), Color(0.2, 0.3, 0.5), 30)
+	ArtProps.poster(dress, Vector3(bin_x + 0.55, 1.75, nw), 180, "CONFIDENTIAL\nWASTE ONLY", Vector2(0.5, 0.3), Color(0.2, 0.3, 0.5), 30)
 
 
 # --- Microfiche room ---------------------------------------------------------------------
@@ -598,30 +622,34 @@ static func _microfiche(level: LevelBase, dress: Node3D) -> void:
 			m.box(p + Vector3(0, 0.38, -0.02), Vector3(0.5, 0.42, 0.06), beige.darkened(0.08), 0.0)
 			m.plate(p + Vector3(0, 0.38, 0.012), tilt * Vector3(0.2, 0, 0), tilt * Vector3(0, 0.17, 0), Color(0.06, 0.08, 0.08))
 			m.box(p + Vector3(0, 0.115, 0.14), Vector3(0.3, 0.02, 0.18), Color(0.3, 0.3, 0.32))  # the fiche carrier
-		ArtProps.model(dress, "wood_chair", Vector3(x, 0, -29.35), 0)
+		ArtProps.model(dress, "wood_chair", Vector3(x, 0, F.FICHE_DESK_Z + 0.95), 0)
 	var intranet := _block(geo, "FicheDesk", F.MONITOR_DESK)
 	if intranet:
 		ArtDress.hide_block(intranet)
 		ArtProps.model(dress, "metal_desk", intranet.position - Vector3(0, 0.4, 0), 180, Vector3(0.725, 1.05, 0.88))
 	# A fiche cabinet against the west wall: shallow drawers, a card frame on each.
-	m.box(Vector3(2.42, 0.5, -27.8), Vector3(0.6, 1.0, 1.6), Color(0.55, 0.57, 0.55))
+	var fw := F.west(F.FICHE)
+	var cz := -59.0
+	m.box(Vector3(fw + 0.42, 0.5, cz), Vector3(0.6, 1.0, 1.6), Color(0.55, 0.57, 0.55))
 	for row in 6:
 		for col in 3:
-			var at := Vector3(2.725, 0.12 + row * 0.155, -28.33 + col * 0.53)
+			var at := Vector3(fw + 0.725, 0.12 + row * 0.155, cz - 0.53 + col * 0.53)
 			m.box(at + Vector3(0, 0.03, 0), Vector3(0.006, 0.14, 0.5), Color(0.6, 0.62, 0.6), 0.0, ["-x"])
 			m.box(at + Vector3(0.004, 0.06, 0), Vector3(0.004, 0.03, 0.09), CARD, 0.0, ["-x"])
 			m.box(at + Vector3(0.008, 0.02, 0), Vector3(0.012, 0.015, 0.1), Color(0.3, 0.3, 0.3), 0.0, ["-x"])
 	# Why it's dark: the tube's been out since the 9th. A stepladder's been left by the
 	# door and the new tubes are still in their box.
 	var al := Color(0.7, 0.72, 0.74)
+	var lx: float = F.DOORWAYS["fiche"][0][1] - 3.3
+	var lz := F.south(F.FICHE)
 	for rx in [-0.2, 0.2]:
-		m.rod(Vector3(3.2 + rx, 0, -25.5), Vector3(3.2 + rx, 1.7, -25.15), 0.02, al, 5, true)
+		m.rod(Vector3(lx + rx, 0, lz - 0.5), Vector3(lx + rx, 1.7, lz - 0.15), 0.02, al, 5, true)
 	var step := 0.3
 	while step < 1.7:
 		var t := step / 1.7
-		m.box(Vector3(3.2, step, lerpf(-25.5, -25.15, t) - 0.03), Vector3(0.38, 0.025, 0.09), al)
+		m.box(Vector3(lx, step, lerpf(lz - 0.5, lz - 0.15, t) - 0.03), Vector3(0.38, 0.025, 0.09), al)
 		step += 0.28
-	m.box(Vector3(3.85, 0.62, -25.17), Vector3(0.1, 1.24, 0.08), CARD, -4.0)  # the tube box
+	m.box(Vector3(lx + 0.65, 0.62, lz - 0.17), Vector3(0.1, 1.24, 0.08), CARD, -4.0)  # the tube box
 	m.commit(dress, "Microfiche", true, 0.6, 0.1)
 
 
@@ -633,20 +661,20 @@ static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
 	var l3 = level
 	var data: Dictionary = l3.data
+	var host: String = data.host
 	var specs: Dictionary = l3.SIDE_ROOMS
-	var spec: Dictionary = specs[data.host]
+	var spec: Dictionary = specs[host]
 	var back: Vector3 = spec.back
-	var room_x: float = l3.SIDE_ROOM_SIZE.x
-	var safe_x: float = l3.SAFE_ROOM_SIZE.x
-	var c: Vector3 = spec.center + back * (room_x / 2.0 + safe_x / 2.0)
-	var far_x: float = c.x + back.x * (safe_x / 2.0 - 0.6)
+	var c: Vector3 = F.safe_center(host)
 	var m := ArtMesh.new()
-	var gen := _block(geo, "Generator", Vector3(far_x, 0.5, c.z - 2.0))
+	var g := F.MERCER_GENERATOR
+	var gen := _block(geo, "Generator", F.safe_at(host, g.x, g.y, 0.5))
 	if gen:
 		ArtDress.hide_block(gen)
-		ArtProps.model(dress, "generator", Vector3(far_x, 0, c.z - 2.0), 90, Vector3(1.4, 1.4, 1.4))
+		ArtProps.model(dress, "generator", gen.position - Vector3(0, 0.5, 0), 0, Vector3(1.4, 1.4, 1.4))
 	for i in 3:
-		var bat := _block(geo, "Battery", Vector3(far_x, 0.25, c.z - 0.4 + i * 0.6))
+		var bv := F.MERCER_BATTERY + Vector2(F.MERCER_BATTERY_STEP * i, 0)
+		var bat := _block(geo, "Battery", F.safe_at(host, bv.x, bv.y, 0.25))
 		if bat == null:
 			continue
 		ArtDress.hide_block(bat)
@@ -654,13 +682,14 @@ static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 		m.box(p + Vector3(0, 0.22, 0), Vector3(0.78, 0.44, 0.46), Color(0.1, 0.1, 0.11))
 		m.box(p + Vector3(0, 0.455, 0), Vector3(0.8, 0.03, 0.48), Color(0.18, 0.18, 0.2))
 		for k in 2:
-			var t := p + Vector3(-back.x * 0.25, 0.49, -0.12 + k * 0.24)
+			var t := p + Vector3(-0.12 + k * 0.24, 0.49, 0.12)
 			m.rod(t - Vector3(0, 0.02, 0), t + Vector3(0, 0.03, 0), 0.025, Color(0.75, 0.12, 0.08) if k == 0 else Color(0.08, 0.08, 0.08), 6, true)
 		if i < 2:
-			m.rod(p + Vector3(-back.x * 0.25, 0.52, 0.12), p + Vector3(-back.x * 0.25, 0.52, 0.48), 0.012, Color(0.75, 0.12, 0.08))
-	# A cable from the bank to the desk, along the floor.
-	m.rod(Vector3(far_x - back.x * 0.4, 0.01, c.z + 0.8), Vector3(c.x - back.x * 0.4, 0.01, c.z - 0.6), 0.012, Color(0.1, 0.1, 0.1))
-	m.box(Vector3(far_x - back.x * 0.45, 0.15, c.z + 1.3), Vector3(0.3, 0.3, 0.4), Color(0.6, 0.6, 0.58))  # the inverter
+			m.rod(p + Vector3(-0.12, 0.52, 0.12), p + Vector3(-0.12 + back.x * F.MERCER_BATTERY_STEP, 0.52, 0.12), 0.012, Color(0.75, 0.12, 0.08))
+	# The inverter at the end of the bank, and a cable from it to the desk along the floor.
+	var inv := F.safe_at(host, F.MERCER_BATTERY.x + 3 * F.MERCER_BATTERY_STEP, F.MERCER_BATTERY.y + 0.1, 0.15)
+	m.box(inv, Vector3(0.4, 0.3, 0.3), Color(0.6, 0.6, 0.58))
+	m.rod(Vector3(inv.x, 0.01, inv.z + 0.16), Vector3(c.x - back.x * 0.4, 0.01, c.z - 1.45), 0.012, Color(0.1, 0.1, 0.1))
 	# The camp cot: canvas on an X frame, a grey blanket folded at its foot.
 	var cot := _block(geo, "Cot", Vector3(c.x, 0.2, c.z + 2.2))
 	if cot:
@@ -680,7 +709,7 @@ static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 		ArtDress.hide_block(desk)
 		ArtProps.model(dress, "wood_desk", desk.position - Vector3(0, 0.38, 0), 180, Vector3(1.6 / 1.5, 1, 0.8 / 0.7))
 		ArtProps.model(dress, "wood_chair", desk.position + Vector3(0.3, -0.38, 0.75), 0)
-	# The lantern, hung from a hook over the desk: frame, cap and wire round its glow.
+	# The lantern, hung from a hook over the desk: frame, cap and chain up to the ceiling.
 	var lantern: Vector3 = Vector3(c.x - back.x * 0.4, 1.1, c.z - 1.0)
 	var iron := Color(0.15, 0.15, 0.14)
 	m.box(lantern - Vector3(0, 0.115, 0), Vector3(0.17, 0.03, 0.17), iron)
@@ -688,17 +717,30 @@ static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 	for sx in [-0.07, 0.07]:
 		for sz in [-0.07, 0.07]:
 			m.box(lantern + Vector3(sx, 0, sz), Vector3(0.012, 0.22, 0.012), iron)
-	m.rod(lantern + Vector3(0, 0.13, 0), lantern + Vector3(0, SAFE_CEILING - lantern.y, 0), 0.004, iron, 4)
-	# A rug under the desk and a rack of supplies on the north wall.
+	m.rod(lantern + Vector3(0, 0.13, 0), lantern + Vector3(0, F.SAFE_ROOM_SIZE.y - lantern.y, 0), 0.004, iron, 4)
+	# A rug under the desk.
 	m.box(Vector3(c.x - back.x * 0.3, 0.004, c.z - 0.6), Vector3(1.8, 0.008, 1.4), Color(0.42, 0.18, 0.14))
+	# The stair's handrail on its open side: posts and a rail up the flight and along the landing.
+	var u := F.MERCER_STAIR_U - F.MERCER_STAIR_W / 2.0 - 0.03
+	var foot := F.safe_at(host, u, F.MERCER_STAIR_FOOT, 0.0)
+	var head := F.safe_at(host, u, F.MERCER_STAIR_TOP, F.MERCER_LANDING_Y)
+	var end := F.safe_at(host, u, -F.SAFE_ROOM_SIZE.z / 2.0 + 0.15, F.MERCER_LANDING_Y)
+	var rail := Color(0.25, 0.26, 0.27)
+	m.rod(foot + Vector3(0, 0.95, 0), head + Vector3(0, 0.95, 0), 0.022, rail, 6)
+	m.rod(head + Vector3(0, 0.95, 0), end + Vector3(0, 0.95, 0), 0.022, rail, 6)
+	for k in 5:
+		var t := float(k) / 4.0
+		var at := foot.lerp(head, t)
+		m.rod(at, at + Vector3(0, 0.95, 0), 0.02, rail, 6, true)
+	m.rod(end, end + Vector3(0, 0.95, 0), 0.02, rail, 6, true)
 	m.commit(dress, "MercerRoom", true, 0.7, 0.2)
-	ArtProps.model(dress, "metal_rack", Vector3(c.x + back.x * 0.2, 0, c.z - 2.62), 180)
+	# A rack of his supplies on the north wall, beside the generator.
+	var rack := F.safe_at(host, 2.6, -F.SAFE_ROOM_SIZE.z / 2.0 + 0.38)
+	ArtProps.model(dress, "metal_rack", rack, 180)
 	var s := ArtMesh.new()
 	for k in 3:
-		s.box(Vector3(c.x + back.x * 0.2 - 0.2, 0.47 + k * 0.48 + 0.14, c.z - 2.62), Vector3(0.3, 0.28, 0.3), BOX_TONES[k])
-		s.rod(Vector3(c.x + back.x * 0.2 + 0.2, 0.47 + k * 0.48, c.z - 2.62), Vector3(c.x + back.x * 0.2 + 0.2, 0.47 + k * 0.48 + 0.3, c.z - 2.62), 0.1, Color(0.75, 0.82, 0.88), 8, true)
+		s.box(rack + Vector3(-0.2, 0.47 + k * 0.48 + 0.14, 0), Vector3(0.3, 0.28, 0.3), BOX_TONES[k])
+		s.rod(rack + Vector3(0.2, 0.47 + k * 0.48, 0), rack + Vector3(0.2, 0.47 + k * 0.48 + 0.3, 0), 0.1, Color(0.75, 0.82, 0.88), 8, true)
 	s.commit(dress, "MercerSupplies", true, 0.5)
 
 
-## The safe room's ceiling height (Level 3's SAFE_ROOM_SIZE.y).
-const SAFE_CEILING := 3.0
