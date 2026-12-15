@@ -146,7 +146,8 @@ func link_pry(p: Node) -> void:
 
 
 ## Movement's climb up through the hatch (a MovementVolume): active only once the
-## hatch is open and the car's stuck.
+## hatch is open and the car's stuck. Its ends (a, b) follow the car: they're
+## re-aimed at hatch_rim() / roof_spot() each time the stall changes.
 func link_hatch_climb(v: Node) -> void:
 	hatch_climb = v
 	_sync_links()
@@ -167,6 +168,10 @@ func _sync_links() -> void:
 		pry.set("enabled", stalled)
 	if is_instance_valid(hatch_climb):
 		hatch_climb.set("active", stalled and hatch.is_open)
+		# Its ends are global: re-aim them wherever the car is now (it rides, and a
+		# landing car rises RISE before it sticks).
+		hatch_climb.set("a", hatch_rim())
+		hatch_climb.set("b", roof_spot())
 
 
 ## Elevator.ride, on every machine, as it hands the crew over to this car: raise it

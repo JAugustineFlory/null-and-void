@@ -43,6 +43,8 @@ var last_line := ""
 ## The characters who have said their line here already.
 var heard := {}
 var _voice: Voice
+## How many things it has left on itself for want of room in someone's hands.
+var _left := 0
 
 
 static func make(parent: Node, id: String, prop_key: String, aim_at: Vector3, aim: Vector3) -> PropUse:
@@ -109,7 +111,10 @@ func decide(peer: int, hand: Dictionary) -> void:
 		return
 	var crew := str(hand.get("crew", ""))
 	var took := takes(crew)
-	play("_use", [peer, crew, took])
+	# What it hands over (the cooler's paper cup): into their hands if there's room,
+	# else left on the prop for anyone.
+	var give := str(row().get("gives", ""))
+	play("_use", [peer, crew, took, give == "" or has_room(hand, give)])
 	var ach := str(row().get("achievement", ""))
 	if took and ach != "":
 		var sync := LevelSync.of(self)
@@ -117,8 +122,8 @@ func decide(peer: int, hand: Dictionary) -> void:
 			sync.unlock_for([peer], ach)
 
 
-## Every machine: `peer`, playing `crew`, used it.
-func _use(peer: int, crew: String, took: bool) -> void:
+## Every machine: `peer`, playing `crew`, used it (`room`: for what it hands over).
+func _use(peer: int, crew: String, took: bool, room := true) -> void:
 	last_line = "" if heard.has(crew) else line_for(crew)
 	if last_line != "":
 		heard[crew] = true
@@ -130,6 +135,15 @@ func _use(peer: int, crew: String, took: bool) -> void:
 			left -= 1
 			if left == 0 and gone_when_empty:
 				_hide()
+		var give := str(row().get("gives", ""))
+		if give != "":
+			if room:
+				if is_mine(peer):
+					_give(peer, give)
+			else:
+				_left += 1
+				var g := GearPickup.make(get_parent(), give, _aim_at() + Vector3(0.15 * (_left % 3), 0, 0))
+				g.name = "%s_%s_%d" % [name, give, _left]
 		if is_mine(peer):
 			refresh(level_of(self).get("player") if level_of(self) else null, str(row().get("effect", "")))
 	_sound_for(peer, kind)
@@ -163,6 +177,14 @@ static func refresh(player: Node, effect: String) -> void:
 			player.stamina = minf(Player.STAMINA_MAX, player.stamina + SNACK_STAMINA)
 			if player.stamina >= Player.STAMINA_WINDED_UNTIL:
 				player.winded = false
+
+
+## Where it's aimed at, in its parent's space: where it leaves what it hands over.
+func _aim_at() -> Vector3:
+	for c in get_children():
+		if c is CollisionShape3D:
+			return position + (c as CollisionShape3D).position
+	return position
 
 
 func _hide() -> void:

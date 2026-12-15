@@ -441,12 +441,20 @@ func test_elevator_landing() -> void:
 	a.open(true)
 	level._arm_landing()
 	await _frames(2)
+	# Movement's hatch climb (stood in by a stub), fitted while the car sits at its sill.
+	var climb := ClimbStub.new()
+	climb.a = st.hatch_rim()
+	climb.b = st.roof_spot()
+	var rim0: Vector3 = climb.a
+	st.link_hatch_climb(climb)
 	var ways := []
 	st.released_by.connect(func(how): ways.append(how))
 	level._ride_landing()
 	await _until(func(): return st.stalled, 600)
+	check(climb.a.is_equal_approx(st.hatch_rim()) and climb.b.is_equal_approx(st.roof_spot()) and is_equal_approx(climb.a.y - rim0.y, ElevatorStall.RISE),
+		"stuck a metre up, the hatch climb's ends rise with the car")
 	await _press(level, st.hatch)
-	check(st.hatch.is_open, "pushed open, the hatch is a way out")
+	check(st.hatch.is_open and climb.active, "pushed open, the hatch is a way out")
 	p.global_position = b.to_global(Vector3(-0.6, st.roof_y() + 0.1, 1.0))
 	await _frames(10)
 	check(b.to_local(p.global_position).y > Elevator.SIZE.y, "the car's roof holds you")
@@ -469,6 +477,7 @@ func test_elevator_landing() -> void:
 	q.transform = Transform3D(Basis.IDENTITY, st._shaft.to_global(Vector3(bay.get_center().x, big.stand / 2.0 + 0.05, -0.05)))
 	q.exclude = [p.get_rid()]
 	check(space.intersect_shape(q).is_empty(), "and the doorway is clear for the largest body: step out")
+	climb.free()
 	await _free(level)
 
 
@@ -479,6 +488,8 @@ class PryStub extends Node:
 
 class ClimbStub extends Node:
 	var active := true
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
 
 
 func lift_contains(e: Elevator, p: Node3D) -> bool:
@@ -595,11 +606,14 @@ func test_prop_use() -> void:
 	await _press(level, water)
 	check(p.stamina == Player.STAMINA_MAX and not p.winded and absf(p.health - 50.0 - PropUse.DRINK_HEALTH) < 2.0 and water.left == 1,
 		"on Normal a drink fills your stamina and mends 25 health, and the cooler has one less")
+	check(p.inventory.has("paper_cup"), "and you keep the paper cup")
 	game.hard_mode = true
 	p.health = 50.0
 	p.stamina = 10.0
 	await _press(level, water)
 	check(p.stamina == Player.STAMINA_MAX and p.health < 52.0 and water.left == 0, "on Hard a drink fills only your stamina")
+	check(level.kit.get_node_or_null("Use_water_paper_cup_1") is GearPickup and Inventory.gear_count(p.inventory.items) == 1,
+		"already holding a cup, the next one is left on the cooler for anyone")
 	check(water.get_prompt(p) == "" and water.left == 0, "once it's empty it offers nothing, for anyone, and no words say so")
 	await _press(level, water)
 	check(water.left == 0 and p.stamina == Player.STAMINA_MAX, "pressing an empty one does nothing")
@@ -732,6 +746,7 @@ func test_coop() -> void:
 	(client.get_meta("water") as PropUse).interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.get_meta("water").left == 0), 60) and client.player.stamina > 95.0 and host.player.stamina < 50.0,
 		"a client drinks the last cup: it's gone on every machine, and only the drinker is refreshed")
+	check(client.player.inventory.has("paper_cup") and not host.player.inventory.has("paper_cup"), "and only the drinker keeps the paper cup")
 	# The lift that sticks at its landing: the host arms it, a client climbs down the bay.
 	# Side by side (two bodies on one spot push each other out of the car).
 	for i in machines.size():
