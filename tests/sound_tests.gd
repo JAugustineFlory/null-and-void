@@ -586,6 +586,15 @@ func test_heard_through_walls() -> void:
 	await t.physics_frame
 	await t.physics_frame
 	check(not Sfx.walled(Vector3(12, 1.0, -8)), "through the open door, it's clear")
+	# Furniture isn't a wall: sound goes over a locker row that stops short of the
+	# ceiling, but not through a partition that meets it.
+	Greybox.box(room, Vector3(-8, 3.1, 0), Vector3(10, 0.2, 10), Color.GRAY, "Ceiling")
+	Greybox.box(room, Vector3(-6, 1.0, 0), Vector3(0.5, 2.0, 3.6), Color.GRAY, "LockerRow")
+	Greybox.box(room, Vector3(-10, 1.5, 0), Vector3(0.2, 3.0, 6), Color.GRAY, "Partition")
+	await t.physics_frame
+	await t.physics_frame
+	check(not Sfx.walled(Vector3(-8, 1.0, 0)), "behind a locker row in the same room, it isn't muffled")
+	check(Sfx.walled(Vector3(-12, 1.0, 0)), "behind a partition up to the ceiling, it is")
 	var near := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, 6))
 	var far := Sfx.play_heard(room, "watcher_step", Vector3(0, 0, -8))
 	check(near.bus == Sfx.SFX and far.bus == Sfx.MUFFLED, "a step in this room plays clear; one behind the wall, muffled")
