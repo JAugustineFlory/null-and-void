@@ -56,6 +56,7 @@ static func build(level: Node3D) -> void:
 	_furniture(level)
 	_badge_office(level)
 	_vestibule_cupboard(level)
+	_booth_cupboard(level)
 	_lights(level)
 
 
@@ -176,17 +177,60 @@ static func _badge_office(level: Node3D) -> void:
 
 
 ## A tall supply cupboard on the vestibule's west wall: somewhere to hide within 12 m of
-## the panel and SEC-EXIT (watcher.md's rule), its two doors shut on whoever's inside.
+## the panel and SEC-EXIT (watcher.md's rule).
 static func _vestibule_cupboard(level: Node3D) -> void:
+	cupboard(level, "vestibule_cupboard")
+
+
+## The tall supply cupboard by the booth: the first place to hide once the Watcher wakes
+## at M7, and the first hiding spot on its floor, so it has the approved scratch inside
+## its door (Augustine 2026-12-14): somebody hid here before the crew.
+static func _booth_cupboard(level: Node3D) -> void:
+	var hide := cupboard(level, "booth_cupboard")
+	var at := SecurityFloor.at("booth_cupboard")
+	var yaw := SecurityFloor.yaw("booth_cupboard")
+	var inside := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0, SCRATCH_Y, -CUPBOARD.z / 2.0 + DOOR_T + 0.002)
+	var s := Scratch.make(level.geo, at + inside, yaw, BOOTH_SCRATCH, CUPBOARD.z + 0.3)
+	s.name = "Scratch_booth_cupboard"
+	hide.set_meta("scratch", s)
+
+
+## The first hiding spot's scratch, word for word as Augustine wrote it (approved
+## 2026-12-14, plan/approvals/hiding-spot-scratches.md).
+const BOOTH_SCRATCH := "If you're looking at it, it won't go away!"
+## Low on the inside of the doors: where a crouched arm reaches across the body.
+const SCRATCH_Y := 1.05
+## A tall supply cupboard: wide, tall, deep (facing -Z before it's turned).
+const CUPBOARD := Vector3(0.9, 2.0, 0.6)
+const PANEL_T := 0.02
+const DOOR_T := 0.02
+
+
+## A tall two-door supply cupboard at a named place (the floor under its middle, its
+## doors' facing), built hollow so whoever hides inside sees the backs of its doors,
+## with a cabinet hide in it named Hide_<place>. Returns the hide.
+static func cupboard(level: Node3D, place: String) -> HidingSpot:
 	var geo: Node3D = level.geo
-	var at := SecurityFloor.at("vestibule_cupboard")
-	var yaw := deg_to_rad(SecurityFloor.yaw("vestibule_cupboard"))
+	var at := SecurityFloor.at(place)
+	var yaw := deg_to_rad(SecurityFloor.yaw(place))
 	var turn := Basis(Vector3.UP, yaw)
 	var paint := Color(0.5, 0.52, 0.5)
-	var size := Vector3(0.9, 2.0, 0.6)  # wide, tall, deep, facing -Z before the turn
-	Greybox.box(geo, at + Vector3(0, size.y / 2.0, 0), (turn * size).abs(), paint, "SupplyCupboard")
-	for x in [-0.225, 0.225]:  # two doors, a hair proud of its front, and their handles
-		Greybox.box(geo, at + turn * Vector3(x, 1.0, -size.z / 2.0 - 0.006), (turn * Vector3(0.43, 1.9, 0.01)).abs(), paint.lightened(0.08), "SupplyCupboardDoor")
-		Greybox.box(geo, at + turn * Vector3(signf(x) * 0.03, 1.05, -size.z / 2.0 - 0.02), (turn * Vector3(0.02, 0.14, 0.02)).abs(), Color(0.7, 0.7, 0.68), "SupplyCupboardHandle")
-	var hide := HidingSpot.make(level, at, yaw, "cabinet", size)
-	hide.name = "Hide_vestibule_cupboard"
+	var c := CUPBOARD
+	var put := func(center: Vector3, size: Vector3, color: Color, part: String) -> void:
+		Greybox.box(geo, at + turn * center, (turn * size).abs(), color, "SupplyCupboard" + part)
+	# Sides the full depth; the top, back and plinth between them, none overlapping.
+	for sx in [-1.0, 1.0]:
+		put.call(Vector3(sx * (c.x / 2.0 - PANEL_T / 2.0), c.y / 2.0, 0), Vector3(PANEL_T, c.y, c.z), paint, "Side")
+	var inner := c.x - 2.0 * PANEL_T
+	put.call(Vector3(0, c.y - PANEL_T / 2.0, 0), Vector3(inner, PANEL_T, c.z), paint, "Top")
+	put.call(Vector3(0, (c.y - PANEL_T + 0.08) / 2.0, c.z / 2.0 - PANEL_T / 2.0), Vector3(inner, c.y - PANEL_T - 0.08, PANEL_T), paint, "Back")
+	put.call(Vector3(0, 0.04, 0), Vector3(inner, 0.08, c.z), paint.darkened(0.3), "Plinth")
+	# Two doors between the sides, a hair proud of them, with a gap between, and handles.
+	var door_w := (inner - 0.004) / 2.0
+	for sx in [-1.0, 1.0]:
+		var dx: float = sx * (door_w / 2.0 + 0.002)
+		put.call(Vector3(dx, (c.y - PANEL_T + 0.08) / 2.0, -c.z / 2.0 + DOOR_T / 2.0 - 0.006), Vector3(door_w, c.y - PANEL_T - 0.08 - 0.004, DOOR_T), paint.lightened(0.08), "Door")
+		put.call(Vector3(sx * 0.03, 1.05, -c.z / 2.0 - 0.02), Vector3(0.02, 0.14, 0.02), Color(0.7, 0.7, 0.68), "Handle")
+	var hide := HidingSpot.make(level, at, yaw, "cabinet", c)
+	hide.name = "Hide_" + place
+	return hide
