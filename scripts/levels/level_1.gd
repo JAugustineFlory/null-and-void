@@ -55,6 +55,9 @@ var arrival_lift: Elevator
 var room_c_door: Door
 ## The spare coil of network cable in the cable vault.
 var cable_coil: ItemDock
+## F3: where a cable ties off at the top of staging's loft, and staging's two crates.
+var loft_anchor: CableAnchor
+var crates: Array[Crate] = []
 ## The emergency stairs beside the lift up: locked after hours.
 var stair_door: Door
 ## Spare walkie-talkies on the NOC desk, for anyone who left theirs in the lobby.
@@ -665,7 +668,7 @@ func _build_staff_rooms(c: Dictionary, door: Dictionary) -> void:
 		var id: String = F.STAFF_ROOMS[k][1]
 		var d := F.door(id)
 		var wall := "s" if is_equal_approx(d.z, F.south(r)) else "n"
-		var h := F.ROOM_H if k != "cooling_plant" else F.PLANT_H
+		var h: float = {"cooling_plant": F.PLANT_H, "staging": F.STAGING_H}.get(k, F.ROOM_H)
 		Greybox.room(geo, F.mid(r), F.box_size(r, h), c, [_door_gap(r, wall, id, door)])
 		var leaf := add_door(id, d + Vector3(0, 1.1, 0), Vector3(1.35, 2.2, 0.08))
 		leaf.make_hinged(Vector3(-0.675, 0, 0), 90.0 if wall == "s" else -90.0)
@@ -727,6 +730,7 @@ func _build_machine_rooms() -> void:
 	Greybox.box(geo, Vector3(st.position.x + 0.55, 0.45, st.position.y + 4.0), Vector3(0.9, 0.9, 3.0), Color(0.3, 0.45, 0.55), "StagingBench")
 	for i in 2:
 		Greybox.box(geo, Vector3(st.end.x - 3.5 + i * 1.5, 0.9, st.position.y + 3.5), Vector3(0.7, 1.8, 1.0), Color(0.12, 0.12, 0.14), "RackCart")
+	_build_loft()
 	# The tape library: six robot cabinets along the north wall, fronts to the room.
 	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
 	var tz: float = tl.position.y + 0.1 + 0.47
@@ -781,6 +785,39 @@ func _build_machine_rooms() -> void:
 	Greybox.box(geo, Vector3(el.end.x - 2.2, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
 	var pr: Rect2 = F.STAFF_ROOMS.print_room[0]
 	Greybox.box(geo, Vector3(F.mid(pr).x - 3.5, 0.45, F.mid(pr).z - 0.5), Vector3(2.4, 0.9, 1.0), Color(0.5, 0.48, 0.44), "PrintTable")
+
+
+## F3: staging's storage loft over its back half, on two posts and the walls, a
+## railing along its front but for the gap at the west end where its ladder hung,
+## over a boarded bay. The ladder's up on the deck: someone pulled it up after them.
+## Up it with a leg-up (braced against the boarding), or alone up two crates, and
+## then a network cable tied off at the gap for everyone else.
+func _build_loft() -> void:
+	var d := F.LOFT
+	var top: float = F.LOFT_TOP
+	var steel := Color(0.36, 0.38, 0.4)
+	Greybox.box(geo, Vector3(d.get_center().x, top - 0.1, d.get_center().y), Vector3(d.size.x, 0.2, d.size.y), Color(0.42, 0.42, 0.4), "LoftDeck")
+	for x in [38.4, 41.4]:
+		Greybox.box(geo, Vector3(x, (top - 0.2) / 2.0, d.position.y + 0.2), Vector3(0.15, top - 0.2, 0.15), steel, "LoftPost")
+	# The boarded bay under the gap: plywood, 1 cm back from the deck's edge.
+	var gap: float = F.LOFT_GAP_END
+	Greybox.box(geo, Vector3((d.position.x + gap) / 2.0, (top - 0.2) / 2.0, d.position.y + 0.03), Vector3(gap - d.position.x, top - 0.2, 0.04), Color(0.62, 0.52, 0.36), "LoftBoarding")
+	# The railing, from the gap to the east wall.
+	var rail_z: float = d.position.y + 0.2
+	var n := ceili((d.end.x - gap) / 1.6)
+	for i in n + 1:
+		var x: float = gap + 0.03 + (d.end.x - 0.03 - gap - 0.03) * i / n
+		Greybox.box(geo, Vector3(x, top + 0.5, rail_z), Vector3(0.05, 1.0, 0.05), steel, "LoftRailPost")
+	for y in [top + 0.5, top + 0.97]:
+		Greybox.box(geo, Vector3((gap + d.end.x) / 2.0, y, rail_z - 0.05), Vector3(d.end.x - gap, 0.05, 0.04), steel, "LoftRail")
+	# Lights under it, on the deck's underside.
+	for x in [37.0, 41.5]:
+		add_light("staging", Vector3(x, top - 0.2, d.get_center().y), 6.0, 0.8, Color(0.95, 0.93, 0.85))
+	loft_anchor = CableAnchor.make(geo, Vector3((d.position.x + gap) / 2.0, top, d.position.y), Vector3.FORWARD, top)
+	loft_anchor.name = "LoftAnchor"
+	for i in F.LOFT_CRATES.size():
+		var c: Array = F.LOFT_CRATES[i]
+		crates.append(Crate.make(self, c[0], deg_to_rad(c[1]), "f14_loft_%d" % (i + 1)))
 
 
 ## The NOC shift supervisor's office: a low wall with glass over it on the two sides

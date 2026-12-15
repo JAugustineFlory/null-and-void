@@ -1,0 +1,1 @@
+- **Added:** Floor 14's staging room has a storage loft up high, and its ladder is missing. Give a teammate a leg-up, tie off a network cable for the rest of the crew, or stack the room's crates if you're alone.

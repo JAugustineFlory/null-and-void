@@ -39,6 +39,17 @@ const PLANT_H := 6.0
 ## step up off the floor, and from it onto the air handler (each under MANTLE_MAX).
 ## [west end x, east end x (air handler 2's face), z of its middle, top].
 const CHW_RUN := [37.0, 42.28, -36.0, 1.3]
+## F3: staging is double height too, for its storage loft over the back half.
+const STAGING_H := 6.0
+## The loft's deck (wall face to wall face), its top, and where its ladder hung: the
+## railing's gap at the west end, over a boarded bay. The ladder's gone (it's up on
+## the deck), so the first one up takes a leg-up, or stacks staging's two crates
+## alone; then a network cable tied off there (CableAnchor) for the rest.
+const LOFT := Rect2(33.12, 25.4, 10.76, 4.48)
+const LOFT_TOP := 3.4
+const LOFT_GAP_END := 35.6
+## Staging's two crates (E1's solo route), under the loft's east end.
+const LOFT_CRATES := [[Vector3(42.0, 0, 27.2), 0.0], [Vector3(41.1, 0, 27.3), 12.0]]
 ## Where the car up from the ground floor opens.
 const ARRIVAL_LOBBY := Rect2(-36, 18, 12, 10)
 ## Lift 1 (up to 22) and STAIR 1.
@@ -181,15 +192,16 @@ const PLACES := {
 ## F1: where the spare console's keyboard and power cord can be (one of each per
 ## run, by the seed): [position on the surface, facing]. Keyboards: staging's bench,
 ## the tape library's fire safe, the engineering manager's files, the shift
-## supervisor's files, on top of the cooling plant's air handler 2. Cords: by the
-## sinks in MEN and WOMEN, the print room's table, staging's bench, on top of air
-## handler 2 (up the chilled-water pipes, CHW_RUN).
+## supervisor's files, on top of the cooling plant's air handler 2, staging's loft.
+## Cords: by the sinks in MEN and WOMEN, the print room's table, staging's bench, on
+## top of air handler 2 (up the chilled-water pipes, CHW_RUN), staging's loft.
 const SPARE_KEYBOARDS := [
 	[Vector3(33.55, 0.9, 20.9), 90.0],
 	[Vector3(-19.48, 1.4, -29.0), 0.0],
 	[Vector3(30.55, 1.32, 23.95), 0.0],
 	[Vector3(-43.4, 1.32, 11.1), 0.0],
 	[Vector3(43.2, 2.6, -37.7), 80.0],
+	[Vector3(38.6, 3.4, 27.0), 10.0],
 ]
 const SPARE_CORDS := [
 	[Vector3(-21.63, 0.9, 24.7), 20.0],
@@ -197,6 +209,7 @@ const SPARE_CORDS := [
 	[Vector3(6.5, 0.9, 23.0), 10.0],
 	[Vector3(33.55, 0.9, 23.1), 0.0],
 	[Vector3(43.3, 2.6, -36.6), -15.0],
+	[Vector3(36.2, 3.4, 27.3), 25.0],
 ]
 ## The rooms whose night staff stepped out (LevelBase.idle_spot): the crew may say
 ## something walking in.

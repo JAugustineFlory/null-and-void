@@ -115,6 +115,7 @@ static func apply(level: LevelBase) -> void:
 	_polish(geo, dress)
 	_corridor_life(geo, dress)
 	_vents(dress)
+	_loft(dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -853,3 +854,37 @@ static func _vents(dress: Node3D) -> void:
 	left.box(at + Vector3(0.01, 0.009, 0.005), Vector3(0.05, 0.002, 0.04), Color(0.95, 0.8, 0.2), 25.0)  # its label
 	left.rod(at + Vector3(-0.2, 0.022, -0.15), at + Vector3(-0.15, 0.022, -0.11), 0.017, Color(0.15, 0.15, 0.16), 8, true)  # the battery
 	left.commit(ArtProps._node(dress, Vector3.ZERO, 0, "TrenchLeftovers"), "Leftovers", false, 0.7)
+
+
+## F3: staging's loft. Two hooks on the boarding where its ladder hung; up on the
+## deck, the ladder itself, pulled up after them, and where they waited: a blanket,
+## water, a snack wrapper (no words: the trench's line says who).
+static func _loft(dress: Node3D) -> void:
+	var d := F.LOFT
+	var top: float = F.LOFT_TOP
+	var m := ArtMesh.new()
+	var steel := Color(0.3, 0.31, 0.32)
+	var face: float = d.position.y + 0.01  # the boarding's face
+	for x in [d.position.x + 0.75, F.LOFT_GAP_END - 0.75]:
+		m.rod(Vector3(x, 2.9, face), Vector3(x, 2.9, face - 0.08), 0.012, steel, 6, true)
+		m.rod(Vector3(x, 2.9, face - 0.08), Vector3(x, 2.98, face - 0.08), 0.012, steel, 6, true)
+	# The ladder, lying along the back of the deck.
+	var alu := Color(0.72, 0.74, 0.76)
+	var y := top + 0.022
+	for z in [28.75, 29.15]:
+		m.rod(Vector3(36.0, y, z), Vector3(39.6, y, z), 0.02, alu, 6, true)
+	for i in 12:
+		var x := 36.15 + i * 0.3
+		m.rod(Vector3(x, y, 28.75), Vector3(x, y, 29.15), 0.014, alu, 6)
+	m.commit(ArtProps._node(dress, Vector3.ZERO, 0, "LoftLadder"), "Ladder", false, 0.5, 0.6)
+	var left := ArtMesh.new()
+	var at := Vector3(34.5, top, 28.7)
+	left.box(at + Vector3(0, 0.007, 0), Vector3(1.5, 0.012, 0.95), Color(0.3, 0.34, 0.3), 6.0)  # the blanket
+	left.box(at + Vector3(-0.35, 0.019, 0.05), Vector3(0.7, 0.012, 0.8), Color(0.3, 0.34, 0.3), 8.0)  # folded back
+	var water := Color(0.55, 0.7, 0.85)
+	left.rod(Vector3(35.55, top + 0.035, 28.2), Vector3(35.72, top + 0.035, 28.36), 0.035, water, 8, true)
+	left.rod(Vector3(35.9, top + 0.001, 28.9), Vector3(35.9, top + 0.24, 28.9), 0.035, water, 8, true)  # one still standing
+	var w := Vector3(35.3, top, 29.45)
+	left.box(w + Vector3(0, 0.004, 0), Vector3(0.11, 0.006, 0.07), Color(0.75, 0.15, 0.12), -20.0)  # the wrapper
+	left.box(w + Vector3(0.01, 0.009, 0.005), Vector3(0.05, 0.002, 0.04), Color(0.95, 0.8, 0.2), -20.0)
+	left.commit(ArtProps._node(dress, Vector3.ZERO, 0, "LoftLeftovers"), "Leftovers", false, 0.7)
