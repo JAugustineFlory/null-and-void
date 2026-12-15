@@ -365,6 +365,14 @@ static func staff_piece(room: String, label: String, i := 0) -> Array:
 				return [f[1], f[2]]
 			n += 1
 	return [Vector3.ZERO, Vector3.ZERO]
+## Hiding spots under the reading tables at the room's ends (x = +-10): the desk-style
+## tuck, facing the room's middle.
+const TABLE_HIDES := [Vector3(-10, 0, -8), Vector3(-10, 0, -3), Vector3(10, 0, -8), Vector3(10, 0, -3)]
+## Scratch 18 (approved 12-14 19:49Z): under the reading table farthest from the desk,
+## west row, on the underside of its top. 18b: inside the supply closet's door.
+const SCRATCH_TABLE := Vector3(-10, 0, -8)
+const SCRATCH_18 := "It can't see you. It can hear you. Breathe slow."
+const SCRATCH_18B := "Three knocks = me."
 
 ## The kept rooms' furniture: [name, block middle, block size, the way its front faces
 ## (yaw, 0 = +z)]. level_3 builds each as a solid block, the dressing draws it by name.
