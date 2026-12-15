@@ -1,0 +1,2 @@
+- **Added:** Ground floor: more to find off the main route. A sheet left on the conference table, a parcel on the dock that nobody signed for, an old desk with one phone on it, and a couple of lines written where you would only see them if you went in.
+- **Changed:** Ground floor: one drawer in the facilities manager's office is locked.

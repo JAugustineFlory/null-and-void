@@ -228,12 +228,14 @@ static func _logbook(parent: Node3D, pos: Vector3) -> void:
 
 
 ## A coffee mug, long cold.
-static func _mug(parent: Node3D, pos: Vector3, glaze: Color) -> void:
+static func _mug(parent: Node3D, pos: Vector3, glaze: Color) -> Node3D:
 	var m := ArtMesh.new()
 	m.rod(Vector3.ZERO, Vector3(0, 0.095, 0), 0.04, glaze, 10, true)
 	m.rod(Vector3(0, 0.095, 0), Vector3(0, 0.096, 0), 0.033, Color(0.12, 0.08, 0.05), 10, true)
 	m.box(Vector3(0.052, 0.05, 0), Vector3(0.03, 0.055, 0.012), glaze)
-	m.commit(ArtProps._node(parent, pos, 0, "Mug"), "Mug")
+	var root := ArtProps._node(parent, pos, 0, "Mug")
+	m.commit(root, "Mug")
+	return root
 
 
 ## A heavy flashlight, lying on the desk.
@@ -425,7 +427,9 @@ static func facilities(geo: Node3D, dress: Node3D) -> void:
 ## `hurried` is the same office later, after its owner has been back for a minute
 ## (Augustine 2026-11-22: "he quickly rushed into his office to grab something"):
 ## his chair shoved back against the shelves, the lamp knocked over and still on,
-## a filing drawer left hanging open, and a cash box open and empty on the blotter.
+## a filing drawer left hanging open and empty, and a cash box open and empty on
+## the blotter. That drawer is the one that is locked before (it only rattles: the
+## room audit's F5), and his mug stands by his right hand either way.
 ## Nothing is written anywhere.
 static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> void:
 	var room := GroundFloor.MANAGER
@@ -442,6 +446,7 @@ static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> voi
 	else:
 		_desk_lamp(dress, desk + Vector3(0.62, 0.76, 0.12), true)
 		ArtProps.sittable(ArtProps.office_chair(geo, desk + Vector3(0.05, 0, -0.85), 180), ArtProps.OFFICE_SEAT)
+	_mug(dress, desk + Vector3(0.68, 0.76, -0.24), Color(0.15, 0.2, 0.28)).name = "ManagersMug"
 	for sx in [-0.55, 0.55]:
 		ArtProps.sittable(ArtProps.cafe_chair(geo, desk + Vector3(sx, 0, 0.95), sx * 10.0, Color(0.3, 0.3, 0.34)), ArtProps.CAFE_SEAT)
 	# Behind him, along the north wall: shelves of binders, and filing.
@@ -449,6 +454,8 @@ static func managers_office(geo: Node3D, dress: Node3D, hurried := false) -> voi
 	var filing := ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 1.6), 90)
 	if hurried:
 		_open_drawer(filing)
+	else:
+		ArtProps.drawers_of(filing)[MANAGERS_DRAWER].locked = true
 	ArtProps.filing_cabinet(geo, GroundFloor.at(room, room.size.x - 0.42, 0, 2.1), 90)
 	ArtProps.potted_plant(geo, GroundFloor.at(room, room.size.x - 0.6, 0, room.size.y - 0.6))
 	_coat_stand(dress, GroundFloor.at(room, 0.5, 0, 0.5))
@@ -477,14 +484,12 @@ static func _cash_box(parent: Node3D, pos: Vector3) -> void:
 	ArtProps._piece(root, Vector3(0.012, 0.012, 0.03), Vector3(0, h - 0.02, -d / 2.0 - 0.022), ArtPalette.flat(Color(0.75, 0.65, 0.3), 0.3, 0.8))
 
 
-## A filing cabinet's second drawer, left pulled right out, a few folders shoved
-## aside in it (it shuts and opens like any other: ArtProps.filing_cabinet).
+## The manager's own drawer, the second of the filing cabinet behind his desk:
+## locked the first night, and later left pulled right out with nothing in it
+## (it shuts and opens like any other then: ArtProps.filing_cabinet).
+const MANAGERS_DRAWER := 1
 static func _open_drawer(cabinet: Node3D) -> void:
-	var drawer: Openable = ArtProps.drawers_of(cabinet)[1]
-	var m := ArtMesh.new()
-	for i in 5:  # folders, leaning where a hand pushed them apart
-		m.box(Vector3(-0.02 + i * 0.004, -0.02, 0.06 + i * 0.03 + (0.16 if i > 2 else 0.0)), Vector3(0.36, 0.2, 0.006), [Color(0.82, 0.74, 0.5), Color(0.78, 0.7, 0.48)][i % 2])
-	m.commit(drawer.part, "Folders", false, 0.6, 0.3)
+	var drawer: Openable = ArtProps.drawers_of(cabinet)[MANAGERS_DRAWER]
 	drawer.set_open(true, true)
 
 

@@ -27,7 +27,7 @@ signal closed
 ## Its lines were printed smaller (fit_scale) so they all fit on the page.
 signal fitted(scale: float)
 
-const KINDS := ["memo", "manual", "card", "brochure", "clipboard"]
+const KINDS := ["memo", "manual", "card", "brochure", "clipboard", "label"]
 ## Design size of each paper, where its text goes (scaled to fit the screen), the
 ## width of its margin, and "band": the printed header the title sits in (0 for none).
 const PAPERS := {
@@ -36,6 +36,8 @@ const PAPERS := {
 	"card": {"size": Vector2(1000, 620), "body": Rect2(60, 30, 880, 540), "margin": 170.0, "band": 96},
 	"brochure": {"size": Vector2(1100, 760), "body": Rect2(590, 30, 480, 690), "margin": 110.0, "band": 106},
 	"clipboard": {"size": Vector2(820, 1060), "body": Rect2(100, 190, 640, 800), "margin": 170.0, "band": 0},
+	# Somebody else's paper (a courier's label): plain, with a ruled border, no letterhead.
+	"label": {"size": Vector2(900, 620), "body": Rect2(60, 50, 780, 520), "margin": 110.0, "band": 0},
 }
 const MARGIN_WIDTH := 170.0  # the margin slot beside each line, where notes are written
 const TYPE_SIZE := 21
@@ -651,6 +653,12 @@ class _PaperDrawing extends Control:
 				var mx := r.size.x - DocumentView.PAPERS.manual.margin - 30
 				draw_line(Vector2(mx, 40), Vector2(mx, r.size.y - 40), Color(0.6, 0.62, 0.7, 0.35), 1.5)
 				_footer("HALCYON SYSTEMS  -  internal use", r)
+			"label":
+				draw_rect(Rect2(r.position + Vector2(8, 10), r.size), Color(0, 0, 0, 0.3))
+				draw_rect(r, Color(0.97, 0.96, 0.92))
+				_paper_age(r)
+				draw_rect(r.grow(-18), Color(0.15, 0.15, 0.18), false, 4.0)
+				draw_rect(r.grow(-28), Color(0.15, 0.15, 0.18), false, 1.5)
 			"card":
 				draw_rect(Rect2(r.position + Vector2(8, 12), r.size), Color(0, 0, 0, 0.35))
 				draw_rect(r.grow(10), Color(0.92, 0.95, 0.96, 0.55))  # the laminate edge

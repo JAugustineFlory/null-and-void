@@ -18,6 +18,8 @@ func run(tree: SceneTree, check: Callable) -> void:
 	print("Floor G: the key rooms' finds")
 	await test_papers()
 	await test_fridge()
+	await test_other_rooms()
+	await test_office_and_old_desk()
 	await test_badge_photo()
 	await test_coop()
 	await test_way_out()
@@ -67,6 +69,11 @@ func _text(doc: Document) -> Array:
 
 
 ## Every word shown anywhere on `level` by a label.
+## How many pieces an empty drawer is made of.
+func _part_children(d: Openable) -> int:
+	return d.part.get_child_count()
+
+
 func _labels(level: Node) -> Array:
 	return level.find_children("*", "Label3D", true, false).map(func(l): return l.text)
 
@@ -192,6 +199,149 @@ func test_fridge() -> void:
 		"the kitchen's own fridge holds the kitchen's things, with nothing to read")
 	check(_labels(level).count("PLEASE LABEL FOOD\nin the fridge") + level.find_children("*", "Label3D", true, false).filter(func(l): return String(l.text).contains("LABEL FOOD")).size() >= 1,
 		"as the cafeteria's notice asks: PLEASE LABEL FOOD in the fridge")
+	level.queue_free()
+	await _frames(3)
+
+
+func test_other_rooms() -> void:
+	print("Floor G: the conference sheet, Mercer's line and the dock parcel")
+	var level = await _level(6)
+	var p: Player = level.player
+	# 4d. The meeting's sign-in sheet, on the conference table.
+	var sheet: Document = level.papers.get("sign_in")
+	check(sheet != null and sheet.get_prompt(p) == "[E] Read: HALCYON DATA SYSTEMS  -  MEETING SIGN-IN" and sheet.flat,
+		"the conference room: a sign-in sheet lies on the table (\"%s\")" % (sheet.get_prompt(p) if sheet else ""))
+	var at: Vector3 = level.to_local(sheet.global_position)
+	var table: Vector3 = G.CONFERENCE_TABLE
+	check(G.CONFERENCE.has_point(Vector2(at.x, at.z)) and absf(at.y - G.CONFERENCE_TABLE_SIZE.y) < 0.01 and at.x < table.x - G.CONFERENCE_TABLE_SIZE.x / 2.0 + 0.8 and absf(at.z - table.z) < 0.3,
+		"on the table's top, in front of the seat at its head")
+	check(_text(sheet) == [
+		"ROOM: CONFERENCE ROOM, GROUND FLOOR",
+		"DATE: MON 10/13",
+		"BOOKED: 09:00 - 11:30",
+		"BOOKED BY: Office of the Director",
+		"NAME  WITH",
+		"E. Pruitt  Halcyon Board",
+		"+ 2  Halcyon Board",
+		"Director  Executive",
+		"D. Rourke  Facilities",
+		"Still going at 14:00. Lunch sent in for 6.  - N.F.",
+	], "the room, the day, the booking, who signed and the receptionist's line, word for word")
+	var lines: Array = sheet.doc_lines
+	check(lines[1].filled == "MON 10/13" and lines[2].filled == "09:00 - 11:30" and lines[3].filled == "Office of the Director" and lines[-1].hand
+		and lines.filter(func(l): return l.has("row")).size() == 4 and lines.filter(func(l): return l.has("row")).all(func(l): return l.pen in [0, 2]),
+		"the form is print, its blanks and its four signed lines are in pen, and none is in Mercer's hand")
+	var sql: String = str(level.data.sql)
+	check(sql.contains("'Board delegation', 'Halcyon Board', 'DIRECTOR', '1997-10-13 09:00', '1997-10-13 11:30'") or sql.contains("1997-10-13 11:30"),
+		"the front desk's visitor log has the board out at 11:30 that day; this has the meeting still going at 14:00")
+	# 4e. Mercer's line, on the ceiling grille of a stall.
+	var mercer: Node3D = level.papers.get("mercer")
+	var said: Array = mercer.get_children().map(func(l): return l.text) if mercer else []
+	check(said == ["The air goes where the doors don't.", "- H.M."], "the men's room: two lines in old marker %s" % [said])
+	var up: Vector3 = level.to_local(mercer.global_position)
+	var stall: Vector3 = G.stalls(G.MENS)[0]
+	check(absf(up.y - G.BACK_H) < 0.05 and absf(up.z - stall.z) < 0.4 and absf(up.x - stall.x) < 0.8 and mercer.get_parent().name == "StallGrille",
+		"on a vent grille in the ceiling of the first stall")
+	var first: Label3D = mercer.get_child(0)
+	check((first.global_basis.z).dot(Vector3.DOWN) > 0.99 and (first.global_basis.y).dot(Vector3.RIGHT) > 0.99 and first.font == NotebookArt.old_hand_font(),
+		"facing down, the right way up to someone in the stall with their back to the wall, in Mercer's hand")
+	check(first.visibility_range_end > 0.0 and first.visibility_range_end <= 3.5 and _labels(level).count(first.text) == 1 and level.find_children("*", "VentGrille", true, false).all(func(v): return (v as Node3D).global_position.distance_to(mercer.global_position) > 1.0),
+		"it is read from under it and nowhere else, and it marks no vent a crew can open")
+	# 4f. The parcel nobody collected, on the dock.
+	var label: Document = level.papers.get("parcel")
+	var carton: Node3D = level.find_child("Parcel", true, false)
+	check(label != null and carton != null and label.get_parent() == carton and label.get_prompt(p) == "[E] Read: DELMONT COURIER" and label.paper_kind() == "label",
+		"the dock bay: a sealed carton with a courier's label, not on the company's paper (\"%s\")" % (label.get_prompt(p) if label else ""))
+	var on_dock: Vector3 = level.to_local(carton.global_position)
+	check(G.DOCK_BAY.grow(-0.2).has_point(Vector2(on_dock.x, on_dock.z)) and absf(on_dock.y) < 0.01 and carton.find_children("*", "Openable", true, false).is_empty(),
+		"on the dock's floor, and it doesn't open")
+	check(_text(label) == [
+		"SIGNATURE REQUIRED",
+		"TO:    H. MERCER, BUILDING SERVICES",
+		"       HALCYON DATA SYSTEMS  -  RECEIVING",
+		"FROM:  METRO RECORDS STORAGE",
+		"DELIVERED: 10/15  16:45      DRIVER: P. OKAFOR",
+		"Nobody by that name since '94. Goes back in the morning.  - P.B.",
+	] and label.doc_lines[-1].hand, "its label and the mailroom clerk's line, word for word")
+	check(sql.contains("P. Okafor") and sql.contains("1997-10-15 16:40") and sql.contains("1997-10-15 16:52"), "the visitor log agrees: its driver signed in at 16:40 today and out at 16:52")
+	# Scratch G2, inside the parcel cage's gateway.
+	var plate: Node3D = level.papers.get("cage")
+	var wrote: Array = plate.find_children("*", "Label3D", true, false) if plate else []
+	check(wrote.size() == 2 and wrote.all(func(l): return l.text == "Who locked this?") and wrote[0].position != wrote[1].position and _labels(level).count("Who locked this?") == 2,
+		"the parcel cage: \"Who locked this?\", in ballpoint, written and then gone over again")
+	var plate_at: Vector3 = level.to_local(plate.global_position)
+	var cage: Rect2 = G.PARCEL_CAGE
+	var gate_south: float = G.CAGE_GATE.z + G.CAGE_GATE_SIZE.z / 2.0
+	check(plate_at.x > cage.position.x + 0.03 and plate_at.x < cage.position.x + 0.05 and absf(plate_at.y - 1.05) < 0.2 and plate_at.z > gate_south and plate_at.z < cage.end.y,
+		"on the latch plate inside its gateway, at hand height (%.2f m)" % plate_at.y)
+	var ink: Label3D = wrote[0]
+	var wide: float = ink.font.get_string_size(ink.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ink.font_size).x * ink.pixel_size
+	check(ink.global_basis.z.dot(Vector3.RIGHT) > 0.99 and not ink.double_sided and ink.visibility_range_end > 0.0 and ink.visibility_range_end <= 2.5 and wide < GroundPapers.CAGE_PLATE_SIZE.z - 0.04,
+		"it faces into the cage, fits its plate (%.0f cm of %.0f), and is read from inside and nowhere else" % [wide * 100.0, GroundPapers.CAGE_PLATE_SIZE.z * 100.0])
+	var bent: Node = level.find_child("ParcelCageMesh", true, false)
+	check(bent != null and bent.has_node("Bent") and DressGroundBack.CAGE_BENT.x >= plate_at.y + GroundPapers.CAGE_PLATE_SIZE.y / 2.0 - 0.001 and DressGroundBack.CAGE_BENT.y < 1.6,
+		"just above it the mesh is pushed outward, at the height of a pair of hands")
+	for d: Document in [sheet, label]:
+		d.interact(p)
+	await _frames(10)
+	check([sheet, label].all(func(d): return d.pieces.is_empty() and d.clues.is_empty() and d.spot == "" and d.words.is_empty()),
+		"reading them opens no case and gives no piece, hint or word")
+	level.queue_free()
+	await _frames(3)
+
+
+## The drawers of the filing cabinet behind the manager's desk under `g`, top to bottom.
+func _managers_drawers(level: Node, g: Node3D) -> Array:
+	var at := g.to_global(G.at(G.MANAGER, G.MANAGER.size.x - 0.42, 0, 1.6))
+	var out: Array = level.get_tree().get_nodes_in_group("openable").filter(func(o):
+		return o is Openable and o.style == "drawer" and level.is_ancestor_of(o) and Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length() < 0.45)
+	out.sort_custom(func(a, b): return String(a.name) > String(b.name))  # Open_drawer3 is the top one
+	return out
+
+
+func test_office_and_old_desk() -> void:
+	print("Floor G: the manager's office, and the old desk in Building Services")
+	var level = await _level(6)
+	var p: Player = level.player
+	# F5. The manager's office: a mug, and one drawer that is locked. No words.
+	var mug: Node3D = level.find_child("ManagersMug", true, false)
+	var mug_at: Vector3 = level.to_local(mug.global_position) if mug else Vector3.ZERO
+	check(mug != null and G.MANAGER.has_point(Vector2(mug_at.x, mug_at.z)) and absf(mug_at.y - 0.76) < 0.01 and mug_at.z < G.MANAGER_DESK.z and mug.find_children("*", "Label3D", true, false).is_empty(),
+		"the manager's office: his mug stands on his side of the desk, with nothing written on it")
+	var drawers: Array = _managers_drawers(level, level)
+	var locked: Array = drawers.filter(func(d): return d.locked)
+	check(drawers.size() >= 3 and locked.size() == 1 and locked[0] == drawers[1], "one drawer of the filing behind his desk is locked (%d of %d)" % [locked.size(), drawers.size()])
+	var drawer: Openable = locked[0]
+	var rattles := _heard(level, "rattle")
+	var had: int = level.finds.change
+	var said: String = level.hud._notice.text
+	check(drawer.get_prompt(p) == "", "it shows no prompt, as every locked cabinet")
+	drawer.interact(p)
+	await _frames(20)
+	check(not drawer.is_open and _heard(level, "rattle") == rattles + 1 and level.hud._notice.text == said and level.finds.change == had and not drawer.part.has_node("Coins"),
+		"tried, it only rattles: it stays shut, nobody says anything, and it never holds the run's coins")
+	var others: Array = drawers.filter(func(d): return not d.locked)
+	check(others.all(func(d): return d.get_prompt(p) == "[E] Open the drawer"), "the cabinet's other drawers open like any other")
+	# F9. The old desk in Building Services, and its phone.
+	var desk: Node3D = level.find_child("OldDesk", true, false)
+	var desk_at: Vector3 = level.to_local(desk.global_position) if desk else Vector3.ZERO
+	var room: Rect2 = G.BUILDING_SERVICES
+	check(desk != null and desk_at.x < room.position.x + 2.0 and desk_at.z > room.end.y - 1.0 and room.has_point(Vector2(desk_at.x, desk_at.z)),
+		"Building Services: an old desk stands in the south-west corner")
+	check(desk.has_node("Dust") and desk.has_node("Handprint") and desk.has_node("Phone") and desk.has_node("Handset") and desk.find_children("*", "Openable", true, false).is_empty() and desk.find_children("*", "Seat", true, false).is_empty(),
+		"bare but for one phone: dust on its top, a hand's print in the dust, and nothing to open or sit on")
+	var label: Label3D = level.papers.get("phone")
+	var ext: int = level.data.extension
+	check(label != null and label.text == "BLDG SERVICES   ext. %d" % ext and GroundPapers.OLD_PHONE_LABEL == "BLDG SERVICES   ext. %d" and _labels(level).count(label.text) == 1,
+		"the phone's label, word for word, with the work order's caller extension: \"%s\"" % (label.text if label else ""))
+	var label_at: Vector3 = level.to_local(label.global_position)
+	var wide: float = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
+	check(label.global_basis.z.dot(Vector3.FORWARD) > 0.99 and absf(label_at.x - G.OLD_PHONE.x) < G.OLD_PHONE_SIZE.x / 2.0 and label_at.y > G.OLD_PHONE.y and label_at.y < G.OLD_PHONE.y + G.OLD_PHONE_SIZE.y
+		and wide < G.OLD_PHONE_SIZE.x and wide > 0.08,
+		"on the phone's front edge, facing whoever sits at the desk, and as wide as the phone allows (%.0f cm)" % (wide * 100.0))
+	check(ext != level.data.front_desk and str(level.data.sql).contains(str(ext)), "that extension is the caller's, in the staff directory, and not the front desk's")
+	var near: Array = level.find_children("*", "Label3D", true, false).filter(func(l): return l != label and level.to_local(l.global_position).distance_to(G.OLD_DESK) < 1.5)
+	check(near.is_empty(), "nothing else is written on or about the desk: no name, no plate")
 	level.queue_free()
 	await _frames(3)
 
@@ -342,13 +492,20 @@ func test_way_out() -> void:
 	var sheet: Document = level.g_papers.get("counter")
 	var rota: Document = level.g_papers.get("rota")
 	var scratch: Node3D = level.g_papers.get("scratch")
-	check(sheet != null and rota != null and scratch != null and rota.get_parent() is Door and String(rota.get_parent().name) == "Door_G-JANITOR",
-		"on the way out the counter sheet, the rota and the scratch are where they were")
+	check(sheet != null and rota != null and scratch != null and rota.get_parent() is Door and String(rota.get_parent().name) == "Door_G-JANITOR"
+		and level.g_papers.get("sign_in") is Document and level.g_papers.get("parcel") is Document and level.g_papers.get("mercer") is Node3D,
+		"on the way out every paper, the scratch and Mercer's line are where they were")
 	check(_text(rota)[0] == "WEEK OF 10/13" and (scratch.get_node("Words") as Label3D).text == "NO CAMERA IN HERE." and absf(level.g_root.to_local(sheet.global_position).y - 1.05) < 0.01,
 		"and say what they said")
 	var cam: GroundBadgeCam = level.g_badge_cam
 	check(cam != null and cam.get_prompt(p) == "[E] Take a badge photo" and String(cam.name) == "G-BadgeCam", "the ID camera still works down here")
 	var labels: Array = level.g_root.get_parent().find_children("FridgeLabel_*", "Label3D", true, false)
 	check(labels.size() == 5 and level.find_children("FridgeSticky", "", true, false).size() == 1, "and the staff's lunches are still in their fridge")
+	var phone: Label3D = level.g_papers.get("phone")
+	check(phone != null and phone.text == "BLDG SERVICES   ext. %d" % Level0Data.build(6).extension and level.g_geo.find_child("OldDesk", true, false) != null,
+		"the old desk's phone has the same number on it as the first night: \"%s\"" % (phone.text if phone else ""))
+	var drawers: Array = _managers_drawers(level, level.g_root)
+	check(level.rourke_was_here and drawers.size() >= 3 and drawers.all(func(d): return not d.locked) and drawers[1].is_open and drawers[1].part.get_child_count() == _part_children(drawers[0]),
+		"Rourke has been back: the drawer that was locked hangs open, and there is nothing in it")
 	level.queue_free()
 	await _frames(3)

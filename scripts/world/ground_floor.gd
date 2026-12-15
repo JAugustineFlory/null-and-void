@@ -297,6 +297,13 @@ const PLENUM := Vector3(AIR_HANDLER.position.x + 1.5, 0.6, AIR_HANDLER.end.y + 0
 const PLENUM_SIZE := Vector3(1.2, 1.2, 0.9)
 const ENGINEERS_BENCH := Vector3(BUILDING_SERVICES.end.x - 0.5, 0.9, BUILDING_SERVICES.end.y - 3.2)
 const ENGINEERS_BENCH_LONG := 4.0
+## An older desk nobody uses, in the south-west corner against the south wall
+## (its feet), and the one phone on it (the middle of the phone's foot, on the
+## desk's top). Its user sat on the north side.
+const OLD_DESK := Vector3(BUILDING_SERVICES.position.x + 1.15, 0, BUILDING_SERVICES.end.y - 0.52)
+const OLD_DESK_SIZE := Vector3(1.4, 0.74, 0.72)
+const OLD_PHONE := OLD_DESK + Vector3(0.36, OLD_DESK_SIZE.y, 0.02)
+const OLD_PHONE_SIZE := Vector3(0.22, 0.06, 0.24)
 ## Receiving. The roll-up door to the dock is in the north wall, shut. Pallet
 ## racking runs along the west wall, three upright frames and two decks
 ## (RACK_DECKS are their tops), a beam under each deck's front edge (RACK_BEAMS
