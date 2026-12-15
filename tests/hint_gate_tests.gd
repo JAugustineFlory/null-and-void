@@ -260,11 +260,12 @@ func test_floor_14_package() -> void:
 	check(labels.has("NETWORK OPERATIONS (NOC)") and not labels.has("NETWORK OPERATIONS"), "the NOC's sign says NOC (S5)")
 	var sign: Document = doc.call("OUT OF SERVICE")
 	check(sign != null and sign.plain_text().contains("Controller fault.") and sign.plain_text().contains("- Facilities") and sign.global_position.distance_to(level.elevator.global_position) < 1.6, "Lift 1's doors carry facilities' out-of-service sign (S43)")
-	# The desk keeps two papers; the door controllers' card and the sign-off went out
-	# to the controller racks (the one-page notebook: each step sends the crew somewhere new).
+	# The desk keeps Mercer's reminders; the door controllers' card and the sign-off went
+	# out to the controller racks, WARDEN's printout to the print room's printer (the
+	# one-page notebook: each step sends the crew somewhere new).
 	var on_desk: Array = docs.filter(func(d): return not d.is_sticky() and d.global_position.distance_to(level.terminal.global_position) < 1.6).map(func(d): return d.title)
 	on_desk.sort()
-	check(on_desk == ["Reminders", "WARDEN DIAGNOSTICS"], "the terminal desk keeps two papers (%s)" % ", ".join(on_desk))
+	check(on_desk == ["Reminders"], "the terminal desk keeps Mercer's reminders; WARDEN's printout is on the print room's printer (%s)" % ", ".join(on_desk))
 	var on_racks: Array = docs.filter(func(d): return d.title in ["SERVER ROOM A - DOOR CONTROLLERS", "CONTROLLER RESET - SIGN-OFF"])
 	check(on_racks.size() == 2 and on_racks.all(func(d): return not d.flat and level.to_local(d.global_position).distance_to(Vector3(0, 1.4, -6.54)) < 3.0), "the card and the sign-off hang on the bank's nearest racks, either side of the aisle")
 	check(not docs.any(func(d): return d.clues.any(func(c): return c.has("opens"))), "no paper opens a side case the moment it's read: the floor paces them (M5)")

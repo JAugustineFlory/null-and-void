@@ -84,6 +84,9 @@ var pace_s := 60.0
 var _side_waiting := {}
 ## Rourke's pivot lines have played (M6), on the walk out through the rear exit.
 var _pivot_done := false
+## The arrival car's certificate says it was inspected on a day that never
+## happened (1997 wasn't a leap year). Whoever points at it earns Leap of Faith.
+const LEAP_DATE := "02/29/1997"
 ## Lift 1's out-of-service sign (S43), taken down once the lift's back in service.
 var lift_sign: Document
 
@@ -108,7 +111,7 @@ const STUCK_PIECES := [
 	{"id": "doors", "label": "The table of doors", "value": "doors", "task": "Find the table that lists every door", "where": "The NOC shift log", "seen_in": "doors", "blank": "enter_table_name"},
 	{"id": "locked", "label": "What locked reads for a stuck door", "value": "1", "task": "Find the number a door that won't release shows", "where": "The NOC shift log", "blank": "enter_number"},
 ]
-const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout on the desk"}
+const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout, on the printer"}
 ## The case's steps after its pieces, each the notebook page's Next line in its
 ## turn, with where to do it (Playtest fixes' one-page mock-up; Teaching's walk,
 ## plan/teaching/guidance-walks.md, adds the count's line, W8). Drafts for
@@ -118,7 +121,7 @@ const CONTROLLER_STEPS := [
 	{"id": "zone", "text": "Point at the stuck doors' zone", "where": "The answer list on the screen"},
 	{"id": "run", "text": "Type it at the terminal, then point at the controller", "where": "Server Room A"},
 	{"id": "count", "text": "Type it at the terminal, then point at the count", "where": "Server Room A"},
-	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The controller's rack, with the sign-off form on it"},
+	{"id": "reset", "text": "Reset the faulted controller at its rack", "where": "The faulted controller's rack"},
 ]
 const DARK_PIECES := [
 	{"id": "table", "label": "The table", "value": "lights", "task": "Find the table the lights are in", "where": "Someone's grumbling, near the break room", "seen_in": "lights", "blank": "enter_table_name"},
@@ -159,7 +162,7 @@ const NO_LINE := ["\u0001"]
 const SPOT_LOG := "Night shift logs every alarm. Their shift log is on a desk in the NOC."
 const SPOT_CARD := "There's a reference card on the door controllers. It's in a holder at the end of the controller racks, facing the center aisle."  # W15
 const SPOT_REMINDERS := "Someone left handwritten reminders beside this keyboard about what the statuses mean."
-const SPOT_PRINTOUT := "WARDEN's diagnostics printout on this desk shows how to count rows."
+const SPOT_PRINTOUT := "WARDEN's diagnostics printout shows how to count rows. It's on the line printer in the print room, across the corridor."  # W16
 const SPOT_RACK_CARD := "Server Room B has a monitoring card just inside its door."
 ## The crew's commentary: the case's first step has the zone's lines, the rest the controller's.
 const COMMENTARY_IDS := {"controller": "stuck_doors"}
@@ -193,6 +196,7 @@ func build() -> void:
 	game.set_blank("hot_rack", SLOT_HOT, NO_LINE, hot_rack, {"column": "id", "values": [hot_rack], "rows": [{"id": hot_rack}]})
 	game.answer_found.connect(_on_answer_found)
 	game.cell_missed.connect(_on_cell_missed)
+	game.line_noted.connect(_on_line_noted)
 
 	var floor_c := Color(0.32, 0.33, 0.35)
 	var wall_c := Color(0.5, 0.52, 0.55)
@@ -289,7 +293,7 @@ func build() -> void:
 	for z in F.CRAC_ROWS:
 		for side in [-1, 1]:
 			var wall_x: float = F.SERVER_ROOM_A.position.x if side == -1 else F.SERVER_ROOM_A.end.x
-			Greybox.box(geo, Vector3(wall_x - side * 0.55, 0.95, z), Vector3(0.9, 1.9, 2.4), Color(0.78, 0.78, 0.74), "Crac")
+			ArtProps.crac_unit(geo, Vector3(wall_x - side * 0.55, 0, z), 90.0 * side, 2.4)
 
 	# Terminal desk by the entrance, facing into the room. Rourke's maintenance
 	# session opens once he has asked the crew to look.
@@ -309,6 +313,17 @@ func build() -> void:
 	terminal.queried.connect(_on_query)
 	StickyNote.on_monitor(terminal, "where_and")
 	# Lift 1's doors, on the way the crew will need: the same fault as the self-test's (S43).
+	# The arrival car's inspection certificate, framed beside its doors in the lobby
+	# (words approved 2026-12-14, plan/approvals/floor-14-lobby-egg-draft.md).
+	Document.place(geo, F.at("lobby_certificate"), F.yaw("lobby_certificate"), "COUNTY ELEVATOR SAFETY BOARD", [
+		"CERTIFICATE OF INSPECTION",
+		"Car No. 2 (Passenger)",
+		"Capacity: 3,500 lb / 23 persons",
+		"Last inspected: %s" % LEAP_DATE,
+		"Next inspection due: 02/28/1998",
+		"Inspector: R. Ostrander, No. 1187",
+		"POST IN CAR OR LOBBY",
+	], false, "laminated", Vector2(0.3, 0.4))
 	lift_sign = Document.place(geo, F.at("lift_sign"), F.yaw("lift_sign"), "OUT OF SERVICE", [
 		"OUT OF SERVICE",
 		"Controller fault.",
@@ -340,11 +355,12 @@ func build() -> void:
 		{"case": "controller", "text": "status 'fault' means the lock relay is stuck. 'offline' means switched off on purpose: leave it alone."},
 		{"case": "controller", "text": "Zone first, then status. Plenty of faults in this building aren't yours. - H.M."},
 	]
-	# COUNT, seen first on another table: WARDEN's diagnostics left on the desk. Its
-	# numbers come from the racks table, so the paper never goes out of date.
+	# COUNT, seen first on another table: WARDEN's diagnostics, still on the print
+	# room's line printer (W16). Its numbers come from the racks table, so the paper
+	# never goes out of date.
 	var racks_all: int = db.run_silent("SELECT COUNT(*) AS n FROM racks")[0]["n"]
 	var racks_c: int = db.run_silent("SELECT COUNT(*) AS n FROM racks WHERE room = 'Server Room C'")[0]["n"]
-	var printout := Document.place(geo, F.at("warden_printout"), F.yaw("warden_printout"), "WARDEN DIAGNOSTICS", [
+	var printout := Document.place(geo, F.at("print_room_printer"), F.yaw("print_room_printer"), "WARDEN DIAGNOSTICS", [
 		"WARDEN DIAGNOSTICS - FLOOR 14 - 23:40",
 		"> SELECT COUNT(*) FROM racks;",
 		"  COUNT(*): %d" % racks_all,
@@ -572,7 +588,7 @@ static func count_puzzle_for() -> Puzzle:
 		"  FROM enter_table_name   from the table that lists the controllers\n" +
 		"  WHERE status = 'fault'  count only the faulted ones\n" +
 		"Replace enter_table_name with the table you found the faulted controller in.",
-		"The DOOR CONTROLLERS card on the controller racks names the table. COUNT(*) counts rows, like WARDEN's printout on the desk. The sign-off form says 'offline' units don't count.",
+		"The DOOR CONTROLLERS card on the controller racks names the table. COUNT(*) counts rows, like WARDEN's printout on the printer. The sign-off form says 'offline' units don't count.",
 		"Type this exactly and press Enter:\n" +
 		"    [color=#ffffff]SELECT COUNT(*) FROM door_controllers WHERE status = 'fault';[/color]\n" +
 		"Then point at the number and add it to your notebook, and reset the faulted controller at its rack.",
@@ -650,7 +666,7 @@ func _build_print_room() -> void:
 	var r: Rect2 = F.STAFF_ROOMS.print_room[0]
 	var lp := F.at("line_printer")
 	for dx in [0.0, -3.5]:  # WARDEN's, and the spare beside it
-		Greybox.box(geo, lp + Vector3(dx, 0.55, 0.1), Vector3(0.8, 1.1, 0.95), Color(0.78, 0.76, 0.7), "LinePrinter")
+		ArtProps.line_printer(geo, lp + Vector3(dx, 0, 0), F.yaw("line_printer"))
 	Greybox.box(geo, Vector3(r.end.x - 0.5, 0.45, F.mid(r).z), Vector3(0.8, 0.9, 2.6), Color(0.5, 0.48, 0.44), "PrintTable")
 	Greybox.box(geo, Vector3(r.position.x + 0.42, 1.0, F.mid(r).z), Vector3(0.6, 2.0, 3.0), Color(0.45, 0.38, 0.28), "Pigeonholes")
 
@@ -670,14 +686,14 @@ func _build_machine_rooms() -> void:
 	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
 	var tz: float = tl.position.y + 0.1 + 0.47
 	for i in 6:
-		Greybox.box(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 1.0, tz), Vector3(1.2, 2.0, 0.9), Color(0.2, 0.21, 0.23), "TapeLibrary")
+		ArtProps.tape_library(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 0, tz), 180.0)
 	for z in [-6.0, -1.0]:
 		Greybox.box(geo, Vector3(tl.position.x + 0.37, 1.0, F.mid(tl).z + z + 2.0), Vector3(0.5, 2.0, 4.0), grey, "TapeShelf")
 	# Electrical: two battery strings along the north wall, the PDUs along the west.
 	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
 	for x in [-4.0, 4.0]:
 		for z in [el.position.y + 0.1 + 0.27, F.mid(el).z - 3.5]:  # against the wall, and a free-standing pair
-			Greybox.box(geo, Vector3(F.mid(el).x + x, 0.795, z), Vector3(3.2, 1.59, 0.5), Color(0.15, 0.16, 0.17), "UpsBatteries")
+			ArtProps.ups_batteries(geo, Vector3(F.mid(el).x + x, 0, z), 180.0, 3.2, 4)
 	Greybox.box(geo, Vector3(el.position.x + 1.8, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
 	Greybox.box(geo, Vector3(el.end.x - 0.52, 1.1, F.mid(el).z), Vector3(0.8, 2.2, 7.0), Color(0.5, 0.52, 0.5), "Switchgear")
 	for z in [-3.0, 0.0, 3.0]:
@@ -1653,3 +1669,10 @@ func _on_elevator_closed() -> void:
 
 func on_player_died() -> void:
 	player.respawn(global_transform * Transform3D(Basis(), F.at("respawn")))
+
+
+## This player pointed at a line (their own notebook, their own machine): the lift
+## certificate's impossible date earns Leap of Faith, for them alone.
+func _on_line_noted(text: String, _kind: String) -> void:
+	if text.contains(LEAP_DATE):
+		get_node("/root/Net").earn("secret:leap_of_faith", hud)

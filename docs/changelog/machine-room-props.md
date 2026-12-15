@@ -1,0 +1,1 @@
+- **Changed:** floor 14's machine rooms get real machines: line printers feeding fanfold paper, tape libraries whose robot pickers move behind the glass, cooling units with louvred doors and readouts, and racked UPS battery strings.

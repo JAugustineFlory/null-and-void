@@ -1,0 +1,1 @@
+- **Changed:** on floor 14, WARDEN's diagnostics printout now lies on the print room's line printer, where it came out.
