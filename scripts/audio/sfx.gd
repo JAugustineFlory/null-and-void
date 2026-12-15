@@ -264,12 +264,15 @@ static func play_heard(parent: Node, kind: String, pos: Vector3, volume_db := 0.
 
 ## Is there a wall between this machine's listener (its camera) and `at` (world)?
 ## Walls, shut doors and shutters are; players, NPCs and furniture standing in the
-## room (a desk, a locker row that stops short of the ceiling) aren't.
+## room (a desk, a locker row that stops short of the ceiling) aren't. Hiding shut
+## in a locker or a cabinet, everything outside is behind a wall.
 static func walled(at: Vector3, skip: CollisionObject3D = null) -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var cam := tree.root.get_viewport().get_camera_3d() if tree else null
 	if cam == null or not cam.is_inside_tree():
 		return false
+	if shut_in(cam):
+		return true
 	var space := cam.get_world_3d().direct_space_state
 	var ex: Array[RID] = []
 	if skip:
@@ -282,6 +285,21 @@ static func walled(at: Vector3, skip: CollisionObject3D = null) -> bool:
 		if c is StaticBody3D and not (c as Node).is_in_group("player") and not (c as Node).is_in_group("npc") and _wall_like(space, hit):
 			return true  # a wall, a shut door, a shutter
 		ex.append(hit.rid)
+	return false
+
+
+## Hiding spots you're shut inside (HidingSpot.spot_kind); under a desk is open.
+const SHUT_HIDES := ["locker", "cabinet"]
+
+
+## Is the player this camera belongs to hiding shut in a locker or a cabinet?
+static func shut_in(cam: Node) -> bool:
+	var n := cam.get_parent()
+	while n:
+		if "seat" in n:
+			var seat = n.get("seat")
+			return is_instance_valid(seat) and seat.get("spot_kind") in SHUT_HIDES
+		n = n.get_parent()
 	return false
 
 
