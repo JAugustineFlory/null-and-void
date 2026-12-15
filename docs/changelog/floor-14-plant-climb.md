@@ -1,0 +1,1 @@
+- **Changed:** Floor 14's cooling plant is double height now, with supply ductwork up high, and there's a way up onto one of its air handlers for anyone who goes looking.
