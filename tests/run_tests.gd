@@ -242,6 +242,7 @@ func _group_chapters() -> void:
 func _group_sound() -> void:
 	await _run_file("res://tests/sound_tests.gd")
 	await test_coop_touch_sounds()
+	await test_coop_stepped_out()
 
 
 ## Co-op: a teammate using something is heard on every machine, and every machine is
@@ -274,6 +275,46 @@ func test_coop_touch_sounds() -> void:
 	await _until(func(): return blats.call(host) == 1, 3.0)
 	check(blats.call(host) == 1 and blats.call(client) == 1, "a sound only one machine could decide (a reader turning them down) plays on every machine")
 	await _coop_close(worlds)
+
+
+## Co-op: a floor marks a stepped-out room (LevelBase.idle_spot), and the line the
+## host decides on is said on every machine, as the same crew member.
+func test_coop_stepped_out() -> void:
+	_game().new_run(5)
+	var worlds := await _coop_worlds(1)
+	var levels := await _coop_load(worlds, "res://scenes/level_1.tscn")
+	var room := ""
+	for r in 60:
+		if SteppedOut.picked("test_office_%d" % r, 5):
+			room = "test_office_%d" % r
+			break
+	var said := []
+	var spots := []
+	for i in 2:
+		var stub := SaidStub.new()
+		levels[i].add_child(stub)
+		said.append(stub.said)
+		spots.append(levels[i].idle_spot(room, Vector3(300, 1, 300), Vector3(4, 2, 4)))
+		levels[i].stepped_out.hud = stub
+	check(spots.all(func(sp): return sp.name == "IdleSpot_" + room) and levels[0].stepped_out.run_seed == 5,
+		"a floor marks a stepped-out room with an IdleSpot_<room> trigger, for this run")
+	levels[0].stepped_out.slug_of = func(_peer: int) -> String: return "june"
+	SteppedOut.reset(5)
+	levels[0].stepped_out.entered(room, levels[0].player)
+	await _until(func(): return said[0].size() == 1 and said[1].size() == 1, 3.0)
+	var june: Array = VoiceLines.idle_lines("june", "stepped_out").map(func(l): return l["text"])
+	check(said[0].size() == 1 and said[1].size() == 1 and said[0][0] == said[1][0] and said[0][0] in june,
+		"walking into it, the host's pick plays on every machine, in June's words (%s)" % [said])
+	SteppedOut.reset()
+	await _coop_close(worlds)
+
+
+## Stands in for the HUD: notes the text of each line it's asked to say.
+class SaidStub extends Node:
+	var said := []
+
+	func say(_speaker: String, text: String, _seconds: float = -1.0, _turn: int = 0, _start: Callable = Callable()) -> void:
+		said.append(text)
 
 
 ## Floor 22, the security floor (Level 2), outside the lab.
@@ -1045,6 +1086,8 @@ func test_voice_script() -> void:
 	for slug in VoiceLines.CREW:
 		crew_text.append_array(VoiceLines.CREW[slug]["barks"].values())
 		crew_text.append_array(VoiceLines.CREW[slug].get("props", {}).values().map(func(pl): return pl["text"]))
+		for kind in VoiceLines.CREW[slug].get("idle", {}):
+			crew_text.append_array(VoiceLines.idle_lines(slug, kind).map(func(il): return il["text"]))
 	for slug in VoiceLines.CREW:
 		var first: String = VoiceLines.CREW[slug]["name"].get_slice(" ", 0)
 		for t in crew_text:
@@ -1058,8 +1101,8 @@ func test_voice_script() -> void:
 	var speakers := {}
 	for prop in VoiceLines.PROPS:
 		speakers[prop] = VoiceLines.CREW.keys().filter(func(slug): return not VoiceLines.prop_line(slug, prop).is_empty())
-	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"],
-		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock %s" % [speakers])
+	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"] and speakers.snack_jam == ["dana", "sam"],
+		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock, only Dana and Sam to a jammed snack machine %s" % [speakers])
 	check(VoiceLines.CREW.values().all(func(m): return m.get("props", {}).keys().all(func(k): return VoiceLines.PROPS.has(k))), "every prop line is for a known prop")
 	var refusers: Array = VoiceLines.CREW.keys().filter(func(slug): return VoiceLines.prop_line(slug, "coffee").get("refuses", false))
 	refusers.sort()
@@ -1069,6 +1112,18 @@ func test_voice_script() -> void:
 	var crew_doc: String = docs[ScriptDocs.CHARACTERS_DIR.path_join(VoiceLines.crew_dir("marcus") + ".md")]
 	check(crew_doc.contains("prop_punch_clock.wav") and crew_doc.contains("\"Ten years of these. Didn't miss it.\"") and not crew_doc.contains("prop_radio.wav"),
 		"each crew member's script has their own prop lines and no one else's")
+	# Stepped-out idle lines (Augustine 2026-12-14 22:16Z, approvals/stepped-out-lines-draft.md):
+	# two each, his own three words for Priya, Mei and Marcus.
+	check(VoiceLines.CREW.values().all(func(m): return m.get("idle", {}).keys().all(func(k): return VoiceLines.IDLE.has(k)))
+		and VoiceLines.CREW.keys().all(func(slug): return VoiceLines.idle_lines(slug, "stepped_out").size() == 2),
+		"every crew member has two stepped-out idle lines, and every idle line is a known kind")
+	check(VoiceLines.idle_lines("priya", "stepped_out")[0]["text"] == "Hello...!" and VoiceLines.idle_lines("mei", "stepped_out")[0]["text"] == "Creepy."
+		and VoiceLines.idle_lines("marcus", "stepped_out")[0]["text"] == "It looks like someone was just here.",
+		"Augustine's own three stepped-out lines are word for word, with Priya, Mei and Marcus")
+	check(crew_doc.contains("idle_stepped_out_1.wav") and crew_doc.contains("\"Nobody walks off a night shift and leaves the lamp on.\"") and not crew_doc.contains("\"Creepy.\""),
+		"each crew member's script has their own idle lines and no one else's")
+	check(ScriptDocs.recording_list_markdown().contains("`crew_mei/idle_stepped_out_1.wav`"), "the recording list has the idle lines")
+	test_stepped_out_rules()
 	check(wrong_file.is_empty(), "lines are only in their own character's script %s" % [wrong_file])
 	var leaks := []
 	for path in docs:
@@ -8755,3 +8810,54 @@ func test_level_1_book_huddles() -> void:
 	check(not h.is_busy() and ["easy_sql_7", "easy_sql_8"].all(func(id): return h.done.has(id)), "each plays once")
 	level.queue_free()
 	await process_frame
+
+
+## The stepped-out rules (SteppedOut, approved 2026-12-14 22:16Z): one chance per
+## room, about one room in four, a character never repeats a line in a run, and
+## nothing while a threat is close. Across many runs.
+func test_stepped_out_rules() -> void:
+	var lines_said := 0
+	var rooms := 0
+	var repeats := []
+	var twice := []
+	for seed in 200:
+		SteppedOut.reset(seed)
+		var said := {}
+		for r in 8:
+			var room := "room_%d" % r
+			rooms += 1
+			var n := SteppedOut.decide(room, "mei", seed)
+			if SteppedOut.decide(room, "mei", seed) != -1:
+				twice.append([seed, room])
+			if n >= 0:
+				lines_said += 1
+				if said.has(n):
+					repeats.append([seed, n])
+				said[n] = true
+	check(twice.is_empty(), "a room gets at most one idle line %s" % [twice.slice(0, 3)])
+	check(repeats.is_empty(), "a character never says the same idle line twice in a run %s" % [repeats.slice(0, 3)])
+	var picked := 0
+	for seed in 200:
+		for r in 8:
+			if SteppedOut.picked("room_%d" % r, seed):
+				picked += 1
+	check(picked > rooms * 0.18 and picked < rooms * 0.32, "about one room in four gets a line (%d of %d)" % [picked, rooms])
+	check(lines_said <= picked and lines_said <= 200 * 2, "and only those, two at most a run per character (%d)" % lines_said)
+	# The same run decides the same way on every replay.
+	var first := []
+	var again := []
+	for out in [first, again]:
+		SteppedOut.reset(7)
+		for r in 20:
+			out.append(SteppedOut.decide("room_%d" % r, "walt", 7))
+	check(first == again, "the same run picks the same rooms and lines")
+	SteppedOut.reset(3)
+	var room_on := ""
+	for r in 40:
+		if SteppedOut.picked("room_%d" % r, 3):
+			room_on = "room_%d" % r
+			break
+	check(room_on != "" and SteppedOut.decide(room_on, "sam", 3, true) == -1 and SteppedOut.decide(room_on, "sam", 3) == -1,
+		"a threat nearby keeps the crew quiet, and the room's chance is spent")
+	check(SteppedOut.decide("room_x", "", 3) == -1 and SteppedOut.decide("room_y", "nobody", 3) == -1, "no character, no line")
+	SteppedOut.reset()

@@ -1,6 +1,6 @@
 # Kit Larsen
 
-*Your script for Null & Void: 79 recordings.*
+*Your script for Null & Void: 81 recordings.*
 
 ## Who you are
 
@@ -117,6 +117,18 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *You pick up a desk phone and hear the dial tone, then hang it up.*
 
 "Prank call the front desk? ...Kidding."
+
+**[ ] `idle_stepped_out_1.wav`**
+
+*You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Cocky, a beat too quick.*
+
+"Ha. Ghost office."
+
+**[ ] `idle_stepped_out_2.wav`**
+
+*You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Means both.*
+
+"Kinda creepy. ...Kinda cool."
 
 ## Scene 1: Crew commentary: ground floor
 

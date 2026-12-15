@@ -28,6 +28,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_supply_fan()
 	await test_dread_sounds()
 	await test_monster_sounds()
+	await test_stepped_out()
 	await test_heard_through_walls()
 	test_touch_kinds()
 	check(Sfx.KINDS.has(Counterplay.BLAST_SOUND) and Sfx.stream(Counterplay.BLAST_SOUND) != null, "a fire extinguisher's blast has its burst and hiss")
@@ -1707,3 +1708,57 @@ func _clipped(w: AudioStreamWAV, stride := 1) -> float:
 		if absi(w.data.decode_s16(i)) >= 26000:
 			n += 1
 	return float(n) / (w.data.size() / (2 * stride))
+
+
+## Walking into a room whose staff stepped out: the first one in may say one of their
+## character's idle lines as a subtitle that waits its turn (SteppedOut), but not
+## with the Watcher's footsteps in earshot.
+func test_stepped_out() -> void:
+	var room := Node3D.new()
+	t.root.add_child(room)
+	var said := []
+	var hud := StubHud.new()
+	hud.said = said
+	room.add_child(hud)
+	var so := SteppedOut.new()
+	so.hud = hud
+	so.run_seed = 11
+	so.slug_of = func(_peer: int) -> String: return "marcus"
+	room.add_child(so)
+	var me := Node3D.new()
+	room.add_child(me)
+	var spots := []
+	for r in 60:
+		if SteppedOut.picked("office_%d" % r, 11):
+			spots.append("office_%d" % r)
+	SteppedOut.reset(11)
+	so.entered(spots[0], me)
+	await t.process_frame
+	var marcus: Array = VoiceLines.idle_lines("marcus", "stepped_out").map(func(l): return l["text"])
+	check(said.size() == 1 and said[0][1] in marcus and said[0][3] == HUD.Turn.CAN_WAIT,
+		"walking into a stepped-out room, your character says one of their idle lines, when there's a quiet moment (%s)" % [said])
+	so.entered(spots[0], me)
+	await t.process_frame
+	check(said.size() == 1, "and that room never gets another")
+	var w := Watcher.new()
+	room.add_child(w)
+	w.global_position = Vector3(10, 0, 0)
+	w.active = true
+	w.seen = false
+	check(SteppedOut.threat_near(room, me.global_position) and not SteppedOut.threat_near(room, Vector3(60, 0, 0)),
+		"the Watcher on the move is a threat within earshot of its footsteps, not across the floor")
+	so.entered(spots[1], me)
+	await t.process_frame
+	check(said.size() == 1, "so with it close, the crew keep quiet")
+	SteppedOut.reset()
+	room.queue_free()
+
+
+## Stands in for the HUD: notes what it was asked to say.
+class StubHud extends Node:
+	var said: Array
+
+	func say(speaker: String, text: String, seconds: float = -1.0, turn: int = 0, start: Callable = Callable()) -> void:
+		said.append([speaker, text, seconds, turn])
+		if start.is_valid():
+			start.call()
