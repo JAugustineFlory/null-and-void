@@ -5300,7 +5300,12 @@ func test_level_2_scene() -> void:
 	p.global_transform = Transform3D(Basis(), Vector3(0, 0.1, 4.0))
 	# Caught: put it right behind the player, out of sight.
 	w.place(Vector3(0, 0, 5.2), p.global_position)
-	for i in 20:
+	# It may still be breaking out of being watched (5 s of bursts, Watcher.stasis_rule):
+	# it moves in jerks with stops between, so wait on the catch, counted in physics
+	# frames (game time, not the runner's clock), with room for the whole break-out.
+	for i in 400:
+		if p.health <= 0.0:
+			break
 		await physics_frame
 	check(p.health <= 0.0, "it gets you if you look away")
 	level.queue_free()
