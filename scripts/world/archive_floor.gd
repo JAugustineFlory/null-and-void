@@ -302,6 +302,33 @@ const FICHE_DESKS_X := [10.5, 13.0, 15.5, 18.0]
 const FICHE_DESK_Z := -65.3
 const FICHE_READER_Z := -65.5
 const MONITOR_DESK := Vector3(20.8, 0.4, -59.0)
+## The microfiche room's fiche cabinets along its west wall (middles' z).
+const FICHE_CABINETS_Z := [-61.2, -59.0, -56.8]
+
+## The kept rooms' furniture: [name, block middle, block size, the way its front faces
+## (yaw, 0 = +z)]. level_3 builds each as a solid block, the dressing draws it by name.
+## Backs stand 6 cm off the wall (clear of the panelling and skirting).
+const FURNITURE := [
+	# The reading room: reference shelving on three walls, a periodicals rack and a plan chest.
+	["Bookcase", Vector3(-3.5, 1.05, -11.64), Vector3(5.0, 2.1, 0.4), 0.0],
+	["Bookcase", Vector3(3.5, 1.05, -11.64), Vector3(5.0, 2.1, 0.4), 0.0],
+	["Bookcase", Vector3(-15.64, 1.05, -9.8), Vector3(0.4, 2.1, 3.2), 90.0],
+	["Bookcase", Vector3(15.64, 1.05, -10.1), Vector3(0.4, 2.1, 2.6), -90.0],
+	["Bookcase", Vector3(15.64, 1.05, -6.1), Vector3(0.4, 2.1, 2.2), -90.0],
+	["MagazineRack", Vector3(-10.0, 0.6, 3.59), Vector3(1.6, 1.2, 0.5), 180.0],
+	["PlanChest", Vector3(10.0, 0.45, 3.34), Vector3(1.4, 0.9, 1.0), 180.0],
+	# The shredding room: a baler, a shelf of sacks, a cage of boxes waiting their turn,
+	# a pallet of them, the fitter's bench and the full sacks by the bins.
+	["Baler", Vector3(-11.0, 1.1, -59.0), Vector3(1.8, 2.2, 1.6), -90.0],
+	["ShredShelf", Vector3(-8.46, 1.0, -55.0), Vector3(0.6, 2.0, 3.0), -90.0],
+	["RollCage", Vector3(-14.5, 0.85, -55.0), Vector3(0.8, 1.7, 0.7), 0.0],
+	["BoxPallet", Vector3(-27.5, 0.5, -53.4), Vector3(1.2, 1.0, 1.0), 0.0],
+	["Workbench", Vector3(-29.49, 0.45, -61.5), Vector3(0.7, 0.9, 1.8), 90.0],
+	["ShredSacks", Vector3(-11.0, 0.45, -64.9), Vector3(1.6, 0.9, 1.4), 0.0],
+	# The microfiche room: a rotary fiche rack and a table of fiche boxes by the reader-printer.
+	["FicheCarousel", Vector3(12.5, 0.6, -58.5), Vector3(0.7, 1.2, 0.7), 0.0],
+	["FicheTable", Vector3(16.0, 0.38, -58.5), Vector3(1.8, 0.76, 0.9), 0.0],
+]
 
 
 ## Whether `name` is a named place.
