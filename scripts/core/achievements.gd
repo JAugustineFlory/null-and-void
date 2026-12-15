@@ -40,6 +40,9 @@ const LIST := [
 	{"id": "secret:mercer_floppy_1", "name": "Mercer's First Disk"},
 	{"id": "secret:roster_thu", "name": "Thursday, Apparently"},
 	{"id": "secret:ending_news", "name": "Breaking News"},
+	# The boss's coffee (Augustine 2026-12-14 19:49Z, plan/approvals/prop-reactions-draft.md):
+	# only a crew member who drinks it earns it. Its hint shows once it's earned.
+	{"id": "secret:boss_coffee", "name": "Drink the Boss's Coffee", "hint": "Help yourself to a cup that wasn't poured for you."},
 	# Floor 10's limit lift (Augustine 2026-11-21: plan/approvals/puzzle-flow-floor-10.md, U72).
 	{"id": "secret:security_through_obscurity", "name": "Security Through Obscurity"},
 	# Floor 14's lift certificate, dated a day that never happened (Augustine 2026-12-14 19:49Z,

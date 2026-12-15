@@ -9,8 +9,9 @@ extends Node3D
 ##
 ## No new words: the ring is picked up like any gear ("Pick up the key ring", the
 ## kit's line and floor 18's item name), its tags repeat the three doors' own
-## signs, and each door goes from "Locked" to "Open the door". The ring is the
-## crew's, not one player's: it has no place in an inventory.
+## signs, and each door goes from "Locked" to "Open the door". The doors open for
+## the whole crew; whoever took the ring has it in their inventory ("Staff keys",
+## Augustine's OK 2026-12-14), worn like the visitor badge.
 ##
 ## On the way back (GroundCarry) the doors a crew unlocked are still unlocked, and
 ## the ones they left standing open still stand open; a crew that never took the
@@ -23,6 +24,9 @@ const TAGS := ["VISITOR BADGES", "JANITOR", "KITCHEN"]
 ## The hook it hangs from: the middle hook of the cabinet's middle row (the
 ## dressing leaves it bare, DressGroundRooms._key_cabinet), 1 cm off the back.
 const HOOK := GroundFloor.KEY_CABINET + Vector3(-0.03, 0.0, 0.0)
+## What the one who takes it carries (Inventory.ITEMS): the doors open for the
+## whole crew all the same.
+const ITEM := "staff_keys"
 const RING_R := 0.022
 const TAG := Vector3(0.004, 0.024, 0.1)
 const BRASS := Color(0.75, 0.65, 0.3)
@@ -124,6 +128,7 @@ func _take(peer: int, quiet := false) -> void:
 	for id in doors:
 		(doors[id] as Door).locked = false
 	if not quiet:
+		ring._give(peer, ITEM)
 		ring._sound_for(peer, "keys")
 
 
@@ -159,7 +164,7 @@ func start_as(was: Dictionary) -> void:
 			(doors[id] as Door).set_open.call_deferred(true, true)
 
 
-## The ring itself: gear lying about, except that taking it puts nothing in a hand.
+## The ring itself: gear lying about, except that it is worn, not held.
 class Ring:
 	extends KitPiece
 

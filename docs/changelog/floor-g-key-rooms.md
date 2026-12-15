@@ -1,0 +1,2 @@
+- **Added:** Ground floor: the three rooms the staff keys open each have something to find. An ID camera puts your own picture on your visitor badge for the rest of the run, the clerk and the cleaner left their papers, and every lunch in the staff fridge has a name on it.
+- **Changed:** Ground floor: the kitchen's refrigerators open onto real shelves, with a lamp that comes on. Whoever takes the staff keys now carries them in their inventory.

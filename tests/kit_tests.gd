@@ -24,6 +24,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_rollup_door()
 	await test_elevator_stall()
 	await test_openable()
+	await test_prop_use()
 	await test_every_piece_sounds()
 	await test_coop()
 
@@ -459,6 +460,81 @@ func test_openable() -> void:
 	await _free(level)
 
 
+func test_prop_use() -> void:
+	print("Props with a use: each character reacts their own way, once, some refuse, and the one who drinks earns it")
+	var level = await _bench()
+	var p: Node = level.player
+	var net := t.root.get_node("Net")
+	var ach := "secret:boss_coffee"
+	net.profile.earned.erase(ach)
+	var cup := PropUse.make(level.kit, "cup", "coffee", Vector3(8, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(3)
+	var seen := []
+	cup.used_by.connect(func(peer, crew, took): seen.append([crew, took]))
+	check(PropUses.TYPES.keys().all(func(k): return str(VoiceLines.PROPS.get(k, PropUses.TYPES[k]).get("prompt", "")) != ""), "every prop with a use has an approved prompt")
+	check(cup.get_prompt(p) == "[E] Have a cup", "the boss's coffee offers a cup")
+	check(Achievements.name_of(ach) == "Drink the Boss's Coffee" and Achievements.is_secret(ach), "its achievement is a named secret")
+	p.crew = "sam"
+	await _press(level, cup)
+	check(cup.last_line == "Nah. I don't want coffee." and seen == [["sam", false]] and cup.left == 3, "a character who won't drink it says so in their own words, and uses no cup")
+	check(not net.profile.earned.has(ach), "refusing earns nothing")
+	p.crew = "dana"
+	await _press(level, cup)
+	check(cup.last_line == "Cold and burnt. Still counts, chief." and seen[-1] == ["dana", true], "a character who drinks it reacts their way")
+	check(net.profile.earned.has(ach), "and drinking it earns the secret for the one who did")
+	await _press(level, cup)
+	check(cup.last_line == "" and seen.size() == 3 and cup.left == 1 and cup.get_prompt(p) == "[E] Have a cup", "the second cup is only the pour, no line; the pot holds three for the crew")
+	var radio := PropUse.make(level.kit, "radio", "radio", Vector3(8.5, 0.9, 2), Vector3(0.3, 0.3, 0.3))
+	await _press(level, radio)
+	check(radio.last_line == "" and (level.kit.get_meta("sounds_played", []) as Array).any(func(x): return x.kind == "switch"), "a prop a character has no line for is just its sound")
+	p.crew = "walt"
+	await _press(level, radio)
+	check(radio.last_line == "Hear that buzz? Ground's bad on this outlet.", "and its specialist has something to say")
+	# Food and drink: a source's count is the crew's, and it's empty for everyone.
+	# (Health and stamina mend a little each frame, so the checks allow for it.)
+	var game := t.root.get_node("Game")
+	var was_hard: bool = game.hard_mode
+	game.hard_mode = false
+	p.crew = "priya"
+	var water := PropUse.make(level.kit, "water", "water_cooler", Vector3(9, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(2)
+	check(water.get_prompt(p) == "[E] Have some water", "a water cooler offers a drink")
+	p.health = 50.0
+	p.stamina = 10.0
+	p.winded = true
+	await _press(level, water)
+	check(p.stamina == Player.STAMINA_MAX and not p.winded and absf(p.health - 50.0 - PropUse.DRINK_HEALTH) < 2.0 and water.left == 1,
+		"on Normal a drink fills your stamina and mends 25 health, and the cooler has one less")
+	game.hard_mode = true
+	p.health = 50.0
+	p.stamina = 10.0
+	await _press(level, water)
+	check(p.stamina == Player.STAMINA_MAX and p.health < 52.0 and water.left == 0, "on Hard a drink fills only your stamina")
+	check(water.get_prompt(p) == "" and water.left == 0, "once it's empty it offers nothing, for anyone, and no words say so")
+	await _press(level, water)
+	check(water.left == 0 and p.stamina == Player.STAMINA_MAX, "pressing an empty one does nothing")
+	game.hard_mode = false
+	var snack := PropUse.make(level.kit, "snack", "snack_machine", Vector3(9.5, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(1, true)
+	ArtProps._piece(snack, Vector3(0.1, 0.1, 0.05), Vector3(9.5, 0.9, 2), ArtPalette.flat(Color.RED))
+	p.health = 50.0
+	p.stamina = 10.0
+	await _press(level, snack)
+	check(absf(p.stamina - 10.0 - PropUse.SNACK_STAMINA) < 3.0 and p.health < 52.0, "a snack gives back a quarter of your stamina, and no health")
+	check(snack.find_children("*", "MeshInstance3D", true, false).all(func(m): return not m.visible) and snack.get_prompt(p) == "",
+		"a single one is gone once it's taken")
+	var counts := range(40).map(func(i): return PropUse.seeded_count("vend_%d" % i, 0, 5))
+	check(counts.all(func(c): return c >= 0 and c <= 5) and counts.has(0) and counts.has(5), "a vending machine holds 0 to 5 by the run's seed (%s)" % [counts.slice(0, 10)])
+	# The boss's coffee does nothing to you, and its third cup is the last.
+	p.crew = "dana"
+	p.stamina = 10.0
+	await _press(level, cup)
+	check(cup.left == 0 and p.stamina < 15.0 and cup.get_prompt(p) == "", "the boss's cold coffee does nothing to your stats, and after three cups it's gone")
+	game.hard_mode = was_hard
+	p.health = 100.0
+	p.stamina = Player.STAMINA_MAX
+	net.profile.earned.erase(ach)
+	p.crew = ""
+	await _free(level)
+
+
 func test_every_piece_sounds() -> void:
 	var level = await _bench()
 	var bad := []
@@ -548,6 +624,21 @@ func test_coop() -> void:
 	client.stall.door_release.interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.rides == 1 and not l.stall.stalled), 300)
 		and machines.all(func(l): return l.lift_to.contains(l.player.global_position)), "the client pulls the release: the ride ends on every machine, with each player at the floor")
+	for l in machines:
+		l.set_meta("cup", PropUse.make(l.kit, "coopcup", "coffee", Vector3(9, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(3))
+	client.player.crew = "priya"
+	host.player.crew = "sam"
+	(client.get_meta("cup") as PropUse).interact(client.player)
+	check(await _until(func(): return machines.all(func(l): return l.get_meta("cup").last_line == "Free coffee! Cold, but free!"), 60),
+		"a client's character drinks the coffee: on every machine it's their reaction")
+	check(machines.all(func(l): return l.get_meta("cup").left == 2), "and the pot has a cup less on every machine")
+	for l in machines:
+		l.set_meta("water", PropUse.make(l.kit, "coopwater", "water_cooler", Vector3(9.5, 0.9, 2), Vector3(0.3, 0.4, 0.3)).serves(1))
+	host.player.stamina = 10.0
+	client.player.stamina = 10.0
+	(client.get_meta("water") as PropUse).interact(client.player)
+	check(await _until(func(): return machines.all(func(l): return l.get_meta("water").left == 0), 60) and client.player.stamina > 95.0 and host.player.stamina < 50.0,
+		"a client drinks the last cup: it's gone on every machine, and only the drinker is refreshed")
 	ArtProps.drawers_of(client.filing)[2].interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return ArtProps.drawers_of(l.filing)[2].is_open), 60), "a client opens a drawer, and it's open on every machine")
 	await t._coop_close(worlds)

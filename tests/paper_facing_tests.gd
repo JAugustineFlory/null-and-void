@@ -59,7 +59,12 @@ static func reading_eye(level: Node3D, d: Node3D) -> Variant:
 			r += 0.1
 			var floor_p := NavigationServer3D.map_get_closest_point(map, Vector3(p.x, c.y - 0.5, p.z))
 			if Vector2(floor_p.x - p.x, floor_p.z - p.z).length() > 0.35 or floor_p.y > c.y + 0.3 or floor_p.y < c.y - 2.6:
-				continue
+				# A room too tight for the navmesh's wide agent (a closet) still has
+				# floor to stand on: bare floor straight below, with room for a body.
+				var bare = _bare_floor(space, Vector3(p.x, c.y, p.z), d)
+				if bare == null:
+					continue
+				floor_p = bare
 			var eye := Vector3(p.x, floor_p.y + EYE, p.z)
 			var q := PhysicsRayQueryParameters3D.create(eye, c)
 			q.exclude = [d.get_rid()] if d is CollisionObject3D else []
@@ -67,6 +72,29 @@ static func reading_eye(level: Node3D, d: Node3D) -> Variant:
 			if hit.is_empty() or hit.position.distance_to(c) < 0.08:
 				return eye
 	return null
+
+
+## The floor straight below `from` (within 2.6 m), if it is a floor (a body named
+## Floor...) with nothing on it where someone would stand: a body 0.5 m across and
+## 1.6 m tall fits there, touching nothing (that floor and paper `d` itself are
+## looked past). Null if not. Only asked where the navmesh has nothing nearby, so
+## a roomy floor is still tested against where the crew can walk.
+static func _bare_floor(space: PhysicsDirectSpaceState3D, from: Vector3, d: Node3D) -> Variant:
+	var down := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 2.6)
+	down.exclude = [d.get_rid()] if d is CollisionObject3D else []
+	var under: Dictionary = space.intersect_ray(down)
+	if under.is_empty() or not String(under.collider.name).begins_with("Floor"):
+		return null
+	var body := CapsuleShape3D.new()
+	body.radius = 0.25
+	body.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = body
+	q.transform = Transform3D(Basis.IDENTITY, under.position + Vector3(0, 0.85, 0))
+	q.exclude = [under.rid] + ([d.get_rid()] if d is CollisionObject3D else [])
+	if not space.intersect_shape(q, 1).is_empty():
+		return null
+	return under.position
 
 
 ## How far the paper turns going from where it is, seen from `eye`, to held up

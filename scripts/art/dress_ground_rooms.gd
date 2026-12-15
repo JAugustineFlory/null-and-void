@@ -67,8 +67,8 @@ static func visitor_badges(geo: Node3D, dress: Node3D) -> void:
 	var photo_e := 7.9
 	ArtDress.trim(dress, GroundFloor.at(room, photo_e, 1.55, 0.115), Vector3(1.3, 1.3, 0.02), ArtPalette.flat(Color(0.62, 0.72, 0.8), 0.9))
 	ArtDress.trim(dress, GroundFloor.at(room, photo_e, 2.22, 0.12), Vector3(1.36, 0.04, 0.04), ArtPalette.flat(Color(0.3, 0.31, 0.33), 0.5, 0.4))  # its roller
-	ArtProps.bar_stool(dress, GroundFloor.at(room, photo_e, 0, 0.8), 0.6, Color(0.14, 0.15, 0.18)).rotation_degrees.y = 180.0  # whoever sits faces the camera
-	_id_camera(geo, GroundFloor.at(room, photo_e, 0, 2.7))
+	ArtProps.bar_stool(dress, Vector3(GroundFloor.PHOTO_STOOL.x, 0, GroundFloor.PHOTO_STOOL.z), GroundFloor.PHOTO_STOOL.y, Color(0.14, 0.15, 0.18)).rotation_degrees.y = 180.0  # whoever sits faces the camera
+	_id_camera(geo, GroundFloor.ID_CAMERA)
 	# Waiting: three chairs under the window, two against the south wall.
 	var shells := [Color(0.28, 0.42, 0.55), Color(0.28, 0.42, 0.55), Color(0.72, 0.45, 0.2)]
 	for i in 3:
@@ -108,6 +108,8 @@ static func security_post(geo: Node3D, dress: Node3D) -> void:
 	var brew := GroundFloor.at(room, 4.6, 0, 0.48)
 	ArtProps.desk(geo, brew, 180, 1.2)
 	ArtProps.coffee_maker(dress, brew + Vector3(-0.25, 0.76, -0.05), 180)
+	# The boss's coffee: cold, three cups for the crew, and a secret for whoever drinks one (PropUse).
+	PropUse.make(dress, "boss_coffee", "coffee", brew + Vector3(-0.25, 0.93, -0.05), Vector3(0.3, 0.4, 0.3)).serves(3)
 	_mug(dress, brew + Vector3(0.25, 0.76, 0.1), Color(0.85, 0.85, 0.8))
 	# His locker, in the corner past the door.
 	_locker(geo, GroundFloor.SECURITY_LOCKER)

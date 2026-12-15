@@ -156,6 +156,17 @@ static func model_of(item_id: String) -> Node3D:
 			can.material_override = Greybox.mat(Color(0.72, 0.08, 0.06))
 			root.add_child(can)
 			KitPiece._box(root, Vector3(0, 0.48, 0), Vector3(0.05, 0.07, 0.05), Color(0.15, 0.15, 0.15))  # valve
+		"paper_cup":
+			var cup := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.037
+			cone.bottom_radius = 0.026
+			cone.height = 0.09
+			cone.radial_segments = 10
+			cup.mesh = cone
+			cup.position.y = 0.045
+			cup.material_override = Greybox.mat(Color(0.93, 0.92, 0.88))
+			root.add_child(cup)
 		"screwdriver":
 			KitPiece._box(root, Vector3(-0.05, 0.015, 0), Vector3(0.1, 0.03, 0.03), Color(0.95, 0.75, 0.1))  # handle
 			KitPiece._box(root, Vector3(0.05, 0.015, 0), Vector3(0.11, 0.008, 0.008), Color(0.7, 0.7, 0.72))  # shaft

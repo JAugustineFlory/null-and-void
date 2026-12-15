@@ -268,9 +268,9 @@ const SAFE_ROOM_SIZE := ArchiveFloor.SAFE_ROOM_SIZE
 ## is pushed back, never pinned) while the aisle they open at the back wall is
 ## 1.15 m wide. They stop WALKWAY short of the room's north wall, so a player can
 ## always walk past their end to the back wall (the only way into that aisle).
-const UNITS := 4
-const UNIT_PITCH := 0.65
-const UNIT_SIZE := Vector3(0.5, 2.4, 4.6)
+const UNITS := 6
+const UNIT_PITCH := 1.0
+const UNIT_SIZE := Vector3(0.9, 2.4, 12.6)
 const CRANK_TRAVEL := 1.0
 const WALKWAY := 1.1
 ## A crank is heard across the floor (Shredder.HEAR_RANGE units).
@@ -295,6 +295,7 @@ var cranks := {}  # reader room -> Interactable
 var shelving := {}  # reader room -> Array[AnimatableBody3D]
 var cranked := {}  # reader room -> bool
 var safe_door: Door
+var lift_car4: Elevator  # in the World: the car floor 22's exit lift comes down in (E9)
 ## The push-button lock on Mercer's door, and whether its code has been entered.
 var lock: Level2Keypad
 var safe_unlocked := false
@@ -510,11 +511,19 @@ func build() -> void:
 	var floor_c := Color(0.26, 0.25, 0.23)
 	var wall_c := Color(0.56, 0.54, 0.48)
 	var colors := {"floor": floor_c, "wall": wall_c}
-	# Lift lobby: the dead lifts on the south wall, stairs either side.
-	Greybox.room(geo, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), colors, F.gaps("lobby"))
+	# Lift lobby: the lifts on the south wall, stairs either side. In the World, car 4
+	# is a real car: the one floor 22's stuck lift comes down in (E9).
+	var lobby_gaps := F.gaps("lobby")
+	if world:
+		lobby_gaps.append({"wall": "s", "at": F.LIFT_CAR4[0].x - F.mid(F.LOBBY).x, "width": Elevator.DOORWAY, "height": Elevator.DOOR_H})
+	Greybox.room(geo, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), colors, lobby_gaps)
 	Greybox.label(geo, F.at("floor_sign"), "18   RECORDS ARCHIVE", 56, Color(0.75, 0.75, 0.7))
 	var lift_z := F.south(F.LOBBY)
-	for x in F.LIFTS_X:
+	if world:
+		lift_car4 = Elevator.create(self, geo, F.LIFT_CAR4[0], F.LIFT_CAR4[1], "18", ["22", "18", "10"], "18")
+		lift_car4.name = "LiftCar4"
+		lift_car4.button.enabled = false
+	for x in F.dead_lifts(world != null):
 		# Its back runs just into the wall, so it never shares a face with the skirting.
 		Greybox.panel(geo, Vector3(x, 1.1, lift_z - 0.12), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
 		Greybox.label(geo, Vector3(x, 2.5, lift_z - 0.15), "ELEVATOR  18", 32, Color(1.0, 0.45, 0.1), 180)
@@ -559,6 +568,7 @@ func build() -> void:
 		_build_side_room(room, colors)
 	_build_supply(colors)
 	_build_north(colors)
+	_build_staff_rooms(colors)
 	_build_safe_room()
 
 	# Lights follow the `lights` table (sync_world): the stacks' sensor lights are off
@@ -569,9 +579,10 @@ func build() -> void:
 		else:
 			add_light(row[0], row[1], row[2], row[3])
 	FlickerLight.attach(add_light("L18-FICHE", F.FICHE_LIGHT, 6.0, 0.5), 0.3)
-	add_light("L18-VAULT-C", SIDE_ROOMS["VAULT C"].center + Vector3(0, 3.2, 0), 6.0, 0.8)
-	add_light("L18-MAP", SIDE_ROOMS["MAP ROOM"].center + Vector3(0, 3.2, 0), 6.0, 0.8)
-	add_light("L18-COLD", SIDE_ROOMS["COLD STORE"].center + Vector3(0, 3.2, 0), 6.0, 0.8, Color(0.85, 0.92, 1.0))
+	for dz in [-3.5, 3.5]:
+		add_light("L18-VAULT-C", SIDE_ROOMS["VAULT C"].center + Vector3(0, 3.2, dz), 7.0, 0.8)
+		add_light("L18-MAP", SIDE_ROOMS["MAP ROOM"].center + Vector3(0, 3.2, dz), 7.0, 0.8)
+		add_light("L18-COLD", SIDE_ROOMS["COLD STORE"].center + Vector3(0, 3.2, dz), 7.0, 0.8, Color(0.85, 0.92, 1.0))
 
 	spawn = _stair_landing(STAIR_IN_AT, F.STAIR_IN_YAW)
 
@@ -639,8 +650,8 @@ func _build_reading_room(colors: Dictionary) -> void:
 	Greybox.box(geo, F.at("slip_spike"), Vector3(0.02, 0.2, 0.02), Color(0.6, 0.6, 0.62), "SlipSpike")
 	_build_cart()
 	# Reading tables: a top on four legs, so there's room to hide under them.
-	for t in ["reading_table_w", "reading_table_e"]:
-		_table(F.at(t), Vector3(2.4, 0.75, 1.1))
+	for t in F.READING_TABLES:
+		_table(t, Vector3(2.4, 0.75, 1.1))
 	# The card catalogue along the west wall: drawers labelled by range.
 	var cat := F.at("card_catalogue")
 	Greybox.box(geo, cat, Vector3(0.8, 1.4, 3.6), Color(0.45, 0.32, 0.2), "CardCatalogue")  # its back clear of the wall's face
@@ -772,24 +783,28 @@ func _build_stacks(colors: Dictionary) -> void:
 	# A tall room: the shelf tops are 2 m under the ceiling, so you can stand up there.
 	Greybox.room(geo, F.mid(F.STACKS), F.box_size(F.STACKS, F.STACKS_H), {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.35, 0.35, 0.34)}, F.gaps("stacks"))
 	var shelf_c := Color(0.42, 0.44, 0.4)
-	var uz := F.STACK_UNIT_Z
 	var half := F.STACK_UNIT_LEN / 2
-	for i in F.STACK_UNITS_X.size():
-		var x: float = F.STACK_UNITS_X[i]
-		var unit := Greybox.box(geo, Vector3(x, 1.8, uz), Vector3(1.2, 3.6, F.STACK_UNIT_LEN), shelf_c, "ShelfUnit")
-		stack_units.append(unit)
-		_dress_shelf_unit(unit, i)
-		var aisle := "A%d" % (i + 1)
-		Greybox.label(geo, Vector3(x, 3.2, uz + half + 0.12), aisle, 64, Color(0.95, 0.9, 0.8))
-		Greybox.label(geo, Vector3(x, 3.2, uz - half - 0.12), aisle, 64, Color(0.95, 0.9, 0.8), 180)
-		# Box labels on the shelf faces: the catalogue's rows, where you can read them.
-		var rows: Array = db.run_silent(STACK_LABELS_SQL % aisle)
-		var spots := stack_label_spots(rows)
-		for k in rows.size():
-			Greybox.label(geo, Vector3(x + 0.61, spots[k].x, spots[k].y), "%s\n%s" % [rows[k]["box_id"], rows[k]["dept"]], 18, Color(0.15, 0.12, 0.1), 90)
-		# Each unit's end face is a ladder of shelf edges: climb it, then cross along the tops.
-		Traversal.climbable(geo, Vector3(x, 0, uz + half), Vector3(x, 3.6, uz + half), Vector3(0, 0, 1), 1.0)
-		Traversal.climbable(geo, Vector3(x, 0, uz - half), Vector3(x, 3.6, uz - half), Vector3(0, 0, -1), 1.0)
+	# Two runs of five ranges, either side of the cross aisle; the south run (nearer
+	# the reading room) carries the catalogue's box labels.
+	for run in F.STACK_RUNS_Z.size():
+		var uz: float = F.STACK_RUNS_Z[run]
+		for i in F.STACK_UNITS_X.size():
+			var x: float = F.STACK_UNITS_X[i]
+			var unit := Greybox.box(geo, Vector3(x, 1.8, uz), Vector3(F.STACK_UNIT_W, 3.6, F.STACK_UNIT_LEN), shelf_c, "ShelfUnit")
+			stack_units.append(unit)
+			_dress_shelf_unit(unit, run * F.STACK_UNITS_X.size() + i)
+			var aisle := "A%d" % (i + 1)
+			Greybox.label(geo, Vector3(x, 3.2, uz + half + 0.12), aisle, 64, Color(0.95, 0.9, 0.8))
+			Greybox.label(geo, Vector3(x, 3.2, uz - half - 0.12), aisle, 64, Color(0.95, 0.9, 0.8), 180)
+			if uz == F.STACK_UNIT_Z:
+				# Box labels on the shelf faces: the catalogue's rows, where you can read them.
+				var rows: Array = db.run_silent(STACK_LABELS_SQL % aisle)
+				var spots := stack_label_spots(rows)
+				for k in rows.size():
+					Greybox.label(geo, Vector3(x + F.STACK_UNIT_W / 2 + 0.01, spots[k].x, spots[k].y), "%s\n%s" % [rows[k]["box_id"], rows[k]["dept"]], 18, Color(0.15, 0.12, 0.1), 90)
+			# Each unit's end face is a ladder of shelf edges: climb it, then cross along the tops.
+			Traversal.climbable(geo, Vector3(x, 0, uz + half), Vector3(x, 3.6, uz + half), Vector3(0, 0, 1), 1.0)
+			Traversal.climbable(geo, Vector3(x, 0, uz - half), Vector3(x, 3.6, uz - half), Vector3(0, 0, -1), 1.0)
 	# A records cart left in an aisle: cover, and something to climb from.
 	Greybox.box(geo, F.at("records_cart"), Vector3(0.7, 0.9, 1.1), Color(0.5, 0.5, 0.52), "RecordsCart")
 
@@ -808,7 +823,7 @@ static func stack_label_spots(rows: Array) -> Array[Vector2]:
 			slot += 1
 		slot %= STACK_LABEL_SLOTS
 		taken[Vector2i(shelf, slot)] = true
-		out.append(Vector2(0.5 + shelf * 0.5, ArchiveFloor.STACK_UNIT_Z - 3.5 + slot * 1.0))
+		out.append(Vector2(0.5 + shelf * 0.5, ArchiveFloor.STACK_UNIT_Z - 5.6 + slot * 1.6))
 	return out
 
 
@@ -818,7 +833,8 @@ static func stack_label_spots(rows: Array) -> Array[Vector2]:
 ## layout comes from the unit's index, not the run seed. Graphics polishes later.
 func _dress_shelf_unit(unit: StaticBody3D, index: int) -> void:
 	var c: Vector3 = unit.position
-	var length := 10.0
+	var length: float = ArchiveFloor.STACK_UNIT_LEN
+	var bays := int(length / 2.0)
 	var height := 3.6
 	for child in unit.get_children():
 		if child is MeshInstance3D:
@@ -827,8 +843,8 @@ func _dress_shelf_unit(unit: StaticBody3D, index: int) -> void:
 	var shelf := Color(0.55, 0.56, 0.52)
 	# A central back panel the boxes stand against, uprights every 2 m, a slab per level.
 	Greybox.panel(geo, c, Vector3(0.12, height, length), Color(0.26, 0.27, 0.28))
-	for k in 6:
-		var z := c.z - length / 2 + k * 2.0
+	for k in bays + 1:
+		var z := c.z - length / 2 + k * length / bays
 		for sx in [-0.56, 0.56]:
 			Greybox.panel(geo, Vector3(c.x + sx, height / 2, z), Vector3(0.08, height, 0.08), steel)
 	for lvl in 8:
@@ -842,7 +858,7 @@ func _dress_shelf_unit(unit: StaticBody3D, index: int) -> void:
 	for lvl in 7:
 		var y := 0.08 + lvl * 0.5 + 0.15
 		for face in [-1.0, 1.0]:
-			for bay in 5:
+			for bay in bays:
 				var z0 := c.z - length / 2 + bay * 2.0 + 0.1
 				var cursor := 0.0
 				while cursor < 1.7:
@@ -1004,13 +1020,53 @@ func _build_north(colors: Dictionary) -> void:
 	Greybox.box(geo, F.MONITOR_DESK + Vector3(0, 0.65, 0), Vector3(0.12, 0.5, 0.6), Color(0.08, 0.08, 0.09), "DeadMonitor")
 
 
-## Mercer's room, beyond the host room's back wall. Off-grid: a generator and a
-## battery bank, a lantern, a cot, his desk. The floppy disk is on the desk; the stair
-## key hangs by the door. Nothing in here is on the building's network or its lights table.
+## The staff rooms the rebuild adds (ArchiveFloor.STAFF_ROOMS): bare and unlit
+## behind locked doors until each one's PR furnishes it. Each door has its sign on
+## the corridor side; none has a reader (access_log stays as approved).
+func _build_staff_rooms(colors: Dictionary) -> void:
+	for k in F.STAFF_ROOMS:
+		var r: Rect2 = F.STAFF_ROOMS[k][0]
+		Greybox.room(geo, F.mid(r), F.box_size(r, F.ROOM_H), colors, F.gaps(k))
+		var d: Array = F.DOORWAYS[k][0]
+		var wall: String = d[0]
+		var along: float = d[1]
+		var at: Vector3
+		var size: Vector3
+		var out: Vector3  # from the door toward the corridor
+		match wall:
+			"n":
+				at = Vector3(along, 0, F.north(r))
+				out = Vector3(0, 0, -1)
+			"s":
+				at = Vector3(along, 0, F.south(r))
+				out = Vector3(0, 0, 1)
+			"w":
+				at = Vector3(F.west(r), 0, along)
+				out = Vector3(-1, 0, 0)
+			_:
+				at = Vector3(F.east(r), 0, along)
+				out = Vector3(1, 0, 0)
+		size = Vector3(d[2], 2.3, 0.08) if out.x == 0.0 else Vector3(0.08, 2.3, d[2])
+		var leaf := add_door(F.STAFF_ROOMS[k][1], at + Vector3(0, 1.15, 0), size)
+		# Hinged on one jamb, swinging into the room, once a later PR unlocks it.
+		if out.x == 0.0:
+			leaf.make_hinged(Vector3(-0.5, 0, 0), 90.0 * out.z)
+		else:
+			leaf.make_hinged(Vector3(0, 0, 0.5), -90.0 * out.x)
+		leaf.locked = true
+		Greybox.label(geo, at + out * 0.12 + Vector3(0, 2.6, 0), F.STAFF_ROOMS[k][2], 36, Color(0.2, 0.2, 0.2), rad_to_deg(atan2(out.x, out.z)))
+
+
+## Mercer's room, beyond the host room's back wall: the foot of a steel stair that
+## climbs its far wall to a sealed hatch in the ceiling (the floor above, where the
+## crew can't go yet). Off-grid: a generator and a battery bank, a lantern, a cot,
+## his desk. The floppy disk is on the desk; the stair key hangs by the door.
+## Nothing in here is on the building's network or its lights table.
 func _build_safe_room() -> void:
-	var spec: Dictionary = SIDE_ROOMS[data.host]
+	var host: String = data.host
+	var spec: Dictionary = SIDE_ROOMS[host]
 	var back: Vector3 = spec.back
-	var c: Vector3 = F.safe_center(data.host)
+	var c: Vector3 = F.safe_center(host)
 	var door_wall := "w" if back.x > 0 else "e"
 	Greybox.room(geo, c, SAFE_ROOM_SIZE, {"floor": Color(0.22, 0.2, 0.18), "wall": Color(0.42, 0.38, 0.32), "ceiling": Color(0.3, 0.28, 0.26)}, [
 		{"wall": door_wall, "at": F.MERCER_DOOR_AT, "width": F.MERCER_DOOR.x, "height": F.MERCER_DOOR.y},
@@ -1031,17 +1087,19 @@ func _build_safe_room() -> void:
 	var found := Trigger.create(self, c + Vector3(0, 1, 0), Vector3(SAFE_ROOM_SIZE.x - 0.6, 2, SAFE_ROOM_SIZE.z - 0.6))
 	found.name = "SafeRoomFound"
 	found.entered.connect(func(_b): sync.event("_enter_safe_room"), CONNECT_ONE_SHOT)
-	# Generator and battery bank along the back wall, the lantern on the desk.
-	var far_x: float = c.x + back.x * (SAFE_ROOM_SIZE.x / 2 - 0.6)
-	Greybox.box(geo, Vector3(far_x, 0.5, c.z - 2.0), Vector3(1.0, 1.0, 1.2), Color(0.6, 0.25, 0.1), "Generator")
+	_build_mercer_stair(host)
+	# Generator and battery bank along the north wall, the lantern on the desk.
+	var gen := F.MERCER_GENERATOR
+	Greybox.box(geo, F.safe_at(host, gen.x, gen.y, 0.5), Vector3(1.0, 1.0, 1.2), Color(0.6, 0.25, 0.1), "Generator")
 	for i in 3:
-		Greybox.box(geo, Vector3(far_x, 0.25, c.z - 0.4 + i * 0.6), Vector3(0.8, 0.5, 0.5), Color(0.1, 0.1, 0.12), "Battery")
+		var bat := F.MERCER_BATTERY + Vector2(F.MERCER_BATTERY_STEP * i, 0)
+		Greybox.box(geo, F.safe_at(host, bat.x, bat.y, 0.25), Vector3(0.8, 0.5, 0.5), Color(0.1, 0.1, 0.12), "Battery")
 	Greybox.box(geo, Vector3(c.x, 0.2, c.z + 2.2), Vector3(1.9, 0.4, 0.8), Color(0.3, 0.32, 0.28), "Cot")
 	Greybox.box(geo, Vector3(c.x - back.x * 0.4, 0.38, c.z - 1.0), Vector3(1.6, 0.76, 0.8), Color(0.4, 0.34, 0.28), "MercerDesk")
 	var lantern := OmniLight3D.new()
 	lantern.position = Vector3(c.x - back.x * 0.4, 1.1, c.z - 1.0)
-	lantern.omni_range = 5.5
-	lantern.light_energy = 1.2
+	lantern.omni_range = 7.0
+	lantern.light_energy = 1.3
 	lantern.light_color = Color(1.0, 0.85, 0.6)
 	geo.add_child(lantern)
 	Greybox.panel(geo, lantern.position, Vector3(0.12, 0.2, 0.12), Color(1.0, 0.9, 0.7), 2.0)
@@ -1074,6 +1132,50 @@ func _build_safe_room() -> void:
 	floppy.taken.connect(_on_floppy_taken)
 	# An empty hook by the door: the key ring isn't on it (see the note).
 	Greybox.panel(geo, Vector3(wall_x + back.x * 0.3, 1.5, spec.center.z + 2.0), Vector3(0.03, 0.08, 0.03), Color(0.5, 0.5, 0.5))
+
+
+## Mercer's stair: steel treads up the far wall from the south end to a landing at
+## the north wall, and the hatch over the landing, its wheel dogged shut. You walk
+## a hidden ramp in the treads (as on the stairwells: nobody's body steps up).
+func _build_mercer_stair(host: String) -> void:
+	var u := F.MERCER_STAIR_U
+	var w := F.MERCER_STAIR_W
+	var foot := F.MERCER_STAIR_FOOT
+	var top := F.MERCER_STAIR_TOP
+	var rise := F.MERCER_LANDING_Y
+	var steps := 16
+	var run := (foot - top) / steps
+	var steel := Color(0.32, 0.33, 0.34)
+	for i in steps:
+		var y := rise * float(i + 1) / steps
+		var tread := Greybox.box(geo, F.safe_at(host, u, foot - run * (i + 0.5), y - 0.03), Vector3(w, 0.06, run), steel, "StairMercer")
+		for ch in tread.get_children():
+			if ch is CollisionShape3D:
+				(ch as CollisionShape3D).disabled = true
+	var a := F.safe_at(host, u, foot, 0.0)
+	var b := F.safe_at(host, u, top, rise)
+	var along := (b - a).normalized()
+	var side := Vector3.UP.cross(along).normalized()
+	var up := along.cross(side)
+	if up.y < 0.0:
+		up = -up
+	var ramp := StaticBody3D.new()
+	ramp.name = "RampMercer"
+	ramp.transform = Transform3D(Basis(side, up, side.cross(up)), (a + b) / 2.0 - up * 0.05)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(w, 0.1, a.distance_to(b))
+	shape.shape = box
+	ramp.add_child(shape)
+	geo.add_child(ramp, true)
+	# The landing, from the stair's head to the north wall.
+	var north := -SAFE_ROOM_SIZE.z / 2 + 0.1
+	Greybox.box(geo, F.safe_at(host, u, (top + north) / 2.0, rise - 0.1), Vector3(w, 0.2, top - north), steel.darkened(0.2), "SlabMercerLanding")
+	# The hatch in the ceiling over it, sealed: a steel plate, its rim and a wheel.
+	var hatch := F.safe_at(host, u, F.MERCER_HATCH_V, SAFE_ROOM_SIZE.y - 0.03)
+	Greybox.panel(geo, hatch, Vector3(0.9, 0.04, 0.9), Color(0.36, 0.37, 0.38))
+	Greybox.panel(geo, hatch - Vector3(0, 0.05, 0), Vector3(0.05, 0.06, 0.6), Color(0.6, 0.12, 0.08))
+	Greybox.panel(geo, hatch - Vector3(0, 0.05, 0), Vector3(0.6, 0.06, 0.05), Color(0.6, 0.12, 0.08))
 
 
 func apply_environment(env: Environment) -> void:
