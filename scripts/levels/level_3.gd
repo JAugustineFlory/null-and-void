@@ -253,17 +253,15 @@ const CHAPTER_GAP_S := 60.0
 
 ## Where the side rooms sit (level space) and which wall is their back wall.
 ## `back` points from the room into its back wall; the safe room is beyond it.
-const SIDE_ROOMS := {
-	"VAULT C": {"center": Vector3(-13.5, 0, -19), "back": Vector3(-1, 0, 0), "door_id": "ARC-VAULT-C", "label": "VAULT C"},
-	"MAP ROOM": {"center": Vector3(-13.5, 0, -11), "back": Vector3(-1, 0, 0), "door_id": "ARC-MAP", "label": "MAP ROOM"},
-	"COLD STORE": {"center": Vector3(13.5, 0, -19), "back": Vector3(1, 0, 0), "door_id": "ARC-COLD", "label": "COLD STORE"},
-}
-const SIDE_ROOM_SIZE := Vector3(5, 3.2, 6)
+## The rooms and named places are ArchiveFloor's (scripts/world/archive_floor.gd).
+const F := preload("res://scripts/world/archive_floor.gd")
+const SIDE_ROOMS := ArchiveFloor.SIDE_ROOMS
+const SIDE_ROOM_SIZE := ArchiveFloor.SIDE_ROOM_SIZE
 ## The box labels on each stack unit's shelf face: an aisle's catalogue rows, and
 ## how many spots a metre apart each shelf has for them (stack_label_spots).
 const STACK_LABELS_SQL := "SELECT box_id, dept, shelf FROM catalogue WHERE aisle = '%s' AND status != 'destroyed' ORDER BY shelf LIMIT 6"
 const STACK_LABEL_SLOTS := 8
-const SAFE_ROOM_SIZE := Vector3(5, 3, 6)
+const SAFE_ROOM_SIZE := ArchiveFloor.SAFE_ROOM_SIZE
 ## Rolling compact shelving: four units a hand crank slides along the room. Shut,
 ## they stand at the back wall with 2.2 m clear inside the door; cranked, they slide
 ## CRANK_TRAVEL toward the door and still leave 1.2 m there (a player in their path
@@ -277,16 +275,16 @@ const CRANK_TRAVEL := 1.0
 const WALKWAY := 1.1
 ## A crank is heard across the floor (Shredder.HEAR_RANGE units).
 const CRANK_LOUDNESS := 2.0
-const SIDE_DOOR := Vector3(0.08, 2.3, 1.0)  # thin along x: a door in a wall that runs along z
+const SIDE_DOOR := ArchiveFloor.SIDE_DOOR  # thin along x: a door in a wall that runs along z
 ## Where the stairs meet the lobby's walls.
-const STAIR_IN_AT := Vector3(-4, 0, 6)
-const STAIR_OUT_AT := Vector3(4, 0, 6)
+const STAIR_IN_AT := ArchiveFloor.STAIR_IN_AT
+const STAIR_OUT_AT := ArchiveFloor.STAIR_OUT_AT
 ## Where the Shredder starts (level space): among the machines, clear of the conveyor.
-const SHREDDER_HOME := Vector3(-5.5, 0, -27)
+const SHREDDER_HOME := ArchiveFloor.SHREDDER_HOME
 ## The shredding room: its machines drown out any sound in it (level space).
-const SHRED_ROOM := AABB(Vector3(-11, -1, -33), Vector3(11, 5, 8))
+const SHRED_ROOM := AABB(Vector3(ArchiveFloor.SHRED.position.x, -1, ArchiveFloor.SHRED.position.y), Vector3(ArchiveFloor.SHRED.size.x, 5, ArchiveFloor.SHRED.size.y))
 ## Where it wanders between sounds once awake (level space).
-const ROAM_POINTS := [Vector3(0, 0, -23.5), Vector3(-4.5, 0, -14), Vector3(4.5, 0, -14), Vector3(-9.5, 0, -8), Vector3(9.5, 0, -8), Vector3(0, 0, -1)]
+const ROAM_POINTS := ArchiveFloor.ROAM_POINTS
 
 var data: Dictionary
 var desk: Terminal
@@ -513,18 +511,15 @@ func build() -> void:
 	var wall_c := Color(0.56, 0.54, 0.48)
 	var colors := {"floor": floor_c, "wall": wall_c}
 	# Lift lobby: the dead lifts on the south wall, stairs either side.
-	Greybox.room(geo, Vector3(0, 0, 6), Vector3(8, 3.2, 4), colors, [
-		{"wall": "n", "at": 0.0, "width": 2.4, "height": 2.4},
-		{"wall": "w", "at": 0.0, "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},
-		{"wall": "e", "at": 0.0, "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},
-	])
-	Greybox.label(geo, Vector3(0, 2.75, 4.12), "18   RECORDS ARCHIVE", 56, Color(0.75, 0.75, 0.7))
-	for x in [-1.5, 1.5]:
+	Greybox.room(geo, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), colors, F.gaps("lobby"))
+	Greybox.label(geo, F.at("floor_sign"), "18   RECORDS ARCHIVE", 56, Color(0.75, 0.75, 0.7))
+	var lift_z := F.south(F.LOBBY)
+	for x in F.LIFTS_X:
 		# Its back runs just into the wall, so it never shares a face with the skirting.
-		Greybox.panel(geo, Vector3(x, 1.1, 7.88), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
-		Greybox.label(geo, Vector3(x, 2.5, 7.85), "ELEVATOR  18", 32, Color(1.0, 0.45, 0.1), 180)
+		Greybox.panel(geo, Vector3(x, 1.1, lift_z - 0.12), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
+		Greybox.label(geo, Vector3(x, 2.5, lift_z - 0.15), "ELEVATOR  18", 32, Color(1.0, 0.45, 0.1), 180)
 	# Facilities memo by the lifts: day staff use the stairs until the lifts are fixed.
-	Document.place(geo, Vector3(0, 1.5, 7.87), 0, "Facilities memo", [
+	Document.place(geo, F.at("facilities_memo"), F.yaw("facilities_memo"), "Facilities memo", [
 		"HALCYON DATA SYSTEMS  -  FACILITIES",
 		"MEMO  10/15",
 		"Lifts 1-4 keep faulting after Tuesday night's power event.",
@@ -533,11 +528,11 @@ func build() -> void:
 		"- Facilities, ext. 2200",
 	], false, "paper").clues = []
 	# Facilities' push-button locks notice, beside its memo (M2): where door codes come from.
-	var locks := Document.place(geo, Vector3(0.5, 1.5, 7.87), 0, "Push-button locks", POLICY_LINES, false, "paper")
+	var locks := Document.place(geo, F.at("locks_notice"), F.yaw("locks_notice"), "Push-button locks", POLICY_LINES, false, "paper")
 	locks.spot = "locks_notice"
 	# Stairs in from 22, on the lobby's west wall: the crew comes down them and opens
 	# the door once they're all on the landing (start()).
-	stair_in = Stairwell.build(self, geo, STAIR_IN_AT, 90.0, "18")
+	stair_in = Stairwell.build(self, geo, STAIR_IN_AT, F.STAIR_IN_YAW, "18")
 	stair_in.name = "Door_STAIR-IN"
 	Document.place(geo, STAIR_IN_AT + Vector3(0.12, 1.75, -0.9), -90.0, "Door sign", [
 		"FIRE DOOR",
@@ -545,7 +540,7 @@ func build() -> void:
 		"DO NOT PROP",
 	], false, "laminated", Vector2(0.22, 0.16))
 	# Stairs out, down toward 14, on the east wall: locked after hours. Mercer's key opens it.
-	stair_out = Stairwell.build(self, geo, STAIR_OUT_AT, -90.0, "18")
+	stair_out = Stairwell.build(self, geo, STAIR_OUT_AT, F.STAIR_OUT_YAW, "18")
 	stair_out.name = "Door_STAIR-OUT"
 	exit_door = stair_out
 	if not world:
@@ -568,25 +563,17 @@ func build() -> void:
 
 	# Lights follow the `lights` table (sync_world): the stacks' sensor lights are off
 	# after hours, the microfiche room's tube is out.
-	add_light("L18-LOBBY", Vector3(0, 3.2, 6), 6.0, 0.9)
-	add_light("L18-DESK", Vector3(0, 3.2, 1.5), 7.0, 1.0)
-	for x in [-5.0, 5.0]:
-		add_light("L18-READ", Vector3(x, 3.2, -3), 7.0, 0.9)
-	for z in [-9.0, -14.0, -19.0]:
-		add_light("L18-STACKS", Vector3(0, 5.6, z), 9.0, 0.9)
-	for z in [-6.0, -16.0]:
-		add_light("L18-HALL-W", Vector3(-9.5, 3.2, z), 6.0, 0.8)
-		add_light("L18-HALL-E", Vector3(9.5, 3.2, z), 6.0, 0.8)
-	for x in [-7.0, 0.0, 7.0]:
-		add_light("L18-NORTH", Vector3(x, 3.2, -23.5), 6.0, 0.8)
-	for x in [-8.5, -2.5]:
-		add_light("L18-SHRED", Vector3(x, 3.6, -29), 8.0, 1.1, Color(1.0, 0.95, 0.85))
-	FlickerLight.attach(add_light("L18-FICHE", Vector3(6.5, 3.2, -28), 6.0, 0.5), 0.3)
-	add_light("L18-VAULT-C", Vector3(-13.5, 3.2, -19), 6.0, 0.8)
-	add_light("L18-MAP", Vector3(-13.5, 3.2, -11), 6.0, 0.8)
-	add_light("L18-COLD", Vector3(13.5, 3.2, -19), 6.0, 0.8, Color(0.85, 0.92, 1.0))
+	for row in F.LIGHTS:
+		if row[0] == "L18-SHRED":
+			add_light(row[0], row[1], row[2], row[3], Color(1.0, 0.95, 0.85))
+		else:
+			add_light(row[0], row[1], row[2], row[3])
+	FlickerLight.attach(add_light("L18-FICHE", F.FICHE_LIGHT, 6.0, 0.5), 0.3)
+	add_light("L18-VAULT-C", SIDE_ROOMS["VAULT C"].center + Vector3(0, 3.2, 0), 6.0, 0.8)
+	add_light("L18-MAP", SIDE_ROOMS["MAP ROOM"].center + Vector3(0, 3.2, 0), 6.0, 0.8)
+	add_light("L18-COLD", SIDE_ROOMS["COLD STORE"].center + Vector3(0, 3.2, 0), 6.0, 0.8, Color(0.85, 0.92, 1.0))
 
-	spawn = _stair_landing(STAIR_IN_AT, 90.0)
+	spawn = _stair_landing(STAIR_IN_AT, F.STAIR_IN_YAW)
 
 	shredder = Shredder.new()
 	shredder.name = "Shredder"
@@ -607,24 +594,19 @@ func _stair_landing(at: Vector3, yaw_deg: float) -> Transform3D:
 
 func player_spawn(index: int) -> Transform3D:
 	# Six people fit on the landing, two abreast beside the flight up, clear of the door.
-	var slot := Stairwell.landing_slot(STAIR_IN_AT, 90.0, index)
+	var slot := Stairwell.landing_slot(STAIR_IN_AT, F.STAIR_IN_YAW, index)
 	return global_transform * Transform3D(spawn.basis, slot)
 
 
 func _build_reading_room(colors: Dictionary) -> void:
-	Greybox.room(geo, Vector3(0, 0, -1), Vector3(16, 3.2, 10), colors, [
-		{"wall": "s", "at": 0.0, "width": 2.4, "height": 2.4},
-		{"wall": "n", "at": -4.0, "width": 2.0, "height": 2.6},
-		{"wall": "n", "at": 4.0, "width": 2.0, "height": 2.6},
-		{"wall": "w", "at": -3.0, "width": 1.0, "height": 2.3},
-		{"wall": "e", "at": -3.0, "width": 1.0, "height": 2.3},
-	])
-	Greybox.label(geo, Vector3(0, 2.75, 3.88), "RECORDS", 56, Color(0.75, 0.75, 0.7), 180)
+	Greybox.room(geo, F.mid(F.READING), F.box_size(F.READING, F.ROOM_H), colors, F.gaps("reading"))
+	var south := F.south(F.READING) - 0.12
+	Greybox.label(geo, Vector3(0, 2.75, south), "RECORDS", 56, Color(0.75, 0.75, 0.7), 180)
 	# The reading room's hours, beside its door: why the day shift fills it (the decoy).
-	Greybox.label(geo, Vector3(0, 2.3, 3.88), "READING ROOM  08:30 - 17:30", 22, Color(0.75, 0.75, 0.7), 180)
+	Greybox.label(geo, Vector3(0, 2.3, south), "READING ROOM  08:30 - 17:30", 22, Color(0.75, 0.75, 0.7), 180)
 	# The records desk faces the lobby door, with its terminal and the slip spike.
-	Greybox.box(geo, Vector3(0, 0.5, 1.6), Vector3(4.0, 1.0, 0.8), Color(0.4, 0.34, 0.28), "RecordsDesk")
-	desk = Terminal.spawn(geo, Vector3(-0.8, 1.0, 1.6), 0, "RECORDS DESK", db, terminal_ui)
+	Greybox.box(geo, F.at("records_desk"), Vector3(4.0, 1.0, 0.8), Color(0.4, 0.34, 0.28), "RecordsDesk")
+	desk = Terminal.spawn(geo, F.at("desk_terminal"), F.yaw("desk_terminal"), "RECORDS DESK", db, terminal_ui)
 	desk.name = "DeskTerminal"
 	desk.puzzles = desk_puzzles()
 	_order_hints()
@@ -641,52 +623,54 @@ func _build_reading_room(colors: Dictionary) -> void:
 	# slips aren't listed on it any more, so the count has to be asked. Its date is
 	# the night's, written the way the archive files things (and the readers log
 	# them): year-month-day.
-	var clipboard := Document.place(geo, Vector3(1.2, 1.0, 1.6), 0, "Retrieval slips", CLIPBOARD_LINES, true, "clipboard")
+	var clipboard := Document.place(geo, F.at("clipboard"), F.yaw("clipboard"), "Retrieval slips", CLIPBOARD_LINES, true, "clipboard")
 	# Reading the clipboard opens the night clerk's list: the desk's three chores.
 	clipboard.clues = [{"case": "duties", "opens": TEXT.case_duties, "tables": ["retrieval_slips", "catalogue", "access_log"], "text": CLIPBOARD_NOTE}]
 	clipboard.pieces = [{"case": "duties", "piece": "status", "text": "OPEN", "kind": "value"}, {"case": "room", "piece": "date", "text": Level3Data.NIGHT, "kind": "value"}]
 	clipboard.read_by.connect(func(_p): sync.event("_open_duties"))
 	# The clerk's sticky on the terminal (COUNT), and beside it on the monitor's
 	# bezel, the clerk's note about .schema (W3).
-	Document.place(geo, Vector3(-0.52, 1.12, 1.62), 0, "Clerk's sticky", [{"text": COUNT_STICKY, "hand": true}], false, "sticky")
-	Document.place(geo, Vector3(-1.08, 1.12, 1.62), 0, "Sticky note", W3.map(func(l): return {"text": l, "hand": true}), false, "sticky")
+	Document.place(geo, F.at("clerk_sticky"), F.yaw("clerk_sticky"), "Clerk's sticky", [{"text": COUNT_STICKY, "hand": true}], false, "sticky")
+	Document.place(geo, F.at("w3_sticky"), F.yaw("w3_sticky"), "Sticky note", W3.map(func(l): return {"text": l, "hand": true}), false, "sticky")
 	# The policy card (P5), pinned to the desk's partition above the terminal: the
 	# floor's first policy terminal.
-	Greybox.box(geo, Vector3(-0.8, 1.35, 1.17), Vector3(1.8, 0.7, 0.04), Color(0.36, 0.38, 0.4), "DeskPartition")
-	TerminalPolicy.place_card(geo, Vector3(-1.5, 1.45, 1.2), 180, false).name = "PolicyCard"
-	Greybox.box(geo, Vector3(1.2, 1.1, 1.6), Vector3(0.02, 0.2, 0.02), Color(0.6, 0.6, 0.62), "SlipSpike")
+	Greybox.box(geo, F.at("desk_partition"), Vector3(1.8, 0.7, 0.04), Color(0.36, 0.38, 0.4), "DeskPartition")
+	TerminalPolicy.place_card(geo, F.at("policy_card"), F.yaw("policy_card"), false).name = "PolicyCard"
+	Greybox.box(geo, F.at("slip_spike"), Vector3(0.02, 0.2, 0.02), Color(0.6, 0.6, 0.62), "SlipSpike")
 	_build_cart()
 	# Reading tables: a top on four legs, so there's room to hide under them.
-	for pos in [Vector3(-4.5, 0, -3), Vector3(4.5, 0, -3)]:
-		_table(pos, Vector3(2.4, 0.75, 1.1))
+	for t in ["reading_table_w", "reading_table_e"]:
+		_table(F.at(t), Vector3(2.4, 0.75, 1.1))
 	# The card catalogue along the west wall: drawers labelled by range.
-	Greybox.box(geo, Vector3(-7.45, 0.7, 1.0), Vector3(0.8, 1.4, 3.6), Color(0.45, 0.32, 0.2), "CardCatalogue")  # its back clear of the wall's face (-7.9)
-	Greybox.label(geo, Vector3(-7.03, 1.5, 1.0), "CATALOGUE  A - Z", 30, Color(0.95, 0.92, 0.85), 90)
+	var cat := F.at("card_catalogue")
+	Greybox.box(geo, cat, Vector3(0.8, 1.4, 3.6), Color(0.45, 0.32, 0.2), "CardCatalogue")  # its back clear of the wall's face
+	Greybox.label(geo, Vector3(cat.x + 0.42, 1.5, cat.z), "CATALOGUE  A - Z", 30, Color(0.95, 0.92, 0.85), 90)
 	# The clerk's memo pinned on the drawers: DISTINCT, found here.
-	var memo := Document.place(geo, Vector3(-7.02, 1.15, 2.3), -90, "Retention review memo", MEMO_LINES, false, "memo")
+	var memo := Document.place(geo, F.at("retention_memo"), F.yaw("retention_memo"), "Retention review memo", MEMO_LINES, false, "memo")
 	memo.pieces = [{"case": "duties", "piece": "distinct", "text": "DISTINCT", "kind": "keyword"}]
 	memo.read_by.connect(func(_p): _book_found("easy_sql_distinct"))
 	# The drawers' labels: a drawer for each room the catalogue files boxes in, as
 	# it spells them (R17). All three side rooms have boxes.
-	var drawers := Document.place(geo, Vector3(-7.02, 0.95, 0.9), -90, DRAWERS_TITLE, DRAWER_LINES, false, "laminated", Vector2(0.24, 0.24))
+	var drawers := Document.place(geo, F.at("drawer_labels"), F.yaw("drawer_labels"), DRAWERS_TITLE, DRAWER_LINES, false, "laminated", Vector2(0.24, 0.24))
 	drawers.spot = "drawers"
 	drawers.pieces = [{"case": "duties", "piece": "room", "text": "STACKS", "kind": "value"}]
 	drawers.clues = [{"case": "duties", "text": DRAWERS_NOTE}]
 	# A drawer of its own, kept locked, apart from the room drawers (R30).
-	var exec_card := Document.place(geo, Vector3(-7.02, 0.45, -0.3), -90, DRAWERS_TITLE, [EXEC_CARD], false, "laminated", Vector2(0.26, 0.12))
+	var exec_card := Document.place(geo, F.at("exec_card"), F.yaw("exec_card"), DRAWERS_TITLE, [EXEC_CARD], false, "laminated", Vector2(0.26, 0.12))
 	exec_card.name = "ExecutiveDrawer"
 	exec_card.clues = [{"case": "room", "text": EXEC_NOTE}]
 	# The stacks doors on the north wall: their sign (R29), a door reader with
 	# September's tally beside it (M4), and the lighting notice.
-	for x in [-4.0, 4.0]:
-		Greybox.label(geo, Vector3(x, 2.85, -5.88), STACKS_SIGN, 40, Color(0.75, 0.75, 0.7))
-	_reader(Vector3(5.4, 1.3, -5.88), 180.0, "STACKS", Vector3(0, 0, 1))
-	var tally := Document.place(geo, Vector3(6.3, 1.45, -5.87), 180, "Reader tally", TALLY_LINES, false, "laminated", Vector2(0.3, 0.4))
+	for d in F.DOORWAYS["reading"]:
+		if d[0] == "n":
+			Greybox.label(geo, Vector3(d[1], 2.85, F.north(F.READING) + 0.12), STACKS_SIGN, 40, Color(0.75, 0.75, 0.7))
+	_reader_at(F.READERS[0])
+	var tally := Document.place(geo, F.at("reader_tally"), F.yaw("reader_tally"), "Reader tally", TALLY_LINES, false, "laminated", Vector2(0.3, 0.4))
 	tally.spot = "reader_tally"
 	tally.pieces = [{"case": "duties", "piece": "group_by", "text": "GROUP BY", "kind": "keyword"}, {"case": "room", "piece": "group_by", "text": "GROUP BY", "kind": "keyword"}]
 	tally.read_by.connect(func(_p): _book_found("easy_sql_group_by"))
 	# The stacks' lighting panel by the stacks doors: why it's dark through there.
-	Document.place(geo, Vector3(-1.6, 1.5, -5.88), 180, "Stacks lighting notice", [
+	Document.place(geo, F.at("lighting_notice"), F.yaw("lighting_notice"), "Stacks lighting notice", [
 		"STACKS LIGHTING",
 		"Occupancy sensors. Lights come on with motion 07:00-19:00.",
 		"After 19:00 the sensors are off. Override at the records desk (archivist key).",
@@ -743,18 +727,20 @@ class CartBox extends ItemDock:
 ## box opens until his note has been read and the slips table has named the one or
 ## two nobody checked in: every way down goes through the lock, the room and IS NULL.
 func _build_cart() -> void:
-	var cz := 1.3
-	Greybox.box(geo, Vector3(7.1, 0.12, cz), Vector3(0.7, 0.04, 2.6), Color(0.3, 0.3, 0.32), "ReturnsCart")
-	Greybox.box(geo, Vector3(7.1, 0.67, cz), Vector3(0.7, 0.04, 2.6), Color(0.3, 0.3, 0.32), "ReturnsCart")
+	var cart := F.at("returns_cart")
+	var cx := cart.x
+	var cz := cart.z
+	Greybox.box(geo, Vector3(cx, 0.12, cz), Vector3(0.7, 0.04, 2.6), Color(0.3, 0.3, 0.32), "ReturnsCart")
+	Greybox.box(geo, Vector3(cx, 0.67, cz), Vector3(0.7, 0.04, 2.6), Color(0.3, 0.3, 0.32), "ReturnsCart")
 	for z in [-1.25, 1.25]:
-		Greybox.box(geo, Vector3(7.4, 0.5, cz + z), Vector3(0.05, 1.0, 0.05), Color(0.25, 0.25, 0.27), "CartPost")
-	Greybox.label(geo, Vector3(6.74, 0.96, cz - 1.0), "RETURNS\nreshelve FRI", 16, Color(0.9, 0.9, 0.85), -90)
+		Greybox.box(geo, Vector3(cx + 0.3, 0.5, cz + z), Vector3(0.05, 1.0, 0.05), Color(0.25, 0.25, 0.27), "CartPost")
+	Greybox.label(geo, Vector3(cx - 0.36, 0.96, cz - 1.0), "RETURNS\nreshelve FRI", 16, Color(0.9, 0.9, 0.85), -90)
 	# The note that used to be by the spike, taped to the cart (M3): it's about these boxes.
-	Document.place(geo, Vector3(6.74, 0.92, cz + 0.6), 90, SPIKE_TITLE, [{"text": SPIKE_NOTE, "hand": true}], false, "note", Vector2(0.15, 0.12))
+	Document.place(geo, F.at("cart_note"), F.yaw("cart_note"), SPIKE_TITLE, [{"text": SPIKE_NOTE, "hand": true}], false, "note", Vector2(0.15, 0.12))
 	var ids: Array = data.cart
 	for i in ids.size():
 		var shelf_y := 0.3 if i < 5 else 0.85
-		var pos := Vector3(7.1, shelf_y + 0.14, cz - 1.0 + (i % 5) * 0.5)
+		var pos := Vector3(cx, shelf_y + 0.14, cz - 1.0 + (i % 5) * 0.5)
 		var size := Vector3(0.5, 0.28, 0.4)
 		var box_id: String = ids[i]
 		if box_id == data.key_box:
@@ -784,33 +770,28 @@ func _table(pos: Vector3, size: Vector3) -> void:
 
 func _build_stacks(colors: Dictionary) -> void:
 	# A tall room: the shelf tops are 2 m under the ceiling, so you can stand up there.
-	Greybox.room(geo, Vector3(0, 0, -14), Vector3(16, 5.6, 16), {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.35, 0.35, 0.34)}, [
-		{"wall": "s", "at": -4.0, "width": 2.0, "height": 2.6},
-		{"wall": "s", "at": 4.0, "width": 2.0, "height": 2.6},
-		{"wall": "n", "at": -4.0, "width": 2.0, "height": 2.6},
-		{"wall": "n", "at": 4.0, "width": 2.0, "height": 2.6},
-		{"wall": "w", "at": 0.0, "width": 1.0, "height": 2.3},
-		{"wall": "e", "at": 0.0, "width": 1.0, "height": 2.3},
-	])
+	Greybox.room(geo, F.mid(F.STACKS), F.box_size(F.STACKS, F.STACKS_H), {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.35, 0.35, 0.34)}, F.gaps("stacks"))
 	var shelf_c := Color(0.42, 0.44, 0.4)
-	for i in 5:
-		var x := -6.0 + i * 3.0
-		var unit := Greybox.box(geo, Vector3(x, 1.8, -15), Vector3(1.2, 3.6, 10), shelf_c, "ShelfUnit")
+	var uz := F.STACK_UNIT_Z
+	var half := F.STACK_UNIT_LEN / 2
+	for i in F.STACK_UNITS_X.size():
+		var x: float = F.STACK_UNITS_X[i]
+		var unit := Greybox.box(geo, Vector3(x, 1.8, uz), Vector3(1.2, 3.6, F.STACK_UNIT_LEN), shelf_c, "ShelfUnit")
 		stack_units.append(unit)
 		_dress_shelf_unit(unit, i)
 		var aisle := "A%d" % (i + 1)
-		Greybox.label(geo, Vector3(x, 3.2, -9.88), aisle, 64, Color(0.95, 0.9, 0.8))
-		Greybox.label(geo, Vector3(x, 3.2, -20.12), aisle, 64, Color(0.95, 0.9, 0.8), 180)
+		Greybox.label(geo, Vector3(x, 3.2, uz + half + 0.12), aisle, 64, Color(0.95, 0.9, 0.8))
+		Greybox.label(geo, Vector3(x, 3.2, uz - half - 0.12), aisle, 64, Color(0.95, 0.9, 0.8), 180)
 		# Box labels on the shelf faces: the catalogue's rows, where you can read them.
 		var rows: Array = db.run_silent(STACK_LABELS_SQL % aisle)
 		var spots := stack_label_spots(rows)
 		for k in rows.size():
 			Greybox.label(geo, Vector3(x + 0.61, spots[k].x, spots[k].y), "%s\n%s" % [rows[k]["box_id"], rows[k]["dept"]], 18, Color(0.15, 0.12, 0.1), 90)
 		# Each unit's end face is a ladder of shelf edges: climb it, then cross along the tops.
-		Traversal.climbable(geo, Vector3(x, 0, -10), Vector3(x, 3.6, -10), Vector3(0, 0, 1), 1.0)
-		Traversal.climbable(geo, Vector3(x, 0, -20), Vector3(x, 3.6, -20), Vector3(0, 0, -1), 1.0)
+		Traversal.climbable(geo, Vector3(x, 0, uz + half), Vector3(x, 3.6, uz + half), Vector3(0, 0, 1), 1.0)
+		Traversal.climbable(geo, Vector3(x, 0, uz - half), Vector3(x, 3.6, uz - half), Vector3(0, 0, -1), 1.0)
 	# A records cart left in an aisle: cover, and something to climb from.
-	Greybox.box(geo, Vector3(1.5, 0.45, -12), Vector3(0.7, 0.9, 1.1), Color(0.5, 0.5, 0.52), "RecordsCart")
+	Greybox.box(geo, F.at("records_cart"), Vector3(0.7, 0.9, 1.1), Color(0.5, 0.5, 0.52), "RecordsCart")
 
 
 ## Where each of an aisle's box labels goes on its shelf face, as (height, z along
@@ -827,7 +808,7 @@ static func stack_label_spots(rows: Array) -> Array[Vector2]:
 			slot += 1
 		slot %= STACK_LABEL_SLOTS
 		taken[Vector2i(shelf, slot)] = true
-		out.append(Vector2(0.5 + shelf * 0.5, -18.5 + slot * 1.0))
+		out.append(Vector2(0.5 + shelf * 0.5, ArchiveFloor.STACK_UNIT_Z - 3.5 + slot * 1.0))
 	return out
 
 
@@ -876,23 +857,13 @@ func _dress_shelf_unit(unit: StaticBody3D, index: int) -> void:
 
 func _build_halls(colors: Dictionary) -> void:
 	# West hall, with its side rooms' doors; east hall the same.
-	Greybox.room(geo, Vector3(-9.5, 0, -12), Vector3(3, 3.2, 20), colors, [
-		{"wall": "e", "at": 8.0, "width": 1.0, "height": 2.3},  # reading room
-		{"wall": "e", "at": -2.0, "width": 1.0, "height": 2.3},  # stacks
-		{"wall": "n", "at": 0.0, "width": 1.6, "height": 2.4},  # north corridor
-		{"wall": "w", "at": -7.0, "width": 1.0, "height": 2.3},  # Vault C
-		{"wall": "w", "at": 1.0, "width": 1.0, "height": 2.3},  # map room
-	])
-	Greybox.room(geo, Vector3(9.5, 0, -12), Vector3(3, 3.2, 20), colors, [
-		{"wall": "w", "at": 8.0, "width": 1.0, "height": 2.3},
-		{"wall": "w", "at": -2.0, "width": 1.0, "height": 2.3},
-		{"wall": "n", "at": 0.0, "width": 1.6, "height": 2.4},
-		{"wall": "e", "at": -7.0, "width": 1.0, "height": 2.3},  # cold store
-		{"wall": "e", "at": 1.5, "width": 1.0, "height": 2.3},  # supply closet
-	])
+	# Each hall's doors: the reading room, the stacks, the north corridor, its side rooms.
+	for hall in ["hall_w", "hall_e"]:
+		var r: Rect2 = F.rooms()[hall]
+		Greybox.room(geo, F.mid(r), F.box_size(r, F.ROOM_H), colors, F.gaps(hall))
 	# Readers for the stacks' hall doors (both log as STACKS).
-	_reader(Vector3(-8.12, 1.3, -14.9), 90.0, "STACKS", Vector3(-1, 0, 0))
-	_reader(Vector3(8.12, 1.3, -14.9), -90.0, "STACKS", Vector3(1, 0, 0))
+	_reader_at(F.READERS[1])
+	_reader_at(F.READERS[2])
 
 
 ## A side room off a hall: a reader by its door, rolling shelving inside with a crank
@@ -906,15 +877,15 @@ func _build_side_room(room: String, colors: Dictionary) -> void:
 	var back_wall := "e" if back.x > 0 else "w"
 	var gaps := [{"wall": door_wall, "at": 0.0, "width": 1.0, "height": 2.3}]
 	if room == data.host:
-		gaps.append({"wall": back_wall, "at": 1.0, "width": 1.0, "height": 2.2})
+		gaps.append({"wall": back_wall, "at": F.MERCER_DOOR_AT, "width": F.MERCER_DOOR.x, "height": F.MERCER_DOOR.y})
 	Greybox.room(geo, c, SIDE_ROOM_SIZE, colors, gaps)
-	var door_x: float = c.x - back.x * SIDE_ROOM_SIZE.x / 2
+	var door_x: float = F.side_door_x(room)
 	Greybox.label(geo, Vector3(door_x - back.x * 0.12, 2.6, c.z), spec.label, 40, Color(0.2, 0.2, 0.2), 90.0 if back.x < 0 else -90.0)
 	var d := add_door(spec.door_id, Vector3(door_x, SIDE_DOOR.y / 2, c.z), SIDE_DOOR)
 	# Hinged on its south edge, so a leaf swung into the room lies clear of the walkway.
 	d.make_hinged(Vector3(0, 0, 0.5), 90.0 * back.x)
 	room_doors[room] = d
-	_reader(Vector3(door_x - back.x * 0.12, 1.3, c.z + 0.9), 90.0 if back.x < 0 else -90.0, room, -back)
+	_reader_at(F.side_reader(room))
 	# Rolling units, back to front, on rails; the walkway runs along the north wall.
 	var unit_z: float = c.z - SIDE_ROOM_SIZE.z / 2 + 0.1 + WALKWAY + UNIT_SIZE.z / 2
 	Greybox.box(geo, Vector3(c.x, 0.02, unit_z), Vector3(SIDE_ROOM_SIZE.x - 0.4, 0.04, 0.1), Color(0.3, 0.3, 0.32), "Rail")
@@ -977,63 +948,60 @@ func _reader(pos: Vector3, facing_deg: float, room := "", out := Vector3.ZERO) -
 	reader_screens.append(screen)
 
 
+## A reader from ArchiveFloor's list: [position, facing, room, out].
+func _reader_at(r: Array) -> void:
+	_reader(r[0], r[1], r[2], r[3])
+
+
 func _build_supply(colors: Dictionary) -> void:
 	# A closet with a door that shuts: somewhere to hide.
-	Greybox.room(geo, Vector3(12.5, 0, -10.5), Vector3(3, 3.2, 3), colors, [
-		{"wall": "w", "at": 0.0, "width": 1.0, "height": 2.3},
-	])
-	Greybox.label(geo, Vector3(10.88, 2.6, -10.5), "SUPPLY", 36, Color(0.2, 0.2, 0.2), -90)
-	var d := add_door("ARC-SUPPLY", Vector3(11, SIDE_DOOR.y / 2, -10.5), SIDE_DOOR)
+	Greybox.room(geo, F.mid(F.SUPPLY), F.box_size(F.SUPPLY, F.ROOM_H), colors, F.gaps("supply"))
+	var wx := F.west(F.SUPPLY)
+	var dz: float = F.DOORWAYS["supply"][0][1]
+	Greybox.label(geo, Vector3(wx - 0.12, 2.6, dz), "SUPPLY", 36, Color(0.2, 0.2, 0.2), -90)
+	var d := add_door("ARC-SUPPLY", Vector3(wx, SIDE_DOOR.y / 2, dz), SIDE_DOOR)
 	d.make_hinged(Vector3(0, 0, -0.5), -90.0)
 	room_doors["SUPPLY"] = d
-	_reader(Vector3(10.88, 1.3, -9.6), -90.0, "SUPPLY", Vector3(-1, 0, 0))
-	Greybox.box(geo, Vector3(13.6, 1.0, -10.5), Vector3(0.6, 2.0, 2.4), Color(0.4, 0.4, 0.42), "SupplyShelf")
+	_reader_at(F.READERS[3])
+	Greybox.box(geo, F.at("supply_shelf"), Vector3(0.6, 2.0, 2.4), Color(0.4, 0.4, 0.42), "SupplyShelf")
 
 
 func _build_north(colors: Dictionary) -> void:
-	Greybox.room(geo, Vector3(0, 0, -23.5), Vector3(22, 3.2, 3), colors, [
-		{"wall": "s", "at": -9.5, "width": 1.6, "height": 2.4},
-		{"wall": "s", "at": 9.5, "width": 1.6, "height": 2.4},
-		{"wall": "s", "at": -4.0, "width": 2.0, "height": 2.6},
-		{"wall": "s", "at": 4.0, "width": 2.0, "height": 2.6},
-		{"wall": "n", "at": -5.5, "width": 2.4, "height": 2.4},
-		{"wall": "n", "at": 6.5, "width": 1.0, "height": 2.3},
-	])
+	Greybox.room(geo, F.mid(F.NORTH), F.box_size(F.NORTH, F.ROOM_H), colors, F.gaps("north"))
 	# The Shredder sleeps on until the first crank (M1): the question that hangs here
 	# by the reader is read, and answered, calmly.
-	var sheet := Document.place(geo, Vector3(-3.3, 1.5, -24.88), 180, "Reader exceptions", EXCEPTIONS_LINES, false, "paper")
+	var sheet := Document.place(geo, F.at("exceptions_sheet"), F.yaw("exceptions_sheet"), "Reader exceptions", EXCEPTIONS_LINES, false, "paper")
 	sheet.clues = [{"case": "room", "opens": TEXT.case_room, "tables": ["access_log", "catalogue"], "text": "The exceptions sheet by the shredding room: one reader on 18 logged far more swipes than any other tonight."}]
 	sheet.read_by.connect(func(_p): sync.event("_ask_room"))
 	# The shredding room: industrial shredders, bins and a conveyor. Loud when running.
-	Greybox.room(geo, Vector3(-5.5, 0, -29), Vector3(11, 3.6, 8), {"floor": Color(0.3, 0.3, 0.3), "wall": Color(0.5, 0.5, 0.48)}, [
-		{"wall": "s", "at": 0.0, "width": 2.4, "height": 2.4},
-	])
-	Greybox.label(geo, Vector3(-5.5, 2.7, -24.88), "SHREDDING", 44, Color(0.75, 0.2, 0.15), 0)
+	Greybox.room(geo, F.mid(F.SHRED), F.box_size(F.SHRED, F.SHRED_H), {"floor": Color(0.3, 0.3, 0.3), "wall": Color(0.5, 0.5, 0.48)}, F.gaps("shred"))
+	var shred_door: float = F.DOORWAYS["shred"][0][1]
+	var north_wall := F.north(F.NORTH)
+	Greybox.label(geo, Vector3(shred_door, 2.7, north_wall + 0.12), "SHREDDING", 44, Color(0.75, 0.2, 0.15), 0)
 	# A wide roll-up door for the bins, up while the machines run (its row is unlocked):
 	# the Shredder's way out, and the way its noise spills into the corridor.
-	room_doors["SHRED ROOM"] = add_door("ARC-SHRED", Vector3(-5.5, 1.2, -25), Vector3(2.4, 2.4, 0.08))
-	_reader(Vector3(-4.3, 1.3, -24.88), 180.0, "SHRED ROOM", Vector3(0, 0, 1))
-	for x in [-9.0, -6.5]:
-		Greybox.box(geo, Vector3(x, 0.9, -31.5), Vector3(1.6, 1.8, 1.2), Color(0.25, 0.27, 0.3), "Shredder")
-		Greybox.panel(geo, Vector3(x, 1.95, -31.5), Vector3(1.0, 0.3, 0.6), Color(0.1, 0.1, 0.1))
-	Greybox.box(geo, Vector3(-4.5, 0.4, -29.5), Vector3(5.0, 0.8, 0.9), Color(0.35, 0.35, 0.38), "Conveyor")
-	for x in [-2.0, -0.9]:
-		Greybox.box(geo, Vector3(x, 0.55, -32.0), Vector3(0.8, 1.1, 0.8), Color(0.15, 0.3, 0.5), "Bin")
-	Greybox.box(geo, Vector3(-9.5, 0.6, -27.0), Vector3(1.2, 1.2, 1.2), Color(0.75, 0.72, 0.6), "PaperBale")
+	room_doors["SHRED ROOM"] = add_door("ARC-SHRED", Vector3(shred_door, 1.2, north_wall), Vector3(2.4, 2.4, 0.08))
+	_reader_at(F.READERS[4])
+	for at in F.SHREDDERS:
+		Greybox.box(geo, at, Vector3(1.6, 1.8, 1.2), Color(0.25, 0.27, 0.3), "Shredder")
+		Greybox.panel(geo, at + Vector3(0, 1.05, 0), Vector3(1.0, 0.3, 0.6), Color(0.1, 0.1, 0.1))
+	Greybox.box(geo, F.CONVEYOR, Vector3(5.0, 0.8, 0.9), Color(0.35, 0.35, 0.38), "Conveyor")
+	for at in F.BINS:
+		Greybox.box(geo, at, Vector3(0.8, 1.1, 0.8), Color(0.15, 0.3, 0.5), "Bin")
+	Greybox.box(geo, F.PAPER_BALE, Vector3(1.2, 1.2, 1.2), Color(0.75, 0.72, 0.6), "PaperBale")
 	# The microfiche room: readers along the wall, and a dead monitor on the end desk.
-	Greybox.room(geo, Vector3(6.5, 0, -28), Vector3(9, 3.2, 6), colors, [
-		{"wall": "s", "at": 0.0, "width": 1.0, "height": 2.3},
-	])
-	Greybox.label(geo, Vector3(6.5, 2.6, -24.88), "MICROFICHE", 36, Color(0.2, 0.2, 0.2), 0)
-	var fd := add_door("ARC-FICHE", Vector3(6.5, SIDE_DOOR.y / 2, -25), Vector3(1.0, 2.3, 0.08))
+	Greybox.room(geo, F.mid(F.FICHE), F.box_size(F.FICHE, F.ROOM_H), colors, F.gaps("fiche"))
+	var fiche_door: float = F.DOORWAYS["fiche"][0][1]
+	Greybox.label(geo, Vector3(fiche_door, 2.6, north_wall + 0.12), "MICROFICHE", 36, Color(0.2, 0.2, 0.2), 0)
+	var fd := add_door("ARC-FICHE", Vector3(fiche_door, SIDE_DOOR.y / 2, north_wall), Vector3(1.0, 2.3, 0.08))
 	fd.make_hinged(Vector3(-0.5, 0, 0), 90.0)
 	room_doors["MICROFICHE"] = fd
-	_reader(Vector3(7.4, 1.3, -24.88), 180.0, "MICROFICHE", Vector3(0, 0, 1))
-	for x in [3.5, 5.5, 7.5]:
-		Greybox.box(geo, Vector3(x, 0.4, -30.3), Vector3(1.4, 0.8, 0.8), Color(0.36, 0.3, 0.25), "FicheDesk")
-		Greybox.box(geo, Vector3(x, 1.1, -30.5), Vector3(0.6, 0.6, 0.5), Color(0.75, 0.72, 0.62), "FicheReader")
-	Greybox.box(geo, Vector3(9.8, 0.4, -27.5), Vector3(1.4, 0.8, 0.8), Color(0.36, 0.3, 0.25), "FicheDesk")
-	Greybox.box(geo, Vector3(9.8, 1.05, -27.5), Vector3(0.12, 0.5, 0.6), Color(0.08, 0.08, 0.09), "DeadMonitor")
+	_reader_at(F.READERS[5])
+	for x in F.FICHE_DESKS_X:
+		Greybox.box(geo, Vector3(x, 0.4, F.FICHE_DESK_Z), Vector3(1.4, 0.8, 0.8), Color(0.36, 0.3, 0.25), "FicheDesk")
+		Greybox.box(geo, Vector3(x, 1.1, F.FICHE_READER_Z), Vector3(0.6, 0.6, 0.5), Color(0.75, 0.72, 0.62), "FicheReader")
+	Greybox.box(geo, F.MONITOR_DESK, Vector3(1.4, 0.8, 0.8), Color(0.36, 0.3, 0.25), "FicheDesk")
+	Greybox.box(geo, F.MONITOR_DESK + Vector3(0, 0.65, 0), Vector3(0.12, 0.5, 0.6), Color(0.08, 0.08, 0.09), "DeadMonitor")
 
 
 ## Mercer's room, beyond the host room's back wall. Off-grid: a generator and a
@@ -1042,15 +1010,15 @@ func _build_north(colors: Dictionary) -> void:
 func _build_safe_room() -> void:
 	var spec: Dictionary = SIDE_ROOMS[data.host]
 	var back: Vector3 = spec.back
-	var c: Vector3 = spec.center + back * (SIDE_ROOM_SIZE.x / 2 + SAFE_ROOM_SIZE.x / 2)
+	var c: Vector3 = F.safe_center(data.host)
 	var door_wall := "w" if back.x > 0 else "e"
 	Greybox.room(geo, c, SAFE_ROOM_SIZE, {"floor": Color(0.22, 0.2, 0.18), "wall": Color(0.42, 0.38, 0.32), "ceiling": Color(0.3, 0.28, 0.26)}, [
-		{"wall": door_wall, "at": 1.0, "width": 1.0, "height": 2.2},
+		{"wall": door_wall, "at": F.MERCER_DOOR_AT, "width": F.MERCER_DOOR.x, "height": F.MERCER_DOOR.y},
 	])
 	safe_room_box = AABB(c - Vector3(SAFE_ROOM_SIZE.x / 2, 0.5, SAFE_ROOM_SIZE.z / 2), SAFE_ROOM_SIZE + Vector3(0, 1, 0))
 	# An ordinary door in the vault's back wall, where the shelving hid it.
 	var wall_x: float = spec.center.x + back.x * SIDE_ROOM_SIZE.x / 2
-	safe_door = Door.create(self, "MERCER", Vector3(wall_x, 1.1, spec.center.z + 1.0), Vector3(0.08, 2.2, 1.0), Color(0.45, 0.4, 0.34))
+	safe_door = Door.create(self, "MERCER", Vector3(wall_x, F.MERCER_DOOR.y / 2, spec.center.z + F.MERCER_DOOR_AT), Vector3(0.08, F.MERCER_DOOR.y, F.MERCER_DOOR.x), Color(0.45, 0.4, 0.34))
 	safe_door.make_hinged(Vector3(0, 0, -0.5), 90.0 * back.x)
 	# Locked by a push-button lock beside it (the coded step on every route in: the
 	# code is the keyholder's badge number, from access_log). Cranks only find the door.
