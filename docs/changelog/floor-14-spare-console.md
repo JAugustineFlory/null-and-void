@@ -1,0 +1,1 @@
+- **Added:** A spare console in floor 14's NOC: find its keyboard and power cord somewhere on the floor and switch it on, and a second screen works the same session.

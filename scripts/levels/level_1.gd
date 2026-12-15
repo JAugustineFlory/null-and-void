@@ -92,6 +92,15 @@ var lift_sign: Document
 ## The floor's ventilation: the crawlable trunk and the cable trench, their floor
 ## tiles and hatch, the supply fan and electrical's fuse cabinet (ServerVents).
 var vents: ServerVents
+## F1: the NOC's spare console, switched off for the night with its keyboard and
+## power cord gone (TerminalRig); the same puzzles as Server Room A's terminal.
+var spare: Terminal
+var spare_rig: TerminalRig
+var spare_keyboard: GearPickup
+var spare_cord: GearPickup
+## The screen the crew last queried at (Server Room A's, or the spare): SYSOP answers
+## what a query found there. Every machine follows it (_set_screen).
+var screen: Terminal
 
 ## What the floor's case is for, the same words on its page, the chip on screen and
 ## the to-do list once the stuck doors' zone is known.
@@ -322,6 +331,8 @@ func build() -> void:
 	terminal.locked_message = "MAINTENANCE SESSION ROURKE_D: WAITING FOR ESCORT."
 	terminal.queried.connect(_on_query)
 	StickyNote.on_monitor(terminal, "where_and")
+	screen = terminal
+	_build_spare_console()
 	# Lift 1's doors, on the way the crew will need: the same fault as the self-test's (S43).
 	# The arrival car's inspection certificate, framed beside its doors in the lobby
 	# (words approved 2026-12-14, plan/approvals/floor-14-lobby-egg-draft.md).
@@ -417,6 +428,30 @@ func build() -> void:
 	# The crew thinking out loud: floor 14's 13 approved lines (approvals/puzzle-flow-floor-14.md, part 3).
 	commentary_ids = COMMENTARY_IDS.duplicate()
 	start_commentary()
+
+
+## F1: the NOC's spare console. Its screen is a second way into Rourke's session
+## (the same puzzles and blanks, not copies: one hint ladder whichever screen asks),
+## once someone finds its keyboard and power cord and switches it on. Until he asks,
+## it waits for his escort as Server Room A's does.
+func _build_spare_console() -> void:
+	spare = Terminal.spawn(geo, F.at("spare_console"), F.yaw("spare_console"), "NOC", db, terminal_ui)
+	spare.name = "SpareConsole"
+	spare.puzzles = terminal.puzzles
+	spare.blanks = terminal.blanks
+	spare.boot_lines = terminal.boot_lines
+	spare.locked = true
+	spare.locked_message = terminal.locked_message
+	spare.queried.connect(_on_query.bind(1))
+	spare_rig = TerminalRig.attach(spare, ["power", "power_cord", "keyboard"])
+	spare_keyboard = GearPickup.place(self, "keyboard", F.SPARE_KEYBOARDS, "f14_keyboard")
+	spare_cord = GearPickup.place(self, "power_cord", F.SPARE_CORDS, "f14_power_cord")
+	# The night staff's stepped-out rooms (the crew's idle lines).
+	var rooms := F.rooms().merged(F.staff_rooms())
+	rooms["supervisor_office"] = F.SUPERVISOR_OFFICE
+	for k in F.STEPPED_OUT:
+		var r: Rect2 = rooms[k]
+		idle_spot("14_" + k, F.mid(r, 1.0), Vector3(r.size.x - 0.4, 2.0, r.size.y - 0.4))
 
 
 ## A rack of servers like the bank's, without a controller on its end.
@@ -1011,6 +1046,7 @@ func _on_asked() -> void:
 		_books["easy_sql_5"] = "played"
 	await _book_huddle("easy_sql_5")
 	terminal.locked = false
+	spare.locked = false
 	_mark_beat()
 	if not controller_puzzle.solved:
 		var game := get_node("/root/Game")
@@ -1088,7 +1124,10 @@ func _self_test_lines() -> Array:
 ## Runs on the host; the result plays out on every machine. A result that
 ## answers a step puts SYSOP's word up at most; the step itself waits for the
 ## crew to point at the answer in it (case_answered).
-func _on_query(_sql: String, result: Dictionary, _ui: TerminalUI) -> void:
+## A query ran at screen `at` (0 Server Room A's terminal, 1 the spare console).
+func _on_query(_sql: String, result: Dictionary, _ui: TerminalUI, at := 0) -> void:
+	if (at == 1) != (screen == spare):
+		sync.event("_set_screen", [at])
 	if not hot_listed and hot_rack_puzzle.matches(db, result):
 		sync.event("_on_hot_rack_listed")
 	elif not hot_rack_puzzle.solved and (hot_backwards.matches(db, result) or hot_backwards_eq.matches(db, result)):
@@ -1115,6 +1154,12 @@ func _on_query(_sql: String, result: Dictionary, _ui: TerminalUI) -> void:
 			sync.event("_on_count_wrong", ["listed"])
 
 
+## Every machine: the crew's working at screen `at` now (0 Server Room A's, 1 the
+## NOC's spare console).
+func _set_screen(at: int) -> void:
+	screen = spare if at == 1 else terminal
+
+
 ## The hot rack is on screen: pointing at its id finds it.
 func _on_hot_rack_listed() -> void:
 	hot_listed = true
@@ -1126,7 +1171,7 @@ func _on_hot_rack_found() -> void:
 		return
 	hot_rack_found = true
 	get_node("/root/Game").tick_step("hot_rack", "run")
-	terminal.print_line("> FAN TRAY LATCH RELEASED: RACK %s RUNNING HOT." % hot_rack)
+	screen.print_line("> FAN TRAY LATCH RELEASED: RACK %s RUNNING HOT." % hot_rack)
 
 
 ## The stuck doors are on screen: SYSOP says what they share (S29).
@@ -1135,8 +1180,8 @@ func _on_stuck_doors_listed() -> void:
 		return
 	stuck_listed = true
 	get_node("/root/Game").tick_step("controller", "run_doors")
-	terminal.print_line("")
-	terminal.print_line(TerminalUI.sysop("those are the doors that won't release. the three on the shift log share one zone: the faulting controller is in it."))
+	screen.print_line("")
+	screen.print_line(TerminalUI.sysop("those are the doors that won't release. the three on the shift log share one zone: the faulting controller is in it."))
 
 
 func _on_controller_listed() -> void:
@@ -1175,8 +1220,8 @@ func _on_stuck_doors_found() -> void:
 ## Optional: the list of lights that are out. The circuit reset takes now.
 func _on_dark_room_found() -> void:
 	dark_room_puzzle.solved = true
-	terminal.print_line("")
-	terminal.print_line(TerminalUI.sysop("that's every light that's out. the reset by the break room door takes now."))
+	screen.print_line("")
+	screen.print_line(TerminalUI.sysop("that's every light that's out. the reset by the break room door takes now."))
 	var game := get_node("/root/Game")
 	game.open_case("dark_room", DARK_CASE, ["lights"])
 	game.tick_step("dark_room", "run")
@@ -1406,15 +1451,15 @@ func _on_controller_found() -> void:
 	controller_puzzle.solved = true
 	var game := get_node("/root/Game")
 	game.tick_step("controller", "run")
-	terminal.print_line("")
-	terminal.print_line(TerminalUI.sysop("that's the one. %s, zone %s, 'fault'. reset it by hand at its rack." % [answer, zone]))
+	screen.print_line("")
+	screen.print_line(TerminalUI.sysop("that's the one. %s, zone %s, 'fault'. reset it by hand at its rack." % [answer, zone]))
 	game.add_clue("controller", "%s is the one: zone %s, 'fault'. Reset it by hand at its rack." % [answer, zone], "SYSOP")
 	game.set_pieces("controller", count_pieces(), COUNT_QUERY, CONTROLLER_STEPS)
 	slot = "count"
 	game.set_blank("controller", SLOT_COUNT, NO_LINE, str(faulted), {"column": "", "values": [str(faulted)], "only": true})
 	_mark_beat()
 	_book_check("easy_sql_count")
-	terminal.print_line(TerminalUI.sysop("the reset wants its sign-off first: how many controllers are faulted, whichever door they run. count them here, not by walking the racks."))
+	screen.print_line(TerminalUI.sysop("the reset wants its sign-off first: how many controllers are faulted, whichever door they run. count them here, not by walking the racks."))
 	hud.todo("Paperwork. Even tonight.", COUNT_TODO)
 
 
@@ -1435,8 +1480,8 @@ func _on_count_found() -> void:
 	count_puzzle.solved = true
 	slot = ""
 	_mark_beat()
-	terminal.print_line("")
-	terminal.print_line(TerminalUI.sysop("%d faulted, whichever door they run. that's the number for the sign-off. the rack reset circuits are powered now." % faulted))
+	screen.print_line("")
+	screen.print_line(TerminalUI.sysop("%d faulted, whichever door they run. that's the number for the sign-off. the rack reset circuits are powered now." % faulted))
 	var game := get_node("/root/Game")
 	game.ticket_fill(COUNT_TODO, "units faulted: %d" % faulted)
 	# Counted before the chapter came: the query that counted is where it was found.
@@ -1448,13 +1493,13 @@ func _on_count_found() -> void:
 
 func _on_count_wrong(why: String) -> void:
 	if why == "all":
-		terminal.print_line(TerminalUI.sysop("that counts every controller on the floor, healthy ones too. the sign-off wants only the faulted ones."))
+		screen.print_line(TerminalUI.sysop("that counts every controller on the floor, healthy ones too. the sign-off wants only the faulted ones."))
 	elif why == "listed":
-		terminal.print_line(TerminalUI.sysop("that's them. the form wants how many: let COUNT(*) do the counting."))
+		screen.print_line(TerminalUI.sysop("that's them. the form wants how many: let COUNT(*) do the counting."))
 	elif why == "zone":
-		terminal.print_line(TerminalUI.sysop("that's only the stuck doors' zone. the sign-off wants every faulted unit, whichever door it runs."))
+		screen.print_line(TerminalUI.sysop("that's only the stuck doors' zone. the sign-off wants every faulted unit, whichever door it runs."))
 	else:
-		terminal.print_line(TerminalUI.sysop("that counts the offline ones too. they're switched off on purpose, not faulted."))
+		screen.print_line(TerminalUI.sysop("that counts the offline ones too. they're switched off on purpose, not faulted."))
 
 
 ## Runs on the host when anyone presses a rack panel. It decides, then

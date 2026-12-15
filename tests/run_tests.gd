@@ -231,6 +231,8 @@ func _group_floor_14() -> void:
 	await test_level_1_book_huddle()
 	# The trunk and the cable trench under the floor (ServerVents).
 	await _run_file("res://tests/server_vents_tests.gd")
+	# F1: the NOC's spare console and its seeded keyboard and cord.
+	await _run_file("res://tests/spare_console_tests.gd")
 	# The case in the corner on every floor, solo and with two players on floor 14.
 	await _run_file("res://tests/case_floor_tests.gd")
 

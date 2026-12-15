@@ -165,9 +165,32 @@ const PLACES := {
 	"lobby_certificate": [Vector3(-28.3, 1.5, 27.89), 0.0],  # the arrival car's inspection certificate, framed beside its doors
 	"lift_1": [Vector3(21, 0, -36), 180.0],  # Lift 1, up to 22
 	"stair_1": [Vector3(27, 0, -36), 0.0],
+	# F1: the spare console, the NOC's third seat on its back row, its screen to the seat.
+	"spare_console": [Vector3(-27.0, 0.762, 8.8), 0.0],
 	# Where a fallen player gets up again.
 	"respawn": [Vector3(0, 0.1, 16.0), 0.0],
 }
+
+## F1: where the spare console's keyboard and power cord can be (one of each per
+## run, by the seed): [position on the surface, facing]. Keyboards: staging's bench,
+## the tape library's fire safe, the engineering manager's files, the shift
+## supervisor's files. Cords: by the sinks in MEN and WOMEN, the print room's table,
+## staging's bench.
+const SPARE_KEYBOARDS := [
+	[Vector3(33.55, 0.9, 20.9), 90.0],
+	[Vector3(-19.48, 1.4, -29.0), 0.0],
+	[Vector3(30.55, 1.32, 23.95), 0.0],
+	[Vector3(-43.4, 1.32, 11.1), 0.0],
+]
+const SPARE_CORDS := [
+	[Vector3(-21.63, 0.9, 24.7), 20.0],
+	[Vector3(-12.63, 0.9, 24.7), -30.0],
+	[Vector3(6.5, 0.9, 23.0), 10.0],
+	[Vector3(33.55, 0.9, 23.1), 0.0],
+]
+## The rooms whose night staff stepped out (LevelBase.idle_spot): the crew may say
+## something walking in.
+const STEPPED_OUT := ["noc", "supervisor_office", "tape_library", "print_room", "staging", "break_room"]
 
 ## Rourke's walks: from the arrival car to the terminal desk, and from the rear exit
 ## to Lift 1 (the first point of that one is where he stands, so it's left out).

@@ -191,15 +191,20 @@ static func _noc(geo: Node3D, dress: Node3D) -> void:
 	var noc := F.mid(F.NOC)
 	ArtDress.trim(dress, Vector3(noc.x, 2.65, F.north(F.NOC) + 0.16), Vector3(11.3, 0.08, 0.12), ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.4, 0.5))
 	var log_at := F.at("shift_log")
+	var spare := F.at("spare_console")
 	for row in F.NOC_ROWS:
 		for x in F.NOC_SEATS:
 			if is_equal_approx(x, log_at.x) and absf(row + 0.1 - log_at.z) < 0.5:
 				continue  # the shift log lies here: room to stand and read it
 			ArtProps.sittable(ArtProps.office_chair(geo, Vector3(x, 0, row + 0.8), fmod(x + row, 3.0) * 7.0 - 10.0), ArtProps.OFFICE_SEAT)  # pushed back a little askew
-			ArtProps.keyboard(dress, Vector3(x, 0.76, row + 0.15), 0)
+			if not (is_equal_approx(x, spare.x) and absf(row - spare.z) < 0.5):  # the spare console's is missing (F1)
+				ArtProps.keyboard(dress, Vector3(x, 0.76, row + 0.15), 0)
 	# A terminal at every place, the shift log's too, switched off for the night.
+	# The spare console's is a real one (Level 1).
 	for row in F.NOC_ROWS:
 		for x in F.NOC_SEATS:
+			if is_equal_approx(x, spare.x) and absf(row - spare.z) < 0.5:
+				continue
 			ArtProps.crt_monitor(dress, Vector3(x, 0.76, row - 0.12), 180, "off", false)
 	ArtProps.binder(dress, Vector3(noc.x - 2.0, 0.76, F.NOC_ROWS[0] + 0.2), 80, "NOC RUNBOOK", false)
 	ArtProps.poster(dress, Vector3(F.NOC.end.x - 3.0, 1.6, F.south(F.NOC) - 0.11), 0,
