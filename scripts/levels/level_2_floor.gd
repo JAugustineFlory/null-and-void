@@ -169,7 +169,9 @@ static func _badge_office(level: Node3D) -> void:
 	var hide := HidingSpot.make(level, at, deg_to_rad(SecurityFloor.yaw("badge_counter")), "desk", Vector3(1.0, 0.9, 0.7))
 	hide.name = "Hide_badge_counter"
 	var r := SecurityFloor.BADGE
-	ArtProps.filing_cabinet(geo, Vector3(r.end.x - 0.4, 0, r.end.y - 0.45), 0.0)
+	# A filing cabinet, drawers facing the room (a block: the floor's dressing adds no solids).
+	var cab := Greybox.box(geo, Vector3(r.end.x - 0.4, 0.66, r.end.y - 0.45), Vector3(0.47, 1.32, 0.62), Color(0.55, 0.56, 0.52), "FilingCabinet")
+	ArtProps.drawer_fronts(cab, Vector3(0, 0, -0.31), Vector2(0.45, 1.3), 0.0, 4)
 	level.idle_spot("badge", SecurityFloor.mid(r, 1.0), Vector3(r.size.x - 0.4, 2.0, r.size.y - 0.4))
 
 
