@@ -441,12 +441,20 @@ func test_elevator_landing() -> void:
 	a.open(true)
 	level._arm_landing()
 	await _frames(2)
+	# Movement's hatch climb (stood in by a stub), fitted while the car sits at its sill.
+	var climb := ClimbStub.new()
+	climb.a = st.hatch_rim()
+	climb.b = st.roof_spot()
+	var rim0: Vector3 = climb.a
+	st.link_hatch_climb(climb)
 	var ways := []
 	st.released_by.connect(func(how): ways.append(how))
 	level._ride_landing()
 	await _until(func(): return st.stalled, 600)
+	check(climb.a.is_equal_approx(st.hatch_rim()) and climb.b.is_equal_approx(st.roof_spot()) and is_equal_approx(climb.a.y - rim0.y, ElevatorStall.RISE),
+		"stuck a metre up, the hatch climb's ends rise with the car")
 	await _press(level, st.hatch)
-	check(st.hatch.is_open, "pushed open, the hatch is a way out")
+	check(st.hatch.is_open and climb.active, "pushed open, the hatch is a way out")
 	p.global_position = b.to_global(Vector3(-0.6, st.roof_y() + 0.1, 1.0))
 	await _frames(10)
 	check(b.to_local(p.global_position).y > Elevator.SIZE.y, "the car's roof holds you")
@@ -469,6 +477,7 @@ func test_elevator_landing() -> void:
 	q.transform = Transform3D(Basis.IDENTITY, st._shaft.to_global(Vector3(bay.get_center().x, big.stand / 2.0 + 0.05, -0.05)))
 	q.exclude = [p.get_rid()]
 	check(space.intersect_shape(q).is_empty(), "and the doorway is clear for the largest body: step out")
+	climb.free()
 	await _free(level)
 
 
@@ -479,6 +488,8 @@ class PryStub extends Node:
 
 class ClimbStub extends Node:
 	var active := true
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
 
 
 func lift_contains(e: Elevator, p: Node3D) -> bool:
