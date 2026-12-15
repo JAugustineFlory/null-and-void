@@ -1,0 +1,1 @@
+- **Added:** a drink from a water cooler leaves you holding its paper cup.

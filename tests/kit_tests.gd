@@ -595,11 +595,14 @@ func test_prop_use() -> void:
 	await _press(level, water)
 	check(p.stamina == Player.STAMINA_MAX and not p.winded and absf(p.health - 50.0 - PropUse.DRINK_HEALTH) < 2.0 and water.left == 1,
 		"on Normal a drink fills your stamina and mends 25 health, and the cooler has one less")
+	check(p.inventory.has("paper_cup"), "and you keep the paper cup")
 	game.hard_mode = true
 	p.health = 50.0
 	p.stamina = 10.0
 	await _press(level, water)
 	check(p.stamina == Player.STAMINA_MAX and p.health < 52.0 and water.left == 0, "on Hard a drink fills only your stamina")
+	check(level.kit.get_node_or_null("Use_water_paper_cup_1") is GearPickup and Inventory.gear_count(p.inventory.items) == 1,
+		"already holding a cup, the next one is left on the cooler for anyone")
 	check(water.get_prompt(p) == "" and water.left == 0, "once it's empty it offers nothing, for anyone, and no words say so")
 	await _press(level, water)
 	check(water.left == 0 and p.stamina == Player.STAMINA_MAX, "pressing an empty one does nothing")
@@ -732,6 +735,7 @@ func test_coop() -> void:
 	(client.get_meta("water") as PropUse).interact(client.player)
 	check(await _until(func(): return machines.all(func(l): return l.get_meta("water").left == 0), 60) and client.player.stamina > 95.0 and host.player.stamina < 50.0,
 		"a client drinks the last cup: it's gone on every machine, and only the drinker is refreshed")
+	check(client.player.inventory.has("paper_cup") and not host.player.inventory.has("paper_cup"), "and only the drinker keeps the paper cup")
 	# The lift that sticks at its landing: the host arms it, a client climbs down the bay.
 	# Side by side (two bodies on one spot push each other out of the car).
 	for i in machines.size():
