@@ -54,6 +54,8 @@ static func build(level: Node3D) -> void:
 			SecurityFloor.gaps(r, extra.get(k, [])))
 	_side_doors(level)
 	_furniture(level)
+	_badge_office(level)
+	_vestibule_cupboard(level)
 	_lights(level)
 
 
@@ -146,6 +148,45 @@ static func _lights(level: Node3D) -> void:
 		level.add_light("service", Vector3(s.position.x + s.size.x / 2.0, 3.2, sz), 6.0, 0.4)
 	for hall in [SecurityFloor.NORTH_HALL, SecurityFloor.SOUTH_HALL]:
 		level.add_light("service", SecurityFloor.mid(hall, 3.2), 6.0, 0.4)
-	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM]:
+	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM, SecurityFloor.BADGE]:
 		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
 	FlickerLight.attach(level.lights["service"][0], 0.3)
+
+
+## The badge office, where guards' badges are made and the readers' log is kept: its
+## counter (somewhere to hide, under it) and a filing cabinet. The reader, its card and
+## the shift notice come here from the booth (badge_office_* places, Playtest fixes).
+static func _badge_office(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var at := SecurityFloor.at("badge_counter")
+	var turn := Basis(Vector3.UP, deg_to_rad(SecurityFloor.yaw("badge_counter")))
+	var wood := Color(0.42, 0.36, 0.3)
+	# Built facing -Z, turned to face the room: a top on two ends, a modesty panel behind.
+	Greybox.box(geo, at + turn * Vector3(0, 0.98, 0), turn * Vector3(2.4, 0.04, 0.8), wood.lightened(0.15), "CounterTop")
+	for x in [-1.18, 1.18]:
+		Greybox.box(geo, at + turn * Vector3(x, 0.48, 0), (turn * Vector3(0.04, 0.96, 0.8)).abs(), wood, "CounterEnd")
+	Greybox.box(geo, at + turn * Vector3(0, 0.48, 0.37), (turn * Vector3(2.28, 0.96, 0.04)).abs(), wood.darkened(0.1), "CounterBack")
+	var hide := HidingSpot.make(level, at, deg_to_rad(SecurityFloor.yaw("badge_counter")), "desk", Vector3(1.0, 0.9, 0.7))
+	hide.name = "Hide_badge_counter"
+	var r := SecurityFloor.BADGE
+	# A filing cabinet, drawers facing the room (a block: the floor's dressing adds no solids).
+	var cab := Greybox.box(geo, Vector3(r.end.x - 0.4, 0.66, r.end.y - 0.45), Vector3(0.47, 1.32, 0.62), Color(0.55, 0.56, 0.52), "FilingCabinet")
+	ArtProps.drawer_fronts(cab, Vector3(0, 0, -0.31), Vector2(0.45, 1.3), 0.0, 4)
+	level.idle_spot("badge", SecurityFloor.mid(r, 1.0), Vector3(r.size.x - 0.4, 2.0, r.size.y - 0.4))
+
+
+## A tall supply cupboard on the vestibule's west wall: somewhere to hide within 12 m of
+## the panel and SEC-EXIT (watcher.md's rule), its two doors shut on whoever's inside.
+static func _vestibule_cupboard(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var at := SecurityFloor.at("vestibule_cupboard")
+	var yaw := deg_to_rad(SecurityFloor.yaw("vestibule_cupboard"))
+	var turn := Basis(Vector3.UP, yaw)
+	var paint := Color(0.5, 0.52, 0.5)
+	var size := Vector3(0.9, 2.0, 0.6)  # wide, tall, deep, facing -Z before the turn
+	Greybox.box(geo, at + Vector3(0, size.y / 2.0, 0), (turn * size).abs(), paint, "SupplyCupboard")
+	for x in [-0.225, 0.225]:  # two doors, a hair proud of its front, and their handles
+		Greybox.box(geo, at + turn * Vector3(x, 1.0, -size.z / 2.0 - 0.006), (turn * Vector3(0.43, 1.9, 0.01)).abs(), paint.lightened(0.08), "SupplyCupboardDoor")
+		Greybox.box(geo, at + turn * Vector3(signf(x) * 0.03, 1.05, -size.z / 2.0 - 0.02), (turn * Vector3(0.02, 0.14, 0.02)).abs(), Color(0.7, 0.7, 0.68), "SupplyCupboardHandle")
+	var hide := HidingSpot.make(level, at, yaw, "cabinet", size)
+	hide.name = "Hide_vestibule_cupboard"

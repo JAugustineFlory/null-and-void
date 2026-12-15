@@ -1,0 +1,1 @@
+- **Added:** On the security floor, the badge office now stands open, and you can hide under its counter. A tall supply cupboard by the exit door is somewhere to hide while you work the panel.

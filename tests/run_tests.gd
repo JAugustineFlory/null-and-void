@@ -2487,6 +2487,26 @@ func test_security_floor_places() -> void:
 		for other in rooms:
 			if other != rid:
 				check(r.intersection(rooms[other]).get_area() < 0.001, "rooms %s and %s don't overlap" % [rid, other])
+	# Teaching's paper spread: the places the papers move to, and the hides on the way.
+	var badge: Rect2 = sf.BADGE
+	for k in ["badge_office_reader", "badge_office_card", "badge_office_notice"]:
+		var at: Vector3 = sf.at(k)
+		check(absf(at.x - (badge.end.x - 0.1)) < 0.06 and at.z > badge.position.y and at.z < badge.end.y and absf(at.z - sf.DOORS["BADGE"].z) < 0.5 and sf.yaw(k) == 90.0,
+			"%s hangs on the badge office's east wall, across from its door, facing it" % k)
+	check(sf.at("badge_office_card").y < sf.at("badge_office_reader").y and sf.at("badge_office_notice").y > sf.at("badge_office_reader").y, "the card under the reader, the notice above it")
+	var sheet: Vector3 = sf.at("night_desk_sheet")
+	check(absf(sheet.x - Level2Floor.NIGHT_DESK.x) < 0.5 and absf(sheet.z - (sf.RECEPTION.position.y + 0.14)) < 0.02 and absf(sheet.y - 1.45) < 0.05 and sf.yaw("night_desk_sheet") == 180.0,
+		"the sign-in sheet's place: the wall behind the night desk, 1.45 m up, facing the desk")
+	check("badge" in sf.OPEN_ROOMS, "the badge office stands open")
+	var counter = level.get_node_or_null("Hide_badge_counter")
+	var cupboard = level.get_node_or_null("Hide_vestibule_cupboard")
+	check(counter is HidingSpot and counter.tucked and badge.has_point(Vector2(level.to_local(counter.global_position).x, level.to_local(counter.global_position).z)),
+		"you can hide under the badge office's counter")
+	check(cupboard is HidingSpot and cupboard.spot_kind == "cabinet" and sf.space(sf.VESTIBULE, 4).has_point(level.to_local(cupboard.global_position)),
+		"and in the vestibule's supply cupboard")
+	check(sf.at("vestibule_cupboard").distance_to(sf.at("vestibule_panel")) < 12.0 and sf.at("vestibule_cupboard").distance_to(sf.door_at("SEC-EXIT", 0.0)) < 12.0,
+		"the cupboard is within 12 m of the panel and SEC-EXIT (watcher.md)")
+	check(level.get_node_or_null("IdleSpot_badge") != null, "the badge office's staff just stepped out (an idle spot)")
 	var stairs: GDScript = load("res://scripts/world/stairwell.gd")  # loaded here: it reaches the Game autoload
 	check(sf.LIFT_DOOR == Vector2(Elevator.DOORWAY, Elevator.DOOR_H) and sf.STAIR_DOOR == Vector2(stairs.DOOR_W, stairs.DOOR_H),
 		"the lift and stair doorways written out in SecurityFloor match the lifts' and the stairs'")
