@@ -45,6 +45,9 @@ const LIST := [
 	{"id": "secret:boss_coffee", "name": "Drink the Boss's Coffee", "hint": "Help yourself to a cup that wasn't poured for you."},
 	# Floor 10's limit lift (Augustine 2026-11-21: plan/approvals/puzzle-flow-floor-10.md, U72).
 	{"id": "secret:security_through_obscurity", "name": "Security Through Obscurity"},
+	# Floor 14's lift certificate, dated a day that never happened (Augustine 2026-12-14 19:49Z,
+	# plan/approvals/floor-14-lobby-egg-draft.md): for whoever points at the date.
+	{"id": "secret:leap_of_faith", "name": "Leap of Faith", "hint": "Notice a date that never happened."},
 ]
 
 const NOTICE := "Achievement: %s"
