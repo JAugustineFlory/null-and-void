@@ -89,6 +89,9 @@ var _pivot_done := false
 const LEAP_DATE := "02/29/1997"
 ## Lift 1's out-of-service sign (S43), taken down once the lift's back in service.
 var lift_sign: Document
+## The floor's ventilation: the crawlable trunk and the cable trench, their floor
+## tiles and hatch, the supply fan and electrical's fuse cabinet (ServerVents).
+var vents: ServerVents
 
 ## What the floor's case is for, the same words on its page, the chip on screen and
 ## the to-do list once the stuck doors' zone is known.
@@ -261,6 +264,13 @@ func build() -> void:
 	Greybox.label(geo, F.door("SRA-ENTRY") + Vector3(0, 2.75, 0.12), "SERVER ROOM A", 48, Color(0.15, 0.15, 0.2))
 	Greybox.label(geo, F.door("SRA-EXIT") + Vector3(0, 2.75, -0.12), "SERVER ROOM A", 48, Color(0.15, 0.15, 0.2), 180)
 	_build_floor(c, machine, office)
+	# The air: the trunk under the north corridor and the cable trench under Server
+	# Room A, with the floors over their openings laid round them.
+	ServerVents.build(geo)
+	for r: Rect2 in [F.SERVER_ROOM_A, F.SERVER_ROOM_C, F.STAFF_ROOMS.cooling_plant[0]]:
+		ServerVents.cut_floor(geo, r)
+	vents = ServerVents.fit(self)
+	vents.follow_lights(self)
 	_build_door_plates()
 
 	# The controller bank: 4 rows x 2 columns, labeled DC-1 .. DC-8 on the center-aisle end.

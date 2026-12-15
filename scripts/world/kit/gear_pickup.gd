@@ -17,6 +17,7 @@ const SIZES := {
 	"fire_extinguisher": Vector3(0.2, 0.55, 0.2),
 	"screwdriver": Vector3(0.24, 0.06, 0.1),
 	"cable": Vector3(0.32, 0.1, 0.32),
+	"tile_lifter": Vector3(0.3, 0.12, 0.13),
 }
 const DEFAULT_SIZE := Vector3(0.25, 0.12, 0.25)
 
@@ -169,6 +170,20 @@ static func model_of(item_id: String) -> Node3D:
 		"screwdriver":
 			KitPiece._box(root, Vector3(-0.05, 0.015, 0), Vector3(0.1, 0.03, 0.03), Color(0.95, 0.75, 0.1))  # handle
 			KitPiece._box(root, Vector3(0.05, 0.015, 0), Vector3(0.11, 0.008, 0.008), Color(0.7, 0.7, 0.72))  # shaft
+		"tile_lifter":  # floor 14's: a handle over two rubber cups
+			for x in [-0.09, 0.09]:
+				var cup := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.035
+				cm.bottom_radius = 0.055
+				cm.height = 0.03
+				cm.radial_segments = 10
+				cup.mesh = cm
+				cup.position = Vector3(x, 0.015, 0)
+				cup.material_override = Greybox.mat(Color(0.12, 0.12, 0.13))
+				root.add_child(cup)
+				KitPiece._box(root, Vector3(x, 0.05, 0), Vector3(0.03, 0.04, 0.03), Color(0.7, 0.72, 0.74))  # its post
+			KitPiece._box(root, Vector3(0, 0.085, 0), Vector3(0.26, 0.03, 0.035), Color(0.85, 0.6, 0.1))  # the handle
 		_:
 			KitPiece._box(root, Vector3(0, 0.05, 0), Vector3(0.2, 0.1, 0.2), Color(0.4, 0.4, 0.42))
 	return root

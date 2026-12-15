@@ -114,6 +114,7 @@ static func apply(level: LevelBase) -> void:
 	_lived_in(geo, dress)
 	_polish(geo, dress)
 	_corridor_life(geo, dress)
+	_vents(dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -798,3 +799,52 @@ static func _step_ladder(geo: Node3D, pos: Vector3, yaw: float) -> void:
 		m.box(Vector3(0, 0.3 + i * 0.32, 0.1), Vector3(0.4, 0.03, 0.06), alu.darkened(0.08))
 	m.box(Vector3(0, 1.78, 0.07), Vector3(0.5, 0.05, 0.13), Color(0.8, 0.2, 0.12))  # its top cap
 	m.commit(body, "Ladder", true, 0.5, 0.6)
+
+
+## The air (ServerVents): a ribbon tied to every vent the supply comes up through
+## (the openings over the ducts, and each run of perforated tiles in Server Room A's
+## cold aisles), and down in the cable trench, the cable tray along its west wall,
+## with what someone left under it. No words that say where anything is.
+static func _vents(dress: Node3D) -> void:
+	for o in ServerVents.OPENINGS:
+		VentRibbon.make(dress, Vector3(o[1].x + ServerVents.INNER.x / 2.0 + 0.03, 0.0, o[1].y + 0.3), o[1].x * 40.0)
+	for z in F.BANK_ROWS + F.COMPUTE_ROWS:
+		for x0 in [-11.1, -5.6, 2.0, 7.5]:
+			VentRibbon.make(dress, Vector3(F.BANK_AISLE_X + x0 + 0.3, 0.004, z + 0.45 + 0.6 + 0.31), x0 * 40.0 + z * 10.0)
+	# The trench's cable tray: a wire tray high on the west wall, on a bracket every
+	# 1.5 m, cables laid in it.
+	var y: float = ServerVents.Y + 0.84  # its underside
+	var x: float = ServerVents.TRENCH_X - ServerVents.INNER.x / 2.0 + 0.005 + 0.15  # 5 mm off the wall
+	var z0 := ServerVents.TRUNK_Z + ServerVents.INNER.x / 2.0 + 0.3
+	var z1: float = ServerVents.OPENINGS[0][1].y - ServerVents.INNER.x / 2.0 - 0.2
+	var steel := Color(0.55, 0.57, 0.58)
+	var tray := ArtMesh.new()
+	tray.box(Vector3(x, y + 0.005, (z0 + z1) / 2.0), Vector3(0.3, 0.01, z1 - z0), steel)
+	for side in [-1.0, 1.0]:
+		tray.box(Vector3(x + side * 0.145, y + 0.035, (z0 + z1) / 2.0), Vector3(0.01, 0.05, z1 - z0), steel)
+	tray.box(Vector3(x - 0.02, y + 0.032, (z0 + z1) / 2.0), Vector3(0.2, 0.044, z1 - z0 - 0.1), Color(0.15, 0.2, 0.35))  # the cables
+	var n := int((z1 - z0) / 1.5)
+	for i in n + 1:
+		tray.box(Vector3(x, y - 0.015, z0 + 0.1 + i * (z1 - z0 - 0.2) / n), Vector3(0.28, 0.02, 0.03), steel.darkened(0.3))  # a bracket
+	tray.commit(ArtProps._node(dress, Vector3.ZERO, 0, "TrenchTray"), "Tray", false, 0.5, 0.5)
+	# Under it, in felt pen, and on the trench floor below: a snack wrapper and a
+	# flashlight battery (approved 2026-12-14, plan/approvals/hiding-spot-scratches.md).
+	var pen := Label3D.new()
+	pen.name = "TrenchScratch"
+	pen.text = ServerVents.SCRATCH_TEXT
+	pen.font = NotebookArt.hand_font()
+	pen.font_size = 48
+	pen.pixel_size = 0.0005
+	pen.modulate = Color(0.06, 0.07, 0.12)
+	pen.outline_size = 0
+	pen.double_sided = false
+	pen.position = Vector3(x, y - 0.003, ServerVents.SCRATCH.y)
+	pen.rotation_degrees.x = 90.0  # its face down, read by someone headed north on their back
+	dress.add_child(pen)
+	var left := ArtMesh.new()
+	var floor_y: float = ServerVents.Y + 0.01
+	var at := Vector3(ServerVents.TRENCH_X + 0.25, floor_y, ServerVents.SCRATCH.y + 0.3)
+	left.box(at + Vector3(0, 0.004, 0), Vector3(0.11, 0.006, 0.07), Color(0.75, 0.15, 0.12), 25.0)  # the wrapper
+	left.box(at + Vector3(0.01, 0.009, 0.005), Vector3(0.05, 0.002, 0.04), Color(0.95, 0.8, 0.2), 25.0)  # its label
+	left.rod(at + Vector3(-0.2, 0.022, -0.15), at + Vector3(-0.15, 0.022, -0.11), 0.017, Color(0.15, 0.15, 0.16), 8, true)  # the battery
+	left.commit(ArtProps._node(dress, Vector3.ZERO, 0, "TrenchLeftovers"), "Leftovers", false, 0.7)
