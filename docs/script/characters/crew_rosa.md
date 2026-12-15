@@ -1,6 +1,6 @@
 # Rosa Delgado
 
-*Your script for Null & Void: 79 recordings.*
+*Your script for Null & Void: 81 recordings.*
 
 ## Who you are
 
@@ -117,6 +117,18 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *You pick up a desk phone and hear the dial tone, then hang it up.*
 
 "Personal calls on company time? I don't think so."
+
+**[ ] `idle_stepped_out_1.wav`**
+
+*You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Dry.*
+
+"Coat on the chair, coffee poured. That's not a break, that's a fire drill."
+
+**[ ] `idle_stepped_out_2.wav`**
+
+*You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Office-manager disapproval.*
+
+"Somebody's in trouble for leaving that lamp on."
 
 ## Scene 1: Crew commentary: ground floor
 

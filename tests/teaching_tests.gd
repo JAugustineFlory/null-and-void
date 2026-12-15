@@ -1735,6 +1735,8 @@ func walk_level_1(seed_value: int) -> void:
 	check(point_cell(ui, "id", id) and await _until(func(): return level.controller_puzzle.solved, 2.0), "server room: pointing at its id answers the controller's step")
 	# Then the reset's sign-off: how many controllers are faulted, floor-wide.
 	check(_game().current_todo() == level.COUNT_TODO, "server room: once the controller is found, the to-do asks for the sign-off's count")
+	# WARDEN's printout is on the print room's line printer (W16): read where it lies.
+	read_paper(level, "WARDEN DIAGNOSTICS")
 	h = await solve(level, ui, level.count_puzzle, false, 3, "", false, func(): return level.counted)
 	check(h >= 0 and h <= rescue_tier(level.count_puzzle), "server room: a lost player counts the faulted controllers once a hint gives the query (hints %d)" % h)
 	check(point_cell(ui, "", str(level.faulted)) and await _until(func(): return level.count_puzzle.solved, 2.0), "server room: pointing at the number logs the count")

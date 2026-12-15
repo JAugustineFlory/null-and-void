@@ -122,6 +122,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/ground_carry_tests.gd")
 			await _run_file("res://tests/ground_scale_tests.gd")
 			await _run_file("res://tests/ground_keys_tests.gd")
+			await _run_file("res://tests/ground_finds_tests.gd")
 		"clipping": await _run_file("res://tests/clipping_tests.gd")
 
 
@@ -225,6 +226,7 @@ func _group_floor_14() -> void:
 	test_level_1_data_every_seed()
 	await test_server_floor_places()
 	await test_level_1_scene()
+	await test_level_1_leap_of_faith()
 	await test_level_1_book_huddle()
 	# The case in the corner on every floor, solo and with two players on floor 14.
 	await _run_file("res://tests/case_floor_tests.gd")
@@ -240,6 +242,7 @@ func _group_chapters() -> void:
 func _group_sound() -> void:
 	await _run_file("res://tests/sound_tests.gd")
 	await test_coop_touch_sounds()
+	await test_coop_stepped_out()
 
 
 ## Co-op: a teammate using something is heard on every machine, and every machine is
@@ -274,6 +277,46 @@ func test_coop_touch_sounds() -> void:
 	await _coop_close(worlds)
 
 
+## Co-op: a floor marks a stepped-out room (LevelBase.idle_spot), and the line the
+## host decides on is said on every machine, as the same crew member.
+func test_coop_stepped_out() -> void:
+	_game().new_run(5)
+	var worlds := await _coop_worlds(1)
+	var levels := await _coop_load(worlds, "res://scenes/level_1.tscn")
+	var room := ""
+	for r in 60:
+		if SteppedOut.picked("test_office_%d" % r, 5):
+			room = "test_office_%d" % r
+			break
+	var said := []
+	var spots := []
+	for i in 2:
+		var stub := SaidStub.new()
+		levels[i].add_child(stub)
+		said.append(stub.said)
+		spots.append(levels[i].idle_spot(room, Vector3(300, 1, 300), Vector3(4, 2, 4)))
+		levels[i].stepped_out.hud = stub
+	check(spots.all(func(sp): return sp.name == "IdleSpot_" + room) and levels[0].stepped_out.run_seed == 5,
+		"a floor marks a stepped-out room with an IdleSpot_<room> trigger, for this run")
+	levels[0].stepped_out.slug_of = func(_peer: int) -> String: return "june"
+	SteppedOut.reset(5)
+	levels[0].stepped_out.entered(room, levels[0].player)
+	await _until(func(): return said[0].size() == 1 and said[1].size() == 1, 3.0)
+	var june: Array = VoiceLines.idle_lines("june", "stepped_out").map(func(l): return l["text"])
+	check(said[0].size() == 1 and said[1].size() == 1 and said[0][0] == said[1][0] and said[0][0] in june,
+		"walking into it, the host's pick plays on every machine, in June's words (%s)" % [said])
+	SteppedOut.reset()
+	await _coop_close(worlds)
+
+
+## Stands in for the HUD: notes the text of each line it's asked to say.
+class SaidStub extends Node:
+	var said := []
+
+	func say(_speaker: String, text: String, _seconds: float = -1.0, _turn: int = 0, _start: Callable = Callable()) -> void:
+		said.append(text)
+
+
 ## Floor 22, the security floor (Level 2), outside the lab.
 func _group_floor_22() -> void:
 	test_level_2_data_every_seed()
@@ -304,6 +347,7 @@ func _group_floor_18() -> void:
 	test_level_3_rows_past_cap()
 	await test_stack_labels_apart()
 	await test_level_3_scene()
+	await test_archive_floor_places()
 	await test_level_3_side_rooms_walkable()
 	await test_level_3_safe_room()
 	await test_level_3_shredder()
@@ -1043,6 +1087,8 @@ func test_voice_script() -> void:
 	for slug in VoiceLines.CREW:
 		crew_text.append_array(VoiceLines.CREW[slug]["barks"].values())
 		crew_text.append_array(VoiceLines.CREW[slug].get("props", {}).values().map(func(pl): return pl["text"]))
+		for kind in VoiceLines.CREW[slug].get("idle", {}):
+			crew_text.append_array(VoiceLines.idle_lines(slug, kind).map(func(il): return il["text"]))
 	for slug in VoiceLines.CREW:
 		var first: String = VoiceLines.CREW[slug]["name"].get_slice(" ", 0)
 		for t in crew_text:
@@ -1056,8 +1102,8 @@ func test_voice_script() -> void:
 	var speakers := {}
 	for prop in VoiceLines.PROPS:
 		speakers[prop] = VoiceLines.CREW.keys().filter(func(slug): return not VoiceLines.prop_line(slug, prop).is_empty())
-	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"],
-		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock %s" % [speakers])
+	check(speakers.coffee.size() == 12 and speakers.phone.size() == 12 and speakers.radio == ["june", "walt"] and speakers.punch_clock == ["marcus"] and speakers.snack_jam == ["dana", "sam"],
+		"every crew member reacts to the coffee and the phone; only June and Walt to the radio, only Marcus to the punch clock, only Dana and Sam to a jammed snack machine %s" % [speakers])
 	check(VoiceLines.CREW.values().all(func(m): return m.get("props", {}).keys().all(func(k): return VoiceLines.PROPS.has(k))), "every prop line is for a known prop")
 	var refusers: Array = VoiceLines.CREW.keys().filter(func(slug): return VoiceLines.prop_line(slug, "coffee").get("refuses", false))
 	refusers.sort()
@@ -1067,6 +1113,18 @@ func test_voice_script() -> void:
 	var crew_doc: String = docs[ScriptDocs.CHARACTERS_DIR.path_join(VoiceLines.crew_dir("marcus") + ".md")]
 	check(crew_doc.contains("prop_punch_clock.wav") and crew_doc.contains("\"Ten years of these. Didn't miss it.\"") and not crew_doc.contains("prop_radio.wav"),
 		"each crew member's script has their own prop lines and no one else's")
+	# Stepped-out idle lines (Augustine 2026-12-14 22:16Z, approvals/stepped-out-lines-draft.md):
+	# two each, his own three words for Priya, Mei and Marcus.
+	check(VoiceLines.CREW.values().all(func(m): return m.get("idle", {}).keys().all(func(k): return VoiceLines.IDLE.has(k)))
+		and VoiceLines.CREW.keys().all(func(slug): return VoiceLines.idle_lines(slug, "stepped_out").size() == 2),
+		"every crew member has two stepped-out idle lines, and every idle line is a known kind")
+	check(VoiceLines.idle_lines("priya", "stepped_out")[0]["text"] == "Hello...!" and VoiceLines.idle_lines("mei", "stepped_out")[0]["text"] == "Creepy."
+		and VoiceLines.idle_lines("marcus", "stepped_out")[0]["text"] == "It looks like someone was just here.",
+		"Augustine's own three stepped-out lines are word for word, with Priya, Mei and Marcus")
+	check(crew_doc.contains("idle_stepped_out_1.wav") and crew_doc.contains("\"Nobody walks off a night shift and leaves the lamp on.\"") and not crew_doc.contains("\"Creepy.\""),
+		"each crew member's script has their own idle lines and no one else's")
+	check(ScriptDocs.recording_list_markdown().contains("`crew_mei/idle_stepped_out_1.wav`"), "the recording list has the idle lines")
+	test_stepped_out_rules()
 	check(wrong_file.is_empty(), "lines are only in their own character's script %s" % [wrong_file])
 	var leaks := []
 	for path in docs:
@@ -2312,9 +2370,9 @@ func test_server_floor_places() -> void:
 	root.add_child(level)
 	await process_frame
 	var papers := {"NOC SHIFT LOG": "shift_log", "SERVER ROOM A - DOOR CONTROLLERS": "bank_card", "Reminders": "reminders",
-		"WARDEN DIAGNOSTICS": "warden_printout", "CONTROLLER RESET - SIGN-OFF": "bank_clipboard", "Fire interlock": "interlock_plate",
+		"WARDEN DIAGNOSTICS": "print_room_printer", "CONTROLLER RESET - SIGN-OFF": "bank_clipboard", "Fire interlock": "interlock_plate",
 		"SERVER ROOM B - RACK MONITORING": "rack_card", "FACILITIES - LIGHTING CIRCUITS": "facilities_card", "Coffee fund": "coffee_fund",
-		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign"}
+		"SYSLOG PRINTOUT": "syslog", "OUT OF SERVICE": "lift_sign", "COUNTY ELEVATOR SAFETY BOARD": "lobby_certificate"}
 	var docs: Array = level.find_children("*", "Document", true, false)
 	for title in papers:
 		var name: String = papers[title]
@@ -2341,7 +2399,9 @@ func test_server_floor_places() -> void:
 			"%s: its door is %s, under its sign %s" % [k, "open" if k in sf.OPEN_ROOMS else "locked for the night", sf.SIGNS[k]])
 	var spot: Vector3 = sf.at("print_room_printer")
 	var printer: Array = level.geo.find_children("LinePrinter*", "StaticBody3D", false, false).filter(func(b):
-		return absf(b.position.x - spot.x) < 0.3 and absf(b.position.z - spot.z) < 0.5 and absf(b.position.y * 2.0 - spot.y) < 0.05)
+		return absf(b.position.x - spot.x) < 0.3 and absf(b.position.z - spot.z) < 0.5 and absf(b.position.y) < 0.01)
+	# The paper spot is on the printer's lid (ArtProps.line_printer: its top is about 1.01 m up).
+	check(spot.y > 1.01 and spot.y < 1.015, "the paper spot sits on the line printer's lid (top 1.01 m), clear of it but not floating (%.3f)" % spot.y)
 	check(printer.size() == 1, "the print room's line printer stands under its paper spot")
 	for name in ["bank_card", "bank_clipboard", "print_room_printer"]:
 		var at: Vector3 = sf.at(name)
@@ -2350,6 +2410,30 @@ func test_server_floor_places() -> void:
 			inside = inside or (r as Rect2).has_point(Vector2(at.x, at.z))
 		check(inside and sf.anchor(name).origin == at, "the spot %s, waiting for its paper, is inside a room" % name)
 	level.free()
+
+
+## Floor 14's secret: the arrival car's certificate is dated 02/29/1997. Pointing at
+## that line earns Leap of Faith for the pointer only; any other line earns nothing.
+func test_level_1_leap_of_faith() -> void:
+	print("Floor 14: Leap of Faith (the lift certificate's date)")
+	var net: Node = root.get_node("/root/Net")
+	var was = net.profile
+	net.profile = Profile.new()
+	_game().new_run(7)
+	var level = load("res://scenes/level_1.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var certs: Array = level.find_children("*", "Document", true, false).filter(func(d): return d.title == "COUNTY ELEVATOR SAFETY BOARD")
+	var dated: Array = certs[0].lines().filter(func(l): return str(l.text).contains("02/29/1997")) if certs.size() == 1 else []
+	check(certs.size() == 1 and dated.size() == 1 and not dated[0].has("piece"), "the lobby's lift certificate has one printed line dated 02/29/1997, with no piece on it")
+	var game := _game()
+	game.line_noted.emit("Next inspection due: 02/28/1998", "document")
+	check(not net.profile.earned.has("secret:leap_of_faith"), "pointing at another line earns nothing")
+	game.line_noted.emit(str(dated[0].text) if dated.size() == 1 else "", "document")
+	check(net.profile.earned.has("secret:leap_of_faith") and Achievements.name_of("secret:leap_of_faith") == "Leap of Faith"
+		and Achievements.hint("secret:leap_of_faith") == "Notice a date that never happened.", "pointing at the date earns Leap of Faith, with its approved name and line")
+	level.free()
+	net.profile = was
 
 
 func test_level_1_scene() -> void:
@@ -4412,7 +4496,8 @@ func test_coop_achievements() -> void:
 	check(ids.all(func(id): return ids.count(id) == 1 and (not Cosmetics.unlocked_by(id).is_empty() or Achievements.hint(id) != "" or Achievements.is_secret(id))),
 		"every achievement is one of the unlock ids (or says how to earn it itself, or is a secret), each listed once")
 	check(Achievements.name_of("achievement:floor_18") == "Filed under F", "floor 18's is called what Augustine approved")
-	check(ids.all(func(id): return Achievements.is_secret(id) == (Achievements.hint(id) == "")), "every achievement but a secret says how to earn it")
+	# A secret may carry a line too (floor 14's Leap of Faith): it shows only once found (shown_to).
+	check(ids.all(func(id): return Achievements.is_secret(id) or Achievements.hint(id) != ""), "every achievement but a secret says how to earn it")
 	net.profile = Profile.new()
 	net.profile.earned = ["achievement:floor_18", "secret:roster_thu"]
 	var lobby: Control = load("res://scenes/lobby.tscn").instantiate()
@@ -5272,7 +5357,12 @@ func test_level_2_scene() -> void:
 	p.global_transform = Transform3D(Basis(), Vector3(0, 0.1, 4.0))
 	# Caught: put it right behind the player, out of sight.
 	w.place(Vector3(0, 0, 5.2), p.global_position)
-	for i in 20:
+	# It may still be breaking out of being watched (5 s of bursts, Watcher.stasis_rule):
+	# it moves in jerks with stops between, so wait on the catch, counted in physics
+	# frames (game time, not the runner's clock), with room for the whole break-out.
+	for i in 400:
+		if p.health <= 0.0:
+			break
 		await physics_frame
 	check(p.health <= 0.0, "it gets you if you look away")
 	level.queue_free()
@@ -7921,6 +8011,80 @@ func test_level_3_rows_past_cap() -> void:
 ## The floor on its own: arrive on the landing behind a shut fire door you open, the
 ## stairs down locked, dark stacks with a cause, side rooms whose shelving hides the
 ## back wall until the crank is turned, and the desk's stations.
+## ArchiveFloor holds floor 18's rooms, doorways and named places, and the floor is
+## built from them: every paper lies on its named place, every reader and door stands
+## where the list says, and every doorway is a gap in its room's walls.
+func test_archive_floor_places() -> void:
+	print("Floor 18: rooms and named places (ArchiveFloor)")
+	var af = load("res://scripts/world/archive_floor.gd")
+	_game().new_run(7)
+	var level = load("res://scenes/level_3.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var papers := {"Facilities memo": "facilities_memo", "Push-button locks": "locks_notice", "Retrieval slips": "clipboard",
+		"Clerk's sticky": "clerk_sticky", "Retention review memo": "retention_memo", "Reader tally": "reader_tally",
+		"Stacks lighting notice": "lighting_notice", "Reader exceptions": "exceptions_sheet", "Note on the returns cart": "cart_note",
+		TerminalPolicy.CARD_TITLE: "policy_card"}
+	var docs: Array = level.find_children("*", "Document", true, false)
+	for title in papers:
+		var name: String = papers[title]
+		var found: Array = docs.filter(func(d): return d.title == title)
+		check(found.size() == 1 and level.to_local(found[0].global_position).distance_to(af.at(name)) < 0.01 \
+			and absf(wrapf(found[0].rotation_degrees.y - af.yaw(name), -180.0, 180.0)) < 0.01, "%s lies on its named place, %s" % [title, name])
+		check(af.anchor(name).origin == af.at(name), "%s's anchor is a transform at the same place" % name)
+	for name in ["drawer_labels", "exec_card", "w3_sticky"]:
+		var on: Array = docs.filter(func(d): return level.to_local(d.global_position).distance_to(af.at(name)) < 0.01)
+		check(on.size() == 1, "a paper lies on %s" % name)
+	check(level.to_local(level.desk.global_position).distance_to(af.at("desk_terminal")) < 0.01, "the records desk's terminal is on its named place")
+	# Every reader, from the list and the side rooms', and each one's screen in front of it.
+	var readers: Array = level.geo.find_children("Reader*", "Node3D", false, false).filter(func(n): return not (n is Document))
+	var listed: Array = af.READERS.duplicate()
+	for room in af.SIDE_ROOMS:
+		listed.append(af.side_reader(room))
+	for r in listed:
+		check(readers.any(func(n): return n.position.distance_to(r[0]) < 0.01 and absf(wrapf(n.rotation_degrees.y - r[1], -180.0, 180.0)) < 0.01),
+			"the %s reader at %s is where ArchiveFloor says" % [r[2], r[0]])
+	check(readers.size() == listed.size(), "and there are no others (%d of %d)" % [readers.size(), listed.size()])
+	# Each door in its doorway; each doorway a gap in its room's wall (nothing solid there).
+	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+	for i in 3:
+		await physics_frame
+	for room in af.DOORWAYS:
+		var r: Rect2 = af.rooms()[room]
+		for d in af.DOORWAYS[room]:
+			var along: float = d[1]
+			var at := Vector3()
+			match d[0]:
+				"n": at = Vector3(along, 1.0, af.north(r))
+				"s": at = Vector3(along, 1.0, af.south(r))
+				"w": at = Vector3(af.west(r), 1.0, along)
+				"e": at = Vector3(af.east(r), 1.0, along)
+			var q := PhysicsShapeQueryParameters3D.new()
+			var probe := BoxShape3D.new()
+			probe.size = Vector3(0.3, 0.3, 0.3)
+			q.shape = probe
+			q.transform = Transform3D(Basis(), level.to_global(at))
+			q.collision_mask = 1
+			var hits: Array = space.intersect_shape(q, 8).filter(func(h): return h.collider is StaticBody3D and level.geo.is_ancestor_of(h.collider))
+			check(hits.is_empty(), "%s: the %s wall's doorway at %.1f is open (nothing static in it)" % [room, d[0], along])
+	for room in level.room_doors:
+		var door = level.room_doors[room]
+		var at: Vector3 = level.to_local(door.global_position)
+		var r: Rect2 = af.side_room(room) if af.SIDE_ROOMS.has(room) else af.rooms().get({"SUPPLY": "supply", "SHRED ROOM": "shred", "MICROFICHE": "fiche"}.get(room, ""), Rect2())
+		check(r.grow(0.6).has_point(Vector2(at.x, at.z)), "the %s door stands on its room's wall" % room)
+	for name in af.names():
+		var p: Vector3 = af.at(name)
+		var inside := false
+		for r in af.rooms().values():
+			inside = inside or (r as Rect2).grow(0.2).has_point(Vector2(p.x, p.z))
+		check(inside, "the named place %s is inside a room" % name)
+	var dress = load("res://scripts/art/dress_level_3.gd")  # DressLevel3: by path, it reaches the Game autoload
+	check(af.zone(af.STACKS, 6.0) == dress.STACKS and dress.DARK_CHECK.size() == 12, "the dressing's zones are the floor's rooms")
+	var stairwell = load("res://scripts/world/stairwell.gd")
+	check(af.STAIR_DOOR == Vector2(stairwell.DOOR_W, stairwell.DOOR_H), "the lobby's stair doorways are the stairwells' doors")
+	level.free()
+
+
 func test_level_3_scene() -> void:
 	print("Level 3 scene")
 	_game().new_run(11)
@@ -8721,3 +8885,54 @@ func test_level_1_book_huddles() -> void:
 	check(not h.is_busy() and ["easy_sql_7", "easy_sql_8"].all(func(id): return h.done.has(id)), "each plays once")
 	level.queue_free()
 	await process_frame
+
+
+## The stepped-out rules (SteppedOut, approved 2026-12-14 22:16Z): one chance per
+## room, about one room in four, a character never repeats a line in a run, and
+## nothing while a threat is close. Across many runs.
+func test_stepped_out_rules() -> void:
+	var lines_said := 0
+	var rooms := 0
+	var repeats := []
+	var twice := []
+	for seed in 200:
+		SteppedOut.reset(seed)
+		var said := {}
+		for r in 8:
+			var room := "room_%d" % r
+			rooms += 1
+			var n := SteppedOut.decide(room, "mei", seed)
+			if SteppedOut.decide(room, "mei", seed) != -1:
+				twice.append([seed, room])
+			if n >= 0:
+				lines_said += 1
+				if said.has(n):
+					repeats.append([seed, n])
+				said[n] = true
+	check(twice.is_empty(), "a room gets at most one idle line %s" % [twice.slice(0, 3)])
+	check(repeats.is_empty(), "a character never says the same idle line twice in a run %s" % [repeats.slice(0, 3)])
+	var picked := 0
+	for seed in 200:
+		for r in 8:
+			if SteppedOut.picked("room_%d" % r, seed):
+				picked += 1
+	check(picked > rooms * 0.18 and picked < rooms * 0.32, "about one room in four gets a line (%d of %d)" % [picked, rooms])
+	check(lines_said <= picked and lines_said <= 200 * 2, "and only those, two at most a run per character (%d)" % lines_said)
+	# The same run decides the same way on every replay.
+	var first := []
+	var again := []
+	for out in [first, again]:
+		SteppedOut.reset(7)
+		for r in 20:
+			out.append(SteppedOut.decide("room_%d" % r, "walt", 7))
+	check(first == again, "the same run picks the same rooms and lines")
+	SteppedOut.reset(3)
+	var room_on := ""
+	for r in 40:
+		if SteppedOut.picked("room_%d" % r, 3):
+			room_on = "room_%d" % r
+			break
+	check(room_on != "" and SteppedOut.decide(room_on, "sam", 3, true) == -1 and SteppedOut.decide(room_on, "sam", 3) == -1,
+		"a threat nearby keeps the crew quiet, and the room's chance is spent")
+	check(SteppedOut.decide("room_x", "", 3) == -1 and SteppedOut.decide("room_y", "nobody", 3) == -1, "no character, no line")
+	SteppedOut.reset()

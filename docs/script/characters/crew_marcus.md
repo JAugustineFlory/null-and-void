@@ -1,6 +1,6 @@
 # Marcus Bell
 
-*Your script for Null & Void: 80 recordings.*
+*Your script for Null & Void: 82 recordings.*
 
 ## Who you are
 
@@ -123,6 +123,18 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *You punch a card in a guard's time clock. It stamps the time.*
 
 "Ten years of these. Didn't miss it."
+
+**[ ] `idle_stepped_out_1.wav`**
+
+*You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. Low, already checking the corners.*
+
+"It looks like someone was just here."
+
+**[ ] `idle_stepped_out_2.wav`**
+
+*You walk into a room where the night staff seem to have stepped out a minute ago: a coat on the chair, a coffee half drunk, the desk lamp still on. Nobody's there. A guard who knows.*
+
+"Nobody walks off a night shift and leaves the lamp on."
 
 ## Scene 1: Crew commentary: ground floor
 

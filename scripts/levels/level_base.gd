@@ -60,6 +60,8 @@ var stairs: StairLinks
 var commentary: Commentary
 ## The commentary's puzzle id (Commentary.NUDGES) for a case whose id differs.
 var commentary_ids := {}
+## The crew's idle lines in rooms whose staff stepped out (idle_spot), or null.
+var stepped_out: SteppedOut
 var _commented_case := ""
 var _commented_solved := {}
 var _pause: Control
@@ -317,11 +319,39 @@ func _on_query_failed(_sql: String, result: Dictionary) -> void:
 
 ## The recordings folder for a peer's crew member ("crew_dana"), or "" for none.
 func _crew_voice_dir(peer_id: int) -> String:
+	var slug := _crew_slug(peer_id)
+	return VoiceLines.crew_dir(slug) if slug != "" else ""
+
+
+## A peer's character (PlayableCrew slug), "" if they haven't picked one.
+func _crew_slug(peer_id: int) -> String:
 	var net := get_node_or_null("/root/Net")
 	if net == null or not net.has_method("look_of"):
 		return ""
-	var slug := str(net.look_of(peer_id, maxi(NetPlayers.index_of(peer_id, multiplayer), 0)).get("crew", ""))
-	return VoiceLines.crew_dir(slug) if slug != "" else ""
+	return str(net.look_of(peer_id, maxi(NetPlayers.index_of(peer_id, multiplayer), 0)).get("crew", ""))
+
+
+## A room whose night staff have stepped out (coat on the chair, coffee half full,
+## lamp on): the first player to walk in may say one of their character's idle
+## lines (SteppedOut has the rules). Call it from build() on every machine with the
+## room's id and floor area; the trigger is named IdleSpot_<room>.
+##     idle_spot("break_room", Vector3(12, 1, -4), Vector3(6, 2, 5))
+func idle_spot(room: String, center: Vector3, size: Vector3) -> Trigger:
+	if stepped_out == null:
+		stepped_out = SteppedOut.new()
+		stepped_out.hud = hud
+		stepped_out.sync = sync
+		stepped_out.run_seed = get_node("/root/Game").run_seed
+		stepped_out.slug_of = _crew_slug
+		stepped_out.name_of = func(peer: int) -> String:
+			var net := get_node_or_null("/root/Net")
+			var who: String = net.display_name(peer) if net and net.has_method("display_name") else ""
+			return who if who != "" else "You"
+		add_child(stepped_out)
+	var t := Trigger.create(self, center, size)
+	t.name = "IdleSpot_" + room
+	t.entered.connect(func(body: Node) -> void: stepped_out.entered(room, body))
+	return t
 
 
 ## Someone in the crew found hint spot `id` (a paper read, a .schema run): every
