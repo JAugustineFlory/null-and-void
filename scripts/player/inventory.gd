@@ -37,11 +37,14 @@ const ITEMS := {
 	# "throwable": Combat's throw (right-click, or G) works on it (scripts/combat/).
 	"crowbar": {"name": "Crowbar", "about": "Pries open what's stuck. Heavy.", "throwable": true},
 	"fire_extinguisher": {"name": "Fire extinguisher", "about": "Three good blasts.", "throwable": true},
+	# Floor 14's (plan/floor-14/ventilation.md). Its name and its about line wait on
+	# Augustine's OK (plan/approvals/floor-14-vent-words-draft.md).
+	"tile_lifter": {"name": "Tile lifter", "about": "Two suction cups on a handle. Lifts a raised-floor tile."},
 }
 ## Gear: bulky things carried in your hands, not in a pocket. You carry at most
 ## MAX_GEAR pieces at once (one per hotbar slot), so what to carry is a choice: a full
 ## set of hands swaps for what's on the floor (GearPickup).
-const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher"]
+const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher", "tile_lifter"]
 const MAX_GEAR := HOTBAR_SIZE
 
 ## Every item carried, in the order picked up (the fixed ones first).

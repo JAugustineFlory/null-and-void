@@ -1,0 +1,1 @@
+- **Added:** Floor 14 is ventilated like a real data floor: a cooling plant pushing air under the server rooms, a fuse cabinet in electrical, and a tile lifter in the janitor's closet for anyone who wonders what's under the floor.
