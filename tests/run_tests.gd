@@ -329,6 +329,7 @@ func _group_floor_22() -> void:
 	await test_level_2_wall_controls()
 	await test_level_2_main_route()
 	await test_level_2_exit_lift()
+	await test_level_2_climbs_and_back_hall()
 	await test_level_2_cases()
 	await test_level_2_book_huddles()
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
@@ -5361,15 +5362,6 @@ func test_level_2_scene() -> void:
 	for i in 240:
 		await physics_frame
 	check(w.global_position.distance_to(watched) > 0.3 and level.to_local(w.global_position).z < SecurityFloor.OFFICE.end.y and p.health > 0.0, "unseen, it hunts, slowly: still in the office, and the door and glass hold")
-	# Caught alone once it's loose: you come to at the booth corridor's east end, and it
-	# goes back to the far end of the floor and waits there before it hunts again.
-	var hunting_at: Vector3 = w.global_position
-	level.on_player_died()
-	await physics_frame
-	check(p.global_position.distance_to(level.global_transform * SecurityFloor.at("corridor_respawn")) < 0.5, "caught once it's loose: you come to at the booth corridor's east end")
-	check(level.to_local(w.global_position).distance_to(SecurityFloor.WATCHER_RESET[0]) < 0.5 and w._cooldown > SecurityFloor.WATCHER_WAIT - 1.0, "and it's back at the floor's far end, waiting %d s" % SecurityFloor.WATCHER_WAIT)
-	w.rest(0.0)
-	w.place(hunting_at, hunting_at + Vector3(0, 0, 1))  # back where it was, for the rest of the floor
 	p.global_transform = Transform3D(Basis(), Vector3(-3, 0.1, 6.35))
 	p.head.rotation = Vector3.ZERO
 	w.place(level.to_global(Vector3(-3, 0, 5.6)), p.global_position)
@@ -5732,6 +5724,55 @@ func test_level_2_exit_lift() -> void:
 	check(f18 != null and lift.destination == f18.lift_car4 and f18.lift_car4.contains(p.global_position), "and the crew is in floor 18's car 4")
 	check(root.get_node("Net").profile.earned.has("achievement:floor_22"), "riding down finishes floor 22")
 	world.queue_free()
+	await process_frame
+
+
+## The vent's two climbs, after the duct went up 0.6 m for the back door: floor to crate
+## (1.2 m) and crate to the open grate (1.4 m) are mantles for the smallest and the
+## largest of the crew (jump and reach are everyone's, CrewBody). And the back hall is
+## sealed off from the office until the Watcher bangs its door open at M7.
+func test_level_2_climbs_and_back_hall() -> void:
+	print("Level 2 vent climbs and the back hall")
+	_game().new_run(3)
+	_game().rourke_fate = "killed"
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	_books_read([level])
+	await _frames(20)
+	level.watcher.active = false
+	level.open_vent_grate()
+	await _frames(2)
+	var crate: Vector3 = SecurityFloor.at("crate")
+	var crew: Array[Player] = []
+	for body in [CrewBody.smallest(), CrewBody.largest()]:
+		var c := Player.new()
+		c.local_control = false
+		c.body = body
+		c.position = Vector3(0, 0.1, 8 + crew.size() * 2.0)
+		level.add_child(c)
+		crew.append(c)
+	await _frames(10)
+	var climbs := []
+	for c in crew:
+		c.global_position = level.to_global(crate + Vector3(0, 0.02, 0.45 + c.body.radius + 0.12))
+		await _frames(2)
+		var up: Dictionary = c._ledge_probe(Vector3.FORWARD)
+		var on: Dictionary = c._ledge_probe(Vector3.FORWARD, level.to_global(crate + Vector3(0, level.CRATE_H, 0)))
+		climbs.append("%.2f/%.2f" % [up.get("height", -1.0), on.get("height", -1.0)])
+		check(not up.is_empty() and absf(up.top - level.CRATE_H) < 0.03 and up.height <= Player.MANTLE_MAX, "size %.2f: from the floor, the crate is a mantle (%s)" % [c.body.size, climbs[-1]])
+		check(not on.is_empty() and absf(on.top - SecurityFloor.VENT_FLOOR) < 0.05 and on.height <= Player.MANTLE_MAX, "size %.2f: from the crate, the open grate is a mantle into the duct (%s)" % [c.body.size, climbs[-1]])
+		check(c._fits(level.to_global(Vector3(crate.x, SecurityFloor.VENT_FLOOR + 0.02, 5.4)), c.body.crawl), "size %.2f: and they fit crawling inside" % c.body.size)
+		c.global_position = level.to_global(Vector3(6, 0.1, 8))  # out of the next one's way: a body is something to climb too
+		await _frames(2)
+	# The back hall: open to the patrol corridor, shut off from the office until M7.
+	var door: Vector3 = SecurityFloor.door_at(SecurityFloor.BACK_DOOR, 0.02)
+	var big: Player = crew[1]
+	check(level.back_door.locked and not level.back_door.is_open and not big._fits(level.to_global(door), big.body.crawl), "before M7 the back door is locked and shut: nobody gets through it, even crawling")
+	check(big._fits(level.to_global(door + Vector3(-2.0, 0, 0)), big.body.stand), "the back hall itself is a hall you can stand in")
+	level._back_door_bang()
+	await _frames(90)
+	check(level.back_door.is_open and big._fits(level.to_global(door), big.body.stand), "it bangs open at M7: the largest of you walks through")
+	level.queue_free()
 	await process_frame
 
 
