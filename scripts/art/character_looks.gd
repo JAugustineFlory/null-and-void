@@ -229,6 +229,7 @@ static func terminal_skin(entry: Variant) -> Color:
 static func outfit(slots: Dictionary) -> Dictionary:
 	var look := base()
 	look.name = str(slots.get("name", ""))
+	look.crew = str(slots.get("crew", ""))  # who they play: their build, strength and footsteps
 	look.body = int(slots.get("body", 1)) if int(slots.get("body", 1)) in BODY_TYPES else 1
 	if look.body == 2:
 		look.build = 0.95

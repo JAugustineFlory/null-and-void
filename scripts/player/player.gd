@@ -1889,7 +1889,45 @@ func _footsteps(delta: float, in_vent: bool) -> void:
 
 
 func _noise(loudness: float) -> void:
-	noise_made.emit(global_position, loudness)
+	noise_made.emit(global_position, loudness * loudness_of(self))
+
+
+## Per floor surface (SfxSteps.surface_of: "carpet", "metal", ...), how much
+## louder or quieter movement on it is; 1.0 if it isn't listed. A floor body's
+## own "loudness" meta wins over its surface's. Carpet halves a sprint; on steel
+## (grates, gantries, catwalks) a walk is heard close by. Vents stay 1.0: moving
+## in a duct already makes its own louder noises.
+const SURFACE_LOUDNESS := {"carpet": 0.5, "metal": 2.0}
+
+
+## How loud `who`'s movement is right now: their character (CrewBody.loud) times
+## the floor under them. `who` is a Player, or a teammate's puppet (an enemy on
+## the host hears everyone's sprints: Shredder._listen_to_bodies).
+static func loudness_of(who: Node3D) -> float:
+	var crew := 1.0
+	if who is Player:
+		crew = (who as Player).body.loud
+	elif who.get("peer_id") != null:
+		if not who.has_meta("crew_loud"):
+			who.set_meta("crew_loud", CrewBody.from_look(NetPlayers.look_for(who, int(who.get("peer_id")))).loud)
+		crew = who.get_meta("crew_loud")
+	return crew * surface_loudness(who)
+
+
+## How loud the floor under `who` is to move on (SURFACE_LOUDNESS).
+static func surface_loudness(who: Node3D) -> float:
+	if not who.is_inside_tree():
+		return 1.0
+	var from := who.global_position + Vector3.UP * 0.2
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.6, 1)
+	if who is CollisionObject3D:
+		q.exclude = [(who as CollisionObject3D).get_rid()]
+	var hit := who.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or hit.collider == null:
+		return 1.0
+	if hit.collider.has_meta("loudness"):
+		return float(hit.collider.get_meta("loudness"))
+	return float(SURFACE_LOUDNESS.get(SfxSteps.surface_of(hit.collider), 1.0))
 
 
 # --- Mantle and hang -------------------------------------------------------

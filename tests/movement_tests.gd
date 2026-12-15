@@ -40,6 +40,7 @@ func _run_moves() -> void:
 	await test_crate_stack()
 	await test_pry_doors()
 	await test_hatch()
+	await test_footstep_loudness()
 	await test_desk_hide()
 	await test_stuck_lift()
 	await test_ducts()
@@ -1157,6 +1158,61 @@ func test_hatch() -> void:
 				break
 		check(shut_ok and up, "%s: shut, a jump goes nowhere; open, you jump, catch the rim and pull up onto the roof (y %.2f)" % ["largest body" if big else "standard body", p.global_position.y])
 		await done(a)
+
+
+## Footstep loudness: who you play changes how far your movement carries. Kit,
+## the free-runner, is the quietest; the heaviest is the loudest; the spread is
+## modest. A floor's own loudness (carpet, steel) scales it too.
+func test_footstep_loudness() -> void:
+	print("Movement: footstep loudness")
+	var louds := {}
+	var heaviest := ""
+	for slug in PlayableCrew.slugs():
+		var b := CrewBody.of_crew(slug)
+		louds[slug] = b.loud
+		if heaviest == "" or b.pounds > CrewBody.of_crew(heaviest).pounds:
+			heaviest = slug
+	var quietest: String = louds.keys().reduce(func(m, k): return k if louds[k] < louds[m] else m)
+	var loudest: String = louds.keys().reduce(func(m, k): return k if louds[k] > louds[m] else m)
+	check(quietest == "kit" and loudest == heaviest, "Kit is the quietest, %s (the heaviest) the loudest" % heaviest)
+	check(louds[loudest] / louds[quietest] < 1.5 and is_equal_approx(CrewBody.new(1.0).loud, 1.0), "a modest spread (%.2f to %.2f), and a standard body is 1.0" % [louds[quietest], louds[loudest]])
+	check(absf(louds["marcus"] - 1.0) < 0.05 and louds["marcus"] < louds["walt"] and louds["marcus"] < louds["luis"], "Marcus, the old night guard, walks softer than his weight (%.2f, below Walt and Luis)" % louds["marcus"])
+	# In a game the body comes from your saved loadout's look: it must still know who you play.
+	var game_look := NetPlayers.loadout_look(Cosmetics.clean({"crew": "kit"}, 0))
+	check(str(game_look.get("crew", "")) == "kit" and is_equal_approx(CrewBody.from_look(game_look).loud, louds["kit"]), "a game look keeps who you play (%s), so Kit's steps stay quiet" % str(game_look.get("crew", "<none>")))
+	var heard := {}
+	for slug in ["kit", heaviest]:
+		var a := arena()
+		var p := _spawn_sized(a, Vector3(0, 0.05, 6), CrewBody.of_crew(slug))
+		var top := [0.0]
+		p.noise_made.connect(func(_at, l): top[0] = maxf(top[0], l))
+		await frames(5)
+		p.controls.sprint = true
+		p.controls.move = Vector2(0, -1)
+		await frames(90)
+		heard[slug] = top[0] * Shredder.HEAR_RANGE
+		await done(a)
+	check(heard["kit"] > 0.0 and heard["kit"] < heard[heaviest], "Kit's sprint is heard from %.1f m, %s's from %.1f m" % [heard["kit"], heaviest, heard[heaviest]])
+	var a := arena()
+	var carpet := Greybox.box(a, Vector3(0, 0.01, -10), Vector3(4, 0.02, 4), Color.DARK_RED, "Rug")
+	carpet.set_meta("loudness", 0.5)
+	var p := spawn(a, Vector3(0, 0.05, 0))
+	await frames(5)
+	var on_floor := Player.loudness_of(p)
+	p.global_position = Vector3(0, 0.1, -10)
+	await frames(10)
+	check(is_equal_approx(on_floor, 1.0) and is_equal_approx(Player.loudness_of(p), 0.5), "a floor marked half as loud halves it (%.2f)" % Player.loudness_of(p))
+	await done(a)
+	# By what a floor is made of: carpet quiet, steel loud.
+	var by_surface := {}
+	for what in ["Rug", "SteelGrate"]:
+		var b := arena()
+		Greybox.box(b, Vector3(0, 0.01, -10), Vector3(4, 0.02, 4), Color.DARK_RED, what)
+		var q := spawn(b, Vector3(0, 0.1, -10))
+		await frames(10)
+		by_surface[what] = snappedf(Player.loudness_of(q), 0.01)
+		await done(b)
+	check(by_surface["Rug"] < 1.0 and by_surface["SteelGrate"] > 1.0, "carpet is quieter, steel louder (%s)" % str(by_surface))
 
 
 ## E9 on a real lift that sticks (ElevatorStall), fitted with PryDoors.fit: out

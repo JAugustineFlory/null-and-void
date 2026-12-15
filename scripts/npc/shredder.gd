@@ -315,7 +315,7 @@ func _listen_to_bodies(delta: float) -> void:
 			moved.y = 0.0
 			var speed := moved.length() / maxf(delta, 0.001)
 			if speed > Player.WALK_SPEED + 0.5 and speed < TELEPORT_SPEED and not CrewVitals.is_down(p):
-				hear(now, SPRINT_LOUDNESS)
+				hear(now, SPRINT_LOUDNESS * Player.loudness_of(p))  # who they are, and the floor
 		_last_pos[p] = now
 	for p in _last_pos.keys():
 		if not seen.has(p):
