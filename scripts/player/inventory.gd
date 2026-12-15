@@ -37,8 +37,8 @@ const ITEMS := {
 	# "throwable": Combat's throw (right-click, or G) works on it (scripts/combat/).
 	"crowbar": {"name": "Crowbar", "about": "Pries open what's stuck. Heavy.", "throwable": true},
 	"fire_extinguisher": {"name": "Fire extinguisher", "about": "Three good blasts.", "throwable": true},
-	# Floor 14's (plan/floor-14/ventilation.md). Its name and its about line wait on
-	# Augustine's OK (plan/approvals/floor-14-vent-words-draft.md).
+	# Floor 14's (plan/floor-14/ventilation.md). Its name approved 2026-12-15
+	# (plan/approvals/floor-14-vent-words-draft.md); its about line waits on his OK.
 	"tile_lifter": {"name": "Tile lifter", "about": "Two suction cups on a handle. Lifts a raised-floor tile."},
 }
 ## Gear: bulky things carried in your hands, not in a pocket. You carry at most

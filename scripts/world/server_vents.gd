@@ -54,8 +54,8 @@ const LIGHT_GROUP := "engineering"
 ## The tile lifter, on top of the janitor's cart.
 const LIFTER := Vector3(-15.6, 1.0, 22.34)
 const TILE_LIFTER := "tile_lifter"
-## Words. Floor G's, approved (plan/approvals/v0.10-vent-strings.md), and the tile's,
-## new (plan/approvals/floor-14-vent-words-draft.md).
+## Words. Floor G's, approved (plan/approvals/v0.10-vent-strings.md), and the tile's
+## and the fuses', approved 2026-12-15 (plan/approvals/floor-14-vent-words-draft.md).
 const LIFT := "Lift the floor grille"
 const PUSH := "Push the grille up"
 const LIFT_TILE := "Lift the tile with the tile lifter"
