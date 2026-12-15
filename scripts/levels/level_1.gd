@@ -84,6 +84,9 @@ var pace_s := 60.0
 var _side_waiting := {}
 ## Rourke's pivot lines have played (M6), on the walk out through the rear exit.
 var _pivot_done := false
+## The arrival car's certificate says it was inspected on a day that never
+## happened (1997 wasn't a leap year). Whoever points at it earns Leap of Faith.
+const LEAP_DATE := "02/29/1997"
 ## Lift 1's out-of-service sign (S43), taken down once the lift's back in service.
 var lift_sign: Document
 
@@ -193,6 +196,7 @@ func build() -> void:
 	game.set_blank("hot_rack", SLOT_HOT, NO_LINE, hot_rack, {"column": "id", "values": [hot_rack], "rows": [{"id": hot_rack}]})
 	game.answer_found.connect(_on_answer_found)
 	game.cell_missed.connect(_on_cell_missed)
+	game.line_noted.connect(_on_line_noted)
 
 	var floor_c := Color(0.32, 0.33, 0.35)
 	var wall_c := Color(0.5, 0.52, 0.55)
@@ -309,6 +313,17 @@ func build() -> void:
 	terminal.queried.connect(_on_query)
 	StickyNote.on_monitor(terminal, "where_and")
 	# Lift 1's doors, on the way the crew will need: the same fault as the self-test's (S43).
+	# The arrival car's inspection certificate, framed beside its doors in the lobby
+	# (words approved 2026-12-14, plan/approvals/floor-14-lobby-egg-draft.md).
+	Document.place(geo, F.at("lobby_certificate"), F.yaw("lobby_certificate"), "COUNTY ELEVATOR SAFETY BOARD", [
+		"CERTIFICATE OF INSPECTION",
+		"Car No. 2 (Passenger)",
+		"Capacity: 3,500 lb / 23 persons",
+		"Last inspected: %s" % LEAP_DATE,
+		"Next inspection due: 02/28/1998",
+		"Inspector: R. Ostrander, No. 1187",
+		"POST IN CAR OR LOBBY",
+	], false, "laminated", Vector2(0.3, 0.4))
 	lift_sign = Document.place(geo, F.at("lift_sign"), F.yaw("lift_sign"), "OUT OF SERVICE", [
 		"OUT OF SERVICE",
 		"Controller fault.",
@@ -1653,3 +1668,10 @@ func _on_elevator_closed() -> void:
 
 func on_player_died() -> void:
 	player.respawn(global_transform * Transform3D(Basis(), F.at("respawn")))
+
+
+## This player pointed at a line (their own notebook, their own machine): the lift
+## certificate's impossible date earns Leap of Faith, for them alone.
+func _on_line_noted(text: String, _kind: String) -> void:
+	if text.contains(LEAP_DATE):
+		get_node("/root/Net").earn("secret:leap_of_faith", hud)
