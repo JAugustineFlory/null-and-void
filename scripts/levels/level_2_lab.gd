@@ -49,16 +49,16 @@ const BARK_GAP := 3.5
 ## Lines for Augustine's approval: see plan/approvals/combat-strings.md.
 const FIGHT_NOTICE := "Click to strike. Right-click as he swings to block."
 
-## Rourke's walk up from the arrival car (level space), and where he stands.
-## He stops past the lab door, so the badge reader is on the crew's side of him.
-const LEAD_PATH := [Vector3(5.0, 0, 8), Vector3(0, 0, 8), Vector3(-9, 0, 8), Vector3(-9, 0, -1.8)]
-const AT_DOOR := Vector3(-9, 0, -1.8)
-const BY_COAT := Vector3(-14.6, 0, -2.0)
-const OUTSIDE := Vector3(-9.0, 0, -1.4)
-const ROUND_BACK := [Vector3(-9, 0, 9), Vector3(-17, 0, 9), Vector3(-17, 0, 0)]
-const BEHIND_REAR := Vector3(-17, 0, 0)
-const INSIDE_REAR := Vector3(-15, 0, 0)
-const RESPAWN := Vector3(-12.2, 0.1, 1.6)
+## Rourke's walk up from the arrival car (level space), and where he stands
+## (SecurityFloor). He stops past the lab door, so the badge reader is on the crew's
+## side of him.
+const LEAD_PATH := SecurityFloor.LEAD_PATH
+const AT_DOOR := SecurityFloor.AT_LAB_DOOR
+const BY_COAT := SecurityFloor.BY_COAT
+const OUTSIDE := SecurityFloor.OUTSIDE_LAB
+const ROUND_BACK := SecurityFloor.ROUND_BACK
+const BEHIND_REAR := SecurityFloor.BEHIND_REAR
+const INSIDE_REAR := SecurityFloor.INSIDE_REAR
 ## Well inside the lab, clear of the main doorway's guard: where the whole crew has to
 ## be before he walks out and the door locks.
 const INSIDE_BOX := AABB(Vector3(-16, -1, -4), Vector3(5.7, 4, 8))
@@ -179,8 +179,8 @@ static func door_puzzle_for(zone: String) -> Puzzle:
 func _build() -> void:
 	var geo: Node3D = level.geo
 	door_puzzle = door_puzzle_for(zone)
-	level.add_door("SECLAB-B", Vector3(-10.2, 1.2, 0), Vector3(0.15, 2.4, 1.8))
-	level.add_door("SECLAB-B-REAR", Vector3(-15.8, 1.2, 0), Vector3(0.15, 2.4, 1.8))
+	level.add_door("SECLAB-B", SecurityFloor.door_at("SECLAB-B", 1.2), Vector3(0.15, 2.4, 1.8))
+	level.add_door("SECLAB-B-REAR", SecurityFloor.door_at("SECLAB-B-REAR", 1.2), Vector3(0.15, 2.4, 1.8))
 	# Outside, in the patrol corridor: the room's name, its door plate, and the badge reader.
 	Greybox.label(geo, Vector3(-9.88, 2.7, 0), "SECURE LAB B", 48, Color(0.75, 0.75, 0.7), 90)
 	Greybox.panel(geo, Vector3(-9.89, 1.75, -1.25), Vector3(0.01, 0.16, 0.36), Color(0.75, 0.72, 0.6))
@@ -200,7 +200,7 @@ func _build() -> void:
 
 	# Inside: her desk and terminal on the north wall, the bench along the south.
 	Greybox.box(geo, Vector3(-13, 0.4, -3.2), Vector3(2.4, 0.8, 0.9), Color(0.4, 0.4, 0.42), "ValeDesk")
-	terminal = Terminal.spawn(geo, Vector3(-13.4, 0.8, -3.2), 0, "VALE_I  -  SECURE LAB B", level.db, level.terminal_ui)
+	terminal = Terminal.spawn(geo, SecurityFloor.at("vale_terminal"), SecurityFloor.yaw("vale_terminal"), "VALE_I  -  SECURE LAB B", level.db, level.terminal_ui)
 	terminal.puzzles = [door_puzzle]
 	terminal.boot_lines = [
 		"HALCYON DATA SYSTEMS  -  WARDEN v3.1  -  SECURE LAB B",
@@ -235,7 +235,7 @@ func _build() -> void:
 	rourke = Rourke.new()
 	rourke.name = "LabRourke"
 	rourke.visible = false
-	rourke.position = Vector3(6.9, 0, 7.2)
+	rourke.position = SecurityFloor.ROURKE_START
 	rourke.down_time = 1.0e9  # in the lab he stays down: the crew decides what happens to him
 	rourke.can_tie = func(p): return cable_holders.has(level.players.id_of(p))
 	level.add_child(rourke)
@@ -265,7 +265,7 @@ func _place_zone() -> void:
 	_stamps.clear()
 	switches.clear()
 	_plate = Greybox.label(geo, Vector3(-9.88, 1.75, -1.25), "SECLAB-B\nCTRL ZONE %s" % zone, 22, Color(0.2, 0.2, 0.2), 90)
-	_card = Document.place(geo, Vector3(-12.2, 1.4, 3.68), 0, "Secure Lab B door card", [
+	_card = Document.place(geo, SecurityFloor.at("lab_door_card"), SecurityFloor.yaw("lab_door_card"), "Secure Lab B door card", [
 		"SECURE LAB B  -  DOORS",
 		"Main and rear doors: controller zone %s" % zone,
 		"Lockdown latches the main door's controller.",
@@ -1042,7 +1042,7 @@ func _warden(id: String) -> void:
 
 ## Where someone who dies in the lab comes to.
 func respawn_point() -> Transform3D:
-	return level.global_transform * Transform3D(Basis(), RESPAWN)
+	return level.global_transform * SecurityFloor.anchor("lab_respawn")
 
 
 ## Solo, a lost fight starts over from the rear door.

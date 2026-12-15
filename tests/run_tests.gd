@@ -322,6 +322,7 @@ func _group_floor_22() -> void:
 	test_level_2_data_every_seed()
 	test_level_2_hints()
 	test_level_2_badge_route()
+	await test_security_floor_places()
 	await test_level_2_scene()
 	await test_level_2_routes()
 	await test_level_2_wall_controls()
@@ -2409,6 +2410,75 @@ func test_server_floor_places() -> void:
 		for r in sf.rooms().values() + sf.staff_rooms().values():
 			inside = inside or (r as Rect2).has_point(Vector2(at.x, at.z))
 		check(inside and sf.anchor(name).origin == at, "the spot %s, waiting for its paper, is inside a room" % name)
+	level.free()
+
+
+## Floor 22's rooms and named places (SecurityFloor): every paper, terminal, keypad and
+## door is built where SecurityFloor says, so the rebuild can move them all from there.
+func test_security_floor_places() -> void:
+	print("Floor 22: rooms and named places (SecurityFloor)")
+	var sf = load("res://scripts/world/security_floor.gd")
+	_game().new_run(7)
+	_game().rourke_fate = "killed"
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var near := func(node: Node3D, name: String) -> bool:
+		return level.to_local(node.global_position).distance_to(sf.at(name)) < 0.01
+	var turned := func(node: Node3D, name: String) -> bool:
+		return absf(wrapf(node.global_rotation_degrees.y - level.global_rotation_degrees.y - sf.yaw(name), -180.0, 180.0)) < 0.01
+	var papers := {"Lockdown PIN policy": "lockdown_policy", "Badge reader card": "reader_card", "NIGHT SHIFT SIGN-IN      DATE: 10/15": "sign_in_sheet",
+		"Camera system card": "camera_card", "WARDEN manual, p.12": "warden_manual", "Masking tape": "masking_tape",
+		"Door controller card": "door_card", "Incident statement": "incident_statement", "Night shift roster": "night_roster",
+		"Secure Lab B door card": "lab_door_card"}
+	var docs: Array = level.find_children("*", "Document", true, false)
+	for title in papers:
+		var name: String = papers[title]
+		var found: Array = docs.filter(func(d): return d.title == title)
+		check(found.size() == 1 and near.call(found[0], name) and turned.call(found[0], name), "%s lies on its named place, %s" % [title, name])
+		check(sf.anchor(name).origin == sf.at(name), "%s's anchor is a transform at the same place" % name)
+	var notice = level.geo.find_child("ShiftChangeNotice", true, false)
+	check(notice != null and near.call(notice, "shift_notice"), "the shift-change notice is on its named place")
+	for name in ["keyboard_tray_note", "bezel_note"]:
+		var on: Array = docs.filter(func(d): return d.title == "Sticky note" and near.call(d, name))
+		check(on.size() == 1, "a sticky note is on %s" % name)
+	var card = level.geo.find_child("PolicyCard", true, false)
+	check(card != null and near.call(card, "policy_card"), "the policy card is on the booth desk's named place")
+	check(near.call(level.booth, "booth_terminal") and near.call(level.panel, "vestibule_panel") and near.call(level.lab.terminal, "vale_terminal"),
+		"the booth, the vestibule panel and Vale's terminal are on their named places")
+	check(near.call(level.office_pad, "office_pad") and near.call(level.exit_pad, "exit_pad") and near.call(level.seal_button, "seal_button"),
+		"both keypads and the seal button are on their named places")
+	check(near.call(level.vent_grate, "vent_grate") and near.call(level.vent_hatch, "vent_hatch") and near.call(level.screwdrivers, "key_box"),
+		"the vent's grate and hatch and the screwdrivers are on their named places")
+	check(near.call(level.arrival_lift, "arrival_lift") and near.call(level.exit_lift, "exit_lift"), "both lifts are on their named places")
+	check(level.spawn.is_equal_approx(sf.anchor("spawn")), "players start on the spawn's named place, facing out of the car")
+	var all_doors: Array = level.find_children("*", "Door", true, false)
+	for id in sf.DOORS:
+		var door = level.doors.get(id)
+		if door == null:  # the side rooms' plain doors aren't in the doors table
+			var by_id: Array = all_doors.filter(func(d): return d.door_id == id)
+			door = by_id[0] if by_id.size() == 1 else null
+		check(door != null, "door %s is built" % id)
+		if door == null:
+			continue
+		var at: Vector3 = level.to_local(door.global_position)
+		var spot: Vector3 = sf.DOORS[id]
+		check(Vector2(at.x, at.z).distance_to(Vector2(spot.x, spot.z)) < 0.8, "door %s stands in its doorway" % id)
+		var r: Rect2 = sf.rooms()[sf.DOOR_ROOMS[id]]
+		check(r.grow(0.3).has_point(Vector2(spot.x, spot.z)) and not r.grow(-0.3).has_point(Vector2(spot.x, spot.z)),
+			"door %s is in a wall of the room it opens into, %s" % [id, sf.DOOR_ROOMS[id]])
+	for rid in sf.rooms():
+		var r: Rect2 = sf.rooms()[rid]
+		check(r.size.x > 0 and r.size.y > 0, "room %s has a size" % rid)
+	for stage in sf.STAGES:
+		var at: Vector3 = sf.STAGES[stage][0]
+		check(sf.OFFICE.has_point(Vector2(at.x, at.z)), "the Watcher's %s stage is in the office" % stage)
+	for name in ["vestibule_respawn", "lab_respawn", "spawn"]:
+		var at: Vector3 = sf.at(name)
+		var inside := false
+		for r in sf.rooms().values():
+			inside = inside or (r as Rect2).has_point(Vector2(at.x, at.z))
+		check(inside or name == "spawn", "the place %s is inside a room" % name)
 	level.free()
 
 
