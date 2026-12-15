@@ -1,0 +1,1 @@
+- **Changed:** On floor 18 the reading room, microfiche room, workroom and archivist's office are carpeted, so footsteps there are quieter. The steel shelf tops, the conveyor and Mercer's stair ring out louder.

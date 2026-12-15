@@ -27,6 +27,8 @@ static var HALL_W := F.zone(F.HALL_W, 3.5)
 static var HALL_E := F.zone(F.HALL_E, 3.5)
 static var NORTH := F.zone(F.NORTH, 3.5)
 static var SHRED := F.zone(F.SHRED, 3.9)
+static var WORKROOM := F.zone(F.STAFF_ROOMS["workroom"][0], 3.5)
+static var ARCHIVIST := F.zone(F.STAFF_ROOMS["archivist"][0], 3.5)
 static var FICHE := F.zone(F.FICHE, 3.5)
 static var SUPPLY := F.zone(F.SUPPLY, 3.5)
 ## The three big side rooms and the safe rooms that can be behind them (all of
@@ -61,6 +63,8 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["DoorWedge"], "mat": ArtPalette.flat(Color(0.55, 0.4, 0.22), 0.8)},
 		{"names": ["Floor"], "zone": READING, "mat": ArtPalette.surface("carpet", Color(1.1, 1.0, 0.78))},
 		{"names": ["Floor"], "zone": FICHE, "mat": ArtPalette.surface("carpet", Color(0.95, 0.95, 1.05))},
+		{"names": ["Floor"], "zone": WORKROOM, "mat": ArtPalette.surface("carpet", Color(0.9, 0.95, 1.0))},
+		{"names": ["Floor"], "zone": ARCHIVIST, "mat": ArtPalette.surface("carpet", Color(1.05, 0.92, 0.85))},
 		{"names": ["Floor"], "zone": STACKS, "mat": ArtPalette.surface("concrete", Color(1.2, 1.2, 1.16))},
 		{"names": ["Ceiling"], "zone": STACKS, "mat": ArtPalette.surface("concrete", Color(0.8, 0.8, 0.8))},
 		{"names": ["Wall_"], "zone": STACKS, "mat": ArtPalette.surface("drywall", Color(0.82, 0.88, 0.9))},

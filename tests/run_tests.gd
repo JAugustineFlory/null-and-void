@@ -8333,6 +8333,18 @@ func test_level_3_scene() -> void:
 	var open_ids: Array = af.OPEN_STAFF.map(func(k): return af.STAFF_ROOMS[k][1])
 	check(staff.all(func(id): return level.doors.has(id) and level.doors[id].locked == not (id in open_ids) and level.doors[id].is_hinged() and level.db.run_silent("SELECT * FROM doors WHERE id = '%s'" % id).is_empty()),
 		"the staff rooms the rebuild adds have ordinary doors, none of them in the doors table: the furnished ones open, the rest locked for now")
+	var steps = load("res://scripts/audio/sfx_steps.gd")
+	var floors: Array = level.geo.get_children().filter(func(b): return String(b.name).begins_with("Floor"))
+	var floor_at := func(x: float, z: float) -> Node:
+		var best: Node = null
+		for b in floors:
+			if best == null or Vector2(b.position.x, b.position.z).distance_to(Vector2(x, z)) < Vector2(best.position.x, best.position.z).distance_to(Vector2(x, z)):
+				best = b
+		return best
+	check(steps.surface_of(floor_at.call(0.0, -4.0)) == "carpet" and steps.surface_of(floor_at.call(-25.0, -3.0)) == "carpet" and steps.surface_of(floor_at.call(25.0, 0.0)) == "carpet",
+		"the reading room, the workroom and the archivist's office are carpeted: a step there is quieter")
+	check(level.stack_units.all(func(u): return steps.surface_of(u) == "metal") and steps.surface_of(floor_at.call(0.0, -30.0)) == "concrete",
+		"the shelf tops are steel (louder), the stacks' floor concrete")
 	var spots: Array = level.find_children("IdleSpot_*", "", false, false).map(func(t): return String(t.name).trim_prefix("IdleSpot_"))
 	spots.sort()
 	check(spots == ["archivist", "break_room", "conservation", "darkroom", "microfiche", "processing", "records_desk", "workroom"], "every place the night shift stepped out from has its idle-line spot (%s)" % [spots])
