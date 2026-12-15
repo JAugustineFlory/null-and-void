@@ -164,7 +164,7 @@ static func _badge_office(level: Node3D) -> void:
 	var turn := Basis(Vector3.UP, deg_to_rad(SecurityFloor.yaw("badge_counter")))
 	var wood := Color(0.42, 0.36, 0.3)
 	# Built facing -Z, turned to face the room: a top on two ends, a modesty panel behind.
-	Greybox.box(geo, at + turn * Vector3(0, 0.98, 0), turn * Vector3(2.4, 0.04, 0.8), wood.lightened(0.15), "CounterTop")
+	Greybox.box(geo, at + turn * Vector3(0, 0.98, 0), (turn * Vector3(2.4, 0.04, 0.8)).abs(), wood.lightened(0.15), "CounterTop")
 	for x in [-1.18, 1.18]:
 		Greybox.box(geo, at + turn * Vector3(x, 0.48, 0), (turn * Vector3(0.04, 0.96, 0.8)).abs(), wood, "CounterEnd")
 	Greybox.box(geo, at + turn * Vector3(0, 0.48, 0.37), (turn * Vector3(2.28, 0.96, 0.04)).abs(), wood.darkened(0.1), "CounterBack")
