@@ -3,19 +3,24 @@ extends Node3D
 ## Receiving's platform scale (floor G), which works: step onto its deck and the
 ## needle swings round to what you weigh, in pounds (CrewBody.pounds: every
 ## character's own, from their height, body type and build). Everybody on the
-## deck adds up, and so does anybody on their shoulders.
+## deck adds up, and so does anybody on their shoulders. A landing reads double
+## for a moment, as on any spring scale, so a crew that jumps and comes down
+## together can kick the needle to the pin (Augustine 2026-12-15,
+## plan/approvals/floor-g-eggs-draft.md: the secret "Off the Scale", and a line
+## from the crew whose work runs on weight limits the first time they weigh in).
 ##
 ## The deck, the column and the dial's housing are dressing (DressGroundBack).
 ## `fit` adds the dial's face, its numbers and the needle, which moves. The host
 ## weighs and every machine's needle follows it.
 
 ## The middle of the deck, on the floor, and the deck itself: its top is DECK.y up,
-## low enough for the smallest of the crew to walk straight onto.
-const AT := Vector3(GroundFloor.RECEIVING.position.x + 3.3, 0.0, GroundFloor.RECEIVING.end.y - 1.4)
-const DECK := Vector3(0.7, 0.06, 0.9)
+## low enough for the smallest of the crew to walk straight onto, and big enough
+## for four of them to stand on clear of the column (a pallet scale).
+const AT := Vector3(GroundFloor.RECEIVING.position.x + 3.3, 0.0, GroundFloor.RECEIVING.end.y - 1.55)
+const DECK := Vector3(1.0, 0.06, 1.2)
 ## The middle of the dial's face from AT, on a column at the deck's south end,
 ## read from the north (from the deck). The housing behind it is HOUSING across.
-const DIAL := Vector3(0, 1.4, 0.354)
+const DIAL := Vector3(0, 1.4, DECK.z / 2.0 - 0.096)
 const HOUSING := 0.22
 const FACE := 0.2
 ## Once round the dial, a number at every hundred and a mark at every ten. The
@@ -31,6 +36,21 @@ const SOUND := "clunk"
 ## teammate's feet somebody on their shoulders is.
 const ON_DECK := 0.03
 const SHOULDERS := Vector2(0.6, 2.1)
+## A landing: somebody who was DROP or more higher within the last AIR seconds
+## comes down onto the deck (or onto shoulders on it), and reads double for
+## LANDING seconds. Stepping up onto the deck is not one.
+const DROP := 0.25
+const AIR := 0.5
+const LANDING := 0.4
+## How near the deck somebody's height is watched for a landing.
+const WATCHED := 3.0
+## The needle against the pin: everybody on the deck when it gets there earns this.
+const PINNED := "secret:off_the_scale"
+## The crew's line here (VoiceLines: each crew member's `props`), said the first
+## time in a run that character has stood on the deck alone for ALONE seconds
+## (the needle's settled by then). Most of the crew say nothing.
+const PROP := "scale"
+const ALONE := 1.5
 
 ## What the needle points at: pounds, the same on every machine.
 var reading := 0
@@ -39,6 +59,24 @@ var numbers: Array[Label3D] = []
 var _angle := 0.0
 var _speed := 0.0
 var _weights := {}
+## Crew (PlayableCrew slugs) who've said their line here this run, on every machine,
+## and each time one was said ([peer, crew, words]).
+var weighed := {}
+var said: Array = []
+## Words of this scale's own, by crew, in place of VoiceLines' (the tests' way to
+## hear a line whoever has one).
+var lines := {}
+# Host: the clock landings are timed by, what stands on the deck and what it comes
+# to, the last heights of everybody near, the landings still being read
+# ([until, pounds]), and who has been alone on the deck for how long.
+var _clock := 0.0
+var _on := {}
+var _stood := 0
+var _heights := {}
+var _landings: Array = []
+var _alone := 0
+var _alone_for := 0.0
+var _voice: Voice
 
 
 ## The dial and its needle, under `parent` (a level, or a node of its own at floor
@@ -62,17 +100,23 @@ static func mark(pounds: float, out: float, proud := 0.0) -> Vector3:
 	return AT + DIAL + Vector3(-sin(a) * out, cos(a) * out, -proud)
 
 
-## Host: what's on the deck right now, in pounds.
+## Host: what stands on the deck right now, in pounds (a landing's extra is not in it).
 func weigh() -> int:
+	var total := 0
+	for p in standing():
+		total += _pounds_of(p)
+	return total
+
+
+## Host: everybody stood on the deck, and anybody on their shoulders.
+func standing() -> Array:
 	var on: Array = []
-	for p in get_tree().get_nodes_in_group("player"):
-		if not (p is Node3D) or p.get_viewport() != get_viewport():
-			continue
+	for p in _near():
 		var feet: Vector3 = to_local(p.global_position) - AT
 		if absf(feet.x) <= DECK.x / 2.0 and absf(feet.z) <= DECK.z / 2.0 and feet.y >= DECK.y - ON_DECK:
 			on.append([feet, p])
 	on.sort_custom(func(a, b): return a[0].y < b[0].y)
-	var total := 0
+	var out: Array = []
 	var counted: Array[Vector3] = []
 	for entry in on:
 		var feet: Vector3 = entry[0]
@@ -82,28 +126,148 @@ func weigh() -> int:
 			return up >= SHOULDERS.x and up <= SHOULDERS.y and Vector2(feet.x - under.x, feet.z - under.z).length() <= 0.4)
 		if held:
 			counted.append(feet)
-			total += _pounds_of(entry[1])
-	return total
+			out.append(entry[1])
+	return out
 
 
-func _physics_process(_delta: float) -> void:
+# The players of this world.
+func _near() -> Array:
+	return get_tree().get_nodes_in_group("player").filter(func(p): return p is Node3D and p.get_viewport() == get_viewport())
+
+
+func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
-	var now := weigh()
-	if now == reading:
+	_clock += delta
+	var on := standing()
+	var stood := 0
+	var ids := {}
+	var landed := false
+	for p in on:
+		var id: int = p.get_instance_id()
+		var pounds := _pounds_of(p)
+		stood += pounds
+		ids[id] = true
+		if not _on.has(id) and _fell(p):
+			_landings.append([_clock + LANDING, pounds])
+			landed = true
+	_on = ids
+	_watch()
+	_landings = _landings.filter(func(l): return l[0] > _clock)
+	var now := stood
+	for l in _landings:
+		now += l[1]
+	# The deck is heard when what stands on it changes or somebody lands, not
+	# when a landing's extra dies away.
+	var heard := landed or stood != _stood
+	_stood = stood
+	if now != reading:
+		var pinned := now >= PIN and reading < PIN
+		var sync := LevelSync.of(self)
+		if sync and sync.level and sync.level.is_ancestor_of(self):
+			sync.run_on(self, &"_read", [now, heard])
+			if pinned:
+				sync.unlock_for(on.map(func(p): return sync.level.players.id_of(p) if sync.level.get("players") else 0).filter(func(peer): return peer != 0), PINNED)
+		else:
+			_read(now, heard)
+	_alone_on(on, delta)
+
+
+# Host: the heights of everybody near the deck, for the last AIR seconds.
+func _watch() -> void:
+	var keep := maxi(1, int(round(AIR * Engine.physics_ticks_per_second)))
+	var seen := {}
+	for p in _near():
+		var feet: Vector3 = to_local(p.global_position) - AT
+		if Vector2(feet.x, feet.z).length() > WATCHED:
+			continue
+		var id: int = p.get_instance_id()
+		var was: Array = _heights.get(id, [])
+		was.append(feet.y)
+		if was.size() > keep:
+			was.pop_front()
+		seen[id] = was
+	_heights = seen
+
+
+# Host: `p` has just come down DROP or more.
+func _fell(p: Node3D) -> bool:
+	var was: Array = _heights.get(p.get_instance_id(), [])
+	return not was.is_empty() and float(was.max()) - (to_local(p.global_position) - AT).y >= DROP
+
+
+# Host: one of the crew alone on the deck, long enough for the needle to settle,
+# says their line (if they have one, and haven't said it this run).
+func _alone_on(on: Array, delta: float) -> void:
+	var who: int = on[0].get_instance_id() if on.size() == 1 and _landings.is_empty() else 0
+	if who != _alone:
+		_alone = who
+		_alone_for = 0.0
+	if who == 0:
+		return
+	var before := _alone_for
+	_alone_for += delta
+	if before >= ALONE or _alone_for < ALONE:
 		return
 	var sync := LevelSync.of(self)
-	if sync and sync.level and sync.level.is_ancestor_of(self):
-		sync.run_on(self, &"_read", [now])
-	else:
-		_read(now)
+	if sync == null or sync.level == null or not sync.level.is_ancestor_of(self):
+		return
+	var peer: int = sync.level.players.id_of(on[0]) if sync.level.get("players") else 0
+	var crew := str(on[0].get("crew")) if on[0].get("crew") != null else ""
+	if crew == "" and sync.level.has_method("_crew_slug"):
+		crew = sync.level._crew_slug(peer)
+	if crew != "" and not weighed.has(crew) and line_for(crew) != "":
+		sync.run_on(self, &"_say", [peer, crew])
 
 
-# Every machine: the load changed.
-func _read(pounds: int) -> void:
+## What `crew` says the first time they weigh in ("" for most of them).
+func line_for(crew: String) -> String:
+	return str(lines.get(crew, VoiceLines.prop_line(crew, PROP).get("text", "")))
+
+
+# Every machine: `peer`, playing `crew`, has read their weight off the dial.
+func _say(peer: int, crew: String) -> void:
+	weighed[crew] = true
+	var level := KitPiece.level_of(self)
+	var hud = level.get("hud") if level else null
+	var text := line_for(crew)
+	said.append([peer, crew, text])
+	if text == "" or hud == null or not hud.has_method("say"):
+		return
+	var net := get_node_or_null("/root/Net")
+	var speaker := str(net.display_name(peer)) if net and net.has_method("display_name") else "You"
+	# Its subtitle waits for a quiet moment; the take, once recorded, starts with it.
+	hud.say(speaker, text, -1.0, HUD.Turn.CAN_WAIT, func() -> float: return _play_take(crew))
+
+
+func _play_take(crew: String) -> float:
+	if not is_inside_tree():
+		return 0.0
+	if _voice == null:
+		_voice = Voice.new()
+		_voice.name = "Voice"
+		add_child(_voice)
+	return _voice.play_prop(crew, PROP)
+
+
+## What the way out needs of the way in (GroundCarry): who has said their line.
+func carried() -> Dictionary:
+	return {"weighed": weighed.keys()}
+
+
+## Starts as `was` (carried()) says.
+func start_as(was: Dictionary) -> void:
+	weighed.clear()
+	for crew in was.get("weighed", []):
+		weighed[str(crew)] = true
+
+
+# Every machine: the dial reads `pounds` now. `heard`: the deck took a load or
+# gave one up.
+func _read(pounds: int, heard := true) -> void:
 	reading = pounds
 	var parent := get_parent()
-	if parent is Node3D and is_inside_tree():
+	if heard and parent is Node3D and is_inside_tree():
 		Sfx.play(parent, SOUND, AT + Vector3(0, DECK.y, 0), -10.0)
 
 

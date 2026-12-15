@@ -48,6 +48,9 @@ const LIST := [
 	# Floor 14's lift certificate, dated a day that never happened (Augustine 2026-12-14 19:49Z,
 	# plan/approvals/floor-14-lobby-egg-draft.md): for whoever points at the date.
 	{"id": "secret:leap_of_faith", "name": "Leap of Faith", "hint": "Notice a date that never happened."},
+	# Floor G's easter eggs (Augustine 2026-12-15 22:44Z, plan/approvals/floor-g-eggs-draft.md).
+	# Receiving's scale: everybody on the deck when the needle hits the pin.
+	{"id": "secret:off_the_scale", "name": "Off the Scale", "hint": "Pin the needle on the receiving scale."},
 ]
 
 const NOTICE := "Achievement: %s"
