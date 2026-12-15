@@ -1797,14 +1797,10 @@ func on_player_died() -> void:
 		if solo:
 			lab.reset_fight()
 		return
-	if reached_vestibule or loose:
-		# Once it's loose, back at the vestibule or the booth corridor's east end, and it
-		# goes back to the far end of the floor and waits there a while before hunting again.
-		var at := "vestibule_respawn" if reached_vestibule else "corridor_respawn"
-		player.respawn(global_transform * SecurityFloor.anchor(at))
+	if reached_vestibule:
+		player.respawn(global_transform * SecurityFloor.anchor("vestibule_respawn"))
 		if solo:
 			_place_watcher(SecurityFloor.WATCHER_RESET[0], SecurityFloor.WATCHER_RESET[1])
-			watcher.rest(SecurityFloor.WATCHER_WAIT)
 	else:
 		player.respawn(spawn_point())
 		if solo:

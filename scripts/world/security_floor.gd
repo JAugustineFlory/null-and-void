@@ -324,7 +324,6 @@ const PLACES := {
 	# Where players start and get up again.
 	"spawn": [Vector3(13.2, 0.1, 14), 90.0],  # in the arrival car, facing out
 	"vestibule_respawn": [Vector3(0, 0.1, -18.8), 0.0],  # the checkpoint past the office
-	"corridor_respawn": [Vector3(8, 0.1, 8), 90.0],  # once it's awake: the booth corridor's east end
 	"lab_respawn": [Vector3(-23.2, 0.1, -7.4), 0.0],  # inside Secure Lab B
 }
 
@@ -433,10 +432,9 @@ const STAGES := {
 	"near": [Vector3(-6.1, 0, -3.8), Vector3(-3, 0, 8)],
 	"window": [Vector3(-3, 0, 5.2), Vector3(-3, 0, 9)],
 }
-## Where the Watcher goes back to when the crew comes to after it got them all: the far
-## end of the floor, the lab corridor's north end, where it waits WATCHER_WAIT seconds.
-const WATCHER_RESET := [Vector3(-30.5, 0, -35), Vector3(-30.5, 0, -20)]
-const WATCHER_WAIT := 20.0
+## Where the Watcher goes back to when the crew restarts at the vestibule: the corridor
+## by the booth, looking toward the vestibule.
+const WATCHER_RESET := [Vector3(-4.5, 0, 8.5), Vector3(0, 0, -16.3)]
 
 # --- Rourke's walks ---------------------------------------------------------------
 ## Where Rourke stands in the arrival car, and his walk from it to Secure Lab B's door,
