@@ -133,12 +133,12 @@ func test_first_night() -> void:
 	p.stamina = 10.0
 	level._on_vending(p)
 	await _frames(5)
-	check(finds.change == 0 and finds.drinks == 1 and _about(p.health, 40.0 + GroundFinds.COFFEE_HEALS) and is_equal_approx(p.stamina, Player.STAMINA_MAX),
+	check(finds.change == 0 and finds.drinks == 1 and _about(p.health, 40.0 + PropUse.DRINK_HEALTH) and is_equal_approx(p.stamina, Player.STAMINA_MAX),
 		"with found change the machine pours one of its own: the buyer gets some health back (%.0f) and their wind" % p.health)
 	check(level.hud._notice.text == "" and _heard(level, "clunk") >= 1 and not _lit(finds), "with a clunk, and not a word")
 	level._on_vending(p)
 	await _frames(5)
-	check(level.hud._notice.text == GroundFinds.EATS and _about(p.health, 40.0 + GroundFinds.COFFEE_HEALS), "the change spent, it's back to keeping quarters")
+	check(level.hud._notice.text == GroundFinds.EATS and _about(p.health, 40.0 + PropUse.DRINK_HEALTH), "the change spent, it's back to keeping quarters")
 	# The jar.
 	finds.jar.interact(p)
 	await _frames(30)
@@ -152,7 +152,7 @@ func test_first_night() -> void:
 	level._on_vending(p)
 	await _frames(5)
 	_game().hard_mode = false
-	check(finds.change == GroundFinds.JAR - 1 and finds.drinks == 0 and p.health < 40.0 + GroundFinds.COFFEE_HEALS - 5.0 and is_equal_approx(p.stamina, Player.STAMINA_MAX),
+	check(finds.change == GroundFinds.JAR - 1 and finds.drinks == 0 and p.health < 40.0 + PropUse.DRINK_HEALTH - 5.0 and is_equal_approx(p.stamina, Player.STAMINA_MAX),
 		"on Hard the coffee gives the buyer their wind and no health (%.0f)" % p.health)
 	check(_lit(finds), "that was the machine's last: its lamp comes on")
 	var clunks := _heard(level, "clunk")
@@ -224,7 +224,7 @@ func test_coop() -> void:
 	client.vending.interact(client.player)
 	var poured: bool = await t._until(func(): return levels.all(func(l): return l.finds.change == 0 and l.finds.drinks == 2), 4.0)
 	await _frames(10)
-	check(poured and _about(client.player.health, 50.0 + GroundFinds.COFFEE_HEALS) and host.player.health < 50.0 + GroundFinds.COFFEE_HEALS - 5.0,
+	check(poured and _about(client.player.health, 50.0 + PropUse.DRINK_HEALTH) and host.player.health < 50.0 + PropUse.DRINK_HEALTH - 5.0,
 		"the client buys the coffee and the client drinks it (%.0f), not the host (%.0f)" % [client.player.health, host.player.health])
 	check(GroundCarry.read(host) == GroundCarry.read(client) and GroundCarry.read(host).finds == {"change": 0, "drinks": 2, "emptied": [id]}, "and both machines read the same floor, one drink fewer in the crew's machine")
 	await t._coop_close(worlds)
@@ -282,7 +282,7 @@ func test_way_out() -> void:
 	p.stamina = 5.0
 	level.g_vending.interact(p)
 	await _frames(5)
-	check(finds.change == 2 and finds.drinks == 0 and _lit(finds) and _about(p.health, 30.0 + GroundFinds.COFFEE_HEALS) and is_equal_approx(p.stamina, Player.STAMINA_MAX) and level.hud._notice.text == "",
+	check(finds.change == 2 and finds.drinks == 0 and _lit(finds) and _about(p.health, 30.0 + PropUse.DRINK_HEALTH) and is_equal_approx(p.stamina, Player.STAMINA_MAX) and level.hud._notice.text == "",
 		"and with something hunting them, the machine pours its last: health and wind back, without a word, and its lamp comes on")
 	p.stamina = 5.0
 	level.g_vending.interact(p)
