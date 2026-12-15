@@ -407,6 +407,9 @@ var g_vents: GroundVents
 var g_dock: GroundDock
 var g_cameras: GroundCameras
 var g_keys: GroundKeys
+var g_finds: GroundFinds
+## The cafeteria's coffee machine, as on Level 0.
+var g_vending: Interactable
 var g_parcel_scale: GroundScale
 var g_cable_run: CableAnchor
 ## The spare terminal on Facilities' counter, with the parts the crew fitted the
@@ -1578,6 +1581,10 @@ func _build_ground() -> void:
 	g_dock = GroundDock.fit(g_root, "G-")
 	g_cameras = GroundCameras.fit(g_root, "G-")
 	g_keys = GroundKeys.fit(g_root, g_doors, "G-")
+	g_finds = GroundFinds.fit(g_root, "G-")
+	g_vending = Interactable.create(g_geo, GroundFloor.VENDING_AT + Vector3(0, 0.1, -GroundFloor.VENDING_SIZE.z / 2.0 - 0.03), Vector3(0.6, 0.6, 0.06), "Buy a coffee", Color.WHITE, false)
+	g_vending.name = "G-Vending"
+	g_vending.used.connect(_on_g_vending)
 	g_parcel_scale = GroundScale.fit(g_root)
 	g_cable_run = GroundFloor.cable_anchor(g_geo)
 	g_doors["LOBBY-HALL-END"].set_open.call_deferred(true, true)
@@ -2230,3 +2237,20 @@ func _todo(key: String) -> void:
 		hud.todo("")
 	else:
 		hud.todo(TASK_TITLES[key], TEXT[key])
+
+
+## Host: floor G's coffee machine, as on the first night (Level 0's _on_vending):
+## it keeps a lone quarter, and pays out for change found about the floor.
+func _on_g_vending(p: Node) -> void:
+	if g_finds.change > 0:
+		sync.event("_on_g_vending_pays", [players.id_of(p if p else player)])
+	else:
+		sync.event("_on_g_vending_eats")
+
+
+func _on_g_vending_eats() -> void:
+	hud.notice(GroundFinds.EATS, 2.5)
+
+
+func _on_g_vending_pays(peer: int) -> void:
+	g_finds.pour(self, g_vending, peer)

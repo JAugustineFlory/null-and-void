@@ -8,7 +8,8 @@ extends RefCounted
 ## they pulled is still out (so the fan is still, or the lobby dark), the gate
 ## they pried hangs open, the roll-up door is where they left it, the monitors
 ## show what they patched, the cable hangs where they tied it, the spare
-## terminal has the parts they fitted, the staff rooms they unlocked are unlocked.
+## terminal has the parts they fitted, the staff rooms they unlocked are unlocked,
+## the change they found and didn't spend is still in their pocket.
 ##
 ## Gear they carried into the lift (GroundVents.leave_gear) was left behind at
 ## the doors: it lies on the lift hall's floor beside them (`left`). Nobody says
@@ -41,6 +42,7 @@ static func read(level: Node) -> Dictionary:
 		"dock": level.dock.carried(),
 		"cameras": level.cameras.carried(),
 		"keys": level.keys.carried(),
+		"finds": level.finds.carried(),
 		"cable": level.cable_run.tied,
 		# The spare terminal: the parts it still wants, and what lies where its
 		# keyboard and cord were found ("" for nothing).
@@ -105,6 +107,7 @@ static func apply(level: Node, parent: Node3D, was: Dictionary) -> Array[GearPic
 	level.g_dock.start_as(was.get("dock", {}))
 	level.g_cameras.start_as(was.get("cameras", {}))
 	level.g_keys.start_as(was.get("keys", {}))
+	level.g_finds.start_as(was.get("finds", {}))
 	if was.get("cable", false):
 		level.g_cable_run.tie(0)
 	lay(level.g_spare_keyboard, was.get("keyboard", "keyboard"))

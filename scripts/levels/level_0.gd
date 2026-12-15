@@ -65,6 +65,8 @@ var dock: GroundDock
 var cameras: GroundCameras
 ## The staff keys in the security post's key cabinet (GroundKeys).
 var keys: GroundKeys
+## Small change in the drawers and the kitchen's jar (GroundFinds).
+var finds: GroundFinds
 ## Receiving's platform scale, which weighs whoever stands on it (GroundScale).
 var parcel_scale: GroundScale
 var cable_run: CableAnchor
@@ -413,6 +415,8 @@ func build() -> void:
 	dock = GroundDock.fit(self)
 	cameras = GroundCameras.fit(self)
 	keys = GroundKeys.fit(self, doors)
+	finds = GroundFinds.fit(self)
+	finds.found.connect(func(_amount, _peer): vending.enabled = true)  # even after Rourke's coffee
 	parcel_scale = GroundScale.fit(self)
 	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
@@ -1849,8 +1853,12 @@ func _rourke_back_to_desk(route: Array) -> void:
 		_watch_nearest()
 
 
-## Host: the vending machine eats quarters. Rourke knows the trick, once.
-func _on_vending(_p: Node) -> void:
+## Host: the vending machine eats quarters. Rourke knows the trick, once. A crew
+## that found change about the floor (GroundFinds) gets what it paid for.
+func _on_vending(p: Node) -> void:
+	if finds.change > 0:
+		sync.event("_on_vending_pays", [players.id_of(p if p else player)])
+		return
 	if _coffee_done or not _rourke_can_help():
 		sync.event("_on_vending_eats")
 		return
@@ -1861,13 +1869,17 @@ func _on_vending(_p: Node) -> void:
 
 
 func _on_vending_eats() -> void:
-	hud.notice("The machine takes your quarter and keeps it.", 2.5)
+	hud.notice(GroundFinds.EATS, 2.5)
+
+
+func _on_vending_pays(peer: int) -> void:
+	finds.pour(self, vending, peer)
 
 
 func _on_coffee() -> void:
 	rourke.face(vending.global_position)
 	await hud.line("l0_coffee")
-	vending.enabled = false
+	vending.enabled = finds.change > 0
 	var cup := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.04
