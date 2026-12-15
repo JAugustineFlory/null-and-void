@@ -92,6 +92,7 @@ static func apply(level: LevelBase) -> void:
 	_shredding_room(level, dress)
 	_microfiche(level, dress)
 	_safe_room(level, dress)
+	_furniture(level, dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -152,6 +153,11 @@ static func _lobby(level: LevelBase, dress: Node3D) -> void:
 		"IN CASE OF FIRE\nDO NOT USE ELEVATOR\n\nUSE STAIRS", Vector2(0.5, 0.4), Color(0.93, 0.92, 0.86), 22)
 	ArtDress.visual_only(ArtProps.potted_plant(dress, Vector3(-7.45, 0, 5.4)))
 	ArtDress.visual_only(ArtProps.potted_plant(dress, Vector3(7.45, 0, 5.4)))
+	# Framed prints either side of the stair doors.
+	var lw := F.west(F.LOBBY) + 0.1
+	var le := F.east(F.LOBBY) - 0.1
+	_prints(dress, "LobbyPrints", [Vector3(lw, 1.75, 6.2), Vector3(lw, 1.75, 13.8)], Vector3.RIGHT)
+	_prints(dress, "LobbyPrints", [Vector3(le, 1.75, 6.2), Vector3(le, 1.75, 13.8)], Vector3.LEFT)
 
 
 ## A wall clock with its back on the wall at `pos` (its bottom edge), face out,
@@ -228,6 +234,11 @@ static func _reading_room(level: LevelBase, dress: Node3D) -> void:
 	ArtProps.poster(dress, Vector3(wx, 1.6, -7.0), -90,
 		"READING ROOM\n\nNo food or drink.\nPencils only.\nReturn all boxes\nto the desk.", Vector2(0.45, 0.6))
 	ArtProps.fire_extinguisher(dress, Vector3(ex, 1.1, -8.0), 90)
+	# Framed prints above the panelling: the tower going up, the reading room in its day.
+	var sz := F.south(F.READING) - 0.1
+	_prints(dress, "ReadingPrints", [Vector3(-13.0, 1.75, sz), Vector3(-7.0, 1.75, sz), Vector3(7.0, 1.75, sz), Vector3(13.0, 1.75, sz)], Vector3.FORWARD)
+	_prints(dress, "ReadingPrints", [Vector3(ex + 0.11 - 0.1, 1.75, -1.9)], Vector3.LEFT)
+	_prints(dress, "ReadingPrints", [Vector3(wx - 0.11 + 0.1, 1.75, -2.1)], Vector3.RIGHT)
 
 
 # --- The stacks ---------------------------------------------------------------------
@@ -573,6 +584,7 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 		m.box(Vector3(rng2.randf_range(sr.position.x + 0.5, sr.end.x - 0.5), 0.004, rng2.randf_range(sr.position.y + 0.4, sr.end.y - 0.5)), Vector3(0.12, 0.004, 0.06), [CARD, Color(0.8, 0.85, 0.92)][k % 2], rng2.randf_range(0, 180))
 	var sx: float = (F.SHREDDERS[0].x + F.SHREDDERS[1].x) / 2.0
 	var sz: float = F.SHREDDERS[0].z
+	var shred_x: float = F.DOORWAYS["shred"][0][1]
 	for z in [sz + 0.9, sz - 1.35]:
 		m.box(Vector3(sx, 0.003, z), Vector3(3.5, 0.004, 0.06), ArtPalette.SAFETY_YELLOW)
 	for x in [sx - 2.25, sx + 2.25]:
@@ -587,6 +599,18 @@ static func _shredding_room(level: LevelBase, dress: Node3D) -> void:
 		s.box(Vector3(0, -1.17, 0), Vector3(2.4, 0.06, 0.12), Color(0.2, 0.2, 0.21))
 		s.commit(door, "Slats", false, 0.5, 0.6)
 	m.commit(dress, "ShreddingRoom", true, 0.7, 0.2)
+	# Dust extraction: a duct up from each shredder to a main run under the ceiling,
+	# and the walkway marked from the roll-up door to the machines.
+	var duct := ArtMesh.new()
+	var galv := Color(0.62, 0.64, 0.66)
+	var dy := F.SHRED_H - 0.3
+	for at in F.SHREDDERS:
+		duct.rod(Vector3(at.x, 1.85, at.z), Vector3(at.x, dy, at.z), 0.16, galv, 10, true)
+	duct.rod(Vector3(F.SHREDDERS[0].x - 0.6, dy, sz), Vector3(sr.end.x - 0.6, dy, sz), 0.22, galv, 10, true)
+	duct.rod(Vector3(sr.end.x - 0.6, dy, sz), Vector3(sr.end.x - 0.6, F.SHRED_H - 0.01, sz), 0.22, galv, 10, false)
+	for x in [shred_x - 1.6, shred_x + 1.6]:
+		duct.box(Vector3(x, 0.003, -57.5), Vector3(0.08, 0.004, 8.5), ArtPalette.SAFETY_YELLOW)
+	duct.commit(dress, "ShreddingDuct", false, 0.45, 0.5)
 	# Confidential waste bins in place of the bin blocks, and a hand truck by the wall.
 	for at in F.BINS:
 		var b := _block(geo, "Bin", at)
@@ -627,16 +651,11 @@ static func _microfiche(level: LevelBase, dress: Node3D) -> void:
 	if intranet:
 		ArtDress.hide_block(intranet)
 		ArtProps.model(dress, "metal_desk", intranet.position - Vector3(0, 0.4, 0), 180, Vector3(0.725, 1.05, 0.88))
-	# A fiche cabinet against the west wall: shallow drawers, a card frame on each.
+	# Fiche cabinets along the west wall.
 	var fw := F.west(F.FICHE)
-	var cz := -59.0
-	m.box(Vector3(fw + 0.42, 0.5, cz), Vector3(0.6, 1.0, 1.6), Color(0.55, 0.57, 0.55))
-	for row in 6:
-		for col in 3:
-			var at := Vector3(fw + 0.725, 0.12 + row * 0.155, cz - 0.53 + col * 0.53)
-			m.box(at + Vector3(0, 0.03, 0), Vector3(0.006, 0.14, 0.5), Color(0.6, 0.62, 0.6), 0.0, ["-x"])
-			m.box(at + Vector3(0.004, 0.06, 0), Vector3(0.004, 0.03, 0.09), CARD, 0.0, ["-x"])
-			m.box(at + Vector3(0.008, 0.02, 0), Vector3(0.012, 0.015, 0.1), Color(0.3, 0.3, 0.3), 0.0, ["-x"])
+	for cz in F.FICHE_CABINETS_Z:
+		_hide(geo, "FicheCabinet", Vector3(fw + 0.42, 0.5, cz))
+		_fiche_cabinet(m, fw, cz)
 	# Why it's dark: the tube's been out since the 9th. A stepladder's been left by the
 	# door and the new tubes are still in their box.
 	var al := Color(0.7, 0.72, 0.74)
@@ -651,6 +670,17 @@ static func _microfiche(level: LevelBase, dress: Node3D) -> void:
 		step += 0.28
 	m.box(Vector3(lx + 0.65, 0.62, lz - 0.17), Vector3(0.1, 1.24, 0.08), CARD, -4.0)  # the tube box
 	m.commit(dress, "Microfiche", true, 0.6, 0.1)
+
+
+## A fiche cabinet against the west wall: shallow drawers, a card frame on each.
+static func _fiche_cabinet(m: ArtMesh, fw: float, cz: float) -> void:
+	m.box(Vector3(fw + 0.42, 0.5, cz), Vector3(0.6, 1.0, 1.6), Color(0.55, 0.57, 0.55))
+	for row in 6:
+		for col in 3:
+			var at := Vector3(fw + 0.725, 0.12 + row * 0.155, cz - 0.53 + col * 0.53)
+			m.box(at + Vector3(0, 0.03, 0), Vector3(0.006, 0.14, 0.5), Color(0.6, 0.62, 0.6), 0.0, ["-x"])
+			m.box(at + Vector3(0.004, 0.06, 0), Vector3(0.004, 0.03, 0.09), CARD, 0.0, ["-x"])
+			m.box(at + Vector3(0.008, 0.02, 0), Vector3(0.012, 0.015, 0.1), Color(0.3, 0.3, 0.3), 0.0, ["-x"])
 
 
 # --- Mercer's room ---------------------------------------------------------------------------
@@ -744,3 +774,276 @@ static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 	s.commit(dress, "MercerSupplies", true, 0.5)
 
 
+
+
+# --- Kept rooms' furniture ---------------------------------------------------------------
+
+const BOOK_TONES: Array[Color] = [Color(0.45, 0.12, 0.1), Color(0.14, 0.22, 0.38), Color(0.16, 0.3, 0.2), Color(0.55, 0.45, 0.3), Color(0.2, 0.18, 0.16), Color(0.62, 0.55, 0.42), Color(0.35, 0.16, 0.22), Color(0.72, 0.68, 0.6)]
+
+## Draws a furniture block's piece in its own frame: `at` and `size` are local (x along
+## its length, y up, z toward its front), the frame centred on the block's middle.
+class Frame:
+	var m: ArtMesh
+	var c: Vector3
+	var b: Basis
+	func _init(mesh: ArtMesh, center: Vector3, yaw: float) -> void:
+		m = mesh
+		c = center
+		b = Basis(Vector3.UP, deg_to_rad(yaw))
+	func box(at: Vector3, size: Vector3, color: Color) -> void:
+		m.oriented_box(c + b * at, size, color, b)
+	func rod(p: Vector3, q: Vector3, r: float, color: Color) -> void:
+		m.rod(c + b * p, c + b * q, r, color, 6, true)
+
+
+## Every F.FURNITURE block, hidden and drawn as what it is, one mesh each (the
+## compatibility renderer lights a mesh by its nearest few lights).
+static func _furniture(level: LevelBase, dress: Node3D) -> void:
+	var n := 0
+	for f in F.FURNITURE:
+		var kind: String = f[0]
+		var block := _block(level.geo, kind, f[1])
+		if block == null:
+			continue
+		ArtDress.hide_block(block)
+		var size: Vector3 = f[2]
+		var yaw: float = f[3]
+		var turned := absf(absf(yaw) - 90.0) < 1.0
+		var local := Vector3(size.z, size.y, size.x) if turned else size
+		var m := ArtMesh.new()
+		var fr := Frame.new(m, block.position, yaw)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1800 + n
+		match kind:
+			"Bookcase": _bookcase(fr, local, rng)
+			"MagazineRack": _magazine_rack(fr, local, rng)
+			"PlanChest": _plan_chest(fr, local)
+			"Baler": _baler(fr, local)
+			"ShredShelf": _shred_shelf(fr, local, rng)
+			"RollCage": _roll_cage(fr, local, rng)
+			"BoxPallet": _box_pallet(fr, local, rng)
+			"Workbench": _workbench(fr, local)
+			"ShredSacks": _sacks(fr, local, rng)
+			"FicheCarousel": _fiche_carousel(fr, local, rng)
+			"FicheTable": _fiche_table(fr, local, rng)
+		m.commit(dress, kind + "Art", true, 0.7, 0.15 if kind in ["Baler", "ShredShelf", "RollCage", "FicheCarousel"] else 0.0)
+		n += 1
+
+
+## Oak reference shelving: sides, a back, five shelves and a bay every metre or so,
+## full of books of every height, a gap here and there.
+static func _bookcase(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var wood := Color(0.42, 0.29, 0.18)
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	fr.box(Vector3(0, 0, -d + 0.01), Vector3(s.x, s.y, 0.02), wood.darkened(0.25))  # back
+	fr.box(Vector3(0, h - 0.02, 0), Vector3(s.x, 0.04, s.z), wood)  # top
+	fr.box(Vector3(0, -h + 0.04, 0.01), Vector3(s.x - 0.04, 0.08, s.z - 0.02), wood.darkened(0.4))  # plinth
+	var bays := maxi(1, int(round(s.x / 1.0)))
+	var bay := (s.x - 0.04) / bays
+	for k in bays + 1:
+		fr.box(Vector3(-w + 0.02 + k * bay, 0, 0.01), Vector3(0.03, s.y - 0.04, s.z - 0.02), wood)
+	var shelves := [0.1, 0.5, 0.9, 1.3, 1.7]
+	for sy in shelves:
+		fr.box(Vector3(0, -h + sy, 0.01), Vector3(s.x - 0.04, 0.025, s.z - 0.02), wood)
+	for k in bays:
+		var x0 := -w + 0.02 + k * bay + 0.02
+		var x1 := x0 + bay - 0.04
+		for sy in shelves:
+			var x := x0 + 0.005
+			var top: float = 0.36 if sy < 1.7 else (s.y - 1.7 - 0.06)
+			while x < x1 - 0.03:
+				var bw := rng.randf_range(0.022, 0.06)
+				if x + bw > x1:
+					break
+				if rng.randf() < 0.05:
+					x += rng.randf_range(0.08, 0.2)  # a gap: someone has it out
+					continue
+				var bh := minf(rng.randf_range(0.2, 0.33), top - 0.02)
+				var bd := rng.randf_range(0.2, 0.27)
+				var front := d - 0.03 - rng.randf_range(0.0, 0.03)
+				fr.box(Vector3(x + bw / 2.0, -h + sy + 0.0125 + bh / 2.0, front - bd / 2.0), Vector3(bw, bh, bd), BOOK_TONES[rng.randi_range(0, BOOK_TONES.size() - 1)])
+				x += bw + 0.003
+
+
+## A periodicals rack: three sloping shelves of magazines, faces out.
+static func _magazine_rack(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var wood := Color(0.42, 0.29, 0.18)
+	var h := s.y / 2.0
+	var d := s.z / 2.0
+	for side in [-1.0, 1.0]:
+		fr.box(Vector3(side * (s.x / 2.0 - 0.015), 0, 0), Vector3(0.03, s.y, s.z), wood)
+	fr.box(Vector3(0, 0, -d + 0.01), Vector3(s.x - 0.06, s.y, 0.02), wood.darkened(0.25))
+	for t in 3:
+		var y := -h + 0.2 + t * 0.36
+		var z := d - 0.06 - t * 0.12
+		fr.box(Vector3(0, y, z), Vector3(s.x - 0.06, 0.02, 0.08), wood)
+		fr.box(Vector3(0, y + 0.03, z + 0.035), Vector3(s.x - 0.06, 0.05, 0.01), wood)
+		for k in 5:
+			var mx := -s.x / 2.0 + 0.2 + k * 0.3
+			fr.box(Vector3(mx, y + 0.15, z - 0.01), Vector3(0.21, 0.28, 0.008), BOOK_TONES[rng.randi_range(0, BOOK_TONES.size() - 1)].lightened(0.15))
+
+
+## A plan chest: wide, shallow drawers for maps and drawings, a brass pull on each.
+static func _plan_chest(fr: Frame, s: Vector3) -> void:
+	var steel := Color(0.48, 0.5, 0.48)
+	var d := s.z / 2.0
+	fr.box(Vector3(0, 0, -0.01), Vector3(s.x, s.y, s.z - 0.02), steel)
+	for k in 6:
+		var y := -s.y / 2.0 + 0.1 + k * 0.13
+		fr.box(Vector3(0, y + 0.06, d - 0.005), Vector3(s.x - 0.08, 0.11, 0.01), steel.lightened(0.1))
+		fr.box(Vector3(0, y + 0.06, d + 0.006), Vector3(0.3, 0.02, 0.012), Color(0.72, 0.58, 0.3))
+	fr.rod(Vector3(-0.5, s.y / 2.0 + 0.04, 0.1), Vector3(0.45, s.y / 2.0 + 0.04, 0.05), 0.04, CARD)  # a rolled plan
+
+
+## A vertical baler: a tall steel press, its chamber door with a grille, the ram's
+## cylinder on top, a control box and the strapping wire.
+static func _baler(fr: Frame, s: Vector3) -> void:
+	var green := Color(0.2, 0.32, 0.26)
+	var h := s.y / 2.0
+	var d := s.z / 2.0
+	fr.box(Vector3(0, -0.15, 0), Vector3(s.x, s.y - 0.3, s.z), green)
+	fr.box(Vector3(0, h - 0.15, -0.1), Vector3(1.2, 0.3, 1.2), Color(0.3, 0.3, 0.32))
+	fr.rod(Vector3(0, h - 0.3, -0.1), Vector3(0, h, -0.1), 0.18, Color(0.6, 0.6, 0.62))
+	fr.box(Vector3(-0.15, -0.35, d + 0.01), Vector3(1.2, 1.2, 0.02), green.lightened(0.12))  # the chamber door
+	for k in 7:
+		fr.box(Vector3(-0.65 + k * 0.17, 0.0, d + 0.025), Vector3(0.03, 0.5, 0.012), Color(0.12, 0.12, 0.12))
+	fr.box(Vector3(0.72, 0.1, d + 0.08), Vector3(0.24, 0.36, 0.14), Color(0.68, 0.68, 0.64))
+	fr.box(Vector3(0.72, 0.16, d + 0.155), Vector3(0.06, 0.06, 0.01), Color(0.6, 0.1, 0.08))
+	for k in 9:
+		fr.box(Vector3(-0.8 + k * 0.2, -h + 0.05, d + 0.006), Vector3(0.1, 0.1, 0.01), ArtPalette.SAFETY_YELLOW if k % 2 == 0 else Color(0.08, 0.08, 0.08))
+	fr.rod(Vector3(s.x / 2.0 + 0.0, 0.4, 0.3), Vector3(s.x / 2.0 + 0.12, 0.4, 0.3), 0.14, Color(0.55, 0.55, 0.56))  # wire spool
+
+
+## Steel shelving: spare sacks folded flat, rolls of them, boxes of ties.
+static func _shred_shelf(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	var h := s.y / 2.0
+	for x in [-w + 0.02, w - 0.02]:
+		for z in [-d + 0.02, d - 0.02]:
+			fr.box(Vector3(x, 0, z), Vector3(0.035, s.y, 0.035), ENAMEL)
+	for k in 4:
+		var y := -h + 0.12 + k * 0.6
+		fr.box(Vector3(0, y, 0), Vector3(s.x - 0.08, 0.03, s.z - 0.08), DECK)
+		var x := -w + 0.15
+		while x < w - 0.45:
+			var kind := rng.randi_range(0, 2)
+			var size: Vector3 = [Vector3(0.4, 0.12, 0.35), Vector3(0.3, 0.3, 0.3), Vector3(0.36, 0.22, 0.28)][kind]
+			var tone: Color = [Color(0.85, 0.86, 0.88), Color(0.78, 0.8, 0.82), BOX_TONES[k % BOX_TONES.size()]][kind]
+			fr.box(Vector3(x + size.x / 2.0, y + 0.015 + size.y / 2.0, 0), size, tone)
+			x += size.x + rng.randf_range(0.05, 0.2)
+
+
+## A roll cage: a wire cage on castors, full of archive boxes waiting to be shredded.
+static func _roll_cage(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var wire := Color(0.6, 0.62, 0.63)
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	var h := s.y / 2.0
+	fr.box(Vector3(0, -h + 0.14, 0), Vector3(s.x, 0.04, s.z), Color(0.3, 0.3, 0.32))
+	for x in [-w + 0.08, w - 0.08]:
+		for z in [-d + 0.08, d - 0.08]:
+			fr.rod(Vector3(x, -h, z), Vector3(x, -h + 0.12, z), 0.04, Color(0.1, 0.1, 0.1))
+	for k in 6:
+		var x := -w + 0.01 + k * (s.x - 0.02) / 5.0
+		fr.box(Vector3(x, 0.08, d - 0.01), Vector3(0.012, s.y - 0.16, 0.012), wire)
+		fr.box(Vector3(x, 0.08, -d + 0.01), Vector3(0.012, s.y - 0.16, 0.012), wire)
+	for y in [-0.3, 0.2, h - 0.01]:
+		for z in [-d + 0.01, d - 0.01]:
+			fr.box(Vector3(0, y, z), Vector3(s.x, 0.012, 0.012), wire)
+	for k in 4:
+		var y := -h + 0.16 + floori(k / 2.0) * 0.33 + 0.15
+		var x := -0.18 if k % 2 == 0 else 0.18
+		fr.box(Vector3(x, y, rng.randf_range(-0.04, 0.04)), Vector3(0.34, 0.3, 0.44), BOX_TONES[rng.randi_range(0, BOX_TONES.size() - 1)])
+
+
+## A pallet of archive boxes, two by two by two, their lids' handholds dark.
+static func _box_pallet(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var h := s.y / 2.0
+	for k in 3:
+		fr.box(Vector3(0, -h + 0.05, -0.4 + k * 0.4), Vector3(s.x, 0.1, 0.12), Color(0.55, 0.42, 0.26))
+	fr.box(Vector3(0, -h + 0.12, 0), Vector3(s.x, 0.04, s.z), Color(0.6, 0.47, 0.3))
+	for layer in 2:
+		for i in 2:
+			for j in 2:
+				var tone := BOX_TONES[rng.randi_range(0, BOX_TONES.size() - 1)]
+				var at := Vector3(-0.3 + i * 0.6, -h + 0.14 + 0.2 + layer * 0.42, -0.24 + j * 0.48)
+				fr.box(at, Vector3(0.56, 0.4, 0.44), tone)
+				fr.box(at + Vector3(0, 0.08, 0.221), Vector3(0.12, 0.04, 0.004), HOLE)
+
+
+## The fitter's bench: a thick top, steel legs, a vice, a pegboard of tools behind it.
+static func _workbench(fr: Frame, s: Vector3) -> void:
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	var h := s.y / 2.0
+	fr.box(Vector3(0, h - 0.03, 0), Vector3(s.x, 0.06, s.z), Color(0.55, 0.42, 0.28))
+	for x in [-w + 0.05, w - 0.05]:
+		for z in [-d + 0.05, d - 0.05]:
+			fr.box(Vector3(x, -0.03, z), Vector3(0.05, s.y - 0.06, 0.05), Color(0.25, 0.3, 0.4))
+	fr.box(Vector3(0, -h + 0.15, 0), Vector3(s.x - 0.1, 0.03, s.z - 0.1), Color(0.25, 0.3, 0.4))
+	fr.box(Vector3(w - 0.25, h + 0.07, d - 0.08), Vector3(0.18, 0.14, 0.12), Color(0.2, 0.3, 0.45))  # the vice
+	fr.box(Vector3(0, h + 0.55, -d + 0.01), Vector3(s.x, 0.9, 0.02), Color(0.62, 0.52, 0.36))  # pegboard
+	var tools := [[-0.6, 0.7, Vector3(0.04, 0.3, 0.02)], [-0.4, 0.65, Vector3(0.22, 0.05, 0.02)], [-0.1, 0.72, Vector3(0.03, 0.25, 0.02)], [0.15, 0.6, Vector3(0.2, 0.2, 0.03)], [0.45, 0.7, Vector3(0.05, 0.32, 0.02)]]
+	for t in tools:
+		fr.box(Vector3(t[0], h + t[1], -d + 0.035), t[2], Color(0.15, 0.15, 0.16) if t[0] < 0.1 else Color(0.6, 0.12, 0.1))
+
+
+## Full sacks of shred, tied off, slumped against each other.
+static func _sacks(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var h := s.y / 2.0
+	var spots := [Vector3(-0.45, 0, -0.35), Vector3(0.4, 0, -0.4), Vector3(-0.4, 0, 0.35), Vector3(0.35, 0, 0.3), Vector3(0, 0.45, 0)]
+	for k in spots.size():
+		var p: Vector3 = spots[k]
+		var tall := rng.randf_range(0.6, 0.8) if k < 4 else 0.42
+		fr.box(Vector3(p.x, -h + p.y + tall / 2.0, p.z), Vector3(0.62, tall, 0.6), Color(0.86, 0.88, 0.9) if k % 2 == 0 else Color(0.8, 0.84, 0.88))
+		fr.box(Vector3(p.x, -h + p.y + tall + 0.04, p.z), Vector3(0.12, 0.08, 0.12), Color(0.8, 0.82, 0.85))
+
+
+## A rotary fiche rack: a post and four tiers of fiche pockets round it.
+static func _fiche_carousel(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var h := s.y / 2.0
+	fr.box(Vector3(0, -h + 0.02, 0), Vector3(0.5, 0.04, 0.5), Color(0.2, 0.2, 0.21))
+	fr.rod(Vector3(0, -h + 0.04, 0), Vector3(0, h, 0), 0.025, Color(0.6, 0.6, 0.62))
+	for t in 4:
+		var y := -h + 0.3 + t * 0.24
+		fr.box(Vector3(0, y, 0), Vector3(s.x, 0.012, s.z), Color(0.55, 0.57, 0.6))
+		for k in 8:
+			var a := TAU * k / 8.0
+			var at := Vector3(sin(a), 0, cos(a)) * 0.3 + Vector3(0, y + 0.07, 0)
+			fr.box(at, Vector3(0.1, 0.13, 0.004), [CARD, Color(0.9, 0.86, 0.7), Color(0.7, 0.78, 0.9)][rng.randi_range(0, 2)])
+
+
+## A table of fiche boxes beside the reader-printer, one box open.
+static func _fiche_table(fr: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	var h := s.y / 2.0
+	fr.box(Vector3(0, h - 0.015, 0), Vector3(s.x, 0.03, s.z), Color(0.55, 0.42, 0.28))
+	for x in [-w + 0.04, w - 0.04]:
+		for z in [-d + 0.04, d - 0.04]:
+			fr.box(Vector3(x, -0.015, z), Vector3(0.04, s.y - 0.03, 0.04), Color(0.25, 0.25, 0.26))
+	var beige := ArtPalette.BEIGE_PLASTIC
+	fr.box(Vector3(0.45, h + 0.25, -0.05), Vector3(0.6, 0.5, 0.55), beige)  # the reader-printer
+	fr.box(Vector3(0.45, h + 0.32, 0.226), Vector3(0.46, 0.34, 0.004), Color(0.06, 0.08, 0.08))
+	for k in 5:
+		fr.box(Vector3(-0.7 + k * 0.2, h + 0.06, rng.randf_range(-0.2, 0.2)), Vector3(0.16, 0.12, 0.2), Color(0.25, 0.3, 0.5) if k % 2 == 0 else Color(0.3, 0.3, 0.32))
+
+
+## Framed prints on a wall (no words): the building going up, the old reading room.
+## `at` the frame's middle, `out` the wall's normal (into the room).
+static func _prints(dress: Node3D, mesh_name: String, spots: Array, out: Vector3) -> void:
+	var tones := [Color(0.55, 0.52, 0.46), Color(0.42, 0.45, 0.48), Color(0.5, 0.44, 0.36)]
+	var k := 0
+	for at in spots:
+		var m := ArtMesh.new()
+		var yaw := rad_to_deg(atan2(out.x, out.z))
+		var fr := Frame.new(m, at, yaw)
+		fr.box(Vector3(0, 0, 0.015), Vector3(0.72, 0.56, 0.03), Color(0.18, 0.14, 0.1))
+		fr.box(Vector3(0, 0, 0.031), Vector3(0.62, 0.46, 0.002), CARD)
+		fr.box(Vector3(0, 0.02, 0.033), Vector3(0.5, 0.34, 0.002), tones[k % tones.size()])
+		fr.box(Vector3(-0.06, -0.02, 0.035), Vector3(0.18, 0.2, 0.002), tones[(k + 1) % tones.size()].darkened(0.3))
+		m.commit(dress, mesh_name, false, 0.5)
+		k += 1

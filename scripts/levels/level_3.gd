@@ -568,6 +568,7 @@ func build() -> void:
 		_build_side_room(room, colors)
 	_build_supply(colors)
 	_build_north(colors)
+	_build_furniture()
 	_build_staff_rooms(colors)
 	_build_safe_room()
 
@@ -1023,6 +1024,15 @@ func _build_north(colors: Dictionary) -> void:
 ## The staff rooms the rebuild adds (ArchiveFloor.STAFF_ROOMS): bare and unlit
 ## behind locked doors until each one's PR furnishes it. Each door has its sign on
 ## the corridor side; none has a reader (access_log stays as approved).
+## The kept rooms' furniture (F.FURNITURE, the fiche cabinets): solid blocks, drawn by
+## the dressing.
+func _build_furniture() -> void:
+	for f in F.FURNITURE:
+		Greybox.box(geo, f[1], f[2], Color(0.45, 0.4, 0.34), f[0])
+	for z in F.FICHE_CABINETS_Z:
+		Greybox.box(geo, Vector3(F.west(F.FICHE) + 0.42, 0.5, z), Vector3(0.6, 1.0, 1.6), Color(0.55, 0.57, 0.55), "FicheCabinet")
+
+
 func _build_staff_rooms(colors: Dictionary) -> void:
 	for k in F.STAFF_ROOMS:
 		var r: Rect2 = F.STAFF_ROOMS[k][0]
