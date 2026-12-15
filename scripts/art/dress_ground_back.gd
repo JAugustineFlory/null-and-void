@@ -576,7 +576,57 @@ static func building_services(geo: Node3D, dress: Node3D) -> void:
 	DressLevel0._bin(dress, desk + Vector3(-0.98, 0, -0.2))
 	ArtProps.filing_cabinet(geo, GroundFloor.at(room, 12.0, 0, room.size.y - 0.42), 0)
 	ArtProps.corkboard(dress, GroundFloor.at(room, 10.4, 1.6, room.size.y - 0.11), 0, Vector2(1.2, 0.8))
+	_old_desk(geo)
 	ArtDress.skirting(dress, GroundFloor.mid(room), GroundFloor.span(room, GroundFloor.BACK_H), GroundFloor.gaps_of(room))
+
+
+## The desk in the corner that nobody has sat at for years (GroundFloor.OLD_DESK):
+## a steel one, older than the others, bare but for a phone. Dust lies on its top
+## and on the phone's body. The handset has been wiped clean of it, and beside
+## the phone a hand has leaned on the desk. No chair, nothing in it, no name.
+## (The room audit's F9; the phone's label is GroundPapers'.)
+static func _old_desk(geo: Node3D) -> void:
+	var size: Vector3 = GroundFloor.OLD_DESK_SIZE
+	var body := ArtProps._body(geo, GroundFloor.OLD_DESK, 0, "OldDesk", size, Vector3(0, size.y / 2.0, 0))
+	var steel := Color(0.36, 0.41, 0.38)
+	var dust := Color(0.6, 0.6, 0.56)
+	var m := ArtMesh.new()
+	m.box(Vector3(0, size.y - 0.02, 0), Vector3(size.x, 0.04, size.z), steel.darkened(0.25))  # the top
+	for sx in [-1.0, 1.0]:  # a pedestal of drawers each side, with a knee hole between
+		m.box(Vector3(sx * (size.x / 2.0 - 0.2), (size.y - 0.04) / 2.0 + 0.05, 0), Vector3(0.4, size.y - 0.14, size.z - 0.04), steel)
+		for leg_z in [-1.0, 1.0]:
+			m.box(Vector3(sx * (size.x / 2.0 - 0.2), 0.03, leg_z * (size.z / 2.0 - 0.08)), Vector3(0.34, 0.06, 0.05), DARK)
+		for k in 3:  # drawer fronts, on the sitter's side (north)
+			m.box(Vector3(sx * (size.x / 2.0 - 0.2), 0.16 + k * 0.19, -size.z / 2.0 + 0.016), Vector3(0.36, 0.17, 0.008), steel.lightened(0.06))
+			m.box(Vector3(sx * (size.x / 2.0 - 0.2), 0.2 + k * 0.19, -size.z / 2.0 + 0.008), Vector3(0.1, 0.014, 0.012), STEEL)
+	m.box(Vector3(0, size.y - 0.3, size.z / 2.0 - 0.03), Vector3(size.x - 0.8, 0.5, 0.012), steel)  # the modesty panel
+	m.commit(body, "Desk", true, 0.55, 0.5)
+	# The dust, and where it's gone.
+	var film := ArtMesh.new()
+	film.box(Vector3(0, size.y + 0.0005, 0), Vector3(size.x - 0.01, 0.001, size.z - 0.01), dust)
+	film.commit(body, "Dust", false, 0.95)
+	var phone: Vector3 = GroundFloor.OLD_PHONE - GroundFloor.OLD_DESK
+	var hand := ArtMesh.new()
+	var clean := steel.darkened(0.25)
+	var palm := phone + Vector3(-0.3, 0.0013, -0.1)
+	hand.box(palm, Vector3(0.085, 0.0008, 0.08), clean, -14.0)
+	for f in 4:  # fingers, towards the wall; the hand leaned in from the sitter's side
+		var across := -0.033 + f * 0.022
+		hand.box(palm + Vector3(across + 0.012 + f * 0.004, 0, 0.085 - absf(f - 1.5) * 0.008), Vector3(0.016, 0.0008, 0.07), clean, -14.0 + (f - 1.5) * 5.0)
+	hand.box(palm + Vector3(-0.058, 0, 0.012), Vector3(0.018, 0.0008, 0.05), clean, 40.0)  # the thumb
+	hand.commit(body, "Handprint", false, 0.6, 0.4)
+	var ps: Vector3 = GroundFloor.OLD_PHONE_SIZE
+	var base := ArtMesh.new()
+	base.box(phone + Vector3(0, ps.y / 2.0, 0), ps, Color(0.16, 0.16, 0.17))
+	base.box(phone + Vector3(0, ps.y + 0.0006, 0.03), Vector3(ps.x - 0.012, 0.0012, ps.z - 0.08), dust.darkened(0.25))  # dust on the body
+	for k in 12:  # the keys, under the dust
+		base.box(phone + Vector3(0.03 + (k % 3) * 0.028, ps.y + 0.0025, -0.04 + int(k / 3.0) * 0.026), Vector3(0.018, 0.004, 0.016), dust.darkened(0.4))
+	base.commit(body, "Phone", true, 0.6)
+	var handset := ArtMesh.new()  # on the hook, along the phone's left side, and clean
+	handset.box(phone + Vector3(-0.065, ps.y + 0.022, 0), Vector3(0.05, 0.03, 0.2), Color(0.08, 0.08, 0.09))
+	for end in [-1.0, 1.0]:
+		handset.box(phone + Vector3(-0.065, ps.y + 0.012, end * 0.08), Vector3(0.058, 0.024, 0.05), Color(0.08, 0.08, 0.09))
+	handset.commit(body, "Handset", true, 0.35)
 
 
 ## The air handler's casing, on GroundFloor's `AirHandler` block: a base rail,
@@ -942,19 +992,58 @@ static func _parcel_cage(geo: Node3D, dress: Node3D) -> void:
 	var g1 := gate.z + gate_size.z / 2.0
 	_mesh_panel(m, Vector3(cg.position.x, 0, cg.end.y), Vector3(cg.end.x, 0, cg.end.y), 0.0, h)  # the south side
 	_mesh_panel(m, Vector3(cg.position.x, 0, cg.position.y), Vector3(cg.position.x, 0, g0), 0.0, h)  # the west side, round the gateway
-	_mesh_panel(m, Vector3(cg.position.x, 0, g1), Vector3(cg.position.x, 0, cg.end.y), 0.0, h)
+	# South of the gateway, beside the latch: a band of the mesh at hand height is
+	# pushed outward, as if from inside (CAGE_BENT, below).
+	var s0 := Vector3(cg.position.x, 0, g1)
+	var s1 := Vector3(cg.position.x, 0, cg.end.y)
+	_mesh_panel(m, s0, s1, 0.0, CAGE_BENT.x)
+	_mesh_panel(m, s0, s1, CAGE_BENT.y, h, false)  # the bent wires run on up into it
 	_mesh_panel(m, Vector3(cg.position.x, 0, g0), Vector3(cg.position.x, 0, g1), gate_size.y, h)
 	_mesh_panel(m, Vector3(gate.x - 0.06, 0, g0 - gate_size.z), Vector3(gate.x - 0.06, 0, g0), 0.0, gate_size.y)  # the gate, swung back
 	m.box(Vector3(gate.x - 0.09, 1.05, g0 - gate_size.z + 0.1), Vector3(0.05, 0.1, 0.12), DARK)  # its hasp
-	m.commit(ArtProps._node(dress, Vector3.ZERO, 0, "ParcelCageMesh"), "Mesh", false, 0.5, 0.6)
+	var cage := ArtProps._node(dress, Vector3.ZERO, 0, "ParcelCageMesh")
+	m.commit(cage, "Mesh", false, 0.5, 0.6)
+	_bent_mesh(s0, s1).commit(cage, "Bent", false, 0.5, 0.6)
 	_shelving(geo, Vector3(cg.end.x - 0.38, 0, cg.get_center().y), 3.2, false, "parcels", "CageShelves")
 	ArtProps.boxes(geo, Vector3(cg.position.x + 0.9, 0, cg.position.y + 0.55), 10, 2)
 	ArtProps.boxes(geo, Vector3(cg.position.x + 1.5, 0, cg.position.y + 0.5), -6, 1)
 
 
+## The band of the cage's mesh between heights CAGE_BENT.x and CAGE_BENT.y, from
+## `a` to `b` along the cage's west side: the same wires as `_mesh_panel`, bowed
+## outward (west) by CAGE_BULGE in the middle, by hands pushing from inside.
+const CAGE_BENT := Vector2(1.12, 1.48)
+const CAGE_BULGE := 0.09
+static func _bent_mesh(a: Vector3, b: Vector3) -> ArtMesh:
+	var m := ArtMesh.new()
+	var wire := Color(0.5, 0.52, 0.55)
+	var frame := Color(0.3, 0.32, 0.35)
+	var y0 := CAGE_BENT.x
+	var y1 := CAGE_BENT.y
+	var mid_y := (y0 + y1) / 2.0
+	var long := a.distance_to(b)
+	var n := int(long / 0.12)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		# Deepest in the middle of the band, less towards the posts.
+		var out := Vector3(-CAGE_BULGE * sin(PI * float(i) / n), 0, 0)
+		m.rod(p + Vector3(0, y0, 0), p + out + Vector3(0, mid_y, 0), 0.004, wire, 3)
+		m.rod(p + out + Vector3(0, mid_y, 0), p + Vector3(0, y1, 0), 0.004, wire, 3)
+	for k in [1, 2]:
+		var y: float = y0 + (y1 - y0) * k / 3.0
+		var deep := Vector3(-CAGE_BULGE * 0.8, 0, 0)
+		var mid := a.lerp(b, 0.5) + deep + Vector3(0, y, 0)
+		m.rod(a + Vector3(0, y, 0), mid, 0.004, wire, 3)
+		m.rod(mid, b + Vector3(0, y, 0), 0.004, wire, 3)
+	for p in [a, b]:
+		m.box(p + Vector3(0, mid_y, 0), Vector3(0.05, y1 - y0, 0.05), frame)
+	return m
+
+
 ## A framed panel of welded mesh from `a` to `b` (on the floor, along x or along
-## z), from height `y0` to `y1`.
-static func _mesh_panel(m: ArtMesh, a: Vector3, b: Vector3, y0: float, y1: float) -> void:
+## z), from height `y0` to `y1`. `bottom_rail` false leaves its foot open, for a
+## panel whose wires carry on from the one below.
+static func _mesh_panel(m: ArtMesh, a: Vector3, b: Vector3, y0: float, y1: float, bottom_rail := true) -> void:
 	var wire := Color(0.5, 0.52, 0.55)
 	var frame := Color(0.3, 0.32, 0.35)
 	var run := b - a
@@ -975,7 +1064,8 @@ static func _mesh_panel(m: ArtMesh, a: Vector3, b: Vector3, y0: float, y1: float
 		m.box(p + Vector3(0, (y0 + y1) / 2.0, 0), Vector3(0.05, y1 - y0, 0.05), frame)
 	var mid := (a + b) / 2.0
 	var rail := Vector3(absf(run.x) + 0.05, 0.05, absf(run.z) + 0.05)
-	m.box(mid + Vector3(0, y0 + 0.025, 0), rail, frame)
+	if bottom_rail:
+		m.box(mid + Vector3(0, y0 + 0.025, 0), rail, frame)
 	m.box(mid + Vector3(0, y1 - 0.025, 0), rail, frame)
 
 

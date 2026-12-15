@@ -16,6 +16,7 @@ const LOOKS := {
 	"brochure": {"prop": "brochure", "paper": "brochure"},
 	"manual": {"prop": "binder", "paper": "manual"},
 	"clipboard": {"prop": "clipboard", "paper": "clipboard"},
+	"label": {"prop": "label", "paper": "label"},  # a shipping label: not the company's own stationery
 	"sticky": {"prop": "sticky", "paper": "memo"},  # a handwritten sticky: its text is its only line
 }
 
@@ -210,6 +211,8 @@ func _build_look(size: Vector2, flat: bool) -> void:
 			art.scale = Vector3.ONE * StickyNote.DESK_SCALE
 			var side := 0.076 * StickyNote.DESK_SCALE
 			art.set_meta("doc_size", Vector3(side, 0.01, side) if flat else Vector3(side, side, 0.01))
+		"label":
+			art = _label_prop(size, flat)
 		_:
 			art = ArtProps.memo(self, Vector3.ZERO, 180.0, title, flat)
 	var footprint: Vector3 = art.get_meta("doc_size", Vector3(size.x, 0.01, size.y) if flat else Vector3(size.x, size.y, 0.01))
@@ -223,6 +226,25 @@ func _build_look(size: Vector2, flat: bool) -> void:
 	# On a desk the prop sits on its spot; on a wall it's centred there.
 	shape.position.y = bs.size.y / 2 if flat or prop == "desk_card" else 0.0
 	add_child(shape)
+
+
+## A courier's stick-on label of `size`: a dark band with the carrier's name (the
+## title), a few lines of address, and a barcode. None of the company's gold.
+func _label_prop(size: Vector2, flat: bool) -> Node3D:
+	var root := ArtProps._node(self, Vector3.ZERO, 180.0, "Label")
+	root.set_meta("doc_size", Vector3(size.x, 0.01, size.y) if flat else Vector3(size.x, size.y, 0.01))
+	var face := ArtProps._flat_face(root, flat, 0.0)
+	var sheet := ArtProps._piece(face, Vector3(size.x, size.y, 0.0004), Vector3(0, 0, -0.0006), ArtProps.sticky_paper(ArtProps.PAPER_WHITE))
+	sheet.name = "Paper"
+	var band := size.y * 0.22
+	var dark := ArtPalette.flat(Color(0.1, 0.1, 0.12), 0.8)
+	ArtProps._piece(face, Vector3(size.x, band, 0.0002), Vector3(0, size.y / 2.0 - band / 2.0, -0.0009), dark)
+	var l := ArtProps._print(face, title, Vector3(0, size.y / 2.0 - band / 2.0, -0.0011), size.x * 0.8, NotebookArt.type_font(), 26, ArtProps.PAPER_WHITE)
+	l.name = "Title"
+	ArtProps._lines(face, Vector3(-size.x * 0.12, size.y * 0.16, -0.0009), size.x * 0.66, 4, size.y * 0.13)
+	for i in 9:  # the barcode, bottom right
+		ArtProps._piece(face, Vector3(0.0012 + (i * 7 % 3) * 0.0008, size.y * 0.22, 0.0002), Vector3(size.x * 0.28 + i * 0.0036, -size.y * 0.3, -0.0009), dark)
+	return root
 
 
 ## A sheet or laminated card of `size` on the wall, facing -Z: what it says is
