@@ -54,6 +54,39 @@ func test_spots() -> void:
 	var where := [level.spare_keyboard.position, level.spare_cord.position]
 	check(F.SPARE_KEYBOARDS.any(func(s): return s[0].is_equal_approx(where[0])) and F.SPARE_CORDS.any(func(s): return s[0].is_equal_approx(where[1])),
 		"this run's keyboard and cord lie at one of their spots")
+	# The largest of the crew can stand beside each one, and reach it from there.
+	var p: Player = level.player
+	p.body = CrewBody.largest()
+	var unreachable := []
+	for list in [F.SPARE_KEYBOARDS, F.SPARE_CORDS]:
+		for s in list:
+			var pos: Vector3 = s[0]
+			var ok := false
+			for i in 24:
+				var dir := Vector3(cos(TAU * i / 24.0), 0, sin(TAU * i / 24.0))
+				for d in [0.55, 0.75, 0.95]:
+					var feet: Vector3 = Vector3(pos.x, 0.02, pos.z) + dir * d
+					if not p._fits(level.to_global(feet), p.body.stand):
+						continue
+					var eye: Vector3 = feet + Vector3.UP * minf(1.5, p.body.stand - 0.2)
+					var seen := space.intersect_ray(PhysicsRayQueryParameters3D.create(level.to_global(eye), level.to_global(pos + Vector3(0, 0.03, 0)), 0xFFFFFFFF, mine))
+					if seen.is_empty() and pos.y <= 1.5:
+						ok = true
+						break
+				if ok:
+					break
+			if not ok:
+				unreachable.append(pos)
+	check(unreachable.is_empty(), "the largest of the crew can stand beside every spot and reach it (%s)" % [unreachable])
+	# Over many runs, every spot gets used.
+	var game: Node = t.root.get_node("Game")
+	var seen_kb := {}
+	var seen_cord := {}
+	for seed in 60:
+		game.new_run(seed + 1)
+		seen_kb[KitPiece.seeded("f14_keyboard", F.SPARE_KEYBOARDS.size())] = true
+		seen_cord[KitPiece.seeded("f14_power_cord", F.SPARE_CORDS.size())] = true
+	check(seen_kb.size() == F.SPARE_KEYBOARDS.size() and seen_cord.size() == F.SPARE_CORDS.size(), "the run's seed picks the spots: over 60 runs every one of them is used")
 	var spots: Array = level.find_children("IdleSpot_14_*", "", true, false)
 	check(spots.size() == F.STEPPED_OUT.size(), "the night staff's stepped-out rooms are marked for the crew's idle lines (%d)" % spots.size())
 	level.free()
