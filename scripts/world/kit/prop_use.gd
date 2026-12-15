@@ -131,7 +131,7 @@ func _use(peer: int, crew: String, took: bool) -> void:
 			if left == 0 and gone_when_empty:
 				_hide()
 		if is_mine(peer):
-			_refresh(level_of(self).get("player") if level_of(self) else null, str(row().get("effect", "")))
+			refresh(level_of(self).get("player") if level_of(self) else null, str(row().get("effect", "")))
 	_sound_for(peer, kind)
 	var lvl := level_of(self)
 	var hud = lvl.get("hud") if lvl else null
@@ -141,8 +141,10 @@ func _use(peer: int, crew: String, took: bool) -> void:
 	used_by.emit(peer, crew, took)
 
 
-## What eating or drinking does for `player` (this machine's own).
-static func _refresh(player: Node, effect: String) -> void:
+## What eating or drinking does for `player` (this machine's own; call it there,
+## inside the floor's sync.event): `effect` "drink" or "snack". Any floor's own
+## food or drink (floor G's coffee machine) uses it, so the numbers live here.
+static func refresh(player: Node, effect: String) -> void:
 	if player == null or effect == "":
 		return
 	if player.get("downed"):
