@@ -569,7 +569,8 @@ func _build_panel() -> void:
 
 func _build_office() -> void:
 	# Monitor wall (west) and desks.
-	var wall := SecurityFloor.carry(Vector3(-5.53, 0, -3))  # the monitor wall's middle
+	# The monitor wall's middle: south of the back door (SEC-OFFICE-BACK) in the same wall.
+	var wall := SecurityFloor.carry(Vector3(-5.53, 0, -3)) + Vector3(0, 0, 2.8)
 	Greybox.box(geo, wall + Vector3(0, 0.4, 0), Vector3(0.7, 0.8, 5), Color(0.3, 0.3, 0.32), "MonitorDesk")  # clear of the wall's face
 	for i in 5:
 		var z := wall.z - 2.0 + i * 1.0
