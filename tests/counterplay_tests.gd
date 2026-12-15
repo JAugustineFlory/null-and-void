@@ -15,6 +15,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_extinguisher()
 	await test_strobe()
 	await test_throw()
+	await test_paper_cup()
 	await test_hide()
 	await test_stall()
 	await test_dark()
@@ -383,6 +384,51 @@ func shredder(parent: Node, at: Vector3) -> Shredder:
 	parent.add_child(s)
 	s.wake()
 	return s
+
+
+## A paper cup (the water cooler's): thrown, it's only a noise. It stuns nobody it
+## hits, and a listener goes to where it lands.
+func test_paper_cup() -> void:
+	print("Counterplay: a paper cup")
+	var r := arena()
+	var a: Node3D = r[0]
+	var p: Player = r[1]
+	var cp: Counterplay = r[2]
+	check(Inventory.ITEMS["paper_cup"].name == "Paper cup" and Inventory.ITEMS["paper_cup"].about == "Empty. It'll make a noise wherever it lands.", "the cup's words, as approved")
+	check(Counterplay.throwable("paper_cup") and "paper_cup" in Inventory.GEAR, "it's carried in your hands, and throwable")
+	var c := custodian(a, Vector3(0, 0.1, 1.5), Vector3(0, 0.1, -20))
+	await frames(20)
+	c.activate()
+	c.global_position = Vector3(0, 0.1, 1.5)
+	c.state = "hunting"
+	hold(p, "paper_cup")
+	check(cp.prompt_for(p) == Counterplay.THROW_PROMPT, "a cup in your hands: \"%s\"" % Counterplay.THROW_PROMPT)
+	press(p, "block")
+	check(not p.inventory.has("paper_cup"), "right-click throws it")
+	check(await until(func(): return landed_gear(a) != null, 120), "it lands")
+	check(c.state != "stunned", "it bounced off the Custodian: no flinch")
+	var cup: GearPickup = landed_gear(a)
+	check(cup.item == "paper_cup" and cup.get_prompt(p) == "[E] Pick up the paper cup", "and lies there for anyone to pick up")
+	var heard: Array = a.get_meta("sounds_played", [])
+	check(heard.any(func(e): return e["kind"] == Counterplay.SOFT_LAND_SOUND) and not heard.any(func(e): return e["kind"] == Counterplay.LAND_SOUND), "it lands with a tap, not a clatter")
+	c.queue_free()
+	await frames(2)
+	# The Shredder: a cup thrown away from you draws it off.
+	var s := shredder(a, Vector3(-4, 0.1, -4))
+	await frames(20)
+	s.state = "listening"
+	cup.interact(p)
+	await frames(3)
+	hold(p, "paper_cup")
+	p.rotation.y = deg_to_rad(-40.0)
+	await frames(2)
+	check(cp.throw_held(), "(thrown again, off to the side)")
+	check(await until(func(): return landed_gear(a, 2) != null, 150), "(landed)")
+	await frames(2)
+	var at := landed_gear(a, 2).global_position
+	check(s.state in ["turning", "investigating"] and s.target_point.distance_to(at) < 1.0, "the Shredder hears where it lands")
+	check(await until(func(): return Vector2(s.global_position.x - at.x, s.global_position.z - at.z).length() < 1.5, 400), "and goes over there")
+	await done(a)
 
 
 ## The Shredder: blind, so the strobe does nothing; the blast stuns it but it hears

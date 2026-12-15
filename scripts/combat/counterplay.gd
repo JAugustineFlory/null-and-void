@@ -5,7 +5,8 @@ extends Node
 ##   Stun: a fire extinguisher's blast (3 m cone, BLASTS per extinguisher), the
 ##     flashlight's strobe up close (hold F), or something thrown at it (right-click or G: anything
 ##     in your hands tagged "throwable" in Inventory.ITEMS). A thrown thing lands as a
-##     pickup, and as a sound every enemy that listens hears.
+##     pickup, and as a sound every enemy that listens hears. A paper cup (NOISE_ONLY)
+##     is only that sound: it stuns nobody, and is for luring a listener away.
 ##   Trap: a locked or jammed door holds any enemy; an enemy's own cage is its own.
 ##   Hide: a HidingSpot (a locker, under a desk, a cabinet), or crouched in the dark
 ##     with your light off, where an enemy sees you only from DARK_SIGHT. Hiding is
@@ -57,6 +58,10 @@ const THROW_PROMPT := "[Right-click] Throw"  # the block button throws what you 
 ## The extinguisher's hiss (Sound's to record), and a thrown thing landing.
 const BLAST_SOUND := "extinguisher"
 const LAND_SOUND := "clatter"
+## Thrown things that only make a noise where they land: they hit nobody (no flinch,
+## no stun), and land with a light tap instead of a clatter.
+const NOISE_ONLY := ["paper_cup"]
+const SOFT_LAND_SOUND := "tap"
 const STROBE_HINT := "Hold [F] to strobe"
 
 var level: Node
@@ -352,7 +357,7 @@ func _host_throw(id: int, item: String, eye: Vector3, dir: Vector3, left: int) -
 		return
 	var land: Vector3 = path[path.size() - 1]
 	var hit = flight.hit  # untyped: it may have been freed while the thing flew
-	if is_instance_valid(hit):
+	if is_instance_valid(hit) and item not in NOISE_ONLY:
 		hit.counter("thrown", land)
 	_hear(land, THROW_LOUDNESS)
 	var flat := land - path[0]
@@ -507,7 +512,7 @@ func _landed(item: String, at: Vector3, left: int, node_name: String, yaw_deg: f
 	g.name = node_name
 	if left >= 0:
 		g.set_meta("blasts", left)
-	Sfx.play(level, LAND_SOUND, (level as Node3D).to_local(at))
+	Sfx.play(level, SOFT_LAND_SOUND if item in NOISE_ONLY else LAND_SOUND, (level as Node3D).to_local(at))
 
 
 func _gear_blasts(path: NodePath, left: int) -> void:
