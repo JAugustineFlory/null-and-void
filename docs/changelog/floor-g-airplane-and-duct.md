@@ -1,1 +1,2 @@
 - **Added:** Ground floor: somebody once landed a paper airplane where nobody could get it back. If you can get up to it, it still flies.
+- **Added:** Ground floor: one duct under the building was capped off long ago. With the right tool, you can find out why.

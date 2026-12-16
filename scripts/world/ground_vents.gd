@@ -20,6 +20,8 @@ const INNER := Vector2(1.0, 1.0)
 ## branches meet.
 const TRUNK_Z := -21.3
 const JUNCTION := Vector2(26.0, TRUNK_Z)
+## Where the capped spur stops, under the lobby's north edge.
+const SPUR_END := Vector2(8.0, -17.2)
 ## The crawlable runs, [from, to] on the plan (x, z). A run that ends under a
 ## grille carries on half a duct past it, so the grille's whole opening is over it.
 const RUNS := [
@@ -31,7 +33,7 @@ const RUNS := [
 	[Vector2(17.7, 5.6), Vector2(31.5, 5.6)],  # across under the security post and the conference room
 	[JUNCTION, Vector2(34.2, TRUNK_Z)],  # east, under the dark corridor
 	[Vector2(34.2, TRUNK_Z), Vector2(34.2, -13.9)],  # and south, through the gate, into the manager's office
-	[Vector2(8.0, TRUNK_Z), Vector2(8.0, -17.2)],  # a spur somebody capped
+	[Vector2(SPUR_END.x, TRUNK_Z), SPUR_END],  # a spur somebody capped
 ]
 ## The floor grilles over the trunk: [id, where (x, z), is it set tight in its
 ## frame, pried up with the crowbar and pushed up by hand from inside (true), or
@@ -53,7 +55,16 @@ const GRILLES := [
 ## padlocked. The capped spur's plate is screwed on from the trunk's side.
 const FAN := Vector2(26.0, -22.7)
 const GATE := Vector2(34.2, -19.6)
-const SPUR_PLATE := Vector2(8.0, TRUNK_Z + 0.5)
+const SPUR_PLATE := Vector2(SPUR_END.x, TRUNK_Z + 0.5)
+## The spur goes nowhere. Somebody lay low at its far end, then screwed the plate
+## back on behind them: a flashlight stood on its lens, a folded blanket, a
+## thermos, and not a word (plan/approvals/floor-g-eggs-draft.md, Augustine
+## 2026-12-15). Whoever crawls into its last HIDEOUT metres has found it, and
+## earns FOUND (a secret, and its flashlight skin), each for themselves.
+const HIDEOUT := 1.5
+const FOUND := "secret:dead_end"
+## The tape wound round the flashlight's grip.
+const TAPE := Color(0.74, 0.72, 0.64)
 ## Facilities' electrical panel, on its south wall (facing the room; its case is
 ## 0.1 m deep, so it stands that far off the wall's face), and its circuits. The
 ## first is the fan's.
@@ -80,6 +91,7 @@ const GEAR := ["crowbar", "fuse"]
 ## What `fit` made, by id.
 var grilles := {}
 var spur_plate: VentGrille
+var hideout: Node3D
 var fuse_box: FuseBox
 var fan: StaticBody3D
 var gate: ItemLock
@@ -88,6 +100,8 @@ var crowbar: GearPickup
 var light_groups := {}
 var _blades: Node3D
 var _spin := 0.0
+# Host: the peers who've found the hideout.
+var _found := {}
 
 
 static func at(spot: Vector2, y: float = Y) -> Vector3:
@@ -122,6 +136,7 @@ static func fit(parent: Node3D, prefix: String = "", lights: Dictionary = {"LOBB
 		else:
 			v.grilles[id] = VentGrille.place(v, prefix + id, at(g[1], 0.02), Vector3.UP, INNER, VentGrille.SCREWDRIVER, VentGrille.UNSCREW, "", out)
 	v.spur_plate = VentGrille.place(v, prefix + "spur", at(SPUR_PLATE, Y + INNER.y / 2.0), Vector3.FORWARD, INNER)
+	v._add_hideout(prefix)
 	v._add_fan(prefix)
 	v._add_gate(prefix)
 	v.fuse_box = FuseBox.make(v, prefix + "g_panel", PANEL, 180.0, CIRCUITS)
@@ -194,6 +209,63 @@ static func leave_gear(inventory: Inventory) -> void:
 	for item in GEAR:
 		if inventory.has(item):
 			inventory.remove(item)
+
+
+## Is somebody standing (lying, more like) at `feet`, in floor G's space, at the
+## capped spur's far end?
+static func in_hideout(feet: Vector3) -> bool:
+	return absf(feet.x - SPUR_END.x) <= INNER.x / 2.0 and feet.z <= SPUR_END.y and feet.z >= SPUR_END.y - HIDEOUT and feet.y < Y + INNER.y
+
+
+# What somebody left at the spur's far end, on the duct's floor against its end:
+# the flashlight and the thermos in the corners, the blanket in front of them.
+# Nothing here is solid, and nothing is said.
+func _add_hideout(prefix: String) -> void:
+	hideout = Node3D.new()
+	hideout.name = prefix + "Hideout"
+	hideout.position = at(SPUR_END, Y + 0.012)  # the duct's floor is 1 cm proud of Y
+	add_child(hideout)
+	var m := ArtMesh.new()
+	# The flashlight, stood on its lens. CharacterLooks' "somebodys" finish is this
+	# one's rubber.
+	var rubber: Color = CharacterLooks.FIXED_COLORS["flashlight/somebodys"]
+	var torch := Vector3(-0.31, 0, -0.15)
+	m.rod(torch, torch + Vector3(0, 0.004, 0), 0.026, Color(0.5, 0.5, 0.45), 10, true)
+	m.rod(torch + Vector3(0, 0.004, 0), torch + Vector3(0, 0.03, 0), 0.03, rubber, 10, true)
+	m.rod(torch + Vector3(0, 0.03, 0), torch + Vector3(0, 0.054, 0), 0.025, rubber, 10, true)
+	m.rod(torch + Vector3(0, 0.054, 0), torch + Vector3(0, 0.224, 0), 0.018, rubber, 10, true)
+	m.rod(torch + Vector3(0, 0.1, 0), torch + Vector3(0, 0.15, 0), 0.0205, TAPE, 10, true)
+	# The thermos: green enamel, a steel foot and shoulder, its cup screwed on.
+	var flask := Vector3(0.3, 0, -0.17)
+	var steel := Color(0.62, 0.64, 0.66)
+	m.rod(flask, flask + Vector3(0, 0.02, 0), 0.044, steel, 10, true)
+	m.rod(flask + Vector3(0, 0.02, 0), flask + Vector3(0, 0.215, 0), 0.042, Color(0.15, 0.29, 0.23), 10, true)
+	m.rod(flask + Vector3(0, 0.215, 0), flask + Vector3(0, 0.235, 0), 0.035, steel, 10, true)
+	m.rod(flask + Vector3(0, 0.235, 0), flask + Vector3(0, 0.295, 0), 0.04, Color(0.8, 0.76, 0.64), 10, true)
+	# The blanket, folded in four, a stripe across one end.
+	var wool := Color(0.33, 0.35, 0.31)
+	var fold := Vector3(0.03, 0, -0.62)
+	for i in 4:
+		m.box(fold + Vector3(0.008 * (i % 2), 0.0145 + 0.026 * i, -0.005 * (i % 2)), Vector3(0.52 - 0.008 * i, 0.025, 0.36 - 0.006 * i), wool.darkened(0.1 * (i % 2)), 5.0)
+	m.box(fold + Vector3(-0.17, 0.0555, -0.002).rotated(Vector3.UP, deg_to_rad(5.0)), Vector3(0.05, 0.105, 0.372), Color(0.42, 0.12, 0.11), 5.0)
+	m.commit(hideout, "Left", false, 0.9)
+
+
+# Host: whoever has crawled to the spur's far end has found it, once each.
+func _physics_process(_delta: float) -> void:
+	if spur_plate == null or not spur_plate.is_open:
+		return  # nobody gets in past the plate
+	var sync := LevelSync.of(self)
+	var players = sync.level.get("players") if sync and sync.level else null
+	if players == null or not sync.is_host():
+		return
+	for p in get_tree().get_nodes_in_group("player"):
+		if not (p is Node3D) or p.get_viewport() != get_viewport() or not in_hideout(to_local(p.global_position)):
+			continue
+		var peer: int = players.id_of(p)
+		if peer != 0 and not _found.has(peer):
+			_found[peer] = true
+			sync.unlock_for([peer], FOUND)
 
 
 # The fan: a frame across the trunk, three blades on a hub. Running, it's a wall.

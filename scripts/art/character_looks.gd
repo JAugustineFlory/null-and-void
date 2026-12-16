@@ -139,7 +139,7 @@ const SLOTS := {
 const TOOL_SLOTS := ["flashlight", "walkie", "notebook", "sticker", "clip", "terminal", "screen"]
 ## The tool items Graphics can draw, the default first.
 const TOOL_ITEMS := {
-	"flashlight": ["standard", "night_shift"],
+	"flashlight": ["standard", "night_shift", "somebodys"],
 	"walkie": ["standard", "gold", "night_shift"],
 	"notebook": ["spiral", "easy_sql", "ledger", "haunted_past"],
 	"sticker": ["none", "archive_label", "records_tab"],
@@ -168,6 +168,7 @@ const FIXED_COLORS := {
 	"screen/paper": Color(0.9, 0.89, 0.84),
 	"screen/night_shift": Color(0.06, 0.04, 0.13),
 	"flashlight/night_shift": Color(0.45, 0.55, 0.7),  # their staff shirts' blue
+	"flashlight/somebodys": Color(0.07, 0.07, 0.08),  # plain black rubber, left in floor G's capped duct
 	"walkie/night_shift": Color(0.25, 0.26, 0.31),  # their slate slacks, a cream band (HeldItems)
 	"notebook/ledger": Color(0.13, 0.29, 0.21),  # Tomas's bottle-green payroll ledger
 	"sticker/records_tab": Color(0.88, 0.86, 0.78),  # Ines's records-room index card
