@@ -16,6 +16,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_strobe()
 	await test_throw()
 	await test_paper_cup()
+	await test_paper_airplane()
 	await test_hide()
 	await test_stall()
 	await test_dark()
@@ -429,6 +430,80 @@ func test_paper_cup() -> void:
 	var at := landed_gear(a, 2).global_position
 	check(s.state in ["turning", "investigating"] and s.target_point.distance_to(at) < 1.0, "the Shredder hears where it lands")
 	check(await until(func(): return Vector2(s.global_position.x - at.x, s.global_position.z - at.z).length() < 1.5, 400), "and goes over there")
+	await done(a)
+
+
+## A paper airplane (floor G's): thrown, it glides farther than a cup from the same
+## throw, nose first; it lands without a sound, stuns nobody it hits, and lies
+## there to pick up and throw again. The host is told who threw it, and from where.
+func test_paper_airplane() -> void:
+	print("Counterplay: a paper airplane")
+	var r := arena()
+	var a: Node3D = r[0]
+	var p: Player = r[1]
+	var cp: Counterplay = r[2]
+	var item := "paper_airplane"
+	check(Inventory.ITEMS[item].name == "Paper airplane" and Inventory.ITEMS[item].about == "Sharp creases. Somebody was good at this.", "the airplane's words, as approved")
+	check(Counterplay.throwable(item) and item in Inventory.GEAR, "it's carried in your hands, and throwable")
+	check(Counterplay.style(item, "glide", false) and not Counterplay.style(item, "stuns", true) and Counterplay.style(item, "loudness", 1.0) == 0.0
+			and Counterplay.style("paper_cup", "land", "") == Counterplay.SOFT_LAND_SOUND and not Counterplay.style("paper_cup", "stuns", true)
+			and Counterplay.style("crowbar", "stuns", true) and Counterplay.style("crowbar", "speed", Counterplay.THROW_SPEED) == Counterplay.THROW_SPEED,
+		"each thrown thing has its own way: the airplane glides, the cup taps, the rest clatter and stun")
+	await frames(20)
+	# The same throw with a cup, to measure against.
+	var far := func(g: Node3D) -> float: return Vector2(g.global_position.x - p.global_position.x, g.global_position.z - p.global_position.z).length()
+	hold(p, "paper_cup")
+	cp.throw_held()
+	await until(func(): return landed_gear(a) != null, 200)
+	var cup_far: float = far.call(landed_gear(a))
+	var sounds := func() -> int: return (a.get_meta("sounds_played", []) as Array).filter(func(e): return e["kind"] in [Counterplay.LAND_SOUND, Counterplay.SOFT_LAND_SOUND]).size()
+	var before: int = sounds.call()
+	var throws: Array = []
+	cp.thrown.connect(func(peer: int, what: String, from: Vector3): throws.append([peer, what, from]))
+	# A listener close by, to hear it land (or not).
+	var s := shredder(a, Vector3(-3, 0.1, -4))
+	await frames(20)
+	s.state = "listening"
+	var heard_it: Array = []
+	s.heard.connect(func(at: Vector3): heard_it.append(at))
+	hold(p, item)
+	check(cp.prompt_for(p) == Counterplay.THROW_PROMPT, "an airplane in your hands: \"%s\"" % Counterplay.THROW_PROMPT)
+	press(p, "block")
+	check(not p.inventory.has(item), "right-click throws it")
+	check(throws.size() == 1 and throws[0][0] == a.players.id_of(p) and throws[0][1] == item
+			and Vector2(throws[0][2].x - p.global_position.x, throws[0][2].z - p.global_position.z).length() < 0.5 and throws[0][2].y > p.global_position.y + 1.0,
+		"the host is told who threw what, and from where")
+	await frames(30)
+	var flying: Node3D = a.find_child("FlyingThrown2", true, false)
+	check(flying != null and (-flying.global_basis.z).dot(Vector3.FORWARD) > 0.8 and absf(flying.global_basis.x.y) < 0.2,
+		"in the air it flies nose first, level, without tumbling")
+	check(await until(func(): return landed_gear(a, 2) != null, 420), "it comes down")
+	var plane: GearPickup = landed_gear(a, 2)
+	check(plane.global_position.y < 0.02 and landed_gear(a).global_position.y > 0.05, "it comes to rest flat on the floor (the cup, as ever, a little off it)")
+	check(far.call(plane) > cup_far * 1.3, "it glides farther than a cup from the same throw (%.1f m, the cup %.1f m)" % [far.call(plane), cup_far])
+	await frames(10)
+	check(sounds.call() == before and before == 1 and heard_it.is_empty(), "it lands without a sound: nothing plays, and a listener close by hears nothing")
+	var box: CollisionShape3D = null
+	for c in plane.get_children():
+		if c is CollisionShape3D:
+			box = c
+	check(plane.item == item and plane.get_prompt(p) == "[E] Pick up the paper airplane" and box != null and (box.shape as BoxShape3D).size.y < 0.1
+			and plane.find_child("PaperAirplane", true, false) != null,
+		"and lies there for anyone to pick up, flat enough to walk over")
+	s.queue_free()
+	plane.interact(p)
+	await frames(3)
+	check(p.inventory.has(item) and landed_gear(a, 2) == null, "pick it up and it's in your hands again")
+	# Thrown at an enemy: it bounces off, no flinch.
+	var c := custodian(a, Vector3(0, 0.1, 1.5), Vector3(0, 0.1, -20))
+	await frames(20)
+	c.activate()
+	c.global_position = Vector3(0, 0.1, 1.5)
+	c.state = "hunting"
+	hold(p, item)
+	check(cp.throw_held(), "(thrown again, at the Custodian)")
+	check(await until(func(): return landed_gear(a, 3) != null, 420), "(landed)")
+	check(c.state != "stunned" and far.call(landed_gear(a, 3)) < 5.0, "it bounced off the Custodian: no flinch, and it drops where it hit")
 	await done(a)
 
 

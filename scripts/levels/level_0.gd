@@ -73,6 +73,8 @@ var badge_cam: GroundBadgeCam
 var papers := {}
 ## Receiving's platform scale, which weighs whoever stands on it (GroundScale).
 var parcel_scale: GroundScale
+## The paper airplane on top of the lobby's sign wall, to pick up and fly (GroundAirplane).
+var airplane: GroundAirplane
 var cable_run: CableAnchor
 var ceiling_hatch: Interactable
 ## Host: Rourke is just waiting at the desk, so he can wander over to help.
@@ -424,6 +426,7 @@ func build() -> void:
 	papers = GroundPapers.fit(geo, doors)
 	finds.found.connect(func(_amount, _peer): vending.enabled = true)  # even after Rourke's coffee
 	parcel_scale = GroundScale.fit(self)
+	airplane = GroundAirplane.fit(self)
 	cable_run = GroundFloor.cable_anchor(geo)
 	# The elevator bank's door is an ordinary one: Rourke opens it, holds it, and it
 	# swings shut behind the crew.
@@ -1766,6 +1769,7 @@ func _on_crew_at_elevators() -> void:
 func _leave_ground() -> void:
 	get_node("/root/Game").ground = GroundCarry.read(self)
 	GroundVents.leave_gear(player.inventory)
+	GroundAirplane.leave(player.inventory)
 	GroundFloor.leave_spare_parts(player.inventory)  # the spare terminal's too, if they never fitted them
 
 

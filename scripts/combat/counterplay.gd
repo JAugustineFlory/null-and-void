@@ -5,8 +5,9 @@ extends Node
 ##   Stun: a fire extinguisher's blast (3 m cone, BLASTS per extinguisher), the
 ##     flashlight's strobe up close (hold F), or something thrown at it (right-click or G: anything
 ##     in your hands tagged "throwable" in Inventory.ITEMS). A thrown thing lands as a
-##     pickup, and as a sound every enemy that listens hears. A paper cup (NOISE_ONLY)
-##     is only that sound: it stuns nobody, and is for luring a listener away.
+##     pickup, and as a sound every enemy that listens hears. How a thing flies and
+##     lands is its THROW_STYLE: a paper cup is only that sound (it stuns nobody,
+##     and is for luring a listener away); a paper airplane glides and is silent.
 ##   Trap: a locked or jammed door holds any enemy; an enemy's own cage is its own.
 ##   Hide: a HidingSpot (a locker, under a desk, a cabinet), or crouched in the dark
 ##     with your light off, where an enemy sees you only from DARK_SIGHT. Hiding is
@@ -58,11 +59,30 @@ const THROW_PROMPT := "[Right-click] Throw"  # the block button throws what you 
 ## The extinguisher's hiss (Sound's to record), and a thrown thing landing.
 const BLAST_SOUND := "extinguisher"
 const LAND_SOUND := "clatter"
-## Thrown things that only make a noise where they land: they hit nobody (no flinch,
-## no stun), and land with a light tap instead of a clatter.
-const NOISE_ONLY := ["paper_cup"]
 const SOFT_LAND_SOUND := "tap"
+## How a thrown thing flies and lands, where it isn't the ordinary way (anything
+## not here, or not in its row, is the default):
+##   "stuns":    it stuns what it hits (true),
+##   "speed":    how fast it leaves the hand (THROW_SPEED),
+##   "gravity":  how hard it falls, as a share of the world's (1.0),
+##   "time":     the longest it stays up (THROW_MAX_TIME),
+##   "loudness": how loud its landing is to an enemy that listens (THROW_LOUDNESS; 0 is unheard),
+##   "land":     the sound it lands with (LAND_SOUND; "" for none),
+##   "glide":    it flies nose first instead of tumbling (false),
+##   "flat":     it comes to rest flat on what it lands on, not propped up off it (false).
+## A paper cup only makes a noise where it lands: it hits nobody (no flinch, no
+## stun), and lands with a light tap. A paper airplane (floor G's, Augustine
+## 2026-12-15, plan/approvals/floor-g-eggs-draft.md) glides: slower and farther,
+## and it lands without a sound.
+const THROW_STYLE := {
+	"paper_cup": {"stuns": false, "land": SOFT_LAND_SOUND},
+	"paper_airplane": {"stuns": false, "speed": 6.0, "gravity": 0.1, "time": 6.0, "loudness": 0.0, "land": "", "glide": true, "flat": true},
+}
 const STROBE_HINT := "Hold [F] to strobe"
+
+## Host: player `peer_id` threw `item` from `from` (their eyes, world space). For a
+## level that rewards a throw (award on the host, to that peer alone).
+signal thrown(peer_id: int, item: String, from: Vector3)
 
 var level: Node
 var players: Node  # NetPlayers
@@ -262,6 +282,11 @@ static func throwable(item: String) -> bool:
 	return item != "" and Inventory.ITEMS.get(item, {}).get("throwable", false) == true
 
 
+## One of `item`'s THROW_STYLE settings, or `otherwise` (the ordinary way).
+static func style(item: String, key: String, otherwise: Variant) -> Variant:
+	return (THROW_STYLE.get(item, {}) as Dictionary).get(key, otherwise)
+
+
 ## A prompt when there's nothing to use in front of you: throw what's in your
 ## hands, or, until you've used it once, the strobe when an enemy is close.
 func prompt_for(p: Node) -> String:
@@ -348,20 +373,30 @@ func _host_strobe(id: int, eye: Vector3, dir: Vector3) -> void:
 
 
 func _host_throw(id: int, item: String, eye: Vector3, dir: Vector3, left: int) -> void:
-	var flight := _fly(id, eye, dir.normalized() * THROW_SPEED)
+	thrown.emit(id, item, eye)
+	var flight := _fly(id, eye, dir.normalized() * float(style(item, "speed", THROW_SPEED)),
+			float(style(item, "gravity", 1.0)), float(style(item, "time", THROW_MAX_TIME)))
 	_throws += 1
+	var node_name := "Thrown%d" % _throws  # its own: another throw may start while this one flies
 	var path: PackedVector3Array = flight.path
-	_run("_thrown_fx", [item, path, float(flight.time), left, "Thrown%d" % _throws])
+	_run("_thrown_fx", [item, path, float(flight.time), left, node_name])
 	await get_tree().create_timer(flight.time).timeout
 	if not is_inside_tree():
 		return
 	var land: Vector3 = path[path.size() - 1]
 	var hit = flight.hit  # untyped: it may have been freed while the thing flew
-	if is_instance_valid(hit) and item not in NOISE_ONLY:
+	if is_instance_valid(hit) and style(item, "stuns", true):
 		hit.counter("thrown", land)
-	_hear(land, THROW_LOUDNESS)
+	var loudness := float(style(item, "loudness", THROW_LOUDNESS))
+	if loudness > 0.0:
+		_hear(land, loudness)
 	var flat := land - path[0]
-	_run("_landed", [item, land, left, "Thrown%d" % _throws, rad_to_deg(atan2(-flat.x, -flat.z))])
+	if style(item, "flat", false):
+		var under := (level as Node3D).get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(land + Vector3.UP * 0.05, land + Vector3.DOWN * 0.5, 1))
+		if not under.is_empty():
+			land = under.position + Vector3.UP * 0.005
+	_run("_landed", [item, land, left, node_name, rad_to_deg(atan2(-flat.x, -flat.z))])
 
 
 func _host_gear_blasts(_id: int, path: NodePath, left: int) -> void:
@@ -382,9 +417,10 @@ func _host_hide(id: int, path: NodePath, on: bool) -> void:
 			e.counter_search(spot)
 
 
-## A thrown thing's flight, stepped like the physics: {"path", "time", "hit"}.
-func _fly(id: int, from: Vector3, vel: Vector3) -> Dictionary:
-	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+## A thrown thing's flight, stepped like the physics: {"path", "time", "hit"}. It
+## falls at `gravity` times the world's, and comes down after `max_time` at the latest.
+func _fly(id: int, from: Vector3, vel: Vector3, gravity := 1.0, max_time := THROW_MAX_TIME) -> Dictionary:
+	var g: float = float(ProjectSettings.get_setting("physics/3d/default_gravity")) * gravity
 	var space := (level as Node3D).get_world_3d().direct_space_state
 	var skip: Array[RID] = []
 	var thrower := _body_of(id)
@@ -399,7 +435,7 @@ func _fly(id: int, from: Vector3, vel: Vector3) -> Dictionary:
 	var pos := from
 	var t := 0.0
 	var path := PackedVector3Array([from])
-	while t < THROW_MAX_TIME:
+	while t < max_time:
 		var next := pos + vel * dt
 		vel.y -= g * dt
 		t += dt
@@ -500,7 +536,7 @@ func _strobe_fx(id: int) -> void:
 func _thrown_fx(item: String, path: PackedVector3Array, time: float, _left: int, node_name: String) -> void:
 	var it := ThrownItem.make(level, item, path[0])
 	it.name = "Flying" + node_name
-	it.fly(path, time)
+	it.fly(path, time, style(item, "glide", false))
 
 
 ## Down: it lies where it landed as gear anyone can pick up (the same node on every machine).
@@ -512,7 +548,9 @@ func _landed(item: String, at: Vector3, left: int, node_name: String, yaw_deg: f
 	g.name = node_name
 	if left >= 0:
 		g.set_meta("blasts", left)
-	Sfx.play(level, SOFT_LAND_SOUND if item in NOISE_ONLY else LAND_SOUND, (level as Node3D).to_local(at))
+	var sound := str(style(item, "land", LAND_SOUND))
+	if sound != "":
+		Sfx.play(level, sound, (level as Node3D).to_local(at))
 
 
 func _gear_blasts(path: NodePath, left: int) -> void:

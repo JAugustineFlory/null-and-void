@@ -413,6 +413,7 @@ var g_papers := {}
 ## The cafeteria's coffee machine, as on Level 0.
 var g_vending: Interactable
 var g_parcel_scale: GroundScale
+var g_airplane: GroundAirplane
 var g_cable_run: CableAnchor
 ## The spare terminal on Facilities' counter, with the parts the crew fitted the
 ## first night; where its keyboard and cord lie, if they never took them; and
@@ -1590,6 +1591,7 @@ func _build_ground() -> void:
 	g_vending.name = "G-Vending"
 	g_vending.used.connect(_on_g_vending)
 	g_parcel_scale = GroundScale.fit(g_root)
+	g_airplane = GroundAirplane.fit(g_root, "G-")
 	g_cable_run = GroundFloor.cable_anchor(g_geo)
 	g_doors["LOBBY-HALL-END"].set_open.call_deferred(true, true)
 	rourke_was_here = get_node("/root/Game").rourke_fate != "killed"
