@@ -116,6 +116,7 @@ static func apply(level: LevelBase) -> void:
 	_corridor_life(geo, dress)
 	_vents(dress)
 	_loft(dress)
+	_tape_robot(dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
@@ -888,3 +889,15 @@ static func _loft(dress: Node3D) -> void:
 	left.box(w + Vector3(0, 0.004, 0), Vector3(0.11, 0.006, 0.07), Color(0.75, 0.15, 0.12), -20.0)  # the wrapper
 	left.box(w + Vector3(0.01, 0.009, 0.005), Vector3(0.05, 0.002, 0.04), Color(0.95, 0.8, 0.2), -20.0)
 	left.commit(ArtProps._node(dress, Vector3.ZERO, 0, "LoftLeftovers"), "Leftovers", false, 0.7)
+
+
+## F4: the jammed robot's side cover, taken off and leaning on the wall by it,
+## and the tech's torch on the floor (no words).
+static func _tape_robot(dress: Node3D) -> void:
+	var m := ArtMesh.new()
+	var g: Vector3 = F.TAPE_GEARS
+	var wall: float = F.STAFF_ROOMS.tape_library[0].position.y + 0.1  # the north wall's face
+	var lean := Basis(Vector3.RIGHT, deg_to_rad(-12.0))
+	m.oriented_box(Vector3(g.x + 1.1, 0.88, wall + 0.11), Vector3(0.84, 1.8, 0.02), Color(0.24, 0.25, 0.28), lean)
+	m.rod(Vector3(g.x + 0.55, 0.035, -42.6), Vector3(g.x + 0.75, 0.035, -42.75), 0.035, Color(0.15, 0.15, 0.16), 8, true)
+	m.commit(ArtProps._node(dress, Vector3.ZERO, 0, "TapeRobotCover"), "Cover", false, 0.6)

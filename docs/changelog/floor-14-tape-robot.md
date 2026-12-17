@@ -1,0 +1,1 @@
+- **Added:** One of floor 14's tape robots has stopped mid-swap with something stuck in its gears. Free it and watch it finish the job.
