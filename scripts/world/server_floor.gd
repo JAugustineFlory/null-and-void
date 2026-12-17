@@ -45,8 +45,8 @@ const TAPE_JAMMED := 5
 const TAPE_GEARS := Vector3(-9.215, 1.2, -43.43)
 ## What floor 14 hands out stays on floor 14 (as floor G's does, GroundVents.
 ## leave_gear): later floors are built on finding their own screwdriver, and the
-## tile lifter, keyboard and cord are this floor's. The cable vault's cable goes on.
-const LEAVE_ON_14 := ["screwdriver", "tile_lifter", "keyboard", "power_cord"]
+## tile lifter, keyboard, cord and fuse are this floor's. The cable vault's cable goes on.
+const LEAVE_ON_14 := ["screwdriver", "tile_lifter", "keyboard", "power_cord", "fuse"]
 
 
 ## Whoever carries floor 14's gear off the floor leaves it behind (run it on every
@@ -59,6 +59,11 @@ static func leave_gear(inventory: Inventory) -> void:
 			inventory.remove(item)
 
 
+## F5: the spare fuses' parts cabinet on electrical's south wall, beside the fuse
+## cabinet (ServerVents.PANEL): the middle of its back, on the wall's face. A good
+## fuse lies in its drawer; swapped for the blown ENGINEERING LIGHTS, engineering lights up.
+const SPARES_BOX := Vector3(7.55, 1.4, -26.1)
+const SPARES_BOX_SIZE := Vector3(0.36, 0.26, 0.24)
 ## F3: staging is double height too, for its storage loft over the back half.
 const STAGING_H := 6.0
 ## The loft's deck (wall face to wall face), its top, and where its ladder hung: the

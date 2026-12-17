@@ -61,6 +61,9 @@ var crates: Array[Crate] = []
 ## F4: the tape library's jammed robot and the gears on its side.
 var tape_robot: TapeRobot
 var tape_gears: GearTrain
+## F5: the spare fuses' box in electrical, and the fuse in it.
+var spares_box: Openable
+var spare_fuse: GearPickup
 ## The emergency stairs beside the lift up: locked after hours.
 var stair_door: Door
 ## Spare walkie-talkies on the NOC desk, for anyone who left theirs in the lobby.
@@ -753,6 +756,7 @@ func _build_machine_rooms() -> void:
 	Greybox.box(geo, Vector3(el.end.x - 0.52, 1.1, F.mid(el).z), Vector3(0.8, 2.2, 7.0), Color(0.5, 0.52, 0.5), "Switchgear")
 	for z in [-3.0, 0.0, 3.0]:
 		Greybox.box(geo, Vector3(el.position.x + 0.42, 0.95, F.mid(el).z + z), Vector3(0.6, 1.9, 0.8), Color(0.55, 0.56, 0.52), "Pdu")
+	_build_spares_box()
 	# The cooling plant: two chillers in the middle, air handlers along the east wall
 	# and the pipes between them overhead.
 	var cp: Rect2 = F.STAFF_ROOMS.cooling_plant[0]
@@ -791,6 +795,38 @@ func _build_machine_rooms() -> void:
 	Greybox.box(geo, Vector3(el.end.x - 2.2, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
 	var pr: Rect2 = F.STAFF_ROOMS.print_room[0]
 	Greybox.box(geo, Vector3(F.mid(pr).x - 3.5, 0.45, F.mid(pr).z - 0.5), Vector3(2.4, 0.9, 1.0), Color(0.5, 0.48, 0.44), "PrintTable")
+
+
+## F5: a small steel parts cabinet on electrical's south wall beside the fuse
+## cabinet, its one drawer shut, a good fuse in the drawer. Its front faces into
+## the room (-z); the drawer slides out past its front, so the fuse comes out with it.
+func _build_spares_box() -> void:
+	var size: Vector3 = F.SPARES_BOX_SIZE
+	var box := Node3D.new()
+	box.name = "SparesBox"
+	box.position = F.SPARES_BOX
+	box.rotation_degrees.y = 180.0  # its front, local +z, into the room
+	geo.add_child(box)
+	var steel := Color(0.5, 0.52, 0.5)
+	var t := 0.01
+	KitPiece._box(box, Vector3(0, 0, t / 2.0 + 0.002), Vector3(size.x, size.y, t), steel)  # back, off the wall
+	for sx in [-1.0, 1.0]:
+		KitPiece._box(box, Vector3(sx * (size.x - t) / 2.0, 0, size.z / 2.0 + 0.001), Vector3(t, size.y, size.z - 0.002), steel)
+	for sy in [-1.0, 1.0]:
+		KitPiece._box(box, Vector3(0, sy * (size.y - t) / 2.0, size.z / 2.0 + 0.001), Vector3(size.x - 2.0 * t - 0.004, t, size.z - 0.002), steel)
+	var front := size.z + 0.006
+	spares_box = Openable.make(box, "f14_spares", "drawer", Vector3(0, 0, front - 0.02), Vector3(size.x, size.y, 0.04), Vector3(0, 0, front))
+	spares_box.travel = 0.24
+	var tray := Color(0.42, 0.44, 0.42)
+	var dp := spares_box.part
+	KitPiece._box(dp, Vector3(0, 0, 0), Vector3(size.x - 0.03, size.y - 0.03, 0.008), steel.darkened(0.08))  # its front
+	KitPiece._box(dp, Vector3(0, 0.0, 0.012), Vector3(0.1, 0.018, 0.014), Color(0.2, 0.2, 0.2))  # its pull
+	var floor_y := -size.y / 2.0 + t + 0.012
+	KitPiece._box(dp, Vector3(0, floor_y - 0.003, -0.11), Vector3(size.x - 0.05, 0.006, 0.2), tray)  # its tray
+	spare_fuse = GearPickup.make(dp, "fuse", Vector3(0, floor_y + 0.003, -0.1), 15.0)
+	spare_fuse.name = "Gear_f14_spare_fuse"
+	spares_box.inside = spare_fuse
+	spare_fuse.enabled = false  # until the drawer's out
 
 
 ## F3: staging's storage loft over its back half, on two posts and the walls, a

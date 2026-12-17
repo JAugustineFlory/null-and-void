@@ -1,0 +1,1 @@
+- **Added:** Floor 14's electrical room keeps a spare fuse by its fuse cabinet. Swap out the blown one and see what lights up.

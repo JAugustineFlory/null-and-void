@@ -238,6 +238,8 @@ func _group_floor_14() -> void:
 	await _run_file("res://tests/staging_loft_tests.gd")
 	# F4: the tape library's jammed robot.
 	await _run_file("res://tests/tape_robot_tests.gd")
+	# F5: electrical's spare fuses.
+	await _run_file("res://tests/fuse_spares_tests.gd")
 	# The case in the corner on every floor, solo and with two players on floor 14.
 	await _run_file("res://tests/case_floor_tests.gd")
 
