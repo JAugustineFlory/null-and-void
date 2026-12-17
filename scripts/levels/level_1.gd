@@ -1762,6 +1762,7 @@ func _on_cable_taken(id: int) -> void:
 func _on_elevator_closed() -> void:
 	get_node("/root/Net").earn("achievement:floor_14", hud)  # floor 14 is done: everyone aboard earns it
 	hud.todo("")
+	F.leave_gear(player.inventory)  # what this floor handed out stays on it
 	if world:
 		db.checkpoint()
 	prepare_next()

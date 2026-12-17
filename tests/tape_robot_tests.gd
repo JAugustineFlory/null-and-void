@@ -62,4 +62,10 @@ func test_robot() -> void:
 	gears.interact(p)
 	await _frames(3)
 	check(gears.jammed and robot.openness >= 1.0 and tape.get_parent() == robot.cabinet, "jamming its gears again doesn't undo the swap")
+	# Off the floor, the screwdriver stays behind: later floors hand out their own.
+	p.inventory.add("tile_lifter")
+	p.inventory.add("cable")
+	F.leave_gear(p.inventory)
+	check(not p.inventory.has("screwdriver") and not p.inventory.has("tile_lifter") and p.inventory.has("cable"),
+		"leaving floor 14, its screwdriver and tile lifter stay on it; the cable vault's cable goes on")
 	level.free()
