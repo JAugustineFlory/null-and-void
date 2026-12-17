@@ -1,6 +1,6 @@
 # Recording list
 
-1182 recordings in all, 1370 lines.
+1185 recordings in all, 1373 lines.
 
 Generated from `scripts/audio/voice_lines.gd`. The full script with scene context is in [script.md](script.md).
 
@@ -530,7 +530,7 @@ Each crew member's own short lines, in their own folder.
 | [ ] | `crew_walt/crew_no_way.wav` | That's not opening. | You hit a locked door or a blocked path. |
 | [ ] | `crew_walt/crew_quiet.wav` | Shut it. Listen. | Something is close. You warn the others to keep their voices down. |
 
-## Crew prop lines (29 lines)
+## Crew prop lines (32 lines)
 
 What each crew member says when they use something in the building. Not everyone has a line for every prop.
 
@@ -558,13 +558,16 @@ What each crew member says when they use something in the building. Not everyone
 | [ ] | `crew_sam/prop_coffee.wav` | Nah. I don't want coffee. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Easy, no fuss. He won't drink it. |
 | [ ] | `crew_sam/prop_phone.wav` | Dial tone. | You pick up a desk phone and hear the dial tone, then hang it up. Hangs it up gently. |
 | [ ] | `crew_sam/prop_snack_jam.wav` | Easy does it. | Your snack caught on the coil of a vending machine. You shove the machine to knock it free. One gentle shove, like moving a fridge for a customer. |
+| [ ] | `crew_sam/prop_scale.wav` | Lighter than a piano. | You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Pleased. A mover's yardstick. |
 | [ ] | `crew_luis/prop_coffee.wav` | Cold. And this machine needs descaling. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. The handyman notices the machine first. |
 | [ ] | `crew_luis/prop_phone.wav` | Line works. That's one thing in here that does. | You pick up a desk phone and hear the dial tone, then hang it up. |
+| [ ] | `crew_luis/prop_scale.wav` | Needle sticks a little. I could fix that. | You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Tapping the glass. |
 | [ ] | `crew_ike/prop_coffee.wav` | Mm. Cold brew. Very... artisanal. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Bluffing that he likes it. |
 | [ ] | `crew_ike/prop_phone.wav` | Yeah, hi, I'd like to escalate this. ...Nobody. | You pick up a desk phone and hear the dial tone, then hang it up. |
 | [ ] | `crew_walt/prop_coffee.wav` | Cold. Seen worse. Drank worse. | You've just poured a cup from the coffee pot in the ground floor's security post. It's cold: nobody's been in tonight. Unimpressed. |
 | [ ] | `crew_walt/prop_phone.wav` | Phone works. Doesn't mean anybody's answering. | You pick up a desk phone and hear the dial tone, then hang it up. |
 | [ ] | `crew_walt/prop_radio.wav` | Hear that buzz? Ground's bad on this outlet. | You switch on a radio on a desk or shelf. A station comes in, or static. |
+| [ ] | `crew_walt/prop_scale.wav` | Still under the bucket limit. | You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Dry. A lineman checking his truck's rating. |
 
 ## Crew idle lines (24 lines)
 

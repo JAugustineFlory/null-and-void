@@ -1,6 +1,6 @@
 # Sam Abara
 
-*Your script for Null & Void: 82 recordings.*
+*Your script for Null & Void: 83 recordings.*
 
 ## Who you are
 
@@ -123,6 +123,12 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *Your snack caught on the coil of a vending machine. You shove the machine to knock it free. One gentle shove, like moving a fridge for a customer.*
 
 "Easy does it."
+
+**[ ] `prop_scale.wav`**
+
+*You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Pleased. A mover's yardstick.*
+
+"Lighter than a piano."
 
 **[ ] `idle_stepped_out_1.wav`**
 

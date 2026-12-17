@@ -1,6 +1,6 @@
 # Luis Ortega
 
-*Your script for Null & Void: 81 recordings.*
+*Your script for Null & Void: 82 recordings.*
 
 ## Who you are
 
@@ -117,6 +117,12 @@ Short lines only you say. The game plays them at lots of different moments, so e
 *You pick up a desk phone and hear the dial tone, then hang it up.*
 
 "Line works. That's one thing in here that does."
+
+**[ ] `prop_scale.wav`**
+
+*You step alone onto the big platform scale in the ground floor's receiving room. The needle swings round and settles on your weight. Tapping the glass.*
+
+"Needle sticks a little. I could fix that."
 
 **[ ] `idle_stepped_out_1.wav`**
 
