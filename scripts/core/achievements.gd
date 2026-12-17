@@ -51,6 +51,10 @@ const LIST := [
 	# Floor G's easter eggs (Augustine 2026-12-15 22:44Z, plan/approvals/floor-g-eggs-draft.md).
 	# Receiving's scale: everybody on the deck when the needle hits the pin.
 	{"id": "secret:off_the_scale", "name": "Off the Scale", "hint": "Pin the needle on the receiving scale."},
+	# The paper airplane: whoever throws it from the top of the lobby's sign wall.
+	{"id": "secret:cleared_for_takeoff", "name": "Cleared for Takeoff", "hint": "Fly the paper airplane off the top of the lobby sign."},
+	# The capped duct: each of the crew who crawls to the end of it.
+	{"id": "secret:dead_end", "name": "Dead End", "hint": "Open a duct that goes nowhere."},
 ]
 
 const NOTICE := "Achievement: %s"

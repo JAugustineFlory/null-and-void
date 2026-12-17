@@ -87,6 +87,19 @@ func test_floor_pieces() -> void:
 	var rooms: Array = GroundFloor.rooms().map(func(r): return r[0])
 	var homeless: Array = GroundVents.GRILLES.filter(func(g): return rooms.filter(func(room: Rect2): return room.grow(-0.6).has_point(g[1])).size() != 1)
 	check(homeless.is_empty(), "every grille is in one room's floor, clear of its walls (%s)" % [homeless.map(func(g): return g[0])])
+	# The capped spur's hideout: its last metre and a half, in the duct, nowhere else.
+	var end: Vector3 = GroundVents.at(GroundVents.SPUR_END)
+	var inside: bool = GroundVents.in_hideout(end + Vector3(0, 0.02, -0.4)) and GroundVents.in_hideout(end + Vector3(0.4, 0.02, -GroundVents.HIDEOUT + 0.05))
+	var outside: bool = [end + Vector3(0, 0.02, -GroundVents.HIDEOUT - 0.1), GroundVents.at(GroundVents.SPUR_PLATE, GroundVents.Y + 0.02),
+		GroundVents.at(Vector2(GroundVents.SPUR_END.x, GroundVents.TRUNK_Z), GroundVents.Y + 0.02), Vector3(end.x, 0.02, end.z - 0.4), end + Vector3(0.9, 0.02, -0.4)].all(
+			func(feet: Vector3): return not GroundVents.in_hideout(feet))
+	check(inside and outside, "the hideout is the far end of the capped spur: not its mouth, not the trunk, not the lobby floor over it")
+	var row: Dictionary = Cosmetics.info("flashlight", "somebodys")
+	check(Achievements.name_of(GroundVents.FOUND) == "Dead End" and Achievements.hint(GroundVents.FOUND) == "Open a duct that goes nowhere." and Achievements.is_secret(GroundVents.FOUND),
+		"\"Dead End\" is a secret achievement, with its approved name and line")
+	check(row.get("name") == "Somebody's flashlight" and row.get("unlock") == GroundVents.FOUND and Cosmetics.is_secret(row) and str(row.get("hint", "")) == ""
+		and Cosmetics.drawable("flashlight", "somebodys") and CharacterLooks.tool_skin("flashlight", {"item": "somebodys", "color": Color.RED}) == CharacterLooks.FIXED_COLORS["flashlight/somebodys"],
+		"it unlocks \"Somebody's flashlight\", a secret skin in a finish of its own")
 
 
 ## Level 0, alone, as the largest of the crew: in through a corridor grille, the
@@ -313,7 +326,43 @@ func test_coop() -> void:
 	check(held and levels.all(func(l): return l.vents.gate.is_open), "the gate holds for a client with empty hands, and gives to their crowbar on every machine")
 	cp.inventory.remove("crowbar")
 	cp.inventory.remove("fuse")
+	# The capped spur. A client with a screwdriver takes its plate off and crawls to
+	# the far end: they earn its secret, and the host, up in the corridor, doesn't.
+	var net: Node = t.root.get_node("/root/Net")
+	var saved: Profile = net.profile
+	net.profile = Profile.new()  # the test's machines share one Net (and one save)
+	var client_id: int = t.get_multiplayer(worlds[1].get_path()).get_unique_id()
+	var end: Vector2 = GroundVents.SPUR_END
+	cp.inventory.add(VentGrille.SCREWDRIVER)
+	cp.inventory.use_slot(cp.inventory.hotbar.find(VentGrille.SCREWDRIVER))
+	levels[1].vents.spur_plate.interact(cp)  # from the corridor over it: its screws are on the trunk's side
+	await _frames(20)
+	var screwed: bool = levels.all(func(l): return not l.vents.spur_plate.is_open)
+	cp.controls.crouch = true
+	cp.global_position = levels[1].to_global(GroundVents.at(Vector2(end.x, GroundVents.TRUNK_Z), GroundVents.Y + 0.05))
+	await _frames(20)
+	levels[1].vents.spur_plate.interact(cp)
+	await _frames(20)
+	var off: bool = screwed and levels.all(func(l): return l.vents.spur_plate.is_open)
+	cp.global_position = levels[1].to_global(GroundVents.at(Vector2(end.x, end.y - GroundVents.HIDEOUT - 0.7), GroundVents.Y + 0.05))
+	await _frames(40)
+	check(off and not net.profile.earned.has(GroundVents.FOUND), "a client's screwdriver takes the spur's plate off on every machine, and looking in from its mouth earns nothing")
+	cp.global_position = levels[1].to_global(GroundVents.at(Vector2(end.x, end.y - 0.6), GroundVents.Y + 0.05))
+	var found: bool = await t._until(func(): return net.profile.earned.has(GroundVents.FOUND), 3.0)
+	await _frames(10)
+	check(found and net.profile.has_item("flashlight/somebodys") and levels[1].hud._notice.text == "Achievement: Dead End\nUnlocked: Somebody's flashlight",
+		"the client who crawls to its far end earns \"Dead End\" and Somebody's flashlight (%s)" % [levels[1].hud._notice.text])
+	check(levels[0].vents._found.keys() == [client_id] and not levels[0].hud._notice.text.contains("Dead End"), "the host, who stayed in the corridor, doesn't")
+	# The host goes too, and earns their own.
+	net.profile = Profile.new()
+	levels[0].player.controls.crouch = true
+	levels[0].player.global_position = levels[0].to_global(GroundVents.at(Vector2(end.x, end.y - 1.2), GroundVents.Y + 0.05))
+	found = await t._until(func(): return net.profile.earned.has(GroundVents.FOUND), 3.0)
+	check(found and levels[0].hud._notice.text.contains("Dead End") and levels[0].vents._found.size() == 2, "everybody who goes in earns their own, once")
+	net.profile = saved
+	cp.inventory.remove(VentGrille.SCREWDRIVER)
 	for l in levels:
+		l.player.controls.crouch = false
 		l.player.local_control = true
 	await t._coop_close(worlds)
 
@@ -341,5 +390,45 @@ func test_way_out() -> void:
 	await _frames(5)
 	var ducts: int = level.g_geo.find_children("*", "MovementVolume", false, false).filter(func(m): return m.kind == MovementVolume.Kind.VENT).size()
 	check(hall != null and shut == "" and hall.is_open and ducts >= GroundVents.RUNS.size(), "the same ducts run under Level 4's ground floor, and the screwdriver takes the hall's grille off (%d runs)" % ducts)
+	# The capped spur, at last: down a corridor grille, along the trunk to its plate.
+	var net: Node = t.root.get_node("/root/Net")
+	var saved: Profile = net.profile
+	net.profile = Profile.new()
+	var g: Node3D = level.g_root
+	var left: Node3D = v.hideout
+	var things: MeshInstance3D = left.get_node_or_null("Left") if left else null
+	var box: AABB = things.get_aabb() if things else AABB()
+	var end := GroundVents.SPUR_END
+	check(things != null and absf(left.position.x - end.x) < 0.01 and absf(left.position.z - end.y) < 0.01 and box.position.y >= -0.001 and box.end.y < 0.35
+		and box.position.x > -GroundVents.INNER.x / 2.0 + 0.005 and box.end.x < GroundVents.INNER.x / 2.0 - 0.005 and box.end.z < -0.005 and box.position.z > -GroundVents.HIDEOUT
+		and left.find_children("*", "CollisionShape3D", true, false).is_empty() and left.find_children("*", "Label3D", true, false).is_empty(),
+		"somebody's things are at the spur's far end: on the duct's floor, clear of its sides, nothing solid and not a word (%s)" % box)
+	var corridor: Array = GroundVents.GRILLES[2]
+	v.grilles[corridor[0]].is_open = true
+	v.grilles[corridor[0]].opened.emit(0)
+	p.seated = false
+	p.local_control = false
+	p.body = CrewBody.largest()
+	p.global_position = g.to_global(Vector3(corridor[3].x, 0.05, corridor[3].y))
+	await _frames(5)
+	var down: bool = await _drop_in(g, p, corridor[1])
+	var at_plate: bool = await _crawl_to(g, p, Vector2(end.x, GroundVents.TRUNK_Z))
+	await _frames(30)
+	if p.inventory.active_item() != VentGrille.SCREWDRIVER:
+		p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.SCREWDRIVER))
+	var asks: String = v.spur_plate.get_prompt(p)
+	check(down and at_plate and not v.spur_plate.is_open and asks == "[E] " + VentGrille.UNSCREW and not net.profile.earned.has(GroundVents.FOUND),
+		"in the trunk by the plate, screwdriver in hand, it asks to be unscrewed, and nothing's earned yet (%s)" % asks)
+	v.spur_plate.interact(p)
+	await _frames(5)
+	var mouth: bool = await _crawl_to(g, p, Vector2(end.x, end.y - GroundVents.HIDEOUT - 0.6))
+	await _frames(30)
+	var early: bool = net.profile.earned.has(GroundVents.FOUND)
+	var deep: bool = await _crawl_to(g, p, Vector2(end.x, end.y - 0.75))
+	var found: bool = await t._until(func(): return net.profile.earned.has(GroundVents.FOUND), 2.0)
+	check(v.spur_plate.is_open and mouth and not early and deep and found and net.profile.has_item("flashlight/somebodys"),
+		"the plate comes off, and crawling to the end of the duct that goes nowhere earns \"Dead End\" and Somebody's flashlight (%s)" % g.to_local(p.global_position))
+	check(v.carried().grilles.has("spur"), "and the plate stays off")
+	net.profile = saved
 	level.queue_free()
 	await t.process_frame

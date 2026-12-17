@@ -133,13 +133,7 @@ static func _sign_wall(dress: Node3D) -> void:
 	for sx in [-1.0, 1.0]:  # its ends, round the corners
 		m.box(Vector3(sx * (wall.size.x / 2.0 + 0.004), 0.06, 0), Vector3(0.012, 0.12, wall.size.y), dark)
 	m.commit(ArtProps._node(dress, GroundFloor.mid(wall), 0, "SignWallPanels"), "Panels", false, 0.6)
-	# A paper aeroplane, nose down in the dust up there.
-	var plane := ArtMesh.new()
-	var paper := Color(0.93, 0.92, 0.86)
-	plane.box(Vector3(0, 0.012, 0), Vector3(0.012, 0.024, 0.26), paper)  # the keel
-	for sx in [-1.0, 1.0]:
-		plane.box(Vector3(sx * 0.045, 0.026, 0.02), Vector3(0.09, 0.003, 0.22), paper.darkened(0.04 + 0.03 * sx), sx * 8.0)
-	plane.commit(ArtProps._node(dress, Vector3(wall.position.x + 2.3, h + 0.04, wall.get_center().y - 0.1), 205, "PaperPlane"), "Plane", false)
+	# The paper airplane up there is a real one now: GroundAirplane's, to pick up and fly.
 
 
 ## A desk's in-tray with `sheets` centimetres of paper in it. `pos` is on the desk top.

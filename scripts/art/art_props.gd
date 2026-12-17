@@ -562,6 +562,30 @@ static func vending_front(parent: Node, pos: Vector3, facing_deg: float, size: V
 	return root
 
 
+static var _paper_airplane: Mesh
+
+## A paper airplane, a dart folded from one sheet: its keel on y 0, its nose
+## toward -Z. One mesh, built once, wherever one lies or flies (floor G's, on the
+## lobby's sign wall: GroundAirplane).
+static func paper_airplane(parent: Node) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "PaperAirplane"
+	if _paper_airplane == null:
+		var m := ArtMesh.new()
+		var paper := Color(0.93, 0.92, 0.86)
+		m.box(Vector3(0, 0.012, 0), Vector3(0.012, 0.024, 0.26), paper)  # the keel
+		for sx in [-1.0, 1.0]:  # a wing each side, swept back from the nose
+			m.box(Vector3(sx * 0.045, 0.026, 0.02), Vector3(0.09, 0.003, 0.22), paper.darkened(0.04 + 0.03 * sx), sx * 8.0)
+		var built := m.commit(mi, "Build", false)
+		_paper_airplane = built.mesh
+		built.free()
+	mi.mesh = _paper_airplane
+	mi.material_override = ArtMesh.material()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
 ## A wall-hung red fire extinguisher on its bracket, with a small sign above.
 ## `can` false leaves the bracket and sign for a real one to hang on (a GearPickup).
 static func fire_extinguisher(parent: Node, pos: Vector3, facing_deg: float, can := true) -> Node3D:

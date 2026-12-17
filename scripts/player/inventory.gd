@@ -40,8 +40,11 @@ const ITEMS := {
 	"crowbar": {"name": "Crowbar", "about": "Pries open what's stuck. Heavy.", "throwable": true},
 	"fire_extinguisher": {"name": "Fire extinguisher", "about": "Three good blasts.", "throwable": true},
 	# Approved by Augustine 2026-12-14 (plan/approvals/batch-2026-12-14b.md). The water
-	# cooler leaves you holding one; thrown, it's only a noise (Counterplay.NOISE_ONLY).
+	# cooler leaves you holding one; thrown, it's only a noise (Counterplay.THROW_STYLE).
 	"paper_cup": {"name": "Paper cup", "about": "Empty. It'll make a noise wherever it lands.", "throwable": true},
+	# Floor G's, from the top of the lobby's sign wall. Approved by Augustine 2026-12-15
+	# (plan/approvals/floor-g-eggs-draft.md). Thrown, it glides and lands without a sound.
+	"paper_airplane": {"name": "Paper airplane", "about": "Sharp creases. Somebody was good at this.", "throwable": true},
 	# Floor 14's (plan/floor-14/ventilation.md). Approved by Augustine 2026-12-15: its name
 	# (plan/approvals/floor-14-vent-words-draft.md) and its about line
 	# (plan/approvals/floor-14-tile-lifter-about-draft.md).
@@ -50,7 +53,7 @@ const ITEMS := {
 ## Gear: bulky things carried in your hands, not in a pocket. You carry at most
 ## MAX_GEAR pieces at once (one per hotbar slot), so what to carry is a choice: a full
 ## set of hands swaps for what's on the floor (GearPickup).
-const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher", "paper_cup", "tile_lifter"]
+const GEAR := ["keyboard", "power_cord", "fuse", "crowbar", "fire_extinguisher", "paper_cup", "tile_lifter", "paper_airplane"]
 const MAX_GEAR := HOTBAR_SIZE
 
 ## Every item carried, in the order picked up (the fixed ones first).

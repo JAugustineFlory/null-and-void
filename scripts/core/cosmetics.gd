@@ -83,6 +83,9 @@ const ITEMS := [
 	{"slot": "head", "item": "mercer_cap", "name": "Mercer's cap", "unlock": "secret:mercer_vent_tape"},
 	{"slot": "walkie", "item": "gold", "name": "Gold", "unlock": "secret:roster_thu"},
 	{"slot": "jacket", "item": "press", "name": "Press jacket", "unlock": "secret:ending_news"},
+	# Floor G's capped duct (Augustine 2026-12-15 22:44Z, plan/approvals/floor-g-eggs-draft.md).
+	# Nobody's by name, on purpose.
+	{"slot": "flashlight", "item": "somebodys", "name": "Somebody's flashlight", "unlock": "secret:dead_end"},
 	{"slot": "sticker", "item": "none", "name": "None", "unlock": "default"},
 	{"slot": "clip", "item": "none", "name": "None", "unlock": "default"},
 	# Floor 18 (Augustine, 2026-10-21 11:27Z; plan/approvals/l3-text.md): an archive box label

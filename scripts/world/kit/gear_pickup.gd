@@ -18,6 +18,7 @@ const SIZES := {
 	"screwdriver": Vector3(0.24, 0.06, 0.1),
 	"cable": Vector3(0.32, 0.1, 0.32),
 	"tile_lifter": Vector3(0.3, 0.12, 0.13),
+	"paper_airplane": Vector3(0.3, 0.05, 0.34),  # low enough to walk over, wide enough to aim at
 }
 const DEFAULT_SIZE := Vector3(0.25, 0.12, 0.25)
 
@@ -167,6 +168,8 @@ static func model_of(item_id: String) -> Node3D:
 			cup.position.y = 0.045
 			cup.material_override = Greybox.mat(Color(0.93, 0.92, 0.88))
 			root.add_child(cup)
+		"paper_airplane":  # floor G's: one mesh, lying, held and flying (its nose is -Z)
+			ArtProps.paper_airplane(root)
 		"screwdriver":
 			KitPiece._box(root, Vector3(-0.05, 0.015, 0), Vector3(0.1, 0.03, 0.03), Color(0.95, 0.75, 0.1))  # handle
 			KitPiece._box(root, Vector3(0.05, 0.015, 0), Vector3(0.11, 0.008, 0.008), Color(0.7, 0.7, 0.72))  # shaft

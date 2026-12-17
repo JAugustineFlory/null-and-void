@@ -121,6 +121,7 @@ func _run_group(g: String) -> void:
 		"floor_g_carry":
 			await _run_file("res://tests/ground_carry_tests.gd")
 			await _run_file("res://tests/ground_scale_tests.gd")
+			await _run_file("res://tests/ground_airplane_tests.gd")
 			await _run_file("res://tests/ground_keys_tests.gd")
 			await _run_file("res://tests/ground_finds_tests.gd")
 			await _run_file("res://tests/ground_rooms_tests.gd")
