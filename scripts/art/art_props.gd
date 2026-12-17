@@ -11,7 +11,11 @@ extends RefCounted
 
 
 ## Office desk with a modesty panel. Top at 0.74 m.
-static func desk(parent: Node, pos: Vector3, facing_deg: float = 0.0, width: float = 1.5) -> StaticBody3D:
+## `kneehole` true builds a pedestal desk you can hide under instead (see
+## pedestal_desk).
+static func desk(parent: Node, pos: Vector3, facing_deg: float = 0.0, width: float = 1.5, kneehole := false) -> StaticBody3D:
+	if kneehole:
+		return pedestal_desk(parent, pos, facing_deg, width)
 	var body := _body(parent, pos, facing_deg, "Desk", Vector3(width, 0.76, 0.75), Vector3(0, 0.38, 0))
 	var top := ArtPalette.surface("laminate")
 	var frame := ArtPalette.flat(Color(0.25, 0.25, 0.26), 0.5, 0.6)
@@ -20,6 +24,60 @@ static func desk(parent: Node, pos: Vector3, facing_deg: float = 0.0, width: flo
 		_piece(body, Vector3(0.04, 0.72, 0.7), Vector3(sx * (width / 2 - 0.03), 0.36, 0), frame)
 	_piece(body, Vector3(width - 0.08, 0.4, 0.02), Vector3(0, 0.45, 0.3), frame)
 	return body
+
+
+## A pedestal desk's drawer stack, each end (m wide).
+const PEDESTAL := 0.35
+## The underside of every desk's top: what a kneehole has to crouch under.
+const DESK_UNDERSIDE := 0.72
+
+
+## A pedestal desk you can hide under (HidingSpot "desk"): a stack of three
+## drawers at each end, a modesty panel at the back, and between them a kneehole
+## open from the floor to the underside of the top, DESK_UNDERSIDE (0.72 m).
+## On the 1.5 m desk the kneehole is 0.8 m wide and 0.7 m deep. It is solid
+## only where it's drawn (the top, the pedestals, the back panel), so a tucked
+## body fits underneath. A Marker3D "Kneehole" stands on the floor in the
+## middle of it, facing out (-Z, the sitter's side): hide there with
+## HidingSpot.make(parent, mark.global_position, mark.global_rotation.y, "desk",
+## Vector3(0.8, 0.6, 0.6)). Named "PedestalDesk", so a floor's "Desk" reskin
+## leaves its drawers their own colours.
+static func pedestal_desk(parent: Node, pos: Vector3, facing_deg: float = 0.0, width: float = 1.5) -> StaticBody3D:
+	var body := _body(parent, pos, facing_deg, "PedestalDesk", Vector3(width, 0.04, 0.75), Vector3(0, DESK_UNDERSIDE + 0.02, 0))
+	var gap := width - 2.0 * PEDESTAL
+	var back := Vector3(0, 0.47, 0.34)  # the modesty panel, 0.22 to 0.72 m up
+	for sx: float in [-1.0, 1.0]:
+		_solid(body, Vector3(PEDESTAL, DESK_UNDERSIDE, 0.7), Vector3(sx * (width - PEDESTAL) / 2.0, DESK_UNDERSIDE / 2.0, 0))
+	_solid(body, Vector3(gap, 0.5, 0.02), back)
+	_piece(body, Vector3(width, 0.04, 0.75), Vector3(0, DESK_UNDERSIDE + 0.02, 0), ArtPalette.surface("laminate"), true)
+	var m := ArtMesh.new()
+	var shell := Color(0.25, 0.25, 0.26)
+	var drawer := Color(0.31, 0.31, 0.32)
+	var pull := Color(0.62, 0.62, 0.6)
+	for sx: float in [-1.0, 1.0]:
+		var px := sx * (width - PEDESTAL) / 2.0
+		m.box(Vector3(px, DESK_UNDERSIDE / 2.0, 0), Vector3(PEDESTAL, DESK_UNDERSIDE, 0.7), shell, 0.0, ["top", "bottom"])
+		# A shallow drawer for pens over two deep ones, on a plinth.
+		for d: Vector2 in [Vector2(0.61, 0.16), Vector2(0.415, 0.19), Vector2(0.2, 0.21)]:
+			m.box(Vector3(px, d.x, -0.357), Vector3(PEDESTAL - 0.03, d.y, 0.014), drawer, 0.0, ["+z"])
+			m.box(Vector3(px, d.x + d.y / 2.0 - 0.035, -0.37), Vector3(0.11, 0.014, 0.012), pull, 0.0, ["+z"])
+	m.box(back, Vector3(gap, 0.5, 0.02), shell)
+	m.commit(body, "Pedestals", true, 0.55)
+	var mark := Marker3D.new()
+	mark.name = "Kneehole"
+	mark.position = Vector3(0, 0, (-0.375 + back.z - 0.01) / 2.0)  # mid-way from the front edge to the panel
+	body.add_child(mark)
+	return body
+
+
+## Another box collider on a prop's body, for a prop that isn't one solid box.
+static func _solid(body: StaticBody3D, size: Vector3, offset: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	shape.shape = bs
+	shape.position = offset
+	body.add_child(shape)
 
 
 ## Where a sitter's seat is on each chair, above its feet.
