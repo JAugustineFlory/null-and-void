@@ -509,6 +509,12 @@ static func _supply(level: LevelBase, dress: Node3D) -> void:
 	m.rod(bucket, bucket + Vector3(0, 0.3, 0), 0.15, Color(0.75, 0.6, 0.15), 8, true)
 	m.rod(bucket + Vector3(0, 0.25, 0), bucket + Vector3(-0.25, 1.4, 0.15), 0.015, Color(0.6, 0.5, 0.35))
 	m.commit(dress, "Supplies", true)
+	# Scratch 18b's chair: still wedged under the door handle from inside, leaning
+	# back against the leaf, its front legs off the floor (the door opens outward).
+	var dz: float = F.DOORWAYS["supply"][0][1]
+	var chair := ArtProps.model(dress, "wood_chair", Vector3(F.west(F.SUPPLY) + 0.42, 0.07, dz + 0.3), -90)
+	chair.name = "WedgedChair"
+	chair.rotate_object_local(Vector3.RIGHT, deg_to_rad(18.0))
 
 
 # --- Shredding room ---------------------------------------------------------------------

@@ -1,0 +1,1 @@
+- **Added:** floor 18: the reading room's end tables are somewhere to hide, and some of the archive's hiding places show that someone hid there before you.

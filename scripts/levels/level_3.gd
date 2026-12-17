@@ -657,6 +657,12 @@ func _build_reading_room(colors: Dictionary) -> void:
 	# Reading tables: a top on four legs, so there's room to hide under them.
 	for t in F.READING_TABLES:
 		_table(t, Vector3(2.4, 0.75, 1.1))
+	# Under the end tables: a tuck to hide in, facing the room's middle. Someone hid
+	# under the far one before (scratch 18).
+	for at in F.TABLE_HIDES:
+		var h := HidingSpot.make(self, at, PI if at.z < -5.5 else 0.0, "desk", Vector3(1.2, 0.6, 0.9))
+		h.name = "HideTable"
+	_scratch_18()
 	# The card catalogue along the west wall: drawers labelled by range.
 	var cat := F.at("card_catalogue")
 	Greybox.box(geo, cat, Vector3(0.8, 1.4, 3.6), Color(0.45, 0.32, 0.2), "CardCatalogue")  # its back clear of the wall's face
@@ -774,6 +780,73 @@ func _build_cart() -> void:
 			cart_boxes[box_id] = it
 		Greybox.panel(geo, pos, size, Color(0.76, 0.66, 0.5))
 		Greybox.label(geo, pos + Vector3(-0.26, 0.0, 0), box_id, 14, Color(0.15, 0.12, 0.1), -90)
+
+
+## Words someone left where they hid (Augustine 12-14: easter eggs from the missing
+## people). `hand`: "pencil" (shaky, each word running further downhill) or "marker"
+## (big and quick). Seen only from close, from the side they were written on.
+func _hand_words(parent: Node3D, pos: Vector3, basis: Basis, text: String, hand: String, seen_from := 1.2) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Scratch"
+	root.transform = Transform3D(basis, pos)
+	parent.add_child(root)
+	var font := NotebookArt.hand_font()
+	var pencil := hand == "pencil"
+	var font_size := 56 if pencil else 72
+	var px := 0.0007 if pencil else 0.0009
+	var ink := Color(0.2, 0.2, 0.22) if pencil else Color(0.05, 0.05, 0.06)
+	var words := text.split(" ")
+	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * px
+	var widths: Array[float] = []
+	var total := 0.0
+	for w in words:
+		widths.append(font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * px)
+		total += widths[-1] + space
+	var x := -total / 2.0
+	for i in words.size():
+		var l := Label3D.new()
+		l.name = "Words"
+		l.text = words[i]
+		l.font = font
+		l.font_size = font_size
+		l.pixel_size = px
+		l.modulate = ink
+		l.outline_size = 0
+		l.double_sided = false
+		l.shaded = true
+		l.visibility_range_end = seen_from
+		var drop := (0.001 * i * i) if pencil else 0.004 * (i % 2)
+		l.position = Vector3(x + widths[i] / 2.0, -drop, 0.0)
+		l.rotation_degrees.z = (-2.0 - 0.8 * i) if pencil else -2.0
+		root.add_child(l)
+		x += widths[i] + space
+	return root
+
+
+## Scratch 18: on the underside of the far table's top, read lying under it, the words
+## running downhill in shaky pencil, and fingernail grooves beside them.
+func _scratch_18() -> void:
+	var t: Vector3 = F.SCRATCH_TABLE
+	# Facing down; the top of the words toward the table's far edge (-z), so they
+	# read the right way from the tuck, which faces the room (+z).
+	var b := Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0))
+	var words := _hand_words(geo, t + Vector3(0, 0.6875, 0.05), b, F.SCRATCH_18, "pencil", 1.0)
+	words.name = "Scratch18"
+	var m := ArtMesh.new()
+	for k in 4:
+		m.box(Vector3(-0.42 + k * 0.012, -0.02 - k * 0.006, 0.001), Vector3(0.0015, 0.09, 0.0006), Color(0.62, 0.5, 0.38))  # in the words' plane
+	var grooves := m.commit(words, "Grooves", false, 0.9)
+	if grooves:
+		grooves.visibility_range_end = 1.0
+
+
+## Scratch 18b: inside the supply closet's door at head height, in marker, big and
+## quick. The chair is still wedged under its handle (the door opens outward).
+func _scratch_18b(door: Door) -> void:
+	# On the leaf, so it moves with the door: its inside face is +x.
+	var b := Basis(Vector3.UP, PI / 2.0)
+	var words := _hand_words(door, Vector3(SIDE_DOOR.x / 2.0 + 0.002, 0.5, -0.12), b, F.SCRATCH_18B, "marker", 1.6)
+	words.name = "Scratch18b"  # the chair under its handle is the dressing's (DressLevel3._supply)
 
 
 ## A table top on four legs: something to hide under.
@@ -983,6 +1056,7 @@ func _build_supply(colors: Dictionary) -> void:
 	var d := add_door("ARC-SUPPLY", Vector3(wx, SIDE_DOOR.y / 2, dz), SIDE_DOOR)
 	d.make_hinged(Vector3(0, 0, -0.5), -90.0)
 	room_doors["SUPPLY"] = d
+	_scratch_18b(d)
 	_reader_at(F.READERS[3])
 	Greybox.box(geo, F.at("supply_shelf"), Vector3(0.6, 2.0, 2.4), Color(0.4, 0.4, 0.42), "SupplyShelf")
 

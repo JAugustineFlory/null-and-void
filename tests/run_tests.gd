@@ -359,6 +359,7 @@ func _group_floor_18() -> void:
 	await test_level_3_side_rooms_walkable()
 	await test_level_3_safe_room()
 	await test_level_3_shredder()
+	await test_level_3_hides()
 	await test_level_3_book_huddles()
 	await test_level_3_stairs_from_22()
 	await test_coop_level_3()
@@ -8972,6 +8973,76 @@ func test_level_3_shredder() -> void:
 	check(p.health <= start_health - Shredder.THROW_DAMAGE + 0.01 and p.health > 0.0 and not p.combat.down, "thrown: heavy damage, but one throw doesn't put you down from full health (%.0f)" % p.health)
 	check(level.to_local(p.global_position).distance_to(Vector3(1.0, 0.1, -50)) > 2.0 and p.combat.grabbed_by == null, "you land well away from it, out of its hands")
 	check(s.held == null and s.state != "grabbing", "after the throw it has let go, and goes back to listening for you (%s)" % s.state)
+	level.queue_free()
+	await process_frame
+
+
+## Floor 18's hiding spots under the reading tables, and what the people who hid
+## here before left (scratches 18 and 18b, plan/approvals/hiding-spot-scratches.md).
+func test_level_3_hides() -> void:
+	print("Level 3: hiding under the reading tables, and what was left there")
+	_game().new_run(5)
+	var level = load("res://scenes/level_3.tscn").instantiate()
+	root.add_child(level)
+	for i in 30:
+		await physics_frame
+	var af = load("res://scripts/world/archive_floor.gd")
+	var hides: Array = level.find_children("HideTable*", "HidingSpot", false, false)
+	var placed := hides.filter(func(h):
+		var at: Vector3 = level.to_local(h.global_position)
+		var aisle := signf(-5.5 - at.z)  # they face the aisle between the rows
+		return af.TABLE_HIDES.any(func(t): return at.distance_to(t) < 0.01) and h.tucked and (-h.global_basis.z).z * aisle > 0.99)
+	check(hides.size() == 4 and placed.size() == 4, "the four end reading tables each hide one, tucked under, facing the aisle (%d of %d)" % [placed.size(), hides.size()])
+	# The biggest of the crew fits under the one with the scratch, and gets back out.
+	var spot: HidingSpot = hides.filter(func(h): return level.to_local(h.global_position).distance_to(af.SCRATCH_TABLE) < 0.01)[0]
+	var p := Player.new()
+	p.local_control = false
+	p.body = CrewBody.largest()
+	p.position = af.SCRATCH_TABLE + Vector3(0, 0.1, 1.6)
+	level.add_child(p)
+	for i in 15:
+		await physics_frame
+	spot.interact(p)
+	for i in 45:
+		await physics_frame
+	var top := p.global_position.y + p.stance_height * p.body.size
+	check(p.is_sitting() and top < 0.69, "the biggest body tucks right under it (top %.2f m, under the 0.69 m top)" % top)
+	p.stand_up()
+	for i in 120:
+		await physics_frame
+		if not p.is_sitting() and p.is_on_floor():
+			break
+	check(not p.is_sitting() and p.is_on_floor(), "and gets back out on their feet")
+	p.queue_free()
+	# Whoever hides there is out of sight, and finds scratch 18 over their face:
+	# on the underside of the top, read lying there, and only from close.
+	var me: Player = level.player
+	me.global_position = level.to_global(af.SCRATCH_TABLE + Vector3(0, 0.1, 1.6))
+	for i in 15:
+		await physics_frame
+	spot.interact(me)
+	for i in 45:
+		await physics_frame
+	check(me.is_sitting() and Counterplay.hidden_in(me) == spot, "hiding there, you're out of sight")
+	var s18: Node3D = level.geo.get_node_or_null("Scratch18")
+	var words: Array = s18.find_children("*", "Label3D", false, false) if s18 else []
+	var at18: Vector3 = level.to_local(s18.global_position) if s18 else Vector3.ZERO
+	var under: bool = s18 != null and at18.y > 0.66 and at18.y < 0.69 and absf(at18.x - af.SCRATCH_TABLE.x) < 1.1 and absf(at18.z - af.SCRATCH_TABLE.z) < 0.5 and s18.global_basis.z.y < -0.99
+	check(under and " ".join(words.map(func(l): return l.text)) == af.SCRATCH_18, "scratch 18's words are on the underside of that table's top (%s)" % at18)
+	var eye: Vector3 = me.head.global_position
+	check(words.size() > 0 and words.all(func(l): return not l.double_sided and l.visibility_range_end <= 1.2 and l.global_position.distance_to(eye) < l.visibility_range_end),
+		"and they show only from close: from in the tuck, not from across the room")
+	me.stand_up()
+	for i in 60:
+		await physics_frame
+	# Scratch 18b: inside the supply closet's door at head height, moving with it.
+	var door: Door = level.doors["ARC-SUPPLY"]
+	var s18b: Node3D = door.get_node_or_null("Scratch18b")
+	var marker: Array = s18b.find_children("*", "Label3D", false, false) if s18b else []
+	var head_y: float = level.to_local(s18b.global_position).y if s18b else 0.0
+	var inside: bool = s18b != null and s18b.global_basis.z.dot(level.global_basis.x) > 0.99 and level.to_local(s18b.global_position).x > af.west(af.SUPPLY)
+	check(inside and head_y > 1.5 and head_y < 1.8 and " ".join(marker.map(func(l): return l.text)) == af.SCRATCH_18B,
+		"scratch 18b is inside the supply closet's door at head height, read from in the closet (y %.2f)" % head_y)
 	level.queue_free()
 	await process_frame
 
