@@ -31,6 +31,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_props()
 	await test_machine_room_props()
 	await test_pedestal_desk()
+	test_lab_props()
 	test_kits()
 	await test_held_items()
 	await test_gallery()
@@ -1555,6 +1556,40 @@ func test_pedestal_desk() -> void:
 	check(not space.intersect_shape(q).is_empty(), "but the top is solid")
 	var meshes := desk.find_children("*", "MeshInstance3D", true, false).size()
 	check(meshes <= 3, "a pedestal desk is %d meshes" % meshes)
+	stage.free()
+
+
+## Floor 22's props: each solid, facing the way it's placed, a handful of
+## meshes; the ones that can be switched off stop glowing when they are.
+func test_lab_props() -> void:
+	var stage := _stage()
+	var made: Array[StaticBody3D] = [
+		ArtProps.lab_bench(stage, Vector3(0, 0, 0), 90),
+		ArtProps.fume_hood(stage, Vector3(3, 0, 0), 90),
+		ArtProps.biosafety_cabinet(stage, Vector3(6, 0, 0), 90),
+		ArtProps.upright_freezer(stage, Vector3(9, 0, 0), 90),
+		ArtProps.autoclave(stage, Vector3(12, 0, 0), 90),
+		ArtProps.vcr_rack(stage, Vector3(15, 0, 0), 90, 8),
+		ArtProps.badge_camera(stage, Vector3(18, 0, 0), 90),
+		ArtProps.dispatch_console(stage, Vector3(21, 0, 0), 90),
+	]
+	for body in made:
+		var meshes := body.find_children("*", "MeshInstance3D", true, false)
+		check(body.find_children("*", "CollisionShape3D", true, false).size() >= 1 and body.has_meta("art_prop") and is_equal_approx(body.rotation_degrees.y, 90.0),
+			"the %s is solid and faces the way it's placed" % body.name)
+		check(meshes.size() <= 10, "the %s is at most ten meshes (%d)" % [body.name, meshes.size()])
+	var glowing := func(n: Node) -> int:
+		return n.find_children("*", "MeshInstance3D", true, false).filter(func(mi):
+			var mat := (mi as MeshInstance3D).material_override as StandardMaterial3D
+			return mat != null and mat.emission_enabled and mat.emission_energy_multiplier > 0.0).size()
+	var off: Array[Node] = [ArtProps.fume_hood(stage, Vector3(0, 0, 4), 0, false), ArtProps.biosafety_cabinet(stage, Vector3(3, 0, 4), 0, false),
+		ArtProps.upright_freezer(stage, Vector3(6, 0, 4), 0, false), ArtProps.autoclave(stage, Vector3(9, 0, 4), 0, false),
+		ArtProps.vcr_rack(stage, Vector3(12, 0, 4), 0, 6, false), ArtProps.dispatch_console(stage, Vector3(15, 0, 4), 0, 2.4, false)]
+	check(glowing.call(made[4]) > 0 and glowing.call(made[5]) > 0, "switched on, the autoclave's and the recorders' displays glow")
+	var lit := off.filter(func(n): return glowing.call(n) > (1 if n.name.begins_with("FumeHood") else 0))
+	check(lit.is_empty(), "switched off, nothing glows but an offline hood's red alarm (%s)" % ", ".join(lit.map(func(n): return n.name)))
+	var lam := ArtProps.laminator(stage, Vector3(0, 0.76, 8), 0)
+	check(lam.find_children("*", "CollisionShape3D", true, false).is_empty() and absf(lam.position.y - 0.76) < 0.001, "the laminator sits on a desk top and isn't solid")
 	stage.free()
 
 
