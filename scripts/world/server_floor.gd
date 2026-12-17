@@ -39,6 +39,10 @@ const PLANT_H := 6.0
 ## step up off the floor, and from it onto the air handler (each under MANTLE_MAX).
 ## [west end x, east end x (air handler 2's face), z of its middle, top].
 const CHW_RUN := [37.0, 42.28, -36.0, 1.3]
+## F4: the tape library's robot that jammed mid-swap: the east end cabinet of the
+## row (index of six), and its gear train on that cabinet's open east side.
+const TAPE_JAMMED := 5
+const TAPE_GEARS := Vector3(-9.215, 1.2, -43.43)
 ## F3: staging is double height too, for its storage loft over the back half.
 const STAGING_H := 6.0
 ## The loft's deck (wall face to wall face), its top, and where its ladder hung: the

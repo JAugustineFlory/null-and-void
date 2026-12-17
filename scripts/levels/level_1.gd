@@ -58,6 +58,9 @@ var cable_coil: ItemDock
 ## F3: where a cable ties off at the top of staging's loft, and staging's two crates.
 var loft_anchor: CableAnchor
 var crates: Array[Crate] = []
+## F4: the tape library's jammed robot and the gears on its side.
+var tape_robot: TapeRobot
+var tape_gears: GearTrain
 ## The emergency stairs beside the lift up: locked after hours.
 var stair_door: Door
 ## Spare walkie-talkies on the NOC desk, for anyone who left theirs in the lobby.
@@ -735,7 +738,10 @@ func _build_machine_rooms() -> void:
 	var tl: Rect2 = F.STAFF_ROOMS.tape_library[0]
 	var tz: float = tl.position.y + 0.1 + 0.47
 	for i in 6:
-		ArtProps.tape_library(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 0, tz), 180.0)
+		var cab := ArtProps.tape_library(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 0, tz), 180.0, i != F.TAPE_JAMMED)
+		if i == F.TAPE_JAMMED:  # F4: stopped mid-swap, a screwdriver in its gears
+			tape_robot = TapeRobot.fit(cab)
+			tape_gears = GearTrain.make(geo, "f14_tape", F.TAPE_GEARS, 90.0, tape_robot, true)
 	for z in [-6.0, -1.0]:
 		Greybox.box(geo, Vector3(tl.position.x + 0.37, 1.0, F.mid(tl).z + z + 2.0), Vector3(0.5, 2.0, 4.0), grey, "TapeShelf")
 	# Electrical: two battery strings along the north wall, the PDUs along the west.
