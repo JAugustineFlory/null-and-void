@@ -43,6 +43,7 @@ static func read(level: Node) -> Dictionary:
 		"cameras": level.cameras.carried(),
 		"keys": level.keys.carried(),
 		"finds": level.finds.carried(),
+		"scale": level.parcel_scale.carried(),
 		"cable": level.cable_run.tied,
 		# The spare terminal: the parts it still wants, and what lies where its
 		# keyboard and cord were found ("" for nothing).
@@ -108,6 +109,7 @@ static func apply(level: Node, parent: Node3D, was: Dictionary) -> Array[GearPic
 	level.g_cameras.start_as(was.get("cameras", {}))
 	level.g_keys.start_as(was.get("keys", {}))
 	level.g_finds.start_as(was.get("finds", {}))
+	level.g_parcel_scale.start_as(was.get("scale", {}))
 	if was.get("cable", false):
 		level.g_cable_run.tie(0)
 	lay(level.g_spare_keyboard, was.get("keyboard", "keyboard"))

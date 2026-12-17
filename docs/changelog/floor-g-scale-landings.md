@@ -1,0 +1,1 @@
+- **Changed:** Ground floor: the scale in receiving has a deck big enough for four, and a hard landing on it shows on the dial for a moment.
