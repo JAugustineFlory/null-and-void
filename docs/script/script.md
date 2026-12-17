@@ -782,6 +782,20 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 *Cue: When the crew finds the rack that's running too hot*  
 *(Holding a hand up near the hot rack's vents)* "That one's cooking. No wonder it's loud." *Found the hot rack. Impressed.*
 
+### Mercer's second tape (optional)
+
+**Harold Mercer, alone in the tape library on the server floor of Halcyon Tower, at night, some time after his last day. The tape has no date.**
+
+*F4 on floor 14: free the jammed tape robot and its mail slot gives up a DAT cartridge labelled "H.M. - KEEP - DO NOT RECYCLE". Played on the backup operator's DAT deck, everyone hears it; whoever is in the tape library earns secret:mercer_robot_tape ("Do Not Recycle"). Line 1 says he came back after leaving; line 5 hints at his fate without settling it; line 3 hints at the plans on paper (tape 1, the safe room on floor 18).* *(Written ahead: not in the game yet.)*
+
+**MERCER** `l1_tape_1_block.wav`  
+*Cue: Only if the crew frees the jammed tape robot on the server floor, takes the tape from its mail slot and plays it on the backup operator's deck*  
+*(Pressing record on a deck in the tape library, the machines humming around him)* "Harold Mercer. Again. I don't work here anymore. The robot doesn't know that." *Dry, a little amused.* `[l1_tape_1]`  
+*(Looking along the shelves of backup tapes)* "Every night this building copies itself onto tape. Every door, every badge, every name. Nothing it does is ever really gone." *Matter-of-fact, then lower.* `[l1_tape_2]`  
+*(Leaning closer to the recorder)* "That's why my plans aren't on any of these. They're on paper, filed with the things nobody reads." *Confiding.* `[l1_tape_3]`  
+*(A glance at the robot behind its glass)* "If you got this out of that robot, you're good with your hands. You'll need that more than a badge." *Approving, the same warmth as "You don't trust doors" on his first tape.* `[l1_tape_4]`  
+*(The end of the tape. A pause, then clicking stop)* "If I'm still around, I'll leave you another. If I'm not... you know where to look." *Slow.* `[l1_tape_5]`
+
 ## Level 2
 
 ### Secure Lab B
