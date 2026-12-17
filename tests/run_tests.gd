@@ -368,6 +368,7 @@ func _group_floor_18() -> void:
 	await test_level_3_shredder()
 	await test_level_3_hides()
 	await test_level_3_stuck_lift()
+	await _run_file("res://tests/archive_vents_tests.gd")
 	await test_level_3_book_huddles()
 	await test_level_3_stairs_from_22()
 	await test_coop_level_3()

@@ -295,6 +295,9 @@ var cranks := {}  # reader room -> Interactable
 var shelving := {}  # reader room -> Array[AnimatableBody3D]
 var cranked := {}  # reader room -> bool
 var safe_door: Door
+## The air (E10, ArchiveVents): the crawlable ducts' grilles, the supply fan and its
+## fuse in the plant room, the gate, and the tools that open them.
+var vents: ArchiveVents
 var lift_car4: Elevator  # in the World: the car floor 22's exit lift comes down in (E9)
 ## The push-button lock on Mercer's door, and whether its code has been entered.
 var lock: Level2Keypad
@@ -572,7 +575,13 @@ func build() -> void:
 		var a: Rect2 = F.IDLE_SPOTS[room]
 		idle_spot(room, Vector3(a.get_center().x, 1.0, a.get_center().y), Vector3(a.size.x, 2.0, a.size.y))
 	_build_staff_rooms(colors)
+	# The restrooms are tiled to shoulder height (DressLevel3): no wall in there a
+	# first-aid cabinet can hang on, so the floor's cabinets leave them out.
+	for k in ["women", "men"]:
+		var wc: Rect2 = F.STAFF_ROOMS[k][0]
+		shut_rooms.append(AABB(Vector3(wc.position.x, -0.5, wc.position.y), Vector3(wc.size.x, F.ROOM_H + 1.0, wc.size.y)))
 	_build_safe_room()
+	_build_vents()
 	_mark_surfaces()
 
 	# Lights follow the `lights` table (sync_world): the stacks' sensor lights are off
@@ -837,6 +846,15 @@ func _stuck_lift_landing() -> void:
 func _ceiling(r: Rect2, y: float) -> void:
 	if r.size.x > 0.01:
 		Greybox.box(geo, Vector3(r.get_center().x, y, r.get_center().y), Vector3(r.size.x, 0.2, r.size.y), Color(0.6, 0.6, 0.58), "Ceiling")
+
+
+## The air (plan/floor-18/ventilation.md): the ducts under the floors, each room
+## with an opening laid round it, then what moves.
+func _build_vents() -> void:
+	ArchiveVents.build(geo)
+	for r in ArchiveVents.rooms_with_holes():
+		ArchiveVents.cut_floor(geo, r)
+	vents = ArchiveVents.fit(self)
 
 
 ## Words someone left where they hid (Augustine 12-14: easter eggs from the missing
@@ -2086,6 +2104,7 @@ func _on_exit() -> void:
 	get_node("/root/Net").earn("achievement:floor_18", hud)
 	if not player:
 		return
+	ArchiveVents.leave_gear(player.inventory)  # what this floor handed out stays on it
 	var next: Node = world.wings.get("level_4") if world else null
 	if next:
 		stairs.seal(Stairwell.of(stair_out))
