@@ -1,0 +1,1 @@
+- **Added:** floor 18: the lift down from floor 22 can stick at its landing. Pry the doors or climb out through the roof hatch.

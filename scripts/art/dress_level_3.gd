@@ -121,7 +121,7 @@ static func _hide(geo: Node3D, node_name: String, near: Vector3) -> void:
 
 ## The lift lobby: the dead lifts taped off, a bench, a clock and the fire notice.
 static func _lobby(level: LevelBase, dress: Node3D) -> void:
-	ArtDress.skirting(dress, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), F.gaps("lobby"))
+	ArtDress.skirting(dress, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), level.call("lobby_gaps") if level.has_method("lobby_gaps") else F.gaps("lobby"))
 	var m := ArtMesh.new()
 	var frame := Color(0.62, 0.64, 0.66)
 	var leaf := Color(0.55, 0.57, 0.6)

@@ -513,16 +513,14 @@ func build() -> void:
 	var colors := {"floor": floor_c, "wall": wall_c}
 	# Lift lobby: the lifts on the south wall, stairs either side. In the World, car 4
 	# is a real car: the one floor 22's stuck lift comes down in (E9).
-	var lobby_gaps := F.gaps("lobby")
-	if world:
-		lobby_gaps.append({"wall": "s", "at": F.LIFT_CAR4[0].x - F.mid(F.LOBBY).x, "width": Elevator.DOORWAY, "height": Elevator.DOOR_H})
-	Greybox.room(geo, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), colors, lobby_gaps)
+	Greybox.room(geo, F.mid(F.LOBBY), F.box_size(F.LOBBY, F.ROOM_H), colors, lobby_gaps())
 	Greybox.label(geo, F.at("floor_sign"), "18   RECORDS ARCHIVE", 56, Color(0.75, 0.75, 0.7))
 	var lift_z := F.south(F.LOBBY)
 	if world:
 		lift_car4 = Elevator.create(self, geo, F.LIFT_CAR4[0], F.LIFT_CAR4[1], "18", ["22", "18", "10"], "18")
 		lift_car4.name = "LiftCar4"
 		lift_car4.button.enabled = false
+		_stuck_lift_landing()
 	for x in F.dead_lifts(world != null):
 		# Its back runs just into the wall, so it never shares a face with the skirting.
 		Greybox.panel(geo, Vector3(x, 1.1, lift_z - 0.12), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
@@ -780,6 +778,64 @@ func _build_cart() -> void:
 			cart_boxes[box_id] = it
 		Greybox.panel(geo, pos, size, Color(0.76, 0.66, 0.5))
 		Greybox.label(geo, pos + Vector3(-0.26, 0.0, 0), box_id, 14, Color(0.15, 0.12, 0.1), -90)
+
+
+## The lobby's openings. In the World, car 4's doorway is open up to the stuck car's
+## OPENING_TOP, and the wall stands back for E9's shaft: its bay beside the car (on
+## the car's left, the lobby's west) and the shaft's two side walls, which run through
+## the wall's line.
+func lobby_gaps() -> Array:
+	var out := F.gaps("lobby")
+	if world == null:
+		return out
+	var car: float = F.LIFT_CAR4[0].x - F.mid(F.LOBBY).x
+	var inner := Elevator.SIZE.x / 2.0 + 0.1  # the car's sides
+	out.append({"wall": "s", "at": car, "width": Elevator.DOORWAY, "height": ElevatorStall.OPENING_TOP})
+	# The bay and the shaft wall beyond it, sill to ceiling.
+	var bay := ElevatorStall.BAY + 0.2
+	out.append({"wall": "s", "at": car - inner - bay / 2.0, "width": bay, "height": F.ROOM_H + 0.01})
+	out.append({"wall": "s", "at": car + inner + 0.1, "width": 0.2, "height": F.ROOM_H + 0.01})
+	return out
+
+
+## E9 (Augustine 2026-12-14, call 4): floor 22's lift can stick as it comes into car 4,
+## a metre over its sill. The crew pries the doors and drops into the lobby, or goes
+## up through the roof hatch and down the ladder in the bay beside the car to the
+## shaft's access door. The floor keeps the bay, the opening and the shaft free, puts
+## floor under the bay, and notches the lobby ceiling where the shaft rises through.
+func _stuck_lift_landing() -> void:
+	var st := ElevatorStall.attach_at_landing(lift_car4, geo, "car4", -1.0)
+	st.arm()
+	var pry := PryDoors.fit(st)
+	pry.name = "PryCar4"
+	var car: Vector3 = F.LIFT_CAR4[0]
+	var bay := st.bay_rect()
+	var inner := Elevator.SIZE.x / 2.0 + 0.1
+	var lz := F.south(F.LOBBY)
+	# The bay's floor, from the lobby's edge to the shaft's back wall.
+	Greybox.box(geo, Vector3(car.x + bay.position.x + bay.size.x / 2.0, -0.1, lz + bay.size.z / 2.0 + 0.05), Vector3(bay.size.x, 0.2, bay.size.z + 0.1), Color(0.26, 0.25, 0.23), "Floor")
+	# The ceiling's south edge: notched for the shaft's walls and the bay's front.
+	var notch := 0.3  # the shaft's side walls stand 0.3 m into the lobby
+	for c in geo.get_children():
+		if c.name.begins_with("Ceiling") and (c as Node3D).position.is_equal_approx(F.mid(F.LOBBY) + Vector3(0, F.ROOM_H + 0.1, 0)):
+			geo.remove_child(c)
+			c.free()
+			break
+	var w := F.west(F.LOBBY)
+	var e := F.east(F.LOBBY)
+	var y := F.ROOM_H + 0.1
+	_ceiling(Rect2(w, F.north(F.LOBBY), e - w, F.LOBBY.size.y - notch), y)
+	var cuts := [[car.x + bay.position.x - 0.2, car.x + bay.position.x + bay.size.x], [car.x + inner, car.x + inner + 0.2]]
+	var from := w
+	for cut in cuts:
+		_ceiling(Rect2(from, lz - notch, cut[0] - from, notch), y)
+		from = cut[1]
+	_ceiling(Rect2(from, lz - notch, e - from, notch), y)
+
+
+func _ceiling(r: Rect2, y: float) -> void:
+	if r.size.x > 0.01:
+		Greybox.box(geo, Vector3(r.get_center().x, y, r.get_center().y), Vector3(r.size.x, 0.2, r.size.y), Color(0.6, 0.6, 0.58), "Ceiling")
 
 
 ## Words someone left where they hid (Augustine 12-14: easter eggs from the missing
