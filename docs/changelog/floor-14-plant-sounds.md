@@ -1,0 +1,1 @@
+- **Added:** new machine sounds: compressor drones, transformer buzz, tape library pickers at work and tape hiss from an old deck.
