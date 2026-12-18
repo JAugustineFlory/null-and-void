@@ -61,6 +61,17 @@ var crates: Array[Crate] = []
 ## F4: the tape library's jammed robot and the gears on its side.
 var tape_robot: TapeRobot
 var tape_gears: GearTrain
+## Its reward: Mercer's second tape in the robot's I/O slot (one copy), and the
+## backup operator's DAT deck that plays it (approved 2026-12-17, plan/approvals/
+## floor-14-tape-robot-draft.md).
+var mercer_tape: ItemDock
+var mercer_tape_model: Node3D
+var tape_deck: TapeDeck
+## In the deck while it plays: the cartridge, and the deck's play light.
+var _deck_tape: Node3D
+var _deck_light: MeshInstance3D
+## Whose tape is in the deck while it plays (-1: nobody's): it goes back to them.
+var _tape_in_deck := -1
 ## F5: the spare fuses' box in electrical, and the fuse in it.
 var spares_box: Openable
 var spare_fuse: GearPickup
@@ -745,6 +756,7 @@ func _build_machine_rooms() -> void:
 		if i == F.TAPE_JAMMED:  # F4: stopped mid-swap, a screwdriver in its gears
 			tape_robot = TapeRobot.fit(cab)
 			tape_gears = GearTrain.make(geo, "f14_tape", F.TAPE_GEARS, 90.0, tape_robot, true)
+	_build_mercer_tape()
 	for z in [-6.0, -1.0]:
 		Greybox.box(geo, Vector3(tl.position.x + 0.37, 1.0, F.mid(tl).z + z + 2.0), Vector3(0.5, 2.0, 4.0), grey, "TapeShelf")
 	# Electrical: two battery strings along the north wall, the PDUs along the west.
@@ -795,6 +807,162 @@ func _build_machine_rooms() -> void:
 	Greybox.box(geo, Vector3(el.end.x - 2.2, 0.95, el.position.y + 0.1 + 0.46), Vector3(1.2, 1.9, 0.9), Color(0.55, 0.56, 0.52), "UpsModule")
 	var pr: Rect2 = F.STAFF_ROOMS.print_room[0]
 	Greybox.box(geo, Vector3(F.mid(pr).x - 3.5, 0.45, F.mid(pr).z - 0.5), Vector3(2.4, 0.9, 1.0), Color(0.5, 0.48, 0.44), "PrintTable")
+
+
+## The tape robot's reward: Mercer's second tape. Once the robot's swap is done its
+## I/O hatch lies open, and on it is a DAT cartridge with his pen on the label: one
+## copy, for whoever takes it ("Take the tape"). The backup operator's DAT deck, on
+## the desk by the door, plays it for the whole crew; whoever is in the tape
+## library while it plays earns Do Not Recycle, and the tape goes back to its holder.
+func _build_mercer_tape() -> void:
+	var cab := tape_robot.cabinet
+	# On the dropped hatch (its inner face up once it's open), hidden until then.
+	mercer_tape_model = Node3D.new()
+	mercer_tape_model.name = "MercerTape"
+	mercer_tape_model.position = Vector3(0, 0.075, 0.006 + 0.0053)
+	mercer_tape_model.visible = false
+	tape_robot.hatch.add_child(mercer_tape_model)
+	_dat_cartridge(mercer_tape_model)
+	# Its aim box stands over the open hatch, clear of the cabinet's front.
+	mercer_tape = ItemDock.make(cab, Vector3(-0.25, 0.33, -0.56), Vector3(0.3, 0.16, 0.2), "Take the tape", F.MERCER_TAPE)
+	mercer_tape.name = "MercerTapeSlot"
+	mercer_tape.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)  # aimed at, never bumped into
+	mercer_tape.already = ""
+	mercer_tape.enabled = false
+	mercer_tape.taken.connect(_on_mercer_tape_taken)
+	tape_robot.finished.connect(func():
+		if mercer_tape.taken_by.is_empty():
+			mercer_tape_model.visible = true
+			mercer_tape.enabled = true)
+	# The deck: a portable DAT recorder, the night operator's own, headphones off the desk's edge.
+	var deck := Node3D.new()
+	deck.name = "DatDeck"
+	deck.position = F.TAPE_DECK
+	deck.rotation_degrees.y = 90.0  # its front, local -z, to the operator's chair (west)
+	geo.add_child(deck)
+	var m := ArtMesh.new()
+	var body := Color(0.16, 0.16, 0.17)
+	m.box(Vector3(0, 0.03, 0), Vector3(0.22, 0.06, 0.15), body)
+	m.box(Vector3(0.04, 0.0605, 0.01), Vector3(0.1, 0.001, 0.08), Color(0.1, 0.1, 0.11))  # the cassette door
+	m.box(Vector3(-0.07, 0.0605, -0.04), Vector3(0.05, 0.001, 0.018), Color(0.2, 0.12, 0.04))  # its display, dark
+	for i in 4:
+		m.box(Vector3(-0.09 + i * 0.022, 0.035, -0.0755), Vector3(0.016, 0.01, 0.001), Color(0.55, 0.56, 0.55))  # play, stop, rewind, record
+	m.commit(deck, "Mesh", false, 0.5)
+	var phones := ArtMesh.new()  # over the desk's front edge, hung by their cord
+	var edge := -0.255  # local z of the desk's front edge (the desk's 0.75 deep, its middle 0.12 east of the deck's)
+	var cord := Color(0.08, 0.08, 0.08)
+	var hang := Vector3(-0.05, -0.1, edge - 0.025)  # the top of the band
+	phones.rod(Vector3(-0.03, 0.03, -0.075), Vector3(-0.05, 0.0, edge + 0.005), 0.0025, cord)
+	phones.rod(Vector3(-0.05, 0.0, edge + 0.005), hang, 0.0025, cord)
+	for sx in [-1.0, 1.0]:
+		var cup := hang + Vector3(sx * 0.07, -0.12, 0)
+		phones.rod(cup, cup + Vector3(sx * 0.025, 0, 0), 0.035, Color(0.12, 0.12, 0.13), 10, true)  # an ear cup, facing the other
+		phones.rod(cup + Vector3(-sx * 0.004, 0, 0), cup, 0.03, Color(0.3, 0.3, 0.32), 10, true)  # its pad
+		phones.rod(hang, cup + Vector3(sx * 0.012, 0.035, 0), 0.006, Color(0.5, 0.5, 0.52))  # the band
+	phones.commit(deck, "Headphones", false, 0.6)
+	_deck_tape = Node3D.new()
+	_deck_tape.name = "DeckTape"
+	_deck_tape.position = Vector3(0.04, 0.066, 0.01)
+	_deck_tape.rotation_degrees.x = -90.0  # lying in its door, label up
+	_deck_tape.visible = false
+	deck.add_child(_deck_tape)
+	_dat_cartridge(_deck_tape)
+	_deck_light = MeshInstance3D.new()
+	_deck_light.name = "PlayLight"
+	_deck_light.mesh = Greybox.box_mesh(Vector3(0.006, 0.006, 0.002))
+	_deck_light.material_override = ArtPalette.glow(Color(0.2, 1.0, 0.3), 1.6)
+	_deck_light.position = Vector3(-0.1, 0.045, -0.0765)
+	_deck_light.visible = false
+	deck.add_child(_deck_light)
+	tape_deck = TapeDeck.new()
+	tape_deck.name = "TapeDeck"
+	tape_deck.prompt = "Play the tape"
+	tape_deck.item = F.MERCER_TAPE
+	tape_deck.position = Vector3(0, 0.06, 0)
+	var shape := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.26, 0.12, 0.2)
+	shape.shape = bs
+	tape_deck.add_child(shape)
+	tape_deck.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)
+	deck.add_child(tape_deck)
+	tape_deck.add_to_group("interactable")
+	tape_deck.used.connect(func(p: Node): sync.event("_on_mercer_tape_play", [sync.peer_of(p)]))
+
+
+## A DAT cartridge, 73 x 54 x 10.5 mm, lying flat in `parent` (its face +z, its
+## label end +y), with Mercer's pen on the label.
+static func _dat_cartridge(parent: Node3D) -> void:
+	var m := ArtMesh.new()
+	m.box(Vector3.ZERO, Vector3(0.073, 0.054, 0.0105), Color(0.1, 0.1, 0.11))
+	m.box(Vector3(0, -0.008, 0.0055), Vector3(0.034, 0.012, 0.0006), Color(0.22, 0.22, 0.24))  # its window
+	m.box(Vector3(0, 0.0165, 0.00535), Vector3(0.062, 0.014, 0.0003), Color(0.95, 0.94, 0.88))  # the label
+	m.commit(parent, "Mesh", false, 0.4)
+	var pen := Label3D.new()
+	pen.name = "Label"
+	pen.text = F.MERCER_TAPE_LABEL
+	pen.font = NotebookArt.hand_font()
+	pen.font_size = 48
+	pen.pixel_size = 0.000048
+	pen.modulate = Color(0.08, 0.09, 0.16)
+	pen.outline_size = 0
+	pen.double_sided = false
+	pen.position = Vector3(0, 0.0165, 0.0056)
+	parent.add_child(pen)
+
+
+## Every machine: `peer_id` took the tape out of the robot's slot (one copy).
+func _on_mercer_tape_taken(_peer_id: int) -> void:
+	mercer_tape.enabled = false
+	mercer_tape_model.visible = false
+
+
+## Every machine: `peer_id`, holding the tape, put it in the deck. Everyone hears
+## it; the host gives Do Not Recycle to whoever is in the tape library while it
+## plays (as tape 1's closet). It plays once, then goes back to its holder.
+func _on_mercer_tape_play(peer_id: int) -> void:
+	tape_deck.enabled = false
+	_tape_in_deck = peer_id
+	if peer_id == players.id_of(player):
+		player.inventory.remove(F.MERCER_TAPE)
+	_deck_tape.visible = true
+	_deck_light.visible = true
+	if sync.is_host():
+		var room := F.box(F.STAFF_ROOMS.tape_library[0], F.ROOM_H)
+		sync.unlock_for(players.all_ids().filter(func(id):
+			var body: Node3D = players.puppet(id)
+			return body and room.has_point(to_local(body.global_position))), F.MERCER_TAPE_SECRET)
+	await hud.lines(VoiceLines.ids_in_scene("l1_tape"))
+	_return_mercer_tape()
+
+
+## The tape comes out of the deck, back to whoever put it in (also on leaving the
+## floor, if the lift goes before it's done).
+func _return_mercer_tape() -> void:
+	if _tape_in_deck < 0:
+		return
+	if _tape_in_deck == players.id_of(player):
+		player.inventory.add(F.MERCER_TAPE)
+	_tape_in_deck = -1
+	_deck_tape.visible = false
+	_deck_light.visible = false
+
+
+## The DAT deck: only the tape's holder can put it in. A teammate's press reaches
+## the host as their puppet, which carries no inventory: their own machine checked.
+class TapeDeck extends Interactable:
+	var item := ""
+
+	func get_prompt(player: Node) -> String:
+		return super.get_prompt(player) if _holds(player) else ""
+
+	func interact(player: Node) -> void:
+		if _holds(player):
+			super.interact(player)
+
+	func _holds(player: Node) -> bool:
+		var inv = player.get("inventory")
+		return inv == null or inv.has(item)
 
 
 ## F5: a small steel parts cabinet on electrical's south wall beside the fuse
@@ -1798,6 +1966,7 @@ func _on_cable_taken(id: int) -> void:
 func _on_elevator_closed() -> void:
 	get_node("/root/Net").earn("achievement:floor_14", hud)  # floor 14 is done: everyone aboard earns it
 	hud.todo("")
+	_return_mercer_tape()  # still in the deck: it goes on with whoever put it in
 	F.leave_gear(player.inventory)  # what this floor handed out stays on it
 	if world:
 		db.checkpoint()

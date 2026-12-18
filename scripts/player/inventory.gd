@@ -49,6 +49,10 @@ const ITEMS := {
 	# (plan/approvals/floor-14-vent-words-draft.md) and its about line
 	# (plan/approvals/floor-14-tile-lifter-about-draft.md).
 	"tile_lifter": {"name": "Tile lifter", "about": "Two suction cups on a handle. Lifts a raised-floor tile."},
+	# Floor 14's, from the freed tape robot's I/O slot: Mercer's second tape. Approved by
+	# Augustine 2026-12-17 15:16Z (plan/approvals/floor-14-tape-robot-draft.md). Not gear:
+	# it's kept for the run.
+	"mercer_tape": {"name": "Tape marked H.M.", "about": "A backup cartridge with a pen label: KEEP. DO NOT RECYCLE. It wasn't in the rotation."},
 }
 ## Gear: bulky things carried in your hands, not in a pocket. You carry at most
 ## MAX_GEAR pieces at once (one per hotbar slot), so what to carry is a choice: a full

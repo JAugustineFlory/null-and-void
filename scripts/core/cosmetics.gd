@@ -92,6 +92,9 @@ const ITEMS := [
 	# stuck on the notebook, and a 3.5" disk clipped to it, on any cover (11:44Z).
 	{"slot": "sticker", "item": "archive_label", "name": "Archive box label", "unlock": "achievement:floor_18", "hint": "Finish floor 18."},
 	{"slot": "clip", "item": "mercer_floppy", "name": "Mercer's floppy", "unlock": "secret:mercer_floppy_1"},
+	# Floor 14's (Augustine 2026-12-17 15:16Z, plan/approvals/floor-14-tape-robot-draft.md):
+	# the DAT cartridge out of the tape robot, clipped on the same way.
+	{"slot": "clip", "item": "mercer_tape", "name": "Tape marked H.M.", "unlock": "secret:mercer_robot_tape"},
 	# B2's night shift (Augustine, 2026-11-06 17:47Z-17:49Z; plan/approvals/l7-text.md):
 	# everyone present earns them, since the crew beats the floor together. Ines
 	# (Records) and Tomas (Payroll) each give their terminal theme when they alone live;
