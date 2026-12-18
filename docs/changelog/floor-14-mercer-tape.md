@@ -1,0 +1,1 @@
+- **Added:** The freed tape robot on floor 14 gives something back. Whatever turns up in its slot, the tape library has a way to play it.

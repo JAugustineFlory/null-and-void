@@ -703,8 +703,8 @@ const SCENES := [
 		"moment": "Thinking out loud while the crew fixes a stuck door controller in a server room, and finds a rack running too hot.",
 		"context": "Commentary for the server floor puzzles (controller, hot_rack)."},
 	# Approved word for word, Augustine 2026-12-17 15:16Z (approvals/floor-14-tape-robot-draft.md).
-	# Floor 14's builder wires it (F4: the tape robot) and flips `wired`.
-	{"id": "l1_tape", "level": 1, "title": "Mercer's second tape (optional)", "wired": false,
+	# Wired by floor 14's builder (F4: the tape robot's I/O slot, the DAT deck in the tape library).
+	{"id": "l1_tape", "level": 1, "title": "Mercer's second tape (optional)", "wired": true,
 		"setting": "Harold Mercer, alone in the tape library on the server floor of Halcyon Tower, at night, some time after his last day. The tape has no date.",
 		"setup": "You don't work here anymore, and you've come back in anyway. In the tape library, where the robot swaps the building's backup tapes every night, you record onto a small cartridge and slip it into the robot's mail slot, where nobody will ever recycle it. Like your first tape, it's for whoever finds it.",
 		"in_order": true,

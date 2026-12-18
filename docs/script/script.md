@@ -786,7 +786,7 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 
 **Harold Mercer, alone in the tape library on the server floor of Halcyon Tower, at night, some time after his last day. The tape has no date.**
 
-*F4 on floor 14: free the jammed tape robot and its mail slot gives up a DAT cartridge labelled "H.M. - KEEP - DO NOT RECYCLE". Played on the backup operator's DAT deck, everyone hears it; whoever is in the tape library earns secret:mercer_robot_tape ("Do Not Recycle"). Line 1 says he came back after leaving; line 5 hints at his fate without settling it; line 3 hints at the plans on paper (tape 1, the safe room on floor 18).* *(Written ahead: not in the game yet.)*
+*F4 on floor 14: free the jammed tape robot and its mail slot gives up a DAT cartridge labelled "H.M. - KEEP - DO NOT RECYCLE". Played on the backup operator's DAT deck, everyone hears it; whoever is in the tape library earns secret:mercer_robot_tape ("Do Not Recycle"). Line 1 says he came back after leaving; line 5 hints at his fate without settling it; line 3 hints at the plans on paper (tape 1, the safe room on floor 18).*
 
 **MERCER** `l1_tape_1_block.wav`  
 *Cue: Only if the crew frees the jammed tape robot on the server floor, takes the tape from its mail slot and plays it on the backup operator's deck*  

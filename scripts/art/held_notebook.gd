@@ -374,6 +374,20 @@ func _addons(look_in: Dictionary, mid_y: float, book_h: float) -> void:
 		_text(stub, "HALCYON PAYROLL  •  PAY STUB", Vector3(0, 0.0415, 0.0005), 0.000055, NotebookArt.INK, NotebookArt.type_font())
 		_text(stub, "T. Lindqvist  -  nights", Vector3(0, 0.0345, 0.0005), 0.00007, NotebookArt.INK, NotebookArt.hand_font())
 		_binder_clip(bw, top, outside, 0.0006)
+	elif clipped == "mercer_tape":
+		# Mercer's second tape (floor 14's tape robot): a DAT cartridge behind the back
+		# cover, its labelled end up over the top edge, his pen on the label.
+		var case_color: Color = CharacterLooks.tool_color(look_in, "clip") if CharacterLooks.tool_color(look_in, "clip") is Color else DISK
+		var thick := 0.0105
+		var tape := Node3D.new()
+		tape.name = "Clip"
+		tape.position = Vector3(bw - 0.042, top + 0.02 - 0.027, outside - 0.0004 - thick / 2.0)
+		right_half.add_child(tape)
+		_piece(tape, Vector3(0.073, 0.054, thick), Vector3.ZERO, ArtPalette.flat(case_color, 0.4))
+		_piece(tape, Vector3(0.034, 0.012, 0.0006), Vector3(0, -0.008, thick / 2.0 + 0.0003), ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.15))  # its window
+		_piece(tape, Vector3(0.062, 0.014, 0.0003), Vector3(0, 0.0175, thick / 2.0 + 0.00015), ArtPalette.flat(Color(0.95, 0.94, 0.88), 0.9))  # the label
+		_text(tape, ServerFloor.MERCER_TAPE_LABEL, Vector3(0, 0.0175, thick / 2.0 + 0.0004), 0.000048, NotebookArt.INK, NotebookArt.hand_font())
+		_binder_clip(bw, top, outside, thick)
 
 
 ## A binder clip on the back cover's outer edge, gripping the cover and something
