@@ -27,6 +27,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_duct_sounds()
 	await test_supply_fan()
 	await test_dread_sounds()
+	test_plant_sounds()
 	await test_monster_sounds()
 	await test_stepped_out()
 	await test_heard_through_walls()
@@ -646,6 +647,29 @@ func test_heard_through_walls() -> void:
 
 ## Floor G's dread pass: hall lights striking ahead of the crew, the lift's counter
 ## ticking down, and the car arriving. (A stand-in with GroundDread's signals.)
+## Floor 14's plant: chillers, UPS strings, tape pickers, the DAT deck's hiss.
+func test_plant_sounds() -> void:
+	var total := 0
+	for k in SfxPlant.KINDS:
+		var w := SfxPlant.make(k)
+		if w == null:
+			check(false, "plant sound %s is made" % k)
+			continue
+		total += w.data.size()
+		var loops := w.loop_mode == AudioStreamWAV.LOOP_FORWARD
+		check(_peak(w) > 0.2 and _clipped(w) < 0.001 and Sfx.KINDS.has(k) and Sfx.stream(k) != null and loops == (k in SfxPlant.LOOPS),
+			"plant sound %s is made, heard, not clipped, has its loudness and %s (peak %.2f)" % [k, "loops" if loops else "plays once", _peak(w)])
+		if loops:
+			var n := w.loop_end
+			var first := w.data.decode_s16(0) / 26000.0
+			var last := w.data.decode_s16((n - 1) * 2) / 26000.0
+			var step := absf(last - w.data.decode_s16((n - 2) * 2) / 26000.0)
+			check(absf(first - last) <= maxf(step * 3.0, 0.08), "%s loops without a click" % k)
+			check(Sfx.KINDS[k].get("bus") == Sfx.AMBIENCE and Sfx.KINDS[k].has("max"), "%s is ambience, and fades out within its room" % k)
+	check(SfxPlant.make("boiler") == null, "there's no plant sound that isn't listed")
+	check(total < 200_000, "the plant's sounds stay under 200 KB (%d bytes)" % total)
+
+
 func test_dread_sounds() -> void:
 	for k in SfxDread.KINDS:
 		var w := SfxDread.make(k)
