@@ -98,11 +98,25 @@ static func apply(level: LevelBase) -> void:
 	_safe_room(level, dress)
 	_furniture(level, dress)
 	_staff_rooms(level, dress)
+	_vents(dress)
 
 	ArtDress.link_light_panels(level)
 	ArtKit.dress_stairwells(level)
 	ArtMood.polish_floor(level)
 	ArtDress.explain_dark(level, DARK_CHECK, 3.6)
+
+
+## The air (ArchiveVents): a ribbon tied beside every vent the supply comes up
+## through. It flutters while the fan runs: the only sign there's a way under there.
+static func _vents(dress: Node3D) -> void:
+	for o in ArchiveVents.OPENINGS:
+		var spot: Vector2 = o[1]
+		var out: Vector2 = o[3]
+		# On the side away from where you climb out, so it's never underfoot.
+		var away := (spot - out).normalized()
+		var side := Vector2(away.y, -away.x)
+		var p := spot + side * (ArchiveVents.INNER.x / 2.0 + 0.03) + away * 0.3
+		VentRibbon.make(dress, Vector3(p.x, 0.0, p.y), spot.x * 40.0)
 
 
 ## The Greybox block named `node_name` nearest `near` (level space), or null.
@@ -1418,7 +1432,6 @@ static func _plant(level: LevelBase, dress: Node3D, r: Rect2) -> void:
 	var nz := F.north(r) + 0.1
 	for k in 3:
 		m.rod(Vector3(F.west(r) + 0.2, 2.7 - k * 0.18, nz + 0.2 + k * 0.2), Vector3(F.east(r) - 0.2, 2.7 - k * 0.18, nz + 0.2 + k * 0.2), 0.06, [Color(0.2, 0.45, 0.25), Color(0.6, 0.15, 0.1), Color(0.55, 0.57, 0.58)][k], 8)
-	m.box(Vector3(F.west(r) + 1.5, 1.4, nz + 0.11), Vector3(0.9, 1.2, 0.2), Color(0.5, 0.52, 0.5))  # the electrical panel
-	m.box(Vector3(F.west(r) + 1.5, 1.4, nz + 0.215), Vector3(0.84, 1.14, 0.01), Color(0.45, 0.47, 0.45))
+	# The fuse panel by the door is the real one (ArchiveVents.PANEL).
 	m.commit(dress, "PlantBits", true, 0.5, 0.3)
 	Greybox.ceiling_light(level.geo, Vector3(F.mid(r).x - 2.0, F.ROOM_H - 0.02, F.mid(r).z + 1.5), 6.0, 0.45)
