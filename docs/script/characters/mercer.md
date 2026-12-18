@@ -1,6 +1,6 @@
 # Harold Mercer
 
-*Your script for Null & Void: 1 recording.*
+*Your script for Null & Void: 2 recordings.*
 
 ## Who you are
 
@@ -75,3 +75,39 @@ Send the files back as they are. They go in `audio/voice/mercer/` in the game.
 *The end of the tape. Leaning close to the recorder, then clicking stop. Slow.*
 
 "If it ever comes to that, look for my plans. The building's records remember more than people do."
+
+## Scene 2: Mercer's second tape (optional)
+
+**Harold Mercer, alone in the tape library on the server floor of Halcyon Tower, at night, some time after his last day. The tape has no date.**
+
+> You don't work here anymore, and you've come back in anyway. In the tape library, where the robot swaps the building's backup tapes every night, you record onto a small cartridge and slip it into the robot's mail slot, where nobody will ever recycle it. Like your first tape, it's for whoever finds it.
+
+**[ ] `l1_tape_1_block.wav`**
+
+*Only if the crew frees the jammed tape robot on the server floor, takes the tape from its mail slot and plays it on the backup operator's deck. Pressing record on a deck in the tape library, the machines humming around him. Dry, a little amused.*
+
+"Harold Mercer. Again. I don't work here anymore. The robot doesn't know that."
+
+*1 second pause*
+
+*Looking along the shelves of backup tapes. Matter-of-fact, then lower.*
+
+"Every night this building copies itself onto tape. Every door, every badge, every name. Nothing it does is ever really gone."
+
+*1 second pause*
+
+*Leaning closer to the recorder. Confiding.*
+
+"That's why my plans aren't on any of these. They're on paper, filed with the things nobody reads."
+
+*1 second pause*
+
+*A glance at the robot behind its glass. Approving, the same warmth as "You don't trust doors" on his first tape.*
+
+"If you got this out of that robot, you're good with your hands. You'll need that more than a badge."
+
+*1 second pause*
+
+*The end of the tape. A pause, then clicking stop. Slow.*
+
+"If I'm still around, I'll leave you another. If I'm not... you know where to look."

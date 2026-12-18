@@ -1133,6 +1133,15 @@ func test_voice_script() -> void:
 	check(VoiceLines.CREW.values().all(func(m): return m.get("idle", {}).keys().all(func(k): return VoiceLines.IDLE.has(k)))
 		and VoiceLines.CREW.keys().all(func(slug): return VoiceLines.idle_lines(slug, "stepped_out").size() == 2),
 		"every crew member has two stepped-out idle lines, and every idle line is a known kind")
+	# Mercer's second tape (Augustine 2026-12-17 15:16Z, approvals/floor-14-tape-robot-draft.md).
+	var tape2: Array = VoiceLines.ids_in_scene("l1_tape").map(func(id): return VoiceLines.get_line(id)["text"])
+	check(tape2 == ["Harold Mercer. Again. I don't work here anymore. The robot doesn't know that.",
+		"Every night this building copies itself onto tape. Every door, every badge, every name. Nothing it does is ever really gone.",
+		"That's why my plans aren't on any of these. They're on paper, filed with the things nobody reads.",
+		"If you got this out of that robot, you're good with your hands. You'll need that more than a badge.",
+		"If I'm still around, I'll leave you another. If I'm not... you know where to look."]
+		and docs.get(ScriptDocs.CHARACTERS_DIR.path_join("mercer.md"), "").contains("You'll need that more than a badge."),
+		"Mercer's second tape is word for word as approved, and in his script")
 	check(VoiceLines.idle_lines("priya", "stepped_out")[0]["text"] == "Hello...!" and VoiceLines.idle_lines("mei", "stepped_out")[0]["text"] == "Creepy."
 		and VoiceLines.idle_lines("marcus", "stepped_out")[0]["text"] == "It looks like someone was just here.",
 		"Augustine's own three stepped-out lines are word for word, with Priya, Mei and Marcus")
