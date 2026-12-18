@@ -374,6 +374,10 @@ const SCRATCH_TABLE := Vector3(-10, 0, -8)
 const SCRATCH_18 := "It can't see you. It can hear you. Breathe slow."
 const SCRATCH_18B := "Three knocks = me."
 
+## Floors you can hear (call 3, approved 12-14): carpet halves a step's noise in these
+## rooms; steel (the shelf tops, the conveyor, Mercer's stair) doubles it.
+const CARPET_ROOMS := ["reading", "fiche", "workroom", "archivist"]
+
 ## The kept rooms' furniture: [name, block middle, block size, the way its front faces
 ## (yaw, 0 = +z)]. level_3 builds each as a solid block, the dressing draws it by name.
 ## Backs stand 6 cm off the wall (clear of the panelling and skirting).

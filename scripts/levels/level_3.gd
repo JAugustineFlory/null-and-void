@@ -573,6 +573,7 @@ func build() -> void:
 		idle_spot(room, Vector3(a.get_center().x, 1.0, a.get_center().y), Vector3(a.size.x, 2.0, a.size.y))
 	_build_staff_rooms(colors)
 	_build_safe_room()
+	_mark_surfaces()
 
 	# Lights follow the `lights` table (sync_world): the stacks' sensor lights are off
 	# after hours, the microfiche room's tube is out.
@@ -1158,6 +1159,20 @@ func _build_north(colors: Dictionary) -> void:
 ## The staff rooms the rebuild adds (ArchiveFloor.STAFF_ROOMS): bare and unlit
 ## behind locked doors until each one's PR furnishes it. Each door has its sign on
 ## the corridor side; none has a reader (access_log stays as approved).
+## Floors you can hear (Player.SURFACE_LOUDNESS): the carpeted rooms' floors are
+## carpet; the shelf tops, the conveyor and Mercer's stair are steel.
+func _mark_surfaces() -> void:
+	var carpet: Array[Rect2] = []
+	for k in F.CARPET_ROOMS:
+		carpet.append(F.STAFF_ROOMS[k][0] if F.STAFF_ROOMS.has(k) else {"reading": F.READING, "fiche": F.FICHE}[k])
+	for b in geo.find_children("*", "StaticBody3D", true, false):
+		var n := String(b.name)
+		if n.begins_with("Floor") and b.get_parent() == geo and carpet.any(func(r: Rect2): return r.has_point(Vector2(b.position.x, b.position.z))):
+			b.set_meta("surface", "carpet")
+		elif n.begins_with("ShelfUnit") or n.begins_with("Conveyor") or n.begins_with("RampMercer") or n.begins_with("SlabMercer"):
+			b.set_meta("surface", "metal")
+
+
 ## The rooms' furniture (F.FURNITURE, the open staff rooms', the fiche cabinets): solid
 ## blocks, drawn by the dressing.
 func _build_furniture() -> void:
