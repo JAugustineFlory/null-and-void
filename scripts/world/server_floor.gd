@@ -43,6 +43,15 @@ const CHW_RUN := [37.0, 42.28, -36.0, 1.3]
 ## row (index of six), and its gear train on that cabinet's open east side.
 const TAPE_JAMMED := 5
 const TAPE_GEARS := Vector3(-9.215, 1.2, -43.43)
+## Its reward (approved by Augustine 2026-12-17 15:16Z, plan/approvals/floor-14-tape-robot-draft.md):
+## Mercer's second tape in the freed robot's I/O slot, played on the backup operator's
+## DAT deck. The deck sits on the operator's desk by the door (dress_level_1's, at
+## tape_library's east end), beside the CRT: its middle, on the desk top. The tape is
+## the holder's for the run, so it isn't in LEAVE_ON_14.
+const TAPE_DECK := Vector3(-8.12, 0.76, -29.47)
+const MERCER_TAPE := "mercer_tape"
+const MERCER_TAPE_LABEL := "H.M. - KEEP - DO NOT RECYCLE"
+const MERCER_TAPE_SECRET := "secret:mercer_robot_tape"
 ## What floor 14 hands out stays on floor 14 (as floor G's does, GroundVents.
 ## leave_gear): later floors are built on finding their own screwdriver, and the
 ## tile lifter, keyboard, cord and fuse are this floor's. The cable vault's cable goes on.

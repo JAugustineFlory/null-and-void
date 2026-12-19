@@ -143,7 +143,7 @@ const TOOL_ITEMS := {
 	"walkie": ["standard", "gold", "night_shift"],
 	"notebook": ["spiral", "easy_sql", "ledger", "haunted_past"],
 	"sticker": ["none", "archive_label", "records_tab"],
-	"clip": ["none", "mercer_floppy", "pay_stub"],
+	"clip": ["none", "mercer_floppy", "pay_stub", "mercer_tape"],
 	"terminal": ["phosphor", "amber", "paper_white", "microfiche", "greenbar", "night_shift", "highlighter", "blueprint"],
 	"screen": ["black", "graphite", "deep_blue", "oxblood", "paper", "night_shift"],
 }
