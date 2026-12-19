@@ -1182,11 +1182,12 @@ func _build_north(colors: Dictionary) -> void:
 ## behind locked doors until each one's PR furnishes it. Each door has its sign on
 ## the corridor side; none has a reader (access_log stays as approved).
 ## Floors you can hear (Player.SURFACE_LOUDNESS): the carpeted rooms' floors are
-## carpet; the shelf tops, the conveyor and Mercer's stair are steel.
+## carpet, Mercer's room's too; the shelf tops, the conveyor and Mercer's stair are steel.
 func _mark_surfaces() -> void:
 	var carpet: Array[Rect2] = []
 	for k in F.CARPET_ROOMS:
 		carpet.append(F.STAFF_ROOMS[k][0] if F.STAFF_ROOMS.has(k) else {"reading": F.READING, "fiche": F.FICHE}[k])
+	carpet.append(F.safe_room(data.host))  # Mercer's olive carpet (DressLevel3)
 	for b in geo.find_children("*", "StaticBody3D", true, false):
 		var n := String(b.name)
 		if n.begins_with("Floor") and b.get_parent() == geo and carpet.any(func(r: Rect2): return r.has_point(Vector2(b.position.x, b.position.z))):
@@ -1280,6 +1281,10 @@ func _build_safe_room() -> void:
 		Greybox.box(geo, F.safe_at(host, bat.x, bat.y, 0.25), Vector3(0.8, 0.5, 0.5), Color(0.1, 0.1, 0.12), "Battery")
 	Greybox.box(geo, Vector3(c.x, 0.2, c.z + 2.2), Vector3(1.9, 0.4, 0.8), Color(0.3, 0.32, 0.28), "Cot")
 	Greybox.box(geo, Vector3(c.x - back.x * 0.4, 0.38, c.z - 1.0), Vector3(1.6, 0.76, 0.8), Color(0.4, 0.34, 0.28), "MercerDesk")
+	for f in F.MERCER_FURNITURE:
+		var at: Vector3 = f[1]
+		var size: Vector3 = f[2]
+		Greybox.box(geo, F.safe_at(host, at.x, at.z, at.y), size, Color(0.4, 0.3, 0.22), f[0])
 	var lantern := OmniLight3D.new()
 	lantern.position = Vector3(c.x - back.x * 0.4, 1.1, c.z - 1.0)
 	lantern.omni_range = 7.0

@@ -119,6 +119,19 @@ const MERCER_HATCH_V := -4.65
 const MERCER_GENERATOR := Vector2(1.0, -5.2)
 const MERCER_BATTERY := Vector2(-0.5, -5.55)
 const MERCER_BATTERY_STEP := -0.9
+## His office's solid furniture (concept B, the 1970s pass): [name, middle as (u, y, v)
+## (safe_at), size as (along u, up, along v), the way its front faces ("-v" north,
+## "+u" toward the far wall, "-u" toward the door)]. level_3 builds each as a block,
+## the dressing draws it. All of it stays clear of the way from the door to the
+## stair's foot, the respawn spot between the desk and the daybed, and the hook.
+const MERCER_FURNITURE := [
+	["MercerShelf", Vector3(-1.3, 1.4, 5.655), Vector3(6.6, 2.8, 0.41), "-v"],  # the south wall's bookcase
+	["MercerCredenza", Vector3(1.25, 0.36, -1.2), Vector3(0.5, 0.72, 1.8), "-u"],  # behind his desk, facing it
+	["MercerLounge", Vector3(-4.0, 0.4, 3.9), Vector3(0.85, 0.8, 0.85), "+u"],
+	["MercerLounge", Vector3(-1.8, 0.4, 3.9), Vector3(0.85, 0.8, 0.85), "-u"],
+	["MercerTable", Vector3(-2.9, 0.2, 3.9), Vector3(1.0, 0.4, 0.6), "-v"],
+	["MercerCart", Vector3(-0.3, 0.42, 4.95), Vector3(0.8, 0.84, 0.45), "-v"],
+]
 
 
 ## The middle of a room's floor (at height `y`).

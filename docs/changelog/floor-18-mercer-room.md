@@ -1,1 +1,1 @@
-- **Changed:** A hidden room on the Records Archive floor has been redone in warm walnut and brass, with its own lighting.
+- **Changed:** A hidden room on the Records Archive floor has been redone as a 1970s private office in walnut, brass and leather, lit from a coffered ceiling.
