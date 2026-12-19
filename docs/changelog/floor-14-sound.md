@@ -1,0 +1,1 @@
+- **Added:** Floor 14 sounds like a working server floor: racks hum along their rows, the plant's chillers and air handlers drone, the UPS strings buzz, the tape robots go about their swaps, and footsteps soften on the operations room's carpet and ring on steel.

@@ -61,6 +61,8 @@ var crates: Array[Crate] = []
 ## F4: the tape library's jammed robot and the gears on its side.
 var tape_robot: TapeRobot
 var tape_gears: GearTrain
+## The tape library's working cabinets, whose robots go about their swaps.
+var tape_cabinets: Array[StaticBody3D] = []
 ## Its reward: Mercer's second tape in the robot's I/O slot (one copy), and the
 ## backup operator's DAT deck that plays it (approved 2026-12-17, plan/approvals/
 ## floor-14-tape-robot-draft.md).
@@ -70,6 +72,7 @@ var tape_deck: TapeDeck
 ## In the deck while it plays: the cartridge, and the deck's play light.
 var _deck_tape: Node3D
 var _deck_light: MeshInstance3D
+var _deck_hiss: AudioStreamPlayer3D
 ## Whose tape is in the deck while it plays (-1: nobody's): it goes back to them.
 var _tape_in_deck := -1
 ## F5: the spare fuses' box in electrical, and the fuse in it.
@@ -444,10 +447,68 @@ func build() -> void:
 	rourke.visible = world == null
 	add_child(rourke)
 	spawn = Transform3D(Basis(), F.at("respawn"))
+	_build_sounds()
+	_mark_surfaces()
 	DressLevel1.apply(self)  # furniture and materials (Graphics thread)
 	# The crew thinking out loud: floor 14's 13 approved lines (approvals/puzzle-flow-floor-14.md, part 3).
 	commentary_ids = COMMENTARY_IDS.duplicate()
 	start_commentary()
+
+
+## The floor's machines, heard where they stand (Sound's kinds, placed here; agreed
+## with the Sound thread 2026-12-18): the racks' hum along each row of Server Rooms
+## A and B, air handlers 1 and 3 blowing up into the plant's supply header, the
+## chillers, electrical's UPS strings and switchgear, and the tape robots' swaps.
+## Nothing is synced: every machine plays its own, the same.
+func _build_sounds() -> void:
+	var hums := Node3D.new()
+	hums.name = "MachineSounds"
+	add_child(hums)
+	for z in F.BANK_ROWS + F.COMPUTE_ROWS:
+		Sfx.loop(hums, "server_hum", Vector3(F.BANK_AISLE_X, 1.5, z))
+	for z in F.SRB_ROWS:  # B's fans roar: one to each rack
+		for x in F.SRB_COLUMNS:
+			Sfx.loop(hums, "server_hum", Vector3(x, 1.5, z), 2.0)
+	var cp: Rect2 = F.STAFF_ROOMS.cooling_plant[0]
+	for z in [-7.0, 7.0]:  # tuned for a duct you crawl past: quieter across a room
+		Sfx.loop(hums, "supply_fan", Vector3(cp.end.x - 0.92, 2.4, F.mid(cp).z + z), -8.0)
+	for z in [-5.0, 2.5]:  # the two chillers
+		Sfx.loop(hums, "chiller", Vector3(F.mid(cp).x - 2.0, 0.9, F.mid(cp).z + z))
+	# Electrical: each UPS string and the switchgear line-up buzz.
+	var el: Rect2 = F.STAFF_ROOMS.electrical[0]
+	for x in [-4.0, 4.0]:
+		for z in [el.position.y + 0.1 + 0.27, F.mid(el).z - 3.5]:
+			Sfx.loop(hums, "ups_hum", Vector3(F.mid(el).x + x, 1.0, z))
+	Sfx.loop(hums, "ups_hum", Vector3(el.end.x - 0.52, 1.1, F.mid(el).z))
+	# The tape library's working robots each make a swap now and then (every 20-60 s,
+	# from the run's seed, so every machine's crew hears the same room).
+	for i in tape_cabinets.size():
+		var cab := tape_cabinets[i]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([Game.run_seed, "f14_tape_swaps", i])
+		var swaps := Timer.new()
+		swaps.name = "TapeSwaps"
+		swaps.wait_time = rng.randf_range(F.TAPE_SWAP_EVERY.x, F.TAPE_SWAP_EVERY.y)
+		swaps.autostart = true
+		swaps.timeout.connect(func():
+			Sfx.play(cab, "tape_robot", Vector3(0, 1.0, 0))
+			swaps.wait_time = rng.randf_range(F.TAPE_SWAP_EVERY.x, F.TAPE_SWAP_EVERY.y))
+		cab.add_child(swaps)
+
+
+## Floors you can hear (Player.SURFACE_LOUDNESS): the operations room's carpet
+## (and the supervisor's office in it) is quiet; the staging loft's deck and the
+## plant's air handlers, pipes and ducts are steel.
+const METAL_PARTS := ["LoftDeck", "AirHandler", "ChwPipe", "ChwStand", "SupplyDuct", "Chiller", "Pipe"]
+
+
+func _mark_surfaces() -> void:
+	for b in geo.find_children("*", "StaticBody3D", true, false):
+		var n := String(b.name)
+		if n.begins_with("Floor") and b.get_parent() == geo and F.NOC.has_point(Vector2(b.position.x, b.position.z)):
+			b.set_meta("surface", "carpet")
+		elif METAL_PARTS.any(func(m: String): return n.begins_with(m)):
+			b.set_meta("surface", "metal")
 
 
 ## F1: the NOC's spare console. Its screen is a second way into Rourke's session
@@ -753,6 +814,8 @@ func _build_machine_rooms() -> void:
 	var tz: float = tl.position.y + 0.1 + 0.47
 	for i in 6:
 		var cab := ArtProps.tape_library(geo, Vector3(F.mid(tl).x + (i - 2.5) * 1.24, 0, tz), 180.0, i != F.TAPE_JAMMED)
+		if i != F.TAPE_JAMMED:
+			tape_cabinets.append(cab)
 		if i == F.TAPE_JAMMED:  # F4: stopped mid-swap, a screwdriver in its gears
 			tape_robot = TapeRobot.fit(cab)
 			tape_gears = GearTrain.make(geo, "f14_tape", F.TAPE_GEARS, 90.0, tape_robot, true)
@@ -927,6 +990,8 @@ func _on_mercer_tape_play(peer_id: int) -> void:
 		player.inventory.remove(F.MERCER_TAPE)
 	_deck_tape.visible = true
 	_deck_light.visible = true
+	Sfx.play(_deck_tape.get_parent(), "click", _deck_tape.position)
+	_deck_hiss = Sfx.loop(_deck_tape.get_parent(), "tape_hiss", _deck_tape.position)  # under his voice
 	if sync.is_host():
 		var room := F.box(F.STAFF_ROOMS.tape_library[0], F.ROOM_H)
 		sync.unlock_for(players.all_ids().filter(func(id):
@@ -946,6 +1011,9 @@ func _return_mercer_tape() -> void:
 	_tape_in_deck = -1
 	_deck_tape.visible = false
 	_deck_light.visible = false
+	Sfx.play(_deck_tape.get_parent(), "click", _deck_light.position)  # stop
+	if is_instance_valid(_deck_hiss):
+		_deck_hiss.queue_free()
 
 
 ## The DAT deck: only the tape's holder can put it in. A teammate's press reaches

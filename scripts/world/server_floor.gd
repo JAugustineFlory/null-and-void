@@ -52,6 +52,8 @@ const TAPE_DECK := Vector3(-8.12, 0.76, -29.47)
 const MERCER_TAPE := "mercer_tape"
 const MERCER_TAPE_LABEL := "H.M. - KEEP - DO NOT RECYCLE"
 const MERCER_TAPE_SECRET := "secret:mercer_robot_tape"
+## How often each working tape robot makes a swap you can hear, in seconds (fewest, most).
+const TAPE_SWAP_EVERY := Vector2(20.0, 60.0)
 ## What floor 14 hands out stays on floor 14 (as floor G's does, GroundVents.
 ## leave_gear): later floors are built on finding their own screwdriver, and the
 ## tile lifter, keyboard, cord and fuse are this floor's. The cable vault's cable goes on.

@@ -24,6 +24,8 @@ var _tape: Node3D
 var _fault: MeshInstance3D
 var hatch: Node3D
 var _done := false
+## Its swap has been heard starting (once).
+var _heard := false
 
 ## The picker's way through the swap, in the cabinet's space: [progress, gantry
 ## y, hand x, tape z (in the hand, + into the drives)].
@@ -73,6 +75,9 @@ func set_jammed(on: bool, at: float) -> void:
 	jammed = on
 	if _done:
 		return  # the swap's over: jamming its gears again doesn't undo it
+	if not on and not _heard:
+		_heard = true
+		Sfx.play(cabinet, "tape_robot", Vector3(0, 1.0, 0))  # free, its picker whirs on through the swap
 	openness = clampf(at, 0.0, 1.0)
 	_pose()
 
@@ -112,5 +117,6 @@ func _finish() -> void:
 	cabinet.add_child(_tape)
 	_tape.global_transform = at
 	hatch.rotation_degrees.x = -80.0  # its top out toward the room
+	Sfx.play(cabinet, "clunk", hatch.position)  # it drops open
 	ArtProps._tape_robot(_beam, _hand, 3)
 	finished.emit()
