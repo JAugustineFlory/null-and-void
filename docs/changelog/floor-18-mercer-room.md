@@ -1,0 +1,1 @@
+- **Changed:** A hidden room on the Records Archive floor has been redone in warm walnut and brass, with its own lighting.
