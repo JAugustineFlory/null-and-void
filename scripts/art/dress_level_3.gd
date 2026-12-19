@@ -1691,6 +1691,9 @@ class Frame:
 ## compatibility renderer lights a mesh by its nearest few lights).
 static func _furniture(level: LevelBase, dress: Node3D) -> void:
 	var n := 0
+	var chests := 0
+	var game := level.get_node_or_null("/root/Game")
+	var duct_drawer := duct_drawer_for(int(game.run_seed) if game else 0)
 	for f in F.FURNITURE:
 		var kind: String = f[0]
 		var block := _block(level.geo, kind, f[1])
@@ -1709,6 +1712,9 @@ static func _furniture(level: LevelBase, dress: Node3D) -> void:
 			"Bookcase": _bookcase(fr, local, rng)
 			"MagazineRack": _magazine_rack(fr, local, rng)
 			"PlanChest": _plan_chest(fr, local)
+			"MapChest":
+				_map_chest(dress, block.position, yaw, local, chests, duct_drawer, rng)
+				chests += 1
 			"Baler": _baler(fr, local)
 			"ShredShelf": _shred_shelf(fr, local, rng)
 			"RollCage": _roll_cage(fr, local, rng)
@@ -1786,6 +1792,204 @@ static func _plan_chest(fr: Frame, s: Vector3) -> void:
 		fr.box(Vector3(0, y + 0.06, d - 0.005), Vector3(s.x - 0.08, 0.11, 0.01), steel.lightened(0.1))
 		fr.box(Vector3(0, y + 0.06, d + 0.006), Vector3(0.3, 0.02, 0.012), Color(0.72, 0.58, 0.3))
 	fr.rod(Vector3(-0.5, s.y / 2.0 + 0.04, 0.1), Vector3(0.45, s.y / 2.0 + 0.04, 0.05), 0.04, CARD)  # a rolled plan
+
+
+## The map room's plan chests (Y8): steel cases of five wide drawers on a plinth,
+## a brass pull on each. Every drawer opens (Openable) and holds a few building
+## drawings, no words on any; one drawer of the fifteen, by the run seed
+## (`duct_drawer`, counted chest by chest from the top), holds the floor's own
+## ventilation plan: its rooms drawn true to how the floor lies, the crawlable ducts
+## (ArchiveVents.RUNS) as bands and their grilles (ArchiveVents.OPENINGS) as squares.
+const MAP_CHESTS := 3
+const MAP_DRAWERS := 5
+const MAP_TRAVEL := 0.85
+const MAP_STEEL := Color(0.42, 0.47, 0.46)
+## The duct plan's scale (1:80), and the floor's middle it is drawn round.
+const DUCT_SCALE := 0.0125
+const DUCT_MIDDLE := Vector2(0.0, -25.0)
+const WHITEPRINT := Color(0.9, 0.9, 0.85)
+const WHITEPRINT_LINE := Color(0.24, 0.3, 0.52)
+const BLUEPRINT := Color(0.17, 0.27, 0.5)
+const BLUEPRINT_LINE := Color(0.84, 0.88, 0.93)
+
+## Which of the map room's drawers holds the duct plan on run `seed`: chest by
+## chest (F.FURNITURE's order), top drawer first.
+static func duct_drawer_for(seed: int) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(["map room ducts", seed])
+	return rng.randi_range(0, MAP_CHESTS * MAP_DRAWERS - 1)
+
+
+static func _map_chest(dress: Node3D, at: Vector3, yaw: float, s: Vector3, index: int, duct_drawer: int, rng: RandomNumberGenerator) -> void:
+	var chest := Node3D.new()
+	chest.name = "MapChest"
+	chest.position = at
+	chest.rotation_degrees.y = yaw
+	dress.add_child(chest, true)
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	var top := h - 0.03
+	var low := -h + 0.09
+	var row := (top - low) / MAP_DRAWERS
+	var m := ArtMesh.new()
+	m.box(Vector3(0, h - 0.015, 0), Vector3(s.x, 0.03, s.z), MAP_STEEL)  # the top
+	for sx in [-1.0, 1.0]:
+		m.box(Vector3(sx * (w - 0.015), (top + low) / 2.0, 0), Vector3(0.03, top - low, s.z), MAP_STEEL)
+	m.box(Vector3(0, (top + low) / 2.0, -d + 0.01), Vector3(s.x - 0.06, top - low, 0.02), MAP_STEEL.darkened(0.3))  # the back
+	m.box(Vector3(0, low - 0.01, 0), Vector3(s.x - 0.06, 0.02, s.z - 0.04), MAP_STEEL.darkened(0.3))  # the floor of the case
+	m.box(Vector3(0, -h + 0.034, -0.02), Vector3(s.x - 0.06, 0.068, s.z - 0.08), Color(0.16, 0.16, 0.17))  # the plinth, set back
+	for k in range(1, MAP_DRAWERS):
+		m.box(Vector3(0, top - k * row, -0.02), Vector3(s.x - 0.06, 0.006, s.z - 0.08), MAP_STEEL.darkened(0.3))  # dust panels
+	m.commit(chest, "Case", true, 0.6, 0.2)
+	for k in range(MAP_DRAWERS - 1, -1, -1):  # bottom first, as ArtProps' cabinets (ArtProps.drawers_of)
+		var y := top - row * (k + 0.5)
+		var drawer := Openable.make(chest, "plans%d" % k, "drawer", Vector3(0, y, d), Vector3(s.x - 0.1, row - 0.01, 0.04), Vector3(0, y, 0))
+		drawer.travel = MAP_TRAVEL
+		_aim_only(drawer)
+		var dm := ArtMesh.new()
+		var fw := s.x - 0.08
+		dm.box(Vector3(0, 0, d - 0.004), Vector3(fw, row - 0.008, 0.012), MAP_STEEL.lightened(0.12))  # its front
+		dm.box(Vector3(0, row * 0.22, d + 0.009), Vector3(0.3, 0.02, 0.016), BRASS)  # its pull
+		# Its box, a centimetre behind the front.
+		var bd := s.z - 0.12
+		var bz := d - 0.02 - bd / 2.0
+		var inner := MAP_STEEL.darkened(0.15)
+		var floor_y := -row / 2.0 + 0.012
+		dm.box(Vector3(0, floor_y - 0.004, bz), Vector3(fw - 0.04, 0.008, bd), inner)
+		for sx in [-1.0, 1.0]:
+			dm.box(Vector3(sx * (fw / 2.0 - 0.024), floor_y + 0.04, bz), Vector3(0.008, 0.08, bd), inner)
+		dm.box(Vector3(0, floor_y + 0.04, bz - bd / 2.0 + 0.004), Vector3(fw - 0.04, 0.08, 0.008), inner)
+		var sheet := Vector3(1.1, 0.0008, 0.82)
+		var ducts := index * MAP_DRAWERS + k == duct_drawer
+		var sheets := 1 + rng.randi_range(1, 3)
+		for j in sheets:
+			var at_y := floor_y + 0.0006 + j * 0.0014
+			var off := Vector3(rng.randf_range(-0.03, 0.03), 0, rng.randf_range(-0.02, 0.02)) if j < sheets - 1 else Vector3.ZERO
+			var blue := rng.randf() < 0.4 and not (ducts and j == sheets - 1)
+			dm.box(Vector3(0, at_y, bz) + off, sheet, BLUEPRINT if blue else WHITEPRINT)
+			if j == sheets - 1:
+				var paper := Vector3(0, at_y + sheet.y / 2.0, bz)
+				if ducts:
+					_duct_plan(dm, paper, sheet)
+				else:
+					_drawing(dm, paper, sheet, BLUEPRINT_LINE if blue else WHITEPRINT_LINE, rng)
+		dm.commit(drawer.part, "Drawer", false, 0.75, 0.1)
+		if ducts:
+			drawer.set_meta("duct_plan", true)
+
+
+## A line on a drawing, from `a` to `b` (on the paper, in its plane), on layer `layer`
+## (each 1.2 mm above the paper, so crossing colours never share a face).
+static func _ink(m: ArtMesh, paper: Vector3, a: Vector2, b: Vector2, width: float, color: Color, layer := 1) -> void:
+	var mid := (a + b) / 2.0
+	var size := Vector3(absf(b.x - a.x) + width, 0.0006, absf(b.y - a.y) + width)
+	m.box(paper + Vector3(mid.x, 0.0012 * layer, mid.y), size, color, 0.0, ["bottom"])
+
+
+static func _ink_rect(m: ArtMesh, paper: Vector3, r: Rect2, width: float, color: Color, layer := 1) -> void:
+	var p := r.position
+	var q := r.end
+	_ink(m, paper, p, Vector2(q.x, p.y), width, color, layer)
+	_ink(m, paper, Vector2(p.x, q.y), q, width, color, layer)
+	_ink(m, paper, p, Vector2(p.x, q.y), width, color, layer)
+	_ink(m, paper, Vector2(q.x, p.y), q, width, color, layer)
+
+
+## Where a point on the floor's plan (x, z) lands on the duct plan's paper: drawn
+## as the floor lies, for a reader at the drawer facing into the chest (east), so the
+## paper's x runs along the floor's z and its far edge is the floor's east side.
+static func _on_plan(p: Vector2) -> Vector2:
+	return Vector2((p.y - DUCT_MIDDLE.y) * DUCT_SCALE, -(p.x - DUCT_MIDDLE.x) * DUCT_SCALE)
+
+
+static func _plan_rect(r: Rect2) -> Rect2:
+	var a := _on_plan(r.position)
+	var b := _on_plan(r.end)
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
+
+
+## The floor's ventilation plan: every room's walls, the crawlable ducts filled in
+## pale blue between darker edges, the grilles as dark squares, the fan a ring.
+static func _duct_plan(m: ArtMesh, paper: Vector3, sheet: Vector3) -> void:
+	_ink_rect(m, paper, Rect2(-sheet.x / 2.0 + 0.025, -sheet.z / 2.0 + 0.025, sheet.x - 0.05, sheet.z - 0.05), 0.004, WHITEPRINT_LINE, 1)  # the border
+	var rooms: Array = F.rooms().values()
+	for room in F.SIDE_ROOMS:
+		rooms.append(F.side_room(room))
+	for r in rooms:
+		_ink_rect(m, paper, _plan_rect(r), 0.0025, WHITEPRINT_LINE, 2)
+	var duct := Color(0.62, 0.7, 0.84)
+	var edge := Color(0.18, 0.24, 0.46)
+	var width := (ArchiveVents.INNER.x + 0.2) * DUCT_SCALE
+	for run in ArchiveVents.RUNS:
+		var a := _on_plan(run[0])
+		var b := _on_plan(run[1])
+		_ink(m, paper, a, b, width, duct, 1)
+		var across := Vector2(0, width / 2.0) if absf(b.x - a.x) > absf(b.y - a.y) else Vector2(width / 2.0, 0)
+		_ink(m, paper, a + across, b + across, 0.0012, edge, 3)
+		_ink(m, paper, a - across, b - across, 0.0012, edge, 3)
+	for o in ArchiveVents.OPENINGS:
+		var c := _on_plan(o[1])
+		var half := Vector2.ONE * ArchiveVents.INNER.x * DUCT_SCALE / 2.0
+		_ink(m, paper, c - half, c + half, 0.0, edge, 4)
+	# The fan: a bar across the duct each side of it.
+	var fan := _on_plan(ArchiveVents.FAN)
+	for side in [-1.0, 1.0]:
+		var c := fan + Vector2(0, side * 0.004)  # the trunk runs along the paper's y (the floor's x)
+		_ink(m, paper, c - Vector2(width / 2.0, 0), c + Vector2(width / 2.0, 0), 0.0012, edge, 4)
+
+
+## Somebody else's drawing: a floor plan, an elevation or a section, in a border with
+## a title block (boxes only, no words).
+static func _drawing(m: ArtMesh, paper: Vector3, sheet: Vector3, ink: Color, rng: RandomNumberGenerator) -> void:
+	var hx := sheet.x / 2.0 - 0.025
+	var hz := sheet.z / 2.0 - 0.025
+	_ink_rect(m, paper, Rect2(-hx, -hz, hx * 2.0, hz * 2.0), 0.003, ink)
+	var block := Rect2(hx - 0.24, hz - 0.09, 0.24, 0.09)  # the title block, bottom right as you read it
+	_ink_rect(m, paper, block, 0.0015, ink)
+	for k in 2:
+		_ink(m, paper, Vector2(block.position.x, block.position.y + 0.03 * (k + 1)), Vector2(block.end.x, block.position.y + 0.03 * (k + 1)), 0.001, ink)
+	var area := Rect2(-hx + 0.06, -hz + 0.06, hx * 2.0 - 0.36, hz * 2.0 - 0.12)
+	match rng.randi_range(0, 2):
+		0:  # a floor plan: an outline cut into rooms
+			var outline := Rect2(area.position + Vector2(rng.randf_range(0, 0.05), rng.randf_range(0, 0.05)), area.size - Vector2(rng.randf_range(0.05, 0.15), rng.randf_range(0.05, 0.12)))
+			_ink_rect(m, paper, outline, 0.003, ink)
+			for k in rng.randi_range(3, 6):
+				var x := rng.randf_range(outline.position.x + 0.05, outline.end.x - 0.05)
+				_ink(m, paper, Vector2(x, outline.position.y), Vector2(x, outline.position.y + outline.size.y * rng.randf_range(0.3, 1.0)), 0.0018, ink)
+			for k in rng.randi_range(2, 4):
+				var z := rng.randf_range(outline.position.y + 0.05, outline.end.y - 0.05)
+				_ink(m, paper, Vector2(outline.position.x, z), Vector2(outline.position.x + outline.size.x * rng.randf_range(0.3, 1.0), z), 0.0018, ink)
+		1:  # an elevation: storeys and rows of windows over a ground line
+			var storeys := rng.randi_range(4, 9)
+			var tall := area.size.y / (storeys + 1)
+			var front := Rect2(area.position.x + 0.04, area.end.y - tall * storeys, area.size.x - 0.08, tall * storeys)
+			_ink(m, paper, Vector2(area.position.x, area.end.y), Vector2(area.end.x, area.end.y), 0.003, ink)
+			_ink_rect(m, paper, front, 0.0025, ink)
+			var bays := rng.randi_range(6, 12)
+			for f in storeys:
+				var z := front.position.y + tall * f
+				if f > 0:
+					_ink(m, paper, Vector2(front.position.x, z), Vector2(front.end.x, z), 0.001, ink)
+				for b in bays:
+					var bw := front.size.x / bays
+					_ink_rect(m, paper, Rect2(front.position.x + bw * (b + 0.25), z + tall * 0.25, bw * 0.5, tall * 0.5), 0.001, ink)
+		_:  # a section: floor slabs one over another, a stair zigzagging up them
+			var storeys := rng.randi_range(3, 6)
+			var tall := area.size.y / storeys
+			for f in storeys + 1:
+				var z := area.position.y + tall * f
+				_ink(m, paper, Vector2(area.position.x, z), Vector2(area.end.x, z), 0.004, ink)
+			var sx := area.position.x + area.size.x * rng.randf_range(0.2, 0.6)
+			for f in storeys:
+				var z0 := area.end.y - tall * f
+				var x0 := sx + (0.0 if f % 2 == 0 else 0.12)
+				var x1 := sx + (0.12 if f % 2 == 0 else 0.0)
+				for step in 6:
+					var t0 := step / 6.0
+					var t1 := (step + 1) / 6.0
+					_ink(m, paper, Vector2(lerpf(x0, x1, t0), z0 - tall * t0), Vector2(lerpf(x0, x1, t1), z0 - tall * t0), 0.001, ink)
+					_ink(m, paper, Vector2(lerpf(x0, x1, t1), z0 - tall * t0), Vector2(lerpf(x0, x1, t1), z0 - tall * t1), 0.001, ink)
 
 
 ## A vertical baler: a tall steel press, its chamber door with a grille, the ram's

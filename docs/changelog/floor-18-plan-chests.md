@@ -1,0 +1,1 @@
+- **Added:** The Records Archive's map room has plan chests full of old building drawings. Every drawer opens, and one of them is worth finding.
