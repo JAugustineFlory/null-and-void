@@ -18,7 +18,7 @@ const HOTBAR_SIZE := 4
 const FIXED := ["notebook", "flashlight"]
 ## Clipped on, not held: carried and listed, but never on the hotbar (the ground
 ## floor's staff keys hang from a belt loop).
-const WORN := ["visitor_badge", "staff_keys"]
+const WORN := ["visitor_badge", "staff_keys", "archivist_key"]
 ## Everything a player can carry: id -> name and a line about it.
 const ITEMS := {
 	"notebook": {"name": "Notebook", "key": "Tab", "about": "Notes, tables and the work order."},
@@ -31,6 +31,7 @@ const ITEMS := {
 	"stair_key": {"name": "Key ring", "about": "Brass. STAIR 1 / 18. Opens the stairwell door on floor 18."},
 	"first_aid_kit": {"name": "First-aid kit", "about": "Bandages, gauze, smelling salts. One use: you, or a teammate who's down."},
 	"staff_keys": {"name": "Staff keys", "about": "Three keys on a ring, tagged VISITOR BADGES, JANITOR and KITCHEN."},
+	"archivist_key": {"name": "Archivist's key", "about": "Small and steel, on a paper tag: STACKS."},  # floor 18's Y1 (approvals/floor-18-archivist-key-draft.md)
 	"deck": {"name": "Portable deck", "about": "A rugged laptop, built to be dropped. Carry it: fitted and in range of a network, it's a terminal in your hands."},
 	# Gear (GEAR below): the environment kit's parts and tools (scripts/world/kit/).
 	"keyboard": {"name": "Keyboard", "about": "Beige, with a coiled cord. Plugs into a terminal."},

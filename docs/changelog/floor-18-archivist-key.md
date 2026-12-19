@@ -1,0 +1,1 @@
+- **Added:** Floor 18's archivist keeps a key to the stacks lights somewhere in the office. Find it, and the aisles needn't stay dark.
