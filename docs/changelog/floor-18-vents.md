@@ -1,0 +1,1 @@
+- **Added:** Floor 18 breathes like a real archive: an air handler in the plant room keeps the paper cool and dry, its fuse panel by the door, a crowbar in processing and a screwdriver in the janitor's closet for anyone who wonders what's under the floor.
