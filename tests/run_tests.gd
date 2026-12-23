@@ -35,7 +35,7 @@ class ScriptErrors extends Logger:
 
 
 ## Each group is a _group_<name>() function below. CI runs one job per entry here.
-const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "teaching_desks", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents", "floor_g_carry", "clipping"]
+const GROUPS := ["core", "floor_g", "floor_14", "floor_22", "floor_22_lab", "floor_18", "floor_18_sets", "floor_10", "floor_9", "floor_b1", "floor_b2", "coop", "combat", "movement", "movement_hands", "stairs", "bodies", "pad", "teaching", "teaching_lab", "teaching_api", "teaching_scripts", "teaching_garage", "teaching_desks", "scripting", "chapters", "sound", "papers", "garage", "keywords", "levels", "route_data", "coop_runs", "hard", "hints", "policy", "kit", "counterplay", "floor_g_vents", "floor_g_carry", "clipping"]
 
 
 ## Floor G's rooms and named places (GroundFloor), loaded when a test asks: naming
@@ -81,6 +81,9 @@ func _run_group(g: String) -> void:
 		"floor_22": await _group_floor_22()
 		"floor_22_lab": await _group_floor_22_lab()
 		"floor_18": await _group_floor_18()
+		"floor_18_sets":  # floor 18's ducts and set pieces, apart: floor_18 is long already
+			await _run_file("res://tests/archive_vents_tests.gd")
+			await _run_file("res://tests/archive_key_tests.gd")
 		"floor_10": await _group_floor_10()
 		"floor_9": await _group_floor_9()
 		"floor_b1": await _group_floor_b1()
@@ -370,7 +373,6 @@ func _group_floor_18() -> void:
 	await test_level_3_shredder()
 	await test_level_3_hides()
 	await test_level_3_stuck_lift()
-	await _run_file("res://tests/archive_vents_tests.gd")
 	await test_level_3_book_huddles()
 	await test_level_3_stairs_from_22()
 	await test_coop_level_3()
