@@ -47,11 +47,12 @@ static func apply(level: LevelBase) -> void:
 	var concrete := ArtPalette.surface("concrete")
 	var metal_green := ArtPalette.flat(Color(0.32, 0.38, 0.33), 0.5, 0.4)
 	ArtDress.reskin(geo, [
-		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
+		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
 		{"names": ["FilingCabinet", "SupplyCupboard"], "mat": ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)},
 		{"names": ["MonitorDesk", "RecorderDesk"], "mat": ArtPalette.surface("laminate", Color(0.55, 0.55, 0.58))},
 		{"names": ["LabBench"], "mat": ArtPalette.flat(Color(0.86, 0.87, 0.86), 0.4)},
-		{"names": ["Lockers", "LockerRow"], "mat": metal_green},
+		{"names": ["Lockers", "LockerRow", "LockerWall"], "mat": metal_green},
+		{"names": ["LabWorktop"], "mat": ArtPalette.flat(Color(0.1, 0.1, 0.11), 0.3)},
 		{"names": ["TapeRack"], "mat": ArtPalette.surface("rack")},
 		{"names": ["Bench"], "mat": ArtPalette.surface("laminate", Color(1.1, 1.0, 0.9))},
 		{"names": ["Crate"], "mat": ArtPalette.flat(Color(0.62, 0.48, 0.3), 0.9)},
@@ -77,6 +78,7 @@ static func apply(level: LevelBase) -> void:
 	_front(geo, dress)
 	_side_rooms(geo, dress)
 	_back(dress)
+	_kept(geo, dress)
 	_outside(level)
 
 	ArtDress.link_light_panels(level)
@@ -122,7 +124,7 @@ static func _front(geo: Node3D, dress: Node3D) -> void:
 	for b in geo.get_children():
 		if b is StaticBody3D and String(b.name).begins_with("OfficeSeat"):
 			ArtDress.hide_block(b)
-			for c in Level2Floor.OFFICE_CHAIRS:
+			for c in Level2Floor.OFFICE_CHAIRS + Level2Floor.KEPT_CHAIRS:
 				if Vector2(c[0].x, c[0].z).distance_to(Vector2(b.position.x, b.position.z)) < 0.05:
 					_see(ArtProps.office_chair(dress, c[0], c[1]))
 	var lead := Level2Floor.LEAD_DESK
@@ -295,3 +297,53 @@ static func _back(dress: Node3D) -> void:
 			var x: float = rack.x - 1.35 + k * 0.2
 			ArtDress.trim(dress, Vector3(x, y + 0.02, rack.z + 0.27), Vector3(0.16, 0.22, 0.02), black)
 			ArtDress.trim(dress, Vector3(x, y + 0.06, rack.z + 0.282), Vector3(0.12, 0.05, 0.004), labels)
+
+
+## The kept rooms' things drawn over their blocks (Level2Floor._kept_rooms, Level2Lab):
+## Secure Lab B's benches and equipment, the CCTV room's recorders, the locker room's
+## wall lockers and showers, the briefing room's board, the interview room's camera.
+static func _kept(geo: Node3D, dress: Node3D) -> void:
+	for b in geo.get_children():
+		if b is StaticBody3D and ArtDress._name_matches(b.name, ["LabBench", "LabKit", "LabStool", "RecorderRack"]):
+			ArtDress.hide_block(b)
+	# Secure Lab B: the benches, the fume hood (offline), the cabinets, the stools.
+	for b in Level2Lab.BENCHES:
+		_see(ArtProps.lab_bench(dress, b[0], 0.0 if b[2] > 0 else 180.0, b[1]))
+	for e in Level2Lab.EQUIPMENT:
+		var at: Vector3 = e[0]
+		match e[3]:
+			"fume_hood": _see(ArtProps.fume_hood(dress, at, e[1], false))
+			"biosafety_cabinet": _see(ArtProps.biosafety_cabinet(dress, at, e[1], false))
+			"upright_freezer": _see(ArtProps.upright_freezer(dress, at, e[1], true))
+			"autoclave": _see(ArtProps.autoclave(dress, at, e[1], false))
+	for at in Level2Lab.STOOLS:
+		_see(ArtProps.bar_stool(dress, at, 0.72, Color(0.2, 0.22, 0.26)))
+	# The CCTV room's time-lapse recorders, still running; the one behind the glass.
+	for at in Level2Floor.RECORDER_RACKS:
+		_see(ArtProps.vcr_rack(dress, at, 0.0, 6, true))
+	_see(ArtProps.vcr_rack(dress, Level2Floor.OBSERVATION_RECORDER, 180.0, 2, true))
+	# The wall lockers: doors and vents on their face.
+	var line := ArtPalette.flat(Color(0.2, 0.23, 0.2), 0.5)
+	var w := Level2Floor.WALL_LOCKERS
+	var size := Level2Floor.WALL_LOCKERS_SIZE
+	var face := w.x + size.x / 2.0 + 0.005
+	var n := roundi(size.z / 0.4)
+	for k in n + 1:
+		ArtDress.trim(dress, Vector3(face, 1.0, w.z - size.z / 2.0 + k * 0.4), Vector3(0.01, 1.9, 0.012), line)
+	for k in n:
+		ArtDress.trim(dress, Vector3(face, 1.75, w.z - size.z / 2.0 + 0.2 + k * 0.4), Vector3(0.008, 0.08, 0.2), line)
+	# The showers: a head on the back wall, a rod and a half-drawn curtain, a tray.
+	var chrome := ArtPalette.flat(Color(0.75, 0.76, 0.78), 0.2, 0.9)
+	var curtain := ArtPalette.flat(Color(0.62, 0.72, 0.78), 0.8)
+	var tray := ArtPalette.flat(Color(0.9, 0.9, 0.88), 0.3)
+	var back := SecurityFloor.LOCKERS.end.y - 0.1
+	for at in Level2Floor.SHOWERS:
+		var front: float = at.z - Level2Floor.SHOWER.z / 2.0
+		ArtDress.trim(dress, Vector3(at.x, 1.95, back - 0.07), Vector3(0.08, 0.06, 0.12), chrome)
+		ArtDress.trim(dress, Vector3(at.x, 2.0, front), Vector3(Level2Floor.SHOWER.x - 0.06, 0.02, 0.02), chrome)
+		ArtDress.trim(dress, Vector3(at.x - 0.3, 1.15, front + 0.02), Vector3(0.54, 1.6, 0.01), curtain)
+		ArtDress.trim(dress, Vector3(at.x, 0.01, at.z), Vector3(Level2Floor.SHOWER.x - 0.12, 0.02, Level2Floor.SHOWER.z - 0.12), tray)
+	# The briefing room's corkboard, by the door.
+	ArtProps.corkboard(dress, Vector3(-24.5, 1.6, SecurityFloor.BRIEFING.end.y - 0.13), 0.0)
+	# The interview room's camera, high in the corner, watching the table.
+	ArtDress.trim(dress, Vector3(SecurityFloor.INTERVIEW.position.x + 0.2, 2.9, SecurityFloor.INTERVIEW.position.y + 0.2), Vector3(0.2, 0.14, 0.24), ArtPalette.flat(Color(0.12, 0.12, 0.13), 0.4))
