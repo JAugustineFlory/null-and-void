@@ -1,0 +1,1 @@
+- **Added:** Floor 18's darkroom has prints hanging up to dry under the red light. Take a closer look.

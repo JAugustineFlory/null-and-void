@@ -1283,11 +1283,18 @@ static func _darkroom(level: LevelBase, dress: Node3D, r: Rect2) -> void:
 		dry.box(Vector3(x, 0.47, 0.0), Vector3(0.5, 0.04, 0.45), Color(0.9, 0.9, 0.9))
 		dry.rod(Vector3(x, 0.49, -0.2), Vector3(x, 1.4, -0.2), 0.03, Color(0.15, 0.15, 0.15))
 		dry.box(Vector3(x, 1.05, -0.05), Vector3(0.24, 0.3, 0.3), Color(0.12, 0.12, 0.13))
-	# The drying line across the room, prints pegged on it (blank).
-	m.rod(Vector3(wx + 0.05, 2.45, c.z + 2.5), Vector3(ex - 0.05, 2.45, c.z + 2.5), 0.004, Color(0.8, 0.8, 0.8))
+	# The drying line across the room, prints pegged on it facing the door (Y7): the
+	# archive by day, two spoilt test prints, and two of the shredding room, taken
+	# a moment apart. Something tall stands among the machines, nearer in the second.
+	# The line is past the safelight from the door, so the light falls on their faces.
+	m.rod(Vector3(wx + 0.05, 2.45, c.z - 1.5), Vector3(ex - 0.05, 2.45, c.z - 1.5), 0.004, Color(0.8, 0.8, 0.8))
 	for k in 7:
 		var x := wx + 1.0 + k * 0.85
-		m.box(Vector3(x, 2.3, c.z + 2.5), Vector3(0.24, 0.3, 0.004), Color(0.92, 0.92, 0.9) if k % 3 else Color(0.35, 0.35, 0.36))
+		var at := Vector3(x, 2.3, c.z - 1.5)
+		m.box(at, PRINT, Color(0.92, 0.92, 0.9) if k % 3 else Color(0.35, 0.35, 0.36))
+		m.box(at + Vector3(0, PRINT.y / 2.0 + 0.004, 0), Vector3(0.02, 0.03, 0.012), Color(0.75, 0.6, 0.4))  # its peg
+		if k % 3:
+			_print_picture(m, at + Vector3(0, 0, PRINT.z / 2.0), PRINTS[k])
 	var safe := OmniLight3D.new()
 	safe.name = "Safelight"
 	safe.light_color = Color(1.0, 0.18, 0.1)
@@ -1297,6 +1304,48 @@ static func _darkroom(level: LevelBase, dress: Node3D, r: Rect2) -> void:
 	dress.add_child(safe)
 	m.box(Vector3(c.x, F.ROOM_H - 0.2, c.z), Vector3(0.22, 0.14, 0.22), Color(0.5, 0.08, 0.06))
 	m.commit(dress, "DarkroomBits", true, 0.6)
+
+
+## A print on the darkroom's line, and what's on each (Y7): by place on the line.
+const PRINT := Vector3(0.24, 0.3, 0.004)
+const PRINTS := ["", "boxes", "aisle", "", "shredders", "shredders_near", ""]
+
+
+## The picture on the face of the print at `face` (its middle, on the side facing
+## the door, +Z): flat greys in thin layers, each a little proud of the last so no
+## two lie on one face. A frame of white is left round it, as on a real print.
+static func _print_picture(m: ArtMesh, face: Vector3, kind: String) -> void:
+	var w := PRINT.x - 0.03
+	var h := PRINT.y - 0.04
+	var layer := [0]
+	var put := func(u: float, v: float, su: float, sv: float, tone: float) -> void:
+		layer[0] += 1
+		var z: float = 0.001 + layer[0] * 0.0012
+		m.box(face + Vector3(u * w, v * h, z), Vector3(su * w, sv * h, 0.001), Color(tone, tone, tone * 0.98))
+	put.call(0.0, 0.0, 1.0, 1.0, 0.55)  # the exposure: mid grey
+	match kind:
+		"boxes":  # archive boxes on a shelf, three rows
+			for row in 3:
+				put.call(0.0, -0.32 + row * 0.32, 0.96, 0.03, 0.2)  # the shelf
+				for i in 4:
+					put.call(-0.36 + i * 0.24, -0.2 + row * 0.32, 0.2, 0.2, 0.8 - 0.1 * ((i + row) % 3))
+		"aisle":  # down a stacks aisle: two dark ranges closing in, a light at the end
+			put.call(-0.33, 0.0, 0.34, 1.0, 0.18)
+			put.call(0.33, 0.0, 0.34, 1.0, 0.18)
+			put.call(0.0, 0.05, 0.12, 0.3, 0.85)
+		"shredders", "shredders_near":  # the shredding room by day, the machines in a row
+			put.call(0.0, 0.3, 1.0, 0.4, 0.75)  # the lit back wall
+			put.call(0.0, -0.3, 1.0, 0.4, 0.45)  # the floor
+			for i in 3:
+				put.call(-0.33 + i * 0.33, -0.05, 0.22, 0.3, 0.25)  # a shredder
+				put.call(-0.33 + i * 0.33, 0.12, 0.16, 0.04, 0.12)  # its feed slot
+			# Between the first two, taller than either: someone, or something.
+			if kind == "shredders":
+				put.call(-0.165, 0.06, 0.05, 0.5, 0.05)
+				put.call(-0.165, 0.34, 0.04, 0.06, 0.05)
+			else:
+				put.call(-0.1, 0.02, 0.12, 0.86, 0.04)
+				put.call(-0.1, 0.42, 0.09, 0.08, 0.04)
 
 
 # --- Staff rooms (east column) ---------------------------------------------------------
