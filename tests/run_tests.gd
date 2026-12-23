@@ -2528,6 +2528,20 @@ func test_security_floor_places() -> void:
 	check(sf.at("vestibule_cupboard").distance_to(sf.at("vestibule_panel")) < 12.0 and sf.at("vestibule_cupboard").distance_to(sf.door_at("SEC-EXIT", 0.0)) < 12.0,
 		"the cupboard is within 12 m of the panel and SEC-EXIT (watcher.md)")
 	check(level.get_node_or_null("IdleSpot_badge") != null, "the badge office's staff just stepped out (an idle spot)")
+	# The kept rooms' hides (layout-plan room table): under the CCTV desk, a wall locker
+	# you see out of, the two showers; and the dark observation room stands open.
+	var kept_hides := {"Hide_cctv_desk": [sf.CAMERA_ROOM, "desk"], "Hide_locker_room": [sf.LOCKERS, "locker"],
+		"Hide_shower_1": [sf.LOCKERS, "cabinet"], "Hide_shower_2": [sf.LOCKERS, "cabinet"]}
+	for hn in kept_hides:
+		var h = level.get_node_or_null(hn)
+		var hat: Vector3 = level.to_local(h.global_position) if h else Vector3.INF
+		check(h is HidingSpot and h.spot_kind == kept_hides[hn][1] and (kept_hides[hn][0] as Rect2).has_point(Vector2(hat.x, hat.z)),
+			"%s is a %s hide in its room" % [hn, kept_hides[hn][1]])
+	var locker_hide = level.get_node_or_null("Hide_locker_room")
+	check(locker_hide != null and locker_hide.see_out, "you can see out of the locker room's wall locker")
+	check("observation" in sf.OPEN_ROOMS, "the observation room stands open")
+	for room in {"office": "security office", "cctv": "CCTV room"}.keys():
+		check(level.get_node_or_null("IdleSpot_" + room) != null, "the %s's staff just stepped out (an idle spot)" % {"office": "security office", "cctv": "CCTV room"}[room])
 	# The first hiding spot once it wakes: the supply cupboard by the booth, with the
 	# approved scratch on the inside of its doors, read only from inside.
 	var booth_hide = level.get_node_or_null("Hide_booth_cupboard")
