@@ -59,6 +59,7 @@ static func build(level: Node3D) -> void:
 	_booth_cupboard(level)
 	_office(level)
 	_kept_rooms(level)
+	_staff_rooms(level)
 	_lights(level)
 
 
@@ -150,7 +151,8 @@ static func _lights(level: Node3D) -> void:
 		level.add_light("service", Vector3(s.position.x + s.size.x / 2.0, 3.2, sz), 6.0, 0.4)
 	for hall in [SecurityFloor.NORTH_HALL, SecurityFloor.SOUTH_HALL]:
 		level.add_light("service", SecurityFloor.mid(hall, 3.2), 6.0, 0.4)
-	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM, SecurityFloor.BADGE]:
+	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM, SecurityFloor.BADGE,
+			SecurityFloor.BREAK, SecurityFloor.MEN, SecurityFloor.WOMEN, SecurityFloor.JANITOR]:
 		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
 	FlickerLight.attach(level.lights["service"][0], 0.3)
 
@@ -369,3 +371,106 @@ static func _kept_rooms(level: Node3D) -> void:
 	Greybox.box(geo, OBSERVATION_SHELF, OBSERVATION_SHELF_SIZE, Color(0.36, 0.3, 0.25), "ObservationShelf")
 	Greybox.panel(geo, Vector3(SecurityFloor.mid(SecurityFloor.OBSERVATION).x, 1.6, SecurityFloor.OBSERVATION.position.y + 0.12), Vector3(2.0, 1.0, 0.03), Color(0.08, 0.09, 0.1), 0.2)
 	Greybox.box(geo, OBSERVATION_RECORDER + Vector3(0, RACK_SIZE.y / 2.0, 0), RACK_SIZE, Color(0.1, 0.1, 0.11), "RecorderRack")
+# --- The new staff rooms: the break room, the restrooms, the janitor's closet ------
+## A restroom stall (deep along x, wide along z, as on floor G) and its doorway.
+const STALL := Vector2(1.6, 1.7)
+const STALL_DOORWAY := 1.0
+## The break room: the kitchenette on its east wall (counter, fridge), the table in
+## the middle you can hide under, its four chairs, the TV on a cart.
+const BREAK_COUNTER := Vector3(-6.41, 0.45, -17.6)
+const BREAK_COUNTER_SIZE := Vector3(0.6, 0.9, 3.0)
+const BREAK_FRIDGE := Vector3(-6.46, 0.9, -20.3)
+const BREAK_FRIDGE_SIZE := Vector3(0.7, 1.8, 0.75)
+const BREAK_TABLE := Vector3(-11.0, 0, -18.0)
+const BREAK_TABLE_SIZE := Vector3(1.8, 0.76, 0.9)
+const BREAK_CHAIRS := [[Vector3(-11.5, 0, -18.75), 180.0], [Vector3(-10.5, 0, -18.75), 180.0], [Vector3(-11.5, 0, -17.25), 0.0], [Vector3(-10.5, 0, -17.25), 0.0]]
+const CAFE_BLOCK := Vector3(0.45, 0.85, 0.45)
+const TV_CART := Vector3(-15.55, 0.4, -21.55)
+const TV_CART_SIZE := Vector3(0.6, 0.8, 0.5)
+## The janitor's closet: shelves along its north wall, the mop sink in the west
+## corner, the cart.
+const JANITOR_SHELF := Vector3(-24.0, 1.0, 11.36)
+const JANITOR_SHELF_SIZE := Vector3(3.0, 2.0, 0.5)
+const MOP_SINK := Vector3(-28.5, 0.15, 11.5)
+const JANITOR_CART := Vector3(-21.5, 0.5, 14.4)
+const JANITOR_CART_SIZE := Vector3(1.0, 1.0, 0.55)
+
+
+## Where a point in a restroom built east-side-stalls goes: as built (the men's), or
+## turned half round about the room's middle (the women's, whose door is on the east).
+static func _turned(room: Rect2, p: Vector3, turn: bool) -> Vector3:
+	if not turn:
+		return p
+	var c := room.get_center()
+	return Vector3(2.0 * c.x - p.x, p.y, 2.0 * c.y - p.z)
+
+
+## The restroom's two stalls (the floor under each toilet's stall middle), as built.
+static func stalls(room: Rect2) -> Array:
+	var ex := room.end.x - 0.1  # the east wall's inner face
+	var out := []
+	for k in 2:
+		out.append(Vector3(ex - STALL.x / 2.0, 0, room.position.y + 0.15 + STALL.y * (k + 0.5)))
+	return out
+
+
+## A restroom: two stalls with doors that shut while you hide in them (StallDoor), the
+## sinks on the far wall. Built with the stalls on the east wall and, for the women's,
+## turned half round so the stalls sit away from its door.
+static func _restroom(level: Node3D, room: Rect2, turn: bool, slug: String) -> void:
+	var geo: Node3D = level.geo
+	var panel := Color(0.55, 0.6, 0.62)
+	var ex := room.end.x - 0.1
+	var front := ex - STALL.x
+	var jamb := (STALL.y - STALL_DOORWAY) / 2.0
+	var put := func(center: Vector3, size: Vector3, color: Color, part: String) -> void:
+		Greybox.box(geo, _turned(room, center, turn), size, color, part)
+	var pivot := Node3D.new()
+	pivot.name = "StallDoors_" + slug
+	pivot.position = Vector3(room.get_center().x, 0, room.get_center().y) if turn else Vector3.ZERO
+	pivot.rotation.y = PI if turn else 0.0
+	level.add_child(pivot)
+	var origin := pivot.position if turn else Vector3.ZERO
+	var list: Array = stalls(room)
+	for k in list.size():
+		var stall: Vector3 = list[k]
+		put.call(Vector3(stall.x + 0.005, 1.0, stall.z + STALL.y / 2.0), Vector3(STALL.x - 0.01, 2.0, 0.05), panel, "StallWall")  # its south side
+		for side in [-1.0, 1.0]:
+			put.call(Vector3(front, 1.0, stall.z + side * (STALL.y - jamb) / 2.0), Vector3(0.05, 2.0, jamb), panel, "StallWall")
+		var door := StallDoor.make(pivot, Vector3(front, 0, stall.z - STALL_DOORWAY / 2.0) - origin, STALL_DOORWAY)
+		door.name = "StallDoor_%s_%d" % [slug, k + 1]
+		var seat := _turned(room, Vector3(ex - 0.57, 0.46, stall.z), turn)
+		var hide := HidingSpot.make(level, seat, PI / 2.0 + (PI if turn else 0.0), "cabinet", Vector3(0.7, 1.1, 0.8))
+		hide.name = "Hide_%s_stall_%d" % [slug, k + 1]
+		door.spot = hide
+	# The sinks on the west wall, at the far end from the stalls.
+	put.call(Vector3(room.position.x + 0.1 + 0.26, 0.45, room.end.y - 0.1 - 1.01), Vector3(0.5, 0.9, 2.0), Color(0.85, 0.85, 0.82), "Sinks")
+
+
+static func _staff_rooms(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var wood := Color(0.36, 0.3, 0.25)
+	# The guard break room.
+	Greybox.box(geo, BREAK_COUNTER, BREAK_COUNTER_SIZE, Color(0.58, 0.42, 0.27), "BreakCounter")
+	var fridge := Greybox.box(geo, BREAK_FRIDGE, BREAK_FRIDGE_SIZE, Color(0.88, 0.88, 0.86), "BreakFridge")
+	ArtProps.door_fronts(fridge, Vector3(-BREAK_FRIDGE_SIZE.x / 2.0, 0.15, 0), Vector2(BREAK_FRIDGE_SIZE.z - 0.04, BREAK_FRIDGE_SIZE.y - 0.4), 90.0, 1, Color(0.86, 0.86, 0.84), "cabinet")
+	var t := BREAK_TABLE
+	var ts := BREAK_TABLE_SIZE
+	Greybox.box(geo, t + Vector3(0, ts.y - 0.02, 0), Vector3(ts.x, 0.04, ts.z), wood, "BreakTable")
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			Greybox.box(geo, t + Vector3(sx * (ts.x / 2.0 - 0.05), (ts.y - 0.04) / 2.0, sz * (ts.z / 2.0 - 0.05)), Vector3(0.05, ts.y - 0.04, 0.05), Color(0.3, 0.3, 0.31), "BreakTableLeg")
+	var under := HidingSpot.make(level, t, 0.0, "desk", Vector3(1.2, 0.7, 0.6))
+	under.name = "Hide_break_table"
+	for c in BREAK_CHAIRS:
+		Greybox.box(geo, c[0] + Vector3(0, CAFE_BLOCK.y / 2.0, 0), CAFE_BLOCK, Color(0.6, 0.4, 0.2), "CafeSeat")
+	Greybox.box(geo, TV_CART, TV_CART_SIZE, Color(0.25, 0.25, 0.27), "TvCart")
+	var br := SecurityFloor.BREAK
+	level.idle_spot("break", SecurityFloor.mid(br, 1.0), Vector3(br.size.x - 0.4, 2.0, br.size.y - 0.4))
+	# The restrooms.
+	_restroom(level, SecurityFloor.MEN, false, "men")
+	_restroom(level, SecurityFloor.WOMEN, true, "women")
+	# The janitor's closet.
+	Greybox.box(geo, JANITOR_SHELF, JANITOR_SHELF_SIZE, Color(0.45, 0.45, 0.47), "JanitorShelf")
+	Greybox.box(geo, MOP_SINK, Vector3(0.7, 0.3, 0.7), Color(0.8, 0.8, 0.76), "MopSink")
+	Greybox.box(geo, JANITOR_CART, JANITOR_CART_SIZE, Color(0.2, 0.3, 0.55), "JanitorCart")

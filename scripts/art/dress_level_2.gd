@@ -47,7 +47,7 @@ static func apply(level: LevelBase) -> void:
 	var concrete := ArtPalette.surface("concrete")
 	var metal_green := ArtPalette.flat(Color(0.32, 0.38, 0.33), 0.5, 0.4)
 	ArtDress.reskin(geo, [
-		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
+		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "BreakTable", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
 		{"names": ["FilingCabinet", "SupplyCupboard"], "mat": ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)},
 		{"names": ["MonitorDesk", "RecorderDesk"], "mat": ArtPalette.surface("laminate", Color(0.55, 0.55, 0.58))},
 		{"names": ["LabBench"], "mat": ArtPalette.flat(Color(0.86, 0.87, 0.86), 0.4)},
@@ -79,6 +79,7 @@ static func apply(level: LevelBase) -> void:
 	_side_rooms(geo, dress)
 	_back(dress)
 	_kept(geo, dress)
+	_staff(geo, dress)
 	_outside(level)
 
 	ArtDress.link_light_panels(level)
@@ -347,3 +348,32 @@ static func _kept(geo: Node3D, dress: Node3D) -> void:
 	ArtProps.corkboard(dress, Vector3(-24.5, 1.6, SecurityFloor.BRIEFING.end.y - 0.13), 0.0)
 	# The interview room's camera, high in the corner, watching the table.
 	ArtDress.trim(dress, Vector3(SecurityFloor.INTERVIEW.position.x + 0.2, 2.9, SecurityFloor.INTERVIEW.position.y + 0.2), Vector3(0.2, 0.14, 0.24), ArtPalette.flat(Color(0.12, 0.12, 0.13), 0.4))
+## The new staff rooms' things drawn over their blocks (Level2Floor._staff_rooms): the
+## break room's kitchenette, chairs and TV; the restrooms' toilets, mirrors and
+## dryers; the janitor's mop sink.
+static func _staff(geo: Node3D, dress: Node3D) -> void:
+	for b in geo.get_children():
+		if b is StaticBody3D and ArtDress._name_matches(b.name, ["CafeSeat", "BreakCounter"]):
+			ArtDress.hide_block(b)
+	var counter := Level2Floor.BREAK_COUNTER
+	var cs := Level2Floor.BREAK_COUNTER_SIZE
+	ArtProps.kitchen_counter(dress, Vector3(counter.x, 0, counter.z), 90.0, cs.z, cs.x, cs.y)
+	var top := counter.y + cs.y / 2.0
+	ArtProps.coffee_maker(dress, Vector3(counter.x - 0.02, top, counter.z - 0.9), 90.0)
+	ArtProps.microwave(dress, Vector3(counter.x + 0.02, top, counter.z + 0.8), 90.0)
+	for c in Level2Floor.BREAK_CHAIRS:
+		_see(ArtProps.cafe_chair(dress, c[0], c[1]))
+	var cart := Level2Floor.TV_CART
+	ArtProps.crt_monitor(dress, Vector3(cart.x, cart.y + Level2Floor.TV_CART_SIZE.y / 2.0, cart.z), -135.0, "off", false)
+	# The restrooms: a toilet in each stall, a mirror over the sinks, a dryer.
+	for spec in [[SecurityFloor.MEN, false], [SecurityFloor.WOMEN, true]]:
+		var room: Rect2 = spec[0]
+		var turn: bool = spec[1]
+		var spin := 180.0 if turn else 0.0
+		for stall in Level2Floor.stalls(room):
+			var at: Vector3 = Level2Floor._turned(room, Vector3(room.end.x - 0.1 - 0.4, 0, stall.z), turn)
+			_see(ArtProps.toilet(dress, at, 90.0 + spin))
+		var sinks := Level2Floor._turned(room, Vector3(room.position.x + 0.1 + 0.03, 1.5, room.end.y - 0.1 - 1.01), turn)
+		ArtProps.restroom_mirror(dress, sinks, -90.0 + spin, 1.6)
+		var dryer := Level2Floor._turned(room, Vector3(room.position.x + 1.1, 1.2, room.end.y - 0.11), turn)
+		ArtProps.hand_dryer(dress, dryer, 0.0 + spin)

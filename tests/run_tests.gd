@@ -2540,6 +2540,23 @@ func test_security_floor_places() -> void:
 	var locker_hide = level.get_node_or_null("Hide_locker_room")
 	check(locker_hide != null and locker_hide.see_out, "you can see out of the locker room's wall locker")
 	check("observation" in sf.OPEN_ROOMS, "the observation room stands open")
+	# The new staff rooms (rooms PR 5): open, with their hides; each stall's door
+	# belongs to its hide (it's pushed to while someone's in there).
+	for k in ["break", "men", "women", "janitor"]:
+		check(k in sf.OPEN_ROOMS, "the %s room stands open" % k)
+	var under_table = level.get_node_or_null("Hide_break_table")
+	check(under_table is HidingSpot and under_table.tucked, "you can hide under the break room's table")
+	for slug in ["men", "women"]:
+		var room: Rect2 = sf.MEN if slug == "men" else sf.WOMEN
+		var door_at: Vector3 = sf.DOORS["MEN" if slug == "men" else "WOMEN"]
+		for n in [1, 2]:
+			var st = level.get_node_or_null("Hide_%s_stall_%d" % [slug, n])
+			var leaf = level.find_child("StallDoor_%s_%d" % [slug, n], true, false)
+			var sat: Vector3 = level.to_local(st.global_position) if st else Vector3.INF
+			check(st is HidingSpot and room.has_point(Vector2(sat.x, sat.z)) and leaf is StallDoor and leaf.spot == st,
+				"%s stall %d: a hide in the room, its door shuts while you're in it" % [slug, n])
+			check(st != null and absf(sat.x - door_at.x) > 3.0, "%s stall %d is across the room from its door" % [slug, n])
+	check(level.get_node_or_null("IdleSpot_break") != null, "the break room's staff just stepped out (an idle spot)")
 	for room in {"office": "security office", "cctv": "CCTV room"}.keys():
 		check(level.get_node_or_null("IdleSpot_" + room) != null, "the %s's staff just stepped out (an idle spot)" % {"office": "security office", "cctv": "CCTV room"}[room])
 	# The first hiding spot once it wakes: the supply cupboard by the booth, with the

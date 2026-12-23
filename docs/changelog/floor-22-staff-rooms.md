@@ -1,0 +1,2 @@
+- **Changed:** The security floor's guard break room, restrooms and janitor's closet are open and furnished: a kitchenette with a fridge that opens, a table and chairs, a TV, two stalls in each restroom, and the janitor's shelves and mop sink.
+- **Added:** More places to hide on the security floor: under the break room's table, and in the restroom stalls, whose doors swing shut while you're inside.
