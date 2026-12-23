@@ -298,6 +298,9 @@ var safe_door: Door
 ## The air (E10, ArchiveVents): the crawlable ducts' grilles, the supply fan and its
 ## fuse in the plant room, the gate, and the tools that open them.
 var vents: ArchiveVents
+## Y1: the archivist's key in the archivist's filing cabinet, and the stacks lights'
+## key switch on the records desk (ArchiveKey).
+var archivist_key: ArchiveKey
 var lift_car4: Elevator  # in the World: the car floor 22's exit lift comes down in (E9)
 ## The push-button lock on Mercer's door, and whether its code has been entered.
 var lock: Level2Keypad
@@ -608,6 +611,7 @@ func build() -> void:
 	add_child(shredder)
 	noise.connect(func(at, loudness): if sync.is_host(): shredder.hear(at, loudness))
 	DressLevel3.apply(self)
+	archivist_key = ArchiveKey.fit(self)  # its drawer is the dressing's
 
 
 ## A spot on a stairwell's landing, clear of the flight, facing its door.
@@ -2105,6 +2109,7 @@ func _on_exit() -> void:
 	if not player:
 		return
 	ArchiveVents.leave_gear(player.inventory)  # what this floor handed out stays on it
+	ArchiveKey.leave(player.inventory)
 	var next: Node = world.wings.get("level_4") if world else null
 	if next:
 		stairs.seal(Stairwell.of(stair_out))
