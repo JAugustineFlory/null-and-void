@@ -258,6 +258,7 @@ func test_scene() -> void:
 	t.root.add_child(level)
 	await _frames(30)
 	_chapters_read([level])
+	_plant_floor_places(level)
 	var p: Player = level.player
 	var data: Dictionary = level.data
 	check(LANDING_BOX.has_point(level.to_local(p.global_position)) and p.is_on_floor(), "players start on 10's stair landing (%s)" % level.to_local(p.global_position))
@@ -407,6 +408,58 @@ func test_scene() -> void:
 
 
 ## The right UPDATE first time: no alarm, the station passes, and SYSOP nudges the read-back.
+## Floor 10's rooms and named places are PlantFloor's: every room's doorways are on
+## its walls, every named place is in a room, and the desks, terminals, papers,
+## doors, lights and the Custodian stand where PlantFloor says.
+func _plant_floor_places(level: Node) -> void:
+	var rooms := PlantFloor.rooms()
+	var walls_ok := true
+	for k in PlantFloor.DOORWAYS:
+		var r: Rect2 = rooms[k]
+		for d in PlantFloor.DOORWAYS[k]:
+			var along_x: bool = d[0] == "n" or d[0] == "s"
+			var lo: float = r.position.x if along_x else r.position.y
+			var hi: float = lo + (r.size.x if along_x else r.size.y)
+			if d[1] - d[2] / 2.0 < lo or d[1] + d[2] / 2.0 > hi or d[3] > PlantFloor.height(k):
+				walls_ok = false
+	check(walls_ok and PlantFloor.STAIR_DOOR == Vector2(Stairwell.DOOR_W, Stairwell.DOOR_H), "every doorway on floor 10 fits on its room's wall")
+	var lost := PlantFloor.PLACES.keys().filter(func(k): return PlantFloor.room_of(PlantFloor.at(k)) == "")
+	check(lost.is_empty(), "every named place on floor 10 is in one of its rooms (%s)" % [lost])
+	var off := []
+	var near := func(n: Node3D, place: String) -> void:
+		if n == null or level.to_local(n.global_position).distance_to(PlantFloor.at(place)) > 0.01:
+			off.append(place)
+	for pair in [["MaintDesk", "maint_desk"], ["ControlDesk", "control_desk"], ["BayDesk", "bay_desk"], ["Cradle", "cradle"], ["Charger", "charger"],
+			["NightGuard", "night_guard"], ["Transformer", "transformer"], ["PanelBack", "panel_back"], ["Corkboard", "corkboard"], ["WorkshopPegboard", "workshop_pegboard"]]:
+		var block: Node3D = null
+		for b in level.geo.get_children():
+			if b is StaticBody3D and String(b.name).begins_with(pair[0]) and (block == null or b.position.distance_to(PlantFloor.at(pair[1])) < block.position.distance_to(PlantFloor.at(pair[1]))):
+				block = b
+		near.call(block, pair[1])
+	near.call(level.maint, "maint_terminal")
+	near.call(level.controller, "controller")
+	near.call(level.bay_terminal, "bay_terminal")
+	for pair in [["Facilities work order", "work_order"], ["Lockout card", "lockout_card"], ["Contractor log", "contractor_clipboard"], ["Facilities notice", "facilities_notice"],
+			["Shift roster", "shift_roster"], ["Stair notice", "stair_notice"], ["Control room sign", "ctrl_sign"], ["Bay sign", "bay_sign"]]:
+		near.call(_doc(level, pair[0]), pair[1])
+	near.call(level.geo.get_node_or_null("ClockFace"), "clock_face")
+	near.call(level.geo.get_node_or_null("EarlyWarning"), "early_warning")
+	near.call(level.geo.get_node_or_null("EngineersSticky"), "engineers_sticky")
+	near.call(level.release, "manual_release")
+	check(off.is_empty(), "floor 10's desks, terminals and papers stand on their named places (%s)" % [off])
+	check(level.ctrl_door.position.distance_to(PlantFloor.CTRL_DOOR_AT) < 0.01 and level.bay_door.position.distance_to(PlantFloor.BAY_DOOR_AT) < 0.01
+		and level.hatch.position.distance_to(PlantFloor.HATCH_AT) < 0.01, "the control room's and the bay's doors and the access panel are where PlantFloor puts them")
+	var lights_ok := true
+	for id in PlantFloor.LIGHTS:
+		var want: Array = PlantFloor.LIGHTS[id].map(func(l): return l[0] + Vector3(0, -0.4, 0))  # Greybox.ceiling_light hangs its lamp 0.4 m down
+		var have: Array = level.lights[id].map(func(l): return level.to_local(l.global_position))
+		lights_ok = lights_ok and want.size() == have.size() and want.all(func(w): return have.any(func(h): return h.distance_to(w) < 0.01))
+	check(lights_ok, "floor 10's lights hang where PlantFloor lists them")
+	check(level.to_local(level.custodian.global_position).distance_to(PlantFloor.at("custodian_home")) < 0.5 and level.CUSTODIAN_HOME == PlantFloor.at("custodian_home"),
+		"the Custodian rests on its cradle, PlantFloor's custodian_home")
+	check(DressLevel4.HALL == PlantFloor.zone(PlantFloor.HALL, 6.5) and DressLevel4.CTRL_DOOR_X == PlantFloor.CTRL_DOOR_AT.x, "the dressing reads the same rooms and doors")
+
+
 func test_right_first_time() -> void:
 	print("Floor 10: the reset done right")
 	_game().new_run(8)

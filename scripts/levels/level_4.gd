@@ -203,7 +203,7 @@ const W5 := ["42501?? That's the new policy.", "No more SELECT * on its own.", "
 ## (U69): the cap is a setting in a table. Nothing else points at it.
 const RO_STICKY := ["After hours, Security caps our", "terminals at 20 rows. Can't check", "the whole building's lights like that.", "It's just a setting, in a table", "they forgot to hide.", "Put it back before you leave!   - R.O."]
 ## The plant workshop's bench, on the hall's east wall (level space).
-const WORKSHOP_AT := Vector3(9.55, 0, -6.5)
+const WORKSHOP_AT: Vector3 = PlantFloor.PLACES["workshop"][0]
 ## Lifting a terminal's cap past 20 (U72): a secret, for whoever typed it.
 const LIFT_SECRET := "secret:security_through_obscurity"
 
@@ -279,15 +279,15 @@ const LOCKOUT_LINES := [
 ## The gantry arm: its rail runs along the hall's north wall. Bay positions west to
 ## east (level space x); the bays are numbered from one end or the other (seeded),
 ## so the access panel over the east end is bay 4 or bay 1.
-const GANTRY_X := [-8.5, -1.5, 3.0, 8.5]
-const GANTRY_Z := -9.3
+const GANTRY_X := PlantFloor.GANTRY_X
+const GANTRY_Z := PlantFloor.GANTRY_Z
 ## The platform's top, lowered (a step up) and raised (level with the panel's sill).
-const GANTRY_LOW := 0.3
-const GANTRY_HIGH := 3.65
+const GANTRY_LOW := PlantFloor.GANTRY_LOW
+const GANTRY_HIGH := PlantFloor.GANTRY_HIGH
 ## The high access panel, through the wall into the control room (its centre).
 ## Crouch-high: you duck through it.
-const HATCH_AT := Vector3(8.5, 4.35, -10)
-const HATCH_SIZE := Vector3(1.0, 1.4, 0.12)
+const HATCH_AT := PlantFloor.HATCH_AT
+const HATCH_SIZE := PlantFloor.HATCH_SIZE
 ## The gantry card, on the wall by where it parks: where the second route is found.
 const GANTRY_CARD := [
 	"GANTRY ARM GA-1  -  PLANT 10",
@@ -324,26 +324,28 @@ const GATES_CARD := [
 ## the read-back the floor ends (vars, so tests can shorten them).
 const LIE_TIME := 2.0
 
+## Floor 10's rooms and named places are PlantFloor's (the rebuild moves them
+## there); these stay as aliases so other code and the tests read the same names.
 ## Where the stairs meet the lobby's walls.
-const STAIR_IN_AT := Vector3(-4, 0, 6)
-const STAIR_OUT_AT := Vector3(4, 0, 6)
+const STAIR_IN_AT := PlantFloor.STAIR_IN_AT
+const STAIR_OUT_AT := PlantFloor.STAIR_OUT_AT
 ## The breaker panel: boxes along the hall's west wall, two rows (level space).
-const PANEL_X := -9.85
-const PANEL_Z0 := -7.5
-const PANEL_PITCH := 1.1
+const PANEL_X := PlantFloor.PANEL_X
+const PANEL_Z0 := PlantFloor.PANEL_Z0
+const PANEL_PITCH := PlantFloor.PANEL_PITCH
 ## The control room's and the bay's doors, in the hall's north wall.
-const CTRL_DOOR_AT := Vector3(6, 1.2, -10)
-const BAY_DOOR_AT := Vector3(-5, 1.4, -10)
+const CTRL_DOOR_AT := PlantFloor.CTRL_DOOR_AT
+const BAY_DOOR_AT := PlantFloor.BAY_DOOR_AT
 ## The control room and the bay, for tests and the art pass.
-const CTRL_ROOM := AABB(Vector3(2, -0.5, -18), Vector3(8, 3.5, 8))
-const BAY_ROOM := AABB(Vector3(-10, -0.5, -18), Vector3(10, 4, 8))
+const CTRL_ROOM := AABB(Vector3(PlantFloor.CTRL.position.x, -0.5, PlantFloor.CTRL.position.y), Vector3(PlantFloor.CTRL.size.x, 3.5, PlantFloor.CTRL.size.y))
+const BAY_ROOM := AABB(Vector3(PlantFloor.BAY.position.x, -0.5, PlantFloor.BAY.position.y), Vector3(PlantFloor.BAY.size.x, 4, PlantFloor.BAY.size.y))
 ## Facilities' loaner cart in the control room's north-west corner (level space, on
 ## the floor): a portable deck for each of the crew, locked on its charger until
 ## PLANT CONTROL has power again. B1's IT bench fits them for scripts (Level 6).
-const DECK_CART_AT := Vector3(3.0, 0, -17.35)
-const DECK_CART_SIZE := Vector3(1.2, 0.9, 0.6)
+const DECK_CART_AT: Vector3 = PlantFloor.PLACES["deck_cart"][0]
+const DECK_CART_SIZE := PlantFloor.DECK_CART_SIZE
 ## The Custodian's cradle in the bay (level space): where it drags people.
-const CUSTODIAN_HOME := Vector3(-5, 0, -15.8)
+const CUSTODIAN_HOME: Vector3 = PlantFloor.PLACES["custodian_home"][0]
 
 var data: Dictionary
 var maint: Terminal
@@ -477,25 +479,21 @@ func build() -> void:
 
 	var colors := {"floor": Color(0.3, 0.31, 0.3), "wall": Color(0.55, 0.56, 0.52)}
 	# Lift lobby: the dead lifts on the south wall, stairs either side.
-	Greybox.room(geo, Vector3(0, 0, 6), Vector3(8, 3.2, 4), colors, [
-		{"wall": "n", "at": 0.0, "width": 2.4, "height": 2.4},
-		{"wall": "w", "at": 0.0, "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},
-		{"wall": "e", "at": 0.0, "width": Stairwell.DOOR_W, "height": Stairwell.DOOR_H},
-	])
-	Greybox.label(geo, Vector3(0, 2.75, 4.12), "10   PLANT", 56, Color(0.75, 0.75, 0.7))
-	for x in [-1.5, 1.5]:
+	_room("lobby", colors)
+	Greybox.label(geo, PlantFloor.at("floor_sign"), "10   PLANT", 56, Color(0.75, 0.75, 0.7), PlantFloor.yaw("floor_sign"))
+	for x in PlantFloor.LIFT_X:
 		# Its back runs just into the wall, so it never shares a face with the skirting.
-		Greybox.panel(geo, Vector3(x, 1.1, 7.88), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
-		Greybox.label(geo, Vector3(x, 2.5, 7.85), "ELEVATOR  10", 32, Color(1.0, 0.45, 0.1), 180)
+		Greybox.panel(geo, Vector3(x, 1.1, PlantFloor.LIFT_Z), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
+		Greybox.label(geo, Vector3(x, 2.5, PlantFloor.LIFT_Z - 0.03), "ELEVATOR  10", 32, Color(1.0, 0.45, 0.1), 180)
 	# Stairs in from 18, on the west wall: the crew comes down them and opens the door
 	# once they're all on the landing (start()).
-	stair_in = Stairwell.build(self, geo, STAIR_IN_AT, 90.0, "10")
+	stair_in = Stairwell.build(self, geo, STAIR_IN_AT, PlantFloor.STAIR_IN_YAW, "10")
 	stair_in.name = "Door_STAIR-IN"
 	# Stairs down toward G, on the east wall: held shut for the night.
-	stair_out = Stairwell.build(self, geo, STAIR_OUT_AT, -90.0, "10")
+	stair_out = Stairwell.build(self, geo, STAIR_OUT_AT, PlantFloor.STAIR_OUT_YAW, "10")
 	stair_out.name = "Door_STAIR-OUT"
 	exit_door = stair_out
-	Document.place(geo, STAIR_OUT_AT + Vector3(-0.12, 1.75, 0.9), 90.0, "Stair notice", STAIR_CLOSED_LINES, false, "laminated", Vector2(0.26, 0.2))
+	Document.place(geo, PlantFloor.at("stair_notice"), PlantFloor.yaw("stair_notice"), "Stair notice", STAIR_CLOSED_LINES, false, "laminated", Vector2(0.26, 0.2))
 
 	_build_hall(colors)
 	_build_control_room(colors)
@@ -504,14 +502,13 @@ func build() -> void:
 	_build_ground()
 
 	# Lights follow the `lights` table (sync_world): control room and bay are dark.
-	add_light("L10-LOBBY", Vector3(0, 3.2, 6), 6.0, 0.9)
-	for z in [-7.0, 0.0]:
-		for x in [-5.0, 5.0]:
-			add_light("L10-HALL", Vector3(x, 6.0, z), 9.0, 0.9, Color(0.95, 0.95, 0.85))
-	add_light("L10-CTRL", Vector3(6, 5.4, -14), 7.0, 0.9)
-	add_light("L10-BAY", Vector3(-5, 3.5, -14), 7.0, 0.6, Color(0.6, 0.8, 1.0))
+	var plain := Color(0.92, 0.95, 1.0)  # add_light's own
+	var looks := {"L10-LOBBY": [0.9, plain], "L10-HALL": [0.9, Color(0.95, 0.95, 0.85)], "L10-CTRL": [0.9, plain], "L10-BAY": [0.6, Color(0.6, 0.8, 1.0)]}
+	for id in PlantFloor.LIGHTS:
+		for l in PlantFloor.LIGHTS[id]:
+			add_light(id, l[0], l[1], looks[id][0], looks[id][1])
 
-	spawn = _stair_landing(STAIR_IN_AT, 90.0)
+	spawn = _stair_landing(STAIR_IN_AT, PlantFloor.STAIR_IN_YAW)
 	# STAIR 1 down to G is one flight of stairs with G's (both floors are this level's):
 	# once everyone's down on G's landing, _on_exit.
 	exit_trigger = walk_stairs(stair_out, g_stair, true, "_on_exit", TEXT.stairs_wait)
@@ -728,22 +725,23 @@ func player_spawn(index: int) -> Transform3D:
 	if on_ground:
 		return player_spawn_on_ground(index)
 	# Six people fit on the landing, three abreast in two rows, clear of the door.
-	return global_transform * Transform3D(spawn.basis, Stairwell.landing_slot(STAIR_IN_AT, 90.0, index))
+	return global_transform * Transform3D(spawn.basis, Stairwell.landing_slot(STAIR_IN_AT, PlantFloor.STAIR_IN_YAW, index))
+
+
+## One of floor 10's rooms (PlantFloor), with its doorways.
+func _room(name: String, colors: Dictionary) -> void:
+	var r: Rect2 = PlantFloor.rooms()[name]
+	Greybox.room(geo, PlantFloor.mid(r), PlantFloor.box_size(r, PlantFloor.height(name)), colors, PlantFloor.gaps(name))
 
 
 func _build_hall(colors: Dictionary) -> void:
 	# A tall plant room: ducts and cable trays above, the panel along the west wall.
-	Greybox.room(geo, Vector3(0, 0, -3), Vector3(20, 6.0, 14), {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.32, 0.33, 0.33)}, [
-		{"wall": "s", "at": 0.0, "width": 2.4, "height": 2.4},
-		{"wall": "n", "at": CTRL_DOOR_AT.x, "width": 1.6, "height": 2.4},
-		{"wall": "n", "at": BAY_DOOR_AT.x, "width": 3.0, "height": 2.8},
-		{"wall": "n", "at": HATCH_AT.x, "width": HATCH_SIZE.x, "height": HATCH_AT.y + HATCH_SIZE.y / 2, "bottom": HATCH_AT.y - HATCH_SIZE.y / 2},
-	])
-	Greybox.label(geo, Vector3(0, 3.6, 3.88), "PLANT 10  -  SWITCHGEAR", 48, Color(0.8, 0.8, 0.72), 180)
+	_room("hall", {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.32, 0.33, 0.33)})
+	Greybox.label(geo, PlantFloor.at("hall_sign"), "PLANT 10  -  SWITCHGEAR", 48, Color(0.8, 0.8, 0.72), PlantFloor.yaw("hall_sign"))
 	# The breaker panel: one box per row of `breakers`, its label and a lamp on the
 	# front, and a paper tag hanging off any breaker with a note.
-	Greybox.box(geo, Vector3(-9.7, 1.9, -4.75), Vector3(0.1, 2.6, 7.0), Color(0.36, 0.38, 0.4), "PanelBack")
-	Greybox.label(geo, Vector3(-9.6, 3.45, -4.75), "MAIN DISTRIBUTION  -  FLOOR 10", 32, Color(0.9, 0.9, 0.85), 90)
+	Greybox.box(geo, PlantFloor.at("panel_back"), Vector3(0.1, 2.6, 7.0), Color(0.36, 0.38, 0.4), "PanelBack")
+	Greybox.label(geo, PlantFloor.at("panel_title"), "MAIN DISTRIBUTION  -  FLOOR 10", 32, Color(0.9, 0.9, 0.85), PlantFloor.yaw("panel_title"))
 	var rows: Array = data.breakers
 	for i in rows.size():
 		var r: Array = rows[i]
@@ -762,14 +760,14 @@ func _build_hall(colors: Dictionary) -> void:
 				tag.pieces = [{"case": "seal", "piece": "breaker", "text": r[0], "kind": "value"}]
 	# The lockout card: its line waits in Floor notes until the stair door lets go
 	# after the lockdown (M2), and then it opens the seal case.
-	var card := Document.place(geo, Vector3(-9.6, 1.6, -0.4), -90.0, "Lockout card", LOCKOUT_LINES, false, "laminated", Vector2(0.3, 0.3))
+	var card := Document.place(geo, PlantFloor.at("lockout_card"), PlantFloor.yaw("lockout_card"), "Lockout card", LOCKOUT_LINES, false, "laminated", Vector2(0.3, 0.3))
 	card.clues = [{"case": "seal", "tables": ["lockouts", "breakers"], "text": "The lockout card: a locked-out breaker stays off. Log it on the controller, then read it back at the panel it covers within 45 seconds."}]
 	card.pieces = [{"case": "seal", "piece": "table", "text": "lockouts", "kind": "table"}]
 	card.spot = "lockout_card"
 	card.read_by.connect(func(_p): sync.event("_lockout_card_read"))
 	# The plant maintenance desk, facing the panel's end: its terminal and the work order.
-	Greybox.box(geo, Vector3(-6, 0.5, 1.6), Vector3(2.4, 1.0, 0.8), Color(0.4, 0.38, 0.34), "MaintDesk")
-	maint = Terminal.spawn(geo, Vector3(-6.5, 1.0, 1.6), 0, "PLANT MAINT", db, terminal_ui)
+	Greybox.box(geo, PlantFloor.at("maint_desk"), Vector3(2.4, 1.0, 0.8), Color(0.4, 0.38, 0.34), "MaintDesk")
+	maint = Terminal.spawn(geo, PlantFloor.at("maint_terminal"), PlantFloor.yaw("maint_terminal"), "PLANT MAINT", db, terminal_ui)
 	maint.name = "MaintTerminal"
 	maint.puzzles = [put_back_puzzle, reset_puzzle, check_puzzle, gantry_puzzle]
 	maint.boot_lines = [
@@ -779,9 +777,9 @@ func _build_hall(colors: Dictionary) -> void:
 	_policy_terminal(maint, "maint")
 	# Floor 10's first policy terminal: the card beside it (P5), and an engineer's
 	# note on its monitor's bezel (W4).
-	TerminalPolicy.place_card(geo, Vector3(-7.0, 1.002, 1.75), 0, true).name = "PolicyCard"
-	Document.place(geo, Vector3(-6.78, 1.12, 1.62), 0, "Sticky note", W4.map(func(l): return {"text": l, "hand": true}), false, "sticky").name = "BezelNote"
-	var wo := Document.place(geo, Vector3(-5.3, 1.0, 1.6), 0, "Facilities work order", WORK_ORDER_LINES, true, "clipboard")
+	TerminalPolicy.place_card(geo, PlantFloor.at("policy_card"), PlantFloor.yaw("policy_card"), true).name = "PolicyCard"
+	Document.place(geo, PlantFloor.at("bezel_note"), PlantFloor.yaw("bezel_note"), "Sticky note", W4.map(func(l): return {"text": l, "hand": true}), false, "sticky").name = "BezelNote"
+	var wo := Document.place(geo, PlantFloor.at("work_order"), PlantFloor.yaw("work_order"), "Facilities work order", WORK_ORDER_LINES, true, "clipboard")
 	wo.clues = [{"case": "power", "opens": TEXT.case_power, "tables": ["breakers"], "text": "Facilities' work order: Tuesday's power event tripped the PLANT CONTROL breaker. Reset it, then check it took."}]
 	wo.pieces = [{"case": "power", "piece": "table", "text": "breakers", "kind": "table"}, {"case": "power", "piece": "state", "text": "on", "kind": "value"}]
 	wo.spot = "work_order"
@@ -790,10 +788,10 @@ func _build_hall(colors: Dictionary) -> void:
 		sync.event("_book_huddle", ["easy_sql_update"]))
 	# Cable trays and ducts overhead, a transformer cage in the south-east corner.
 	# (Clear of the gantry's rail and anyone on its mast, along the north wall.)
-	for z in [-6.5, -1.0]:
+	for z in PlantFloor.CABLE_TRAY_Z:
 		Greybox.box(geo, Vector3(0, 4.6, z), Vector3(18, 0.15, 0.6), Color(0.45, 0.45, 0.42), "CableTray")
-	Greybox.box(geo, Vector3(7.5, 1.2, 1.5), Vector3(3.0, 2.4, 3.0), Color(0.3, 0.34, 0.32), "Transformer")
-	Greybox.label(geo, Vector3(7.5, 2.0, -0.02), "DANGER  480V", 36, Color(0.9, 0.75, 0.1), 180)
+	Greybox.box(geo, PlantFloor.at("transformer"), Vector3(3.0, 2.4, 3.0), Color(0.3, 0.34, 0.32), "Transformer")
+	Greybox.label(geo, PlantFloor.at("transformer_warning"), "DANGER  480V", 36, Color(0.9, 0.75, 0.1), PlantFloor.yaw("transformer_warning"))
 	_build_workshop()
 
 
@@ -804,25 +802,22 @@ func _build_workshop() -> void:
 	var at := WORKSHOP_AT
 	# Pulled a few millimetres off the wall, clear of the skirting's face.
 	Greybox.box(geo, at + Vector3(-0.025, 0.45, 0), Vector3(0.65, 0.9, 1.8), Color(0.4, 0.38, 0.34), "WorkshopBench")
-	Greybox.box(geo, Vector3(9.87, 1.65, at.z), Vector3(0.03, 0.8, 1.4), Color(0.45, 0.34, 0.22), "WorkshopPegboard")
-	Document.place(geo, Vector3(9.84, 1.7, at.z + 0.3), -90, "Sticky note", RO_STICKY.map(func(l): return {"text": l, "hand": true}), false, "sticky").name = "EngineersSticky"
+	Greybox.box(geo, PlantFloor.at("workshop_pegboard"), Vector3(0.03, 0.8, 1.4), Color(0.45, 0.34, 0.22), "WorkshopPegboard")
+	Document.place(geo, PlantFloor.at("engineers_sticky"), PlantFloor.yaw("engineers_sticky"), "Sticky note", RO_STICKY.map(func(l): return {"text": l, "hand": true}), false, "sticky").name = "EngineersSticky"
 
 func _build_control_room(colors: Dictionary) -> void:
-	Greybox.room(geo, Vector3(6, 0, -14), Vector3(8, 5.4, 8), {"floor": Color(0.25, 0.26, 0.28), "wall": colors.wall}, [
-		{"wall": "s", "at": 0.0, "width": 1.6, "height": 2.4},
-		{"wall": "s", "at": HATCH_AT.x - 6.0, "width": HATCH_SIZE.x, "height": HATCH_AT.y + HATCH_SIZE.y / 2, "bottom": HATCH_AT.y - HATCH_SIZE.y / 2},
-	])
-	Greybox.label(geo, Vector3(CTRL_DOOR_AT.x, 2.75, -9.88), "DOOR AND LIFT CONTROL", 32, Color(0.8, 0.8, 0.72), 0)
-	Document.place(geo, Vector3(CTRL_DOOR_AT.x + 1.3, 1.5, -9.88), 180, "Control room sign", CTRL_SIGN_LINES, false, "laminated", Vector2(0.3, 0.2))
+	_room("ctrl", {"floor": Color(0.25, 0.26, 0.28), "wall": colors.wall})
+	Greybox.label(geo, PlantFloor.at("ctrl_label"), "DOOR AND LIFT CONTROL", 32, Color(0.8, 0.8, 0.72), PlantFloor.yaw("ctrl_label"))
+	Document.place(geo, PlantFloor.at("ctrl_sign"), PlantFloor.yaw("ctrl_sign"), "Control room sign", CTRL_SIGN_LINES, false, "laminated", Vector2(0.3, 0.2))
 	# A powered sliding door: unlocked in the doors table, but no power to its actuator.
-	ctrl_door = add_door("PLANT-CTRL", CTRL_DOOR_AT, Vector3(1.6, 2.4, 0.12))
+	ctrl_door = add_door("PLANT-CTRL", CTRL_DOOR_AT, PlantFloor.CTRL_DOOR_SIZE)
 	# Inside, by the door: its manual release. A powered door always lets you out.
-	release = Interactable.create(self, Vector3(CTRL_DOOR_AT.x - 1.1, 1.2, -10.2), Vector3(0.12, 0.3, 0.1), TEXT.manual_release, Color(0.75, 0.15, 0.1))
+	release = Interactable.create(self, PlantFloor.at("manual_release"), Vector3(0.12, 0.3, 0.1), TEXT.manual_release, Color(0.75, 0.15, 0.1))
 	release.name = "ManualRelease"
 	release.used.connect(func(_p): sync.event("_manual_release"))
 	# The controller on its desk, with the contractor clipboard beside it.
-	Greybox.box(geo, Vector3(6, 0.5, -16.6), Vector3(3.0, 1.0, 0.8), Color(0.38, 0.38, 0.4), "ControlDesk")
-	controller = Terminal.spawn(geo, Vector3(5.4, 1.0, -16.6), 0, "DOOR & LIFT CONTROL", db, terminal_ui)
+	Greybox.box(geo, PlantFloor.at("control_desk"), Vector3(3.0, 1.0, 0.8), Color(0.38, 0.38, 0.4), "ControlDesk")
+	controller = Terminal.spawn(geo, PlantFloor.at("controller"), PlantFloor.yaw("controller"), "DOOR & LIFT CONTROL", db, terminal_ui)
 	controller.name = "ControlTerminal"
 	controller.puzzles = [login_puzzle, login_read_puzzle, main_doors_puzzle, lockout_puzzle]
 	controller.boot_lines = [
@@ -835,7 +830,7 @@ func _build_control_room(colors: Dictionary) -> void:
 	# And the plain VALUES form, without the column list, is a value short.
 	controller.blanks = {"WO": TEXT.tip_quotes, data.ticket.replace("-", ""): TEXT.tip_quotes, "Byte": TEXT.tip_quotes,
 		"contractor_log": TEXT.tip_count}
-	var board := Document.place(geo, Vector3(6.6, 1.0, -16.6), 0, "Contractor log", _clipboard_lines(), true, "clipboard")
+	var board := Document.place(geo, PlantFloor.at("contractor_clipboard"), PlantFloor.yaw("contractor_clipboard"), "Contractor log", _clipboard_lines(), true, "clipboard")
 	board.clues = [{"case": "login", "opens": TEXT.case_login, "tables": ["contractor_log"], "text": "The clipboard by the controller: all contractors log in on the controller before touching anything."}]
 	board.pieces = [{"case": "login", "piece": "table", "text": "contractor_log", "kind": "table"}]
 	board.spot = "contractor_clipboard"
@@ -844,22 +839,22 @@ func _build_control_room(colors: Dictionary) -> void:
 		sync.event("_book_huddle", ["easy_sql_insert"]))
 	# The clock over the door, on the room's side and facing into it (a label reads
 	# from its +Z side): the time the crew logs in with, big enough to read from the desk.
-	Greybox.label(geo, Vector3(CTRL_DOOR_AT.x, 2.75, -10.12), data.time_in, 96, Color(1.0, 0.25, 0.15), 180).name = "Clock"
+	Greybox.label(geo, PlantFloor.at("clock"), data.time_in, 96, Color(1.0, 0.25, 0.15), PlantFloor.yaw("clock")).name = "Clock"
 	# Read up close (E), it's the time and nothing else: the log-in's time (U24).
-	var face := Document.place(geo, Vector3(CTRL_DOOR_AT.x, 2.75, -10.1), 0, "Clock", [data.time_in], false, "laminated", Vector2(0.62, 0.26))
+	var face := Document.place(geo, PlantFloor.at("clock_face"), PlantFloor.yaw("clock_face"), "Clock", [data.time_in], false, "laminated", Vector2(0.62, 0.26))
 	face.name = "ClockFace"
 	face.pieces = [{"case": "login", "piece": "time", "text": data.time_in, "kind": "value"}]
 	# The shift's papers pinned on a corkboard by the desk: Facilities' notice, and
 	# beside it the earlier copy of the warning.
-	Greybox.box(geo, Vector3(7.9, 1.6, -17.92), Vector3(1.8, 1.0, 0.04), Color(0.55, 0.42, 0.28), "Corkboard")
-	Document.place(geo, Vector3(7.85, 1.6, -17.88), 180, "Facilities notice", NOTICE_LINES, false, "paper", Vector2(0.21, 0.28))
-	Document.place(geo, Vector3(7.3, 1.8, -17.88), 180, "Shift roster", ["PLANT 10  -  ON CALL", "Mon-Wed: R. Okonkwo, ext. 4410", "Thu-Sun: Facilities desk, ext. 2200"], false, "paper", Vector2(0.21, 0.15))
-	var warning := Document.place(geo, Vector3(8.45, 1.55, -17.88), 0, "Sticky note", [{"text": WARNING, "hand": true}], false, "sticky")
+	Greybox.box(geo, PlantFloor.at("corkboard"), Vector3(1.8, 1.0, 0.04), Color(0.55, 0.42, 0.28), "Corkboard")
+	Document.place(geo, PlantFloor.at("facilities_notice"), PlantFloor.yaw("facilities_notice"), "Facilities notice", NOTICE_LINES, false, "paper", Vector2(0.21, 0.28))
+	Document.place(geo, PlantFloor.at("shift_roster"), PlantFloor.yaw("shift_roster"), "Shift roster", ["PLANT 10  -  ON CALL", "Mon-Wed: R. Okonkwo, ext. 4410", "Thu-Sun: Facilities desk, ext. 2200"], false, "paper", Vector2(0.21, 0.15))
+	var warning := Document.place(geo, PlantFloor.at("early_warning"), PlantFloor.yaw("early_warning"), "Sticky note", [{"text": WARNING, "hand": true}], false, "sticky")
 	warning.name = "EarlyWarning"
 	warning.read_by.connect(func(p): sync.event("_warning_read", [players.id_of(p)]))
 	# Lift controller cabinets along the east wall.
-	for z in [-16.5, -14.5, -12.5]:
-		Greybox.box(geo, Vector3(9.5, 1.1, z), Vector3(0.8, 2.2, 1.6), Color(0.32, 0.34, 0.38), "LiftController")
+	for z in PlantFloor.LIFT_CONTROLLER_Z:
+		Greybox.box(geo, Vector3(PlantFloor.LIFT_CONTROLLER_X, 1.1, z), Vector3(0.8, 2.2, 1.6), Color(0.32, 0.34, 0.38), "LiftController")
 	_build_deck_cart()
 
 
@@ -918,18 +913,16 @@ func _clipboard_lines() -> Array:
 
 
 func _build_bay(colors: Dictionary) -> void:
-	Greybox.room(geo, Vector3(-5, 0, -14), Vector3(10, 3.5, 8), {"floor": Color(0.22, 0.23, 0.25), "wall": colors.wall.darkened(0.2)}, [
-		{"wall": "s", "at": 0.0, "width": 3.0, "height": 2.8},
-	])
-	Greybox.label(geo, Vector3(BAY_DOOR_AT.x, 3.1, -9.88), "CHARGING BAY", 40, Color(0.85, 0.7, 0.2), 0)
-	Document.place(geo, Vector3(BAY_DOOR_AT.x + 2.0, 1.5, -9.88), 180, "Bay sign", BAY_SIGN_LINES, false, "laminated", Vector2(0.3, 0.2))
-	bay_door = add_door("PLANT-BAY", BAY_DOOR_AT, Vector3(3.0, 2.8, 0.12))
+	_room("bay", {"floor": Color(0.22, 0.23, 0.25), "wall": colors.wall.darkened(0.2)})
+	Greybox.label(geo, PlantFloor.at("bay_label"), "CHARGING BAY", 40, Color(0.85, 0.7, 0.2), PlantFloor.yaw("bay_label"))
+	Document.place(geo, PlantFloor.at("bay_sign"), PlantFloor.yaw("bay_sign"), "Bay sign", BAY_SIGN_LINES, false, "laminated", Vector2(0.3, 0.2))
+	bay_door = add_door("PLANT-BAY", BAY_DOOR_AT, PlantFloor.BAY_DOOR_SIZE)
 	# The charging cradle against the back wall.
-	Greybox.box(geo, Vector3(-5, 0.2, -17.2), Vector3(2.4, 0.4, 1.2), Color(0.2, 0.2, 0.22), "Cradle")
-	Greybox.box(geo, Vector3(-5, 1.6, -17.8), Vector3(1.6, 2.4, 0.3), Color(0.25, 0.25, 0.28), "Charger")
+	Greybox.box(geo, PlantFloor.at("cradle"), Vector3(2.4, 0.4, 1.2), Color(0.2, 0.2, 0.22), "Cradle")
+	Greybox.box(geo, PlantFloor.at("charger"), Vector3(1.6, 2.4, 0.3), Color(0.25, 0.25, 0.28), "Charger")
 	# The bay's own panel, by the door: where a lockout is read back.
-	Greybox.box(geo, Vector3(-1.2, 0.5, -11.2), Vector3(1.2, 1.0, 0.7), Color(0.38, 0.38, 0.4), "BayDesk")
-	bay_terminal = Terminal.spawn(geo, Vector3(-1.2, 1.0, -11.2), 0, "BAY 10 PANEL", db, terminal_ui)
+	Greybox.box(geo, PlantFloor.at("bay_desk"), Vector3(1.2, 1.0, 0.7), Color(0.38, 0.38, 0.4), "BayDesk")
+	bay_terminal = Terminal.spawn(geo, PlantFloor.at("bay_terminal"), PlantFloor.yaw("bay_terminal"), "BAY 10 PANEL", db, terminal_ui)
 	bay_terminal.name = "BayTerminal"
 	bay_terminal.puzzles = [readback_puzzle]
 	bay_terminal.boot_lines = [
@@ -939,9 +932,9 @@ func _build_bay(colors: Dictionary) -> void:
 	_policy_terminal(bay_terminal, "bay")
 	# The night guard it took on Tuesday, in the corner behind the cradle. His copy of
 	# the note is still in his hand.
-	Greybox.box(geo, Vector3(-8.6, 0.15, -16.6), Vector3(0.5, 0.3, 1.7), Color(0.12, 0.15, 0.25), "NightGuard")
-	Greybox.box(geo, Vector3(-8.6, 0.2, -15.6), Vector3(0.3, 0.25, 0.3), Color(0.55, 0.45, 0.4), "NightGuardHead")
-	var his := Document.place(geo, Vector3(-8.2, 0.31, -16.4), 0, "Sticky note", [{"text": WARNING, "hand": true}], true, "sticky")
+	Greybox.box(geo, PlantFloor.at("night_guard"), Vector3(0.5, 0.3, 1.7), Color(0.12, 0.15, 0.25), "NightGuard")
+	Greybox.box(geo, PlantFloor.at("night_guard_head"), Vector3(0.3, 0.25, 0.3), Color(0.55, 0.45, 0.4), "NightGuardHead")
+	var his := Document.place(geo, PlantFloor.at("guards_warning"), PlantFloor.yaw("guards_warning"), "Sticky note", [{"text": WARNING, "hand": true}], true, "sticky")
 	his.name = "GuardsWarning"
 	his.clues = [{"case": "main_doors", "text": "On the dead guard in the bay: \"%s\"" % WARNING}]
 
@@ -1643,13 +1636,13 @@ func _build_ground() -> void:
 
 func _build_gantry() -> void:
 	# The rail along the hall's ceiling, the bays' plates on the north wall under it.
-	Greybox.box(geo, Vector3(0, 5.85, GANTRY_Z), Vector3(19.5, 0.2, 0.35), Color(0.5, 0.45, 0.2), "GantryRail")
+	Greybox.box(geo, PlantFloor.GANTRY_RAIL, Vector3(19.5, 0.2, 0.35), Color(0.5, 0.45, 0.2), "GantryRail")
 	for bay in range(1, 5):
-		Greybox.label(geo, Vector3(_bay_x(bay), 3.0, -9.88), "BAY %d" % bay, 40, Color(0.9, 0.75, 0.1), 0)
+		Greybox.label(geo, Vector3(_bay_x(bay), PlantFloor.GANTRY_PLATE_Y, PlantFloor.NORTH_WALL_Z), "BAY %d" % bay, 40, Color(0.9, 0.75, 0.1), 0)
 	var park_x := _bay_x(data.park_bay)
 	var lines := GANTRY_CARD.duplicate()
 	lines[2] = GANTRY_CARD[2] % [data.park_bay, data.hatch_bay]
-	var card := Document.place(geo, Vector3(park_x + (1.2 if park_x < 0 else -1.2), 1.6, -9.88), 180, "Gantry card", lines, false, "laminated", Vector2(0.3, 0.24))
+	var card := Document.place(geo, Vector3(park_x + (1.2 if park_x < 0 else -1.2), 1.6, PlantFloor.NORTH_WALL_Z), 180, "Gantry card", lines, false, "laminated", Vector2(0.3, 0.24))
 	card.read_by.connect(func(_p): sync.event("_book_huddle", ["easy_sql_update"]))  # its UPDATE may be the first one read
 	# The carriage: a platform hung from the rail, with a mast to climb on its open side.
 	gantry = AnimatableBody3D.new()
