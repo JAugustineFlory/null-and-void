@@ -1149,6 +1149,13 @@ func test_voice_script() -> void:
 		"If I'm still around, I'll leave you another. If I'm not... you know where to look."]
 		and docs.get(ScriptDocs.CHARACTERS_DIR.path_join("mercer.md"), "").contains("You'll need that more than a badge."),
 		"Mercer's second tape is word for word as approved, and in his script")
+	# WARDEN and the Custodian's short-circuit (Augustine 2026-12-23 23:40Z, approvals/floor-10-custodian-reboot-draft.md).
+	check(VoiceLines.get_line("l4_custodian_down")["text"] == "POWER FAULT IN THE CHARGING BAY. CUSTODIAN OFFLINE. AUTOMATIC REBOOT SCHEDULED."
+		and VoiceLines.get_line("l4_custodian_reboot")["text"] == "CUSTODIAN FAULT CLEARED. REBOOT COMPLETE. NORMAL DUTIES RESUMED."
+		and VoiceLines.get_line("l4_custodian_reboot")["turn"] == "urgent"
+		and VoiceLines.get_line("l4_custodian_reboot_tease")["text"] == "THE DAMAGE HAS BEEN BILLED TO YOUR EMPLOYER."
+		and docs.get(ScriptDocs.CHARACTERS_DIR.path_join("warden.md"), "").contains("BILLED TO YOUR EMPLOYER"),
+		"WARDEN's Custodian reboot lines are word for word as approved, and in its script")
 	check(VoiceLines.idle_lines("priya", "stepped_out")[0]["text"] == "Hello...!" and VoiceLines.idle_lines("mei", "stepped_out")[0]["text"] == "Creepy."
 		and VoiceLines.idle_lines("marcus", "stepped_out")[0]["text"] == "It looks like someone was just here.",
 		"Augustine's own three stepped-out lines are word for word, with Priya, Mei and Marcus")

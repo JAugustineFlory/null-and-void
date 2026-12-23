@@ -1213,6 +1213,21 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 *(Over the speakers, as the bay's last light goes out)* "LOCKOUT ENTRY ACCEPTED. CHARGING BAY SEALED." *The automatic announcement: flat and procedural.* `[l4_bay_sealed]`  
 *(Over the speakers, almost to itself)* "FINALLY. SOMETHING PUT BACK WHERE IT BELONGS." *A separate beat, his own voice. Almost pleased.* `[l4_bay_sealed_tease]`
 
+### Floor 10: the Custodian's short-circuit
+
+**Halcyon Tower, floor 10, the Custodian's charging bay among the engineering labs. After midnight.**
+
+*C4 in plan/floor-10/c1-v2.md: the charger bypass short-circuits the Custodian once a run; WARDEN reboots it a few minutes later. Procedural, never gleeful (compare l4_bay_sealed_tease). Approved by Augustine 2026-12-23 23:40Z.* *(Written ahead: not in the game yet.)*
+
+**WARDEN** `l4_custodian_down.wav`  
+*Cue: Only if the crew short-circuits the Custodian on its charger. Once a run, as the sparks die*  
+*(Over the speakers, in a bay smelling of burnt wiring)* "POWER FAULT IN THE CHARGING BAY. CUSTODIAN OFFLINE. AUTOMATIC REBOOT SCHEDULED." *Flat. "Scheduled" is the warning: this only buys them time.*
+
+**WARDEN** `l4_custodian_reboot_block.wav`  
+*Cue: A few minutes after the short-circuit, the moment the Custodian gets up again*  
+*(Over the speakers, as something heavy starts moving again)* "CUSTODIAN FAULT CLEARED. REBOOT COMPLETE. NORMAL DUTIES RESUMED." *Procedural, the same even pace as the Epsilon notices.* `[l4_custodian_reboot]`  
+*(Over the speakers, pleasantly)* "THE DAMAGE HAS BEEN BILLED TO YOUR EMPLOYER." *A separate beat, his own voice. Polite and petty: it knows they're contractors.* `[l4_custodian_reboot_tease]`
+
 ### The lobby, locked in
 
 **Halcyon Tower, ground floor lobby. After midnight.**
