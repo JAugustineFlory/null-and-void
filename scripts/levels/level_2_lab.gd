@@ -17,6 +17,26 @@ extends Node
 
 signal _step(key: String)
 
+## Secure Lab B's benches: [the floor under its middle, length, which way its shelf
+## sits (+1: toward +Z)]. The south wall's bench runs either side of the door card;
+## the island stands clear of the way from the lab's door to its rear door.
+const BENCHES := [[Vector3(-24.8, 0, -5.75), 2.6, 1.0], [Vector3(-22.4, 0, -5.75), 1.0, 1.0], [Vector3(-24.0, 0, -9.4), 3.0, 1.0]]
+## The bare worktop between the south bench's two runs, under the door card.
+const BENCH_GAP := Vector3(-23.2, 0, -5.75)
+const BENCH_GAP_WIDTH := 0.6
+## The lab's equipment: [the floor under its middle, its facing, its block (x, y, z
+## once turned)]. The fume hood (offline: its controller is the puzzle's 'offline'
+## row) and the biosafety cabinet on the east wall either side of the door; the
+## sample freezer and the autoclave on the west wall, south of the rear door.
+const EQUIPMENT := [
+	[Vector3(-19.56, 0, -16.6), 90.0, Vector3(0.9, 2.4, 1.5), "fume_hood"],
+	[Vector3(-19.51, 0, -8.0), 90.0, Vector3(0.8, 2.1, 1.3), "biosafety_cabinet"],
+	[Vector3(-28.44, 0, -8.4), -90.0, Vector3(0.9, 1.98, 0.85), "upright_freezer"],
+	[Vector3(-28.41, 0, -9.95), -90.0, Vector3(0.95, 1.6, 0.9), "autoclave"],
+]
+## Two lab stools at the island.
+const STOOLS := [Vector3(-24.8, 0, -10.15), Vector3(-23.2, 0, -10.15)]
+
 ## The lab door's case page in the notebook (Cases tab).
 const LAB_CASE := "What's wrong with the lab door?"
 const LINE_GAP := 1.5  # a beat for a line that isn't recorded yet
@@ -220,7 +240,18 @@ func _build() -> void:
 	chair.rotation_degrees = Vector3(0, 25, 90)
 	Greybox.panel(geo, Vector3(-28.66, 1.5, -17.6), Vector3(0.04, 0.05, 0.12), Color(0.5, 0.5, 0.5))  # hook
 	Greybox.panel(geo, Vector3(-28.62, 1.0, -17.6), Vector3(0.1, 0.95, 0.45), Color(0.7, 0.62, 0.48))  # her coat
-	Greybox.box(geo, Vector3(-24, 0.45, -5.75), Vector3(4.2, 0.9, 0.8), Color(0.4, 0.4, 0.42), "LabBench")
+	# The bench along the south wall, in two runs with a bare worktop between them
+	# under the door card (so its shelf doesn't hide the card); the island bench; and
+	# the lab's equipment round the walls. Solid blocks; the dressing draws them.
+	var bench := Color(0.4, 0.4, 0.42)
+	for b in BENCHES:
+		Greybox.box(geo, b[0] + Vector3(0, 0.45, 0), Vector3(b[1], 0.9, 0.8), bench, "LabBench")
+		Greybox.box(geo, b[0] + Vector3(0, 1.4, 0.245 * b[2]), Vector3(b[1], 0.9, 0.26), bench, "LabBenchShelf")
+	Greybox.box(geo, BENCH_GAP + Vector3(0, 0.45, 0), Vector3(BENCH_GAP_WIDTH, 0.9, 0.8), Color(0.12, 0.12, 0.13), "LabWorktop")
+	for e in EQUIPMENT:
+		Greybox.box(geo, e[0] + Vector3(0, e[2].y / 2.0, 0), e[2], bench, "LabKit")
+	for at in STOOLS:
+		Greybox.box(geo, at + Vector3(0, 0.36, 0), Vector3(0.4, 0.72, 0.4), Color(0.25, 0.25, 0.27), "LabStool")
 	# No cable in here: only a coil carried up from the server floor ties him up.
 	# The reset switches for this zone's controllers, on the west wall. No sign: the
 	# card says they're here, and the hint says where.

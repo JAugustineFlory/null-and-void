@@ -110,7 +110,7 @@ const STAFF_ROOMS := {
 	"lab_stores": [LAB_STORES, "LAB-STORES"],
 }
 ## The staff rooms that stand open (furnished); the rest stay locked for the night.
-const OPEN_ROOMS := ["badge"]
+const OPEN_ROOMS := ["badge", "observation"]
 
 
 ## Every staff room's Rect2, by name.

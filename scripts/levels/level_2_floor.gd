@@ -58,6 +58,7 @@ static func build(level: Node3D) -> void:
 	_vestibule_cupboard(level)
 	_booth_cupboard(level)
 	_office(level)
+	_kept_rooms(level)
 	_lights(level)
 
 
@@ -131,7 +132,6 @@ static func _furniture(level: Node3D) -> void:
 		Greybox.box(geo, at, Vector3(3.6, 2.0, 0.5), Color(0.3, 0.34, 0.3), "LockerRow")
 	Greybox.box(geo, Vector3(LOCKER_ROWS[0].x, 0.22, (LOCKER_ROWS[0].z + LOCKER_ROWS[1].z) / 2.0), Vector3(2.4, 0.44, 0.4), Color(0.4, 0.33, 0.24), "Bench")
 	# The CCTV room: the recorders on the east wall, and the tapes nobody pulled.
-	Greybox.box(geo, RECORDER_DESK, Vector3(0.8, 0.8, 3.6), Color(0.3, 0.3, 0.32), "RecorderDesk")
 	for i in 3:
 		Greybox.panel(geo, Vector3(RECORDER_DESK.x + 0.36, 1.5, RECORDER_DESK.z - 1.1 + i * 1.1), Vector3(0.04, 0.6, 0.9), Color(0.1, 0.12, 0.12), 0.3)
 	Greybox.box(geo, TAPE_RACK, Vector3(3.0, 2.0, 0.5), Color(0.25, 0.25, 0.26), "TapeRack")
@@ -164,7 +164,7 @@ static func _badge_office(level: Node3D) -> void:
 	var turn := Basis(Vector3.UP, deg_to_rad(SecurityFloor.yaw("badge_counter")))
 	var wood := Color(0.42, 0.36, 0.3)
 	# Built facing -Z, turned to face the room: a top on two ends, a modesty panel behind.
-	Greybox.box(geo, at + turn * Vector3(0, 0.98, 0), turn * Vector3(2.4, 0.04, 0.8), wood.lightened(0.15), "CounterTop")
+	Greybox.box(geo, at + turn * Vector3(0, 0.98, 0), (turn * Vector3(2.4, 0.04, 0.8)).abs(), wood.lightened(0.15), "CounterTop")
 	for x in [-1.18, 1.18]:
 		Greybox.box(geo, at + turn * Vector3(x, 0.48, 0), (turn * Vector3(0.04, 0.96, 0.8)).abs(), wood, "CounterEnd")
 	Greybox.box(geo, at + turn * Vector3(0, 0.48, 0.37), (turn * Vector3(2.28, 0.96, 0.04)).abs(), wood.darkened(0.1), "CounterBack")
@@ -293,3 +293,79 @@ static func _office(level: Node3D) -> void:
 		var cab := Greybox.box(geo, at, Vector3(0.62, 1.32, 0.47), Color(0.55, 0.56, 0.52), "FilingCabinet")
 		ArtProps.drawer_fronts(cab, Vector3(-0.31, 0, 0), Vector2(0.45, 1.3), 90.0, 4)
 	Greybox.box(geo, COFFEE_COUNTER, COFFEE_COUNTER_SIZE, Color(0.58, 0.42, 0.27), "CoffeeCounter")
+
+
+# --- The kept rooms furnished --------------------------------------------------------
+## Chairs in the kept rooms, as in the office: [the floor under it, its facing].
+## The CCTV room's guard at the recorder desk; two in the dark behind the glass.
+const KEPT_CHAIRS := [
+	[Vector3(-7.6, 0, -27.9), -90.0],  # the CCTV room, at the recorder desk
+	[Vector3(-24.8, 0, 2.2), 0.0], [Vector3(-23.2, 0, 2.2), 0.0],  # the observation room, at the glass
+]
+## The CCTV room's recorder desk, its two pedestals and the kneehole between them
+## (somewhere to hide, under it).
+const RECORDER_PEDESTAL := 1.2
+## The time-lapse recorders' racks along the CCTV room's south wall.
+const RECORDER_RACKS := [Vector3(-13.0, 0, -22.41), Vector3(-12.2, 0, -22.41), Vector3(-11.4, 0, -22.41)]
+const RACK_SIZE := Vector3(0.6, 1.8, 0.6)
+## The locker room's wall lockers (west wall), one of them a hide you see out of; the
+## two showers in its south-east corner.
+const WALL_LOCKERS := Vector3(-28.64, 1.0, -32.0)
+const WALL_LOCKERS_SIZE := Vector3(0.5, 2.0, 7.2)
+const LOCKER_HIDE_Z := -29.8
+const SHOWERS := [Vector3(-20.9, 0, -27.7), Vector3(-19.7, 0, -27.7)]
+const SHOWER := Vector3(1.2, 2.0, 1.2)
+## The briefing room's lectern, by the roster board.
+const LECTERN := Vector3(-27.9, 0.55, -25.8)
+## The interview room's filing cabinet (north-west corner).
+const INTERVIEW_CABINET := Vector3(-28.58, 0.66, -4.4)
+## The observation room: the shelf under the glass, the recorder on its east end.
+const OBSERVATION_SHELF := Vector3(-24.0, 0.45, 1.36)
+const OBSERVATION_SHELF_SIZE := Vector3(4.0, 0.9, 0.5)
+const OBSERVATION_RECORDER := Vector3(-19.7, 0, 1.41)
+
+
+## The rooms the floor kept, furnished: the CCTV room, the locker room, briefing,
+## interview and observation (Secure Lab B is Level2Lab's). Solids are blocks here;
+## the dressing draws them.
+static func _kept_rooms(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var seat := Color(0.16, 0.17, 0.2)
+	for c in KEPT_CHAIRS:
+		Greybox.box(geo, c[0] + Vector3(0, CHAIR_BLOCK.y / 2.0, 0), CHAIR_BLOCK, seat, "OfficeSeat")
+	# CCTV: the recorder desk with a kneehole, its racks, and its guard's empty chair.
+	var d := RECORDER_DESK
+	var grey := Color(0.3, 0.3, 0.32)
+	Greybox.box(geo, Vector3(d.x, 0.78, d.z), Vector3(0.8, 0.04, 3.6), grey, "RecorderDesk")
+	for sz in [-1.0, 1.0]:
+		Greybox.box(geo, Vector3(d.x, 0.38, d.z + sz * (1.8 - RECORDER_PEDESTAL / 2.0)), Vector3(0.8, 0.76, RECORDER_PEDESTAL), grey, "RecorderDeskEnd")
+	var hole := 3.6 - 2.0 * RECORDER_PEDESTAL
+	Greybox.box(geo, Vector3(d.x + 0.37, 0.38, d.z), Vector3(0.04, 0.76, hole), grey.darkened(0.1), "RecorderDeskBack")
+	var under := HidingSpot.make(level, Vector3(d.x - 0.05, 0, d.z), PI / 2.0, "desk", Vector3(hole - 0.1, 0.74, 0.7))
+	under.name = "Hide_cctv_desk"
+	for at in RECORDER_RACKS:
+		Greybox.box(geo, at + Vector3(0, RACK_SIZE.y / 2.0, 0), RACK_SIZE, Color(0.1, 0.1, 0.11), "RecorderRack")
+	var cctv := SecurityFloor.CAMERA_ROOM
+	level.idle_spot("cctv", SecurityFloor.mid(cctv, 1.0), Vector3(cctv.size.x - 0.4, 2.0, cctv.size.y - 0.4))
+	var office := SecurityFloor.OFFICE
+	level.idle_spot("office", SecurityFloor.mid(office, 1.0), Vector3(office.size.x - 0.4, 2.0, office.size.y - 0.4))
+	# Lockers: a wall of them on the west wall, one you can get into and see out of,
+	# and two showers with half-drawn curtains to hide behind.
+	Greybox.box(geo, WALL_LOCKERS, WALL_LOCKERS_SIZE, Color(0.3, 0.34, 0.3), "LockerWall")
+	var locker := HidingSpot.make(level, Vector3(WALL_LOCKERS.x, 0, LOCKER_HIDE_Z), -PI / 2.0, "locker", Vector3(0.5, 1.8, 0.4))
+	locker.name = "Hide_locker_room"
+	var tile := Color(0.82, 0.84, 0.84)
+	for i in SHOWERS.size():
+		var at: Vector3 = SHOWERS[i]
+		Greybox.box(geo, Vector3(at.x - SHOWER.x / 2.0, SHOWER.y / 2.0, at.z), Vector3(0.05, SHOWER.y, SHOWER.z - 0.1), tile, "ShowerWall")
+		var h := HidingSpot.make(level, at, 0.0, "cabinet", Vector3(SHOWER.x - 0.2, 1.9, SHOWER.z - 0.2))
+		h.name = "Hide_shower_%d" % (i + 1)
+	# Briefing: the lectern beside the roster board.
+	Greybox.box(geo, LECTERN, Vector3(0.6, 1.1, 0.5), Color(0.36, 0.3, 0.25), "Lectern")
+	# Interview: a filing cabinet in the corner, drawers to the room.
+	var cab := Greybox.box(geo, INTERVIEW_CABINET, Vector3(0.62, 1.32, 0.47), Color(0.55, 0.56, 0.52), "FilingCabinet")
+	ArtProps.drawer_fronts(cab, Vector3(0.31, 0, 0), Vector2(0.45, 1.3), -90.0, 4)
+	# Observation: the shelf under the glass, the glass from this side, the recorder.
+	Greybox.box(geo, OBSERVATION_SHELF, OBSERVATION_SHELF_SIZE, Color(0.36, 0.3, 0.25), "ObservationShelf")
+	Greybox.panel(geo, Vector3(SecurityFloor.mid(SecurityFloor.OBSERVATION).x, 1.6, SecurityFloor.OBSERVATION.position.y + 0.12), Vector3(2.0, 1.0, 0.03), Color(0.08, 0.09, 0.1), 0.2)
+	Greybox.box(geo, OBSERVATION_RECORDER + Vector3(0, RACK_SIZE.y / 2.0, 0), RACK_SIZE, Color(0.1, 0.1, 0.11), "RecorderRack")

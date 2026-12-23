@@ -1,0 +1,2 @@
+- **Changed:** More of the security floor is furnished: Dr. Vale's lab now has its benches, a fume hood, a safety cabinet, a sample freezer and an autoclave; the CCTV room has its racks of time-lapse recorders; the locker room has a wall of lockers and two showers; the briefing room has a lectern; and the dark room behind the interview room's one-way glass is open.
+- **Added:** New places to hide on the security floor: under the CCTV room's desk, in a locker you can see out of, and in the locker room's showers.
