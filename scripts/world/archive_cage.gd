@@ -10,8 +10,8 @@ extends Node3D
 ## (ArchiveVents, the crowbar), and that's also the way out for anyone in there.
 ##
 ## The key is worn, like the archivist's key, and stays on 18. Its name and line in
-## the inventory wait for Augustine's OK (K1, K2): until then they're blank, and the
-## key offers nothing to pick up.
+## the inventory are K1, K2 (approved 12-24); while an entry is blank the key offers
+## nothing to pick up.
 
 const F := preload("res://scripts/world/archive_floor.gd")
 

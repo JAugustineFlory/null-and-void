@@ -1,1 +1,2 @@
 - **Added:** The Records Archive's legal-hold cage now has a locked gate, and its key is somewhere on the floor.
+- **Changed:** The spare terminal in the Records Archive's workroom now shows the room's name on its screen.
