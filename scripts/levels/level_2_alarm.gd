@@ -18,9 +18,11 @@ const LIGHT := Vector3(-39.0, 1.68, 9.135)
 ## plan/approvals/floor-22-set-pieces-words-draft.md).
 const SWITCH_ON := "Switch the incubator's alarm on"
 const SWITCH_OFF := "Switch the incubator's alarm off"
-## WARDEN's notice as it silences the alarm (W33, optional, DRAFT): "" says nothing.
-const WARDEN_LINE := ""
-## How long it sounds before WARDEN silences it, in seconds (Augustine's "x").
+## WARDEN's notice on the floor's terminals as it silences the alarm (W33, approved by
+## Augustine 2026-12-24 17:57Z). Switched off by hand, it says nothing.
+const WARDEN_LINE := "WARDEN: LAB C INCUBATOR ALARM CHECKED. FALSE ALARM. SILENCED."
+## How long it sounds before WARDEN silences it, in seconds (Augustine's "x"; 30 s
+## approved 2026-12-24 17:57Z).
 const ALARM_S := 30.0
 ## A beep this often while it sounds, each one heard as a loud noise: loud enough to
 ## carry across the whole floor (Watcher.HEAR_RANGE units).
