@@ -2742,7 +2742,8 @@ func test_level_2_incubator_alarm() -> void:
 	await physics_frame
 	check(not a.on and not a.light.visible and a.switch.get_prompt(p) == "[E] " + Level2Alarm.SWITCH_ON, "after %d s WARDEN silences it, and it can be switched on again" % int(Level2Alarm.ALARM_S))
 	var said: String = "\n".join(Array(level.booth.transcript) + Array(level.booth.boot_lines))
-	check(Level2Alarm.WARDEN_LINE != "" or not said.contains("INCUBATOR"), "WARDEN says nothing on screen until its line is approved")
+	check(Level2Alarm.WARDEN_LINE == "WARDEN: LAB C INCUBATOR ALARM CHECKED. FALSE ALARM. SILENCED." and said.count(Level2Alarm.WARDEN_LINE) == 1,
+		"WARDEN tells the floor's terminals it checked the alarm and silenced it, word for word (W33)")
 	w.heard_at = Vector3.INF
 	for i in 5:
 		await physics_frame
@@ -2752,6 +2753,8 @@ func test_level_2_incubator_alarm() -> void:
 	a.switch.interact(p)
 	await physics_frame
 	check(not a.on, "switched on and off again by hand")
+	said = "\n".join(Array(level.booth.transcript) + Array(level.booth.boot_lines))
+	check(said.count(Level2Alarm.WARDEN_LINE) == 1, "switched off by hand, WARDEN says nothing")
 	level.queue_free()
 	await process_frame
 
