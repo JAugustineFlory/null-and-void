@@ -40,10 +40,14 @@ static func hex(kind: int, missing := false) -> String:
 
 ## What kind piece `p` is (Game.set_pieces' dicts): its own `kind` if it says,
 ## else read off its blank's name (enter_table_name), its table, or its value.
+## A word from the book (`word`) is read off its value: its blank names what it
+## does (enter_sort_words), not a kind.
 static func of_piece(p: Dictionary) -> int:
 	var named := NAMES.find(str(p.get("kind", "")))
 	if named >= 0:
 		return named
+	if p.get("word", false):
+		return of_value(str(p.get("value", "")))
 	var blank := str(p.get("blank", ""))
 	if blank.begins_with("enter_"):
 		return of_blank(blank)

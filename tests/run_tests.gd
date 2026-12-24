@@ -388,6 +388,8 @@ func _group_floor_18() -> void:
 ## Floor 10, the Power Plant (Level 4).
 func _group_floor_10() -> void:
 	await _run_file("res://tests/level_4_tests.gd")
+	# The lab chain: Design, the cut shop, assembly's platform, the test cell.
+	await _run_file("res://tests/level_4_labs_tests.gd")
 	# The ground floor on the way out: hiding, the extinguishers, Rourke's office.
 	await _run_file("res://tests/ground_way_out_tests.gd")
 	# Every floor's signs, here because floor 10's clock was the one reported.
@@ -1906,6 +1908,9 @@ func test_caller_answer() -> void:
 			ui.run("SELECT name FROM staff_directory WHERE name = 'enter_name';")
 			await process_frame
 			check(screen_text(ui).contains("enter_name is the blank from the hint"), "terminal: and so does a quoted one, which finds nothing")
+			ui.run("SELECT name FROM staff_directory WHERE name = ?;")
+			await process_frame
+			check(screen_text(ui).contains('near "?": syntax error') and screen_text(ui).contains(FacilityDB.explain_error("syntax error")) and not screen_text(ui).contains("? is the blank"), "terminal: a typed ? gets the ordinary error, no tip: no hint uses one (Augustine, 2026-12-24)")
 			ui.run("SELECT name, extension FROM staff_directory WHERE extension != %s;" % ext)
 			await process_frame
 			check(_game().has_piece("caller", "column") and _game().case_query("caller") == "SELECT name, extension FROM staff_directory;" and chip.toast.visible, "terminal: the directory's columns turn up, so the column piece is found and the query whole (%s)" % _game().case_query("caller"))

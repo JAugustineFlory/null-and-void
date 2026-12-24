@@ -173,7 +173,9 @@ var policy_explained := ""
 ## The job the crew was hired for is over (end_job): the work order is void, and
 ## tasks from then on go on the case they're for.
 var job_over := false
-## What a missing piece shows on its case page and in the query so far.
+## What a missing piece with no blank of its own would show. Every piece names
+## its blank (enter_table_name, enter_sort_words), so the crew never sees this:
+## a "?" reads as code elsewhere (Augustine, 2026-12-24).
 const PIECE_MISSING := "????"
 ## Where the crew last walked onto a floor (a LEVELS key; "world" is the garage),
 ## and the run as it stood then: {"key", "state"}. Restarting the floor puts it
@@ -810,8 +812,9 @@ func jot(id: String, line: Dictionary) -> bool:
 ## and all ticked when it's solved. An `optional` case is a side case: the HUD
 ## counts only the main one. Calling it again (a case that grows) keeps the
 ## pieces and steps already found or ticked, and so do pieces found before it.
-## A value piece's `blank` names its slot while it's missing, as the hint does
-## (enter_column_name); a word from the book stays ????.
+## A piece's `blank` names its slot while it's missing, as the hint does
+## (enter_column_name). A word from the book (`word`: true, such as ORDER BY)
+## names its slot by what it does (enter_sort_words).
 func set_pieces(id: String, pieces: Array, query: String = "", steps: Array = [], optional: bool = false) -> void:
 	var c := _case(id)
 	var old: Array = c.pieces
@@ -910,7 +913,7 @@ func tick_step(id: String, step_id: String) -> bool:
 
 
 ## Case `id`'s query so far: each found piece written in, each missing one
-## named as its hint names it (enter_column_name), or ???? for a word. A case
+## named by its blank (enter_column_name, enter_sort_words). A case
 ## that doesn't assemble (see set_assemble) stays the bare shape.
 func case_query(id: String) -> String:
 	var c := case_info(id)

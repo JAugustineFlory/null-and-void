@@ -179,10 +179,10 @@ const DEPTS_QUERY := "SELECT {distinct} dept FROM {catalogue} WHERE room = '{roo
 const TALLY_QUERY := "SELECT room, COUNT(*) FROM {log} {group_by} room;"
 const SLIPS_PIECE := {"id": "slips", "label": "The slips' table", "value": "retrieval_slips", "task": "Find the table the retrieval slips are kept in", "where": "The records desk's screen", "seen_in": "retrieval_slips", "blank": "enter_table_name"}
 const OPEN_PIECE := {"id": "status", "label": "What an open slip reads", "value": "open", "task": "Find the word for a slip not pulled yet", "where": "The clipboard on the slip spike", "blank": "enter_status"}
-const DISTINCT_PIECE := {"id": "distinct", "label": "How to list each one once", "value": "DISTINCT", "task": "Find how to show each value only once", "where": "The retention review memo on the catalogue"}
+const DISTINCT_PIECE := {"id": "distinct", "label": "How to list each one once", "value": "DISTINCT", "task": "Find how to show each value only once", "where": "The retention review memo on the catalogue", "blank": "enter_each_once", "word": true}
 const CATALOGUE_PIECE := {"id": "catalogue", "label": "The box records", "value": "catalogue", "task": "Find the table the boxes are filed in", "where": "The records desk's screen", "seen_in": "catalogue", "blank": "enter_table_name"}
 const STACKS_PIECE := {"id": "room", "label": "What the catalogue calls the shelves", "value": "STACKS", "task": "Find the room the tall shelves are filed under", "where": "The catalogue's drawer labels", "blank": "enter_room"}
-const GROUP_PIECE := {"id": "group_by", "label": "How to count in piles", "value": "GROUP BY", "task": "Find how to count the rows for each room", "where": "September's reader tally by the stacks doors"}
+const GROUP_PIECE := {"id": "group_by", "label": "How to count in piles", "value": "GROUP BY", "task": "Find how to count the rows for each room", "where": "September's reader tally by the stacks doors", "blank": "enter_count_in_piles", "word": true}
 const LOG_PIECE := {"id": "log", "label": "The readers' log", "value": "access_log", "task": "Find where the door readers keep every swipe", "where": "The records desk's screen", "seen_in": "access_log", "blank": "enter_table_name"}
 const SLIPS_SLOT := "Open at end of shift:"
 const SLIPS_ROW := "That's one slip. The clipboard wants how many are still open."
@@ -234,7 +234,7 @@ const PC_BACK := "That one went back. The blank wants one with no date."
 const PC_OTHER := "Not that one: the blank wants a box Mercer took and never put back."
 const CART_QUERY := "SELECT box_id FROM {slips} WHERE status = '{status}' AND returned_at {is_null};"
 const FILLED_PIECE := {"id": "status", "label": "What a pulled slip reads", "value": "filled", "task": "Find the word for a slip whose box was pulled", "where": "Mercer's PC", "blank": "enter_status"}
-const NULL_PIECE := {"id": "is_null", "label": "How to ask for an empty cell", "value": "IS NULL", "task": "Find how to ask for a cell nobody wrote in", "where": "Mercer's SQL pocket reference"}
+const NULL_PIECE := {"id": "is_null", "label": "How to ask for an empty cell", "value": "IS NULL", "task": "Find how to ask for a cell nobody wrote in", "where": "Mercer's SQL pocket reference", "blank": "enter_empty_check", "word": true}
 const CART_SLOT := "Never checked back in:"
 const CART_OPEN := "That slip's still open: its box never left the shelf. The blank wants a box that came back on the cart."
 const CART_BACK := "That one was checked back in. The blank wants one with no return time."

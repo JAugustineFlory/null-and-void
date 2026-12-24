@@ -17,8 +17,9 @@ const HINT := "#7fd4ff"
 const BLANK_TYPED := "%s is the blank from the hint. Type the real value in its place."
 ## Where a piece came from when a crewmate's query found it.
 const QUERY_BY := "%s's query"
-## SYSOP, when a case page's missing piece (????) is typed in as it is.
-const PIECE_TYPED := "???? is a piece you haven't found yet. Your case page says where to look."
+## SYSOP, when a case page's missing word (enter_sort_words) is typed in as it is
+## (U244, Augustine 2026-12-24).
+const PIECE_TYPED := "%s is a piece you haven't found yet. Your case page says where to look."
 const KEYWORD := "#ffcc59"
 const KEYWORDS := ["SELECT", "FROM", "WHERE", "AND", "OR", "NOT", "ORDER", "BY", "ASC", "DESC", "LIMIT", "LIKE", "IN", "IS", "NULL", "AS", "DISTINCT", "COUNT", "GROUP", "HAVING", "JOIN", "ON", "UPDATE", "SET", "INSERT", "INTO", "VALUES", "DELETE", "BEGIN", "COMMIT", "ROLLBACK", "GET", "POST", "PATCH"]
 
@@ -1208,6 +1209,9 @@ static func _explain(on_terminal: Node, sql: String, error: String) -> String:
 	for blank in blanks:
 		if RegEx.create_from_string("(?i)\\b%s\\b" % blank).search(sql) and error.contains(blank):
 			return blanks[blank]
+	var word := word_blank_in(sql)
+	if word != "":
+		return PIECE_TYPED % word
 	var hint_blank := hint_blank_in(sql)
 	if hint_blank != "" and error.to_lower().contains(hint_blank):
 		return BLANK_TYPED % hint_blank
@@ -1219,6 +1223,22 @@ static func _explain(on_terminal: Node, sql: String, error: String) -> String:
 static func hint_blank_in(sql: String) -> String:
 	var m := RegEx.create_from_string("(?i)\\b(enter_[a-z_]+)").search(sql)
 	return m.get_string(1).to_lower() if m else ""
+
+
+## The first blank typed into `sql` that is a case page's missing word from the
+## book (enter_sort_words, for ORDER BY), or "".
+static func word_blank_in(sql: String) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var game: Node = tree.root.get_node_or_null("Game") if tree else null
+	if game == null:
+		return ""
+	for m in RegEx.create_from_string("(?i)\\b(enter_[a-z_]+)").search_all(sql):
+		var blank := m.get_string(1).to_lower()
+		for c in game.notebook_cases:
+			for p in c.get("pieces", []):
+				if p.get("word", false) and not p.get("found", false) and str(p.get("blank", "")) == blank:
+					return blank
+	return ""
 
 
 ## Print a query and its result on `on_terminal`'s screen. `from_peer` typed it.
@@ -1265,14 +1285,12 @@ func show_query(on_terminal: Node, sql: String, result: Dictionary, from_peer: i
 			if result.get("capped", false):
 				out.append([TerminalPolicy.capped_line(int(result.get("cap", TerminalPolicy.CAP))), "info"])
 	# A hint's shape typed in as it is: a quoted blank runs but finds nothing useful
-	# (an unquoted one is an error, explained above). So is ?, which SQLite takes
-	# as an empty value.
-	if result.ok and hint_blank_in(sql) != "":
+	# (an unquoted one is an error, explained above). A typed ? gets no tip: no
+	# hint uses one (Augustine, 2026-12-24).
+	if result.ok and word_blank_in(sql) != "":
+		out.append([sysop(PIECE_TYPED % word_blank_in(sql), voice_or(on_terminal)), "hint"])
+	elif result.ok and hint_blank_in(sql) != "":
 		out.append([sysop(BLANK_TYPED % hint_blank_in(sql), voice_or(on_terminal)), "hint"])
-	elif sql.contains("????"):
-		out.append([sysop(PIECE_TYPED, voice_or(on_terminal)), "hint"])
-	elif sql.contains("?"):
-		out.append([sysop("? is the blank from the hint. Type the real value in its place.", voice_or(on_terminal)), "hint"])
 	for line in out:
 		on_terminal.print_line(line[0], line[1])
 	if on_terminal.has_method("sound"):

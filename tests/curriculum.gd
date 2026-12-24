@@ -22,6 +22,8 @@ extends RefCounted
 ## `"hint_gap"` says why a script ladder's hint 1 still lacks a line for a script word the
 ## station teaches; it prints as GAP until the line is approved and in.
 ## `"threat_first"` says why a keyword is first needed under threat; it prints as GAP.
+## `"keywords_explained_in"` names an earlier puzzle on the same floor whose hint 1 has a
+## line for each keyword (the guidance ramp): this one's hint 1 may show only the shape.
 ## Keywords include two patterns (tests/teaching_tests.gd KEYWORD_PATTERNS): ">" is a
 ## comparison with a value, and "COLUMNS" is SELECT naming columns instead of *.
 
@@ -258,6 +260,39 @@ const PUZZLES := {
 		"pressure": false,
 		"teaches": [],
 		"needs": ["SELECT", "FROM", "WHERE", "breakers", "state", "id"],
+	},
+	# The lab chain (Level4Labs, layout C1 v2), between the power case and the booth,
+	# all practised safely (the Custodian is docked).
+	# Design's job ticket: tonight's job on to the cut shop (its example is last week's).
+	"lab_release": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["job_tickets", "stage"],
+		"needs": ["UPDATE", "SET", "WHERE", "job_tickets", "stage", "id"],
+	},
+	# The cut shop's interlock: look first, then close only the open guard.
+	"lab_guard": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["machine_guards", "guard"],
+		"needs": ["SELECT", "FROM", "WHERE", "UPDATE", "SET", "machine_guards", "guard", "id"],
+		"keywords_explained_in": "lab_release",
+	},
+	# Assembly's work platform to the high door: the gantry's move in small.
+	"lab_platform": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["work_platforms", "bay", "raised"],
+		"needs": ["UPDATE", "SET", "WHERE", "work_platforms", "bay", "raised", "id"],
+	},
+	# The test cell's release: Design's write again, with the next stage. It teaches
+	# nothing new (the stage is a value off the release card), so its board may hold it.
+	"lab_staging": {
+		"level": 4,
+		"pressure": false,
+		"teaches": [],
+		"needs": ["UPDATE", "SET", "WHERE", "job_tickets", "stage", "id", "STAGING"],
+		"keywords_explained_in": "lab_release",
 	},
 	# The clipboard by the controller: the crew logs its own job, practised safely.
 	"login": {

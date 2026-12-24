@@ -137,7 +137,7 @@ const PIKE_QUERY := "SELECT name, pin FROM {table} WHERE name {like} '{surname}%
 const LAST_QUERY := "SELECT time, badge_id FROM {log} WHERE door = '{door}' ORDER BY time;"
 const LEAD_QUERY := "SELECT name, pin FROM {table} WHERE badge_id = '%s';"
 const GUARDS_PIECE := {"id": "table", "label": "The table of guards", "value": "guards", "task": "Find the table where guard PINs are kept", "where": "The night shift's sign-in sheet", "seen_in": "guards", "blank": "enter_table_name"}
-const LIKE_PIECE := {"id": "like", "label": "How to search part of a name", "value": "LIKE", "task": "Find how to match just the start of a name", "where": "A WARDEN manual page at the booth"}
+const LIKE_PIECE := {"id": "like", "label": "How to search part of a name", "value": "LIKE", "task": "Find how to match just the start of a name", "where": "A WARDEN manual page at the booth", "blank": "enter_name_match", "word": true}
 const NAME_PIECE := {"id": "surname", "label": "The clear name on the sheet", "value": "Pike", "task": "Find the one name you can read on the sign-in sheet", "where": "The night shift's sign-in sheet", "blank": "enter_surname"}
 const LOG_PIECE := {"id": "log", "label": "The badge readers' log", "value": "badge_log", "task": "Find where every badge swipe is kept", "where": "The badge reader card at the security booth", "seen_in": "badge_log", "blank": "enter_table_name"}
 const DOOR_PIECE := {"id": "door", "label": "The door guards badge through", "value": "SEC-EXIT", "task": "Find the door guards use at shift change", "where": "The shift-change notice by the badge reader", "blank": "enter_door"}

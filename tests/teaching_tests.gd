@@ -411,6 +411,8 @@ func solve(level: Node, ui: TerminalUI, puzzle: Puzzle, threat: bool, max_hints:
 
 ## Writes the lost player has copied off papers this floor: each is judged once.
 var _copied := {}
+## Each puzzle's hint 1, checked: the keywords it has a line for.
+var _keyword_lines := {}
 
 
 ## Since line `from` of a terminal's screen: rows changed, and no SYSOP line said why.
@@ -500,6 +502,16 @@ func _answer_query(p: Puzzle) -> String:
 		if not has_blank(q):
 			return q
 	return p.solution_sql
+
+
+## Every statement of the exact-query tier, in order, when the answer takes more
+## than one (UPDATE the platform's bay, then raise it); else just the answer.
+func _answer_queries(p: Puzzle) -> Array:
+	var q := _answer_query(p)
+	if p.hints.is_empty() or p is RequestPuzzle or _shape(p) == "":
+		return [q]
+	var all: Array = queries_in(_plain(p.hints[-1])).filter(func(x): return not has_blank(x))
+	return all if all.size() > 1 and all[0] == q else [q]
 
 
 ## How many hints a player who only copies needs at most: the tier with the exact query.
@@ -718,19 +730,34 @@ func check_ladder(ui: TerminalUI, p: Puzzle) -> void:
 	if FacilityAPI.is_request(q):
 		check(q.begins_with("GET /"), "%s: the exact-query hint is a request the player can type (%s)" % [p.id, q])
 	else:
+		# An answer in two statements (move the platform, then raise it) is typed in order.
+		var all := _answer_queries(p)
 		var on: FacilityDB = _scratch(ui.terminal.db) if FacilityDB.is_write(q) else ui.terminal.db
-		check(p.matches(on, on.execute(q)), "%s: the exact-query hint solves it (%s)" % [p.id, q])
+		var res := {}
+		for each in all:
+			res = on.execute(each)
+		check(p.matches(on, res), "%s: the exact-query hint solves it (%s)" % [p.id, " ".join(all)])
 	var missing := []
+	var lined: Array = []
 	for k in keywords_in(q):
 		var has_line := false
 		for line in first.split("\n"):
 			var l := line.strip_edges()
 			if not l.contains(";") and l != q and l != shape and keywords_in(l).has(k):
 				has_line = true
-		if not has_line:
+		if has_line:
+			lined.append(k)
+		else:
 			missing.append(k)
+	_keyword_lines[p.id] = lined
+	# The guidance ramp: a repeat of the floor's first write may show only the shape, if
+	# that write's hint 1 (walked first) has a line for each of its keywords.
+	var earlier: String = Curriculum.PUZZLES.get(p.id, {}).get("keywords_explained_in", "")
+	if earlier != "":
+		var before: Array = _keyword_lines.get(earlier, [])
+		missing = missing.filter(func(k): return not before.has(k))
 	if mode != "review":
-		check(missing.is_empty(), "%s: hint 1 has a line for each keyword%s" % [p.id, "" if missing.is_empty() else " (missing %s)" % ", ".join(missing)])
+		check(missing.is_empty(), "%s: hint 1 has a line for each keyword%s%s" % [p.id, "" if earlier == "" else " (or %s's hint 1 had it)" % earlier, "" if missing.is_empty() else " (missing %s)" % ", ".join(missing)])
 	if shape != "":
 		var m := RegEx.create_from_string("^" + RegEx.create_from_string(BLANK).sub(_escape(shape), "(.+?)", true) + "$").search(q)
 		check(m != null, "%s: hint 1's shape is the last hint's query with the value blanked (%s vs %s)" % [p.id, shape, q])
@@ -1559,7 +1586,8 @@ var _board_from := 0
 ##     down only what the player was shown (a paper three rooms away hasn't been),
 ##   - the Tables page finds only tables: a column picked from several stays the
 ##     hint's enter_ blank,
-##   - a missing value reads as its hint's enter_ blank; only a missing word is ????,
+##   - a missing piece reads as a named enter_ blank: a value as its hint names it, a
+##     word by what it does (enter_sort_words); never ? (Augustine, 2026-12-24),
 ##   - a puzzle typed under threat doesn't write its pieces in (Game.set_assemble).
 func check_board(level: Node, ui: TerminalUI, p: Puzzle = null, threat := false) -> void:
 	var game := _game()
@@ -1577,8 +1605,8 @@ func check_board(level: Node, ui: TerminalUI, p: Puzzle = null, threat := false)
 			elif piece.found and piece.get("from", "") == "Tables page" and not level.db.table_names().has(value) \
 					and not TABLES_PAGE_COLUMNS.get(c.id, []).has(piece.id):
 				said = "takes %s from the Tables page, but only tables are found there" % value
-			elif not piece.found and not str(piece.get("blank", "")).begins_with("enter_") and not _is_word(value):
-				said = "writes its missing value %s as %s, not as the hint's enter_ blank" % [value, piece.get("blank", game.PIECE_MISSING)]
+			elif not piece.found and str(c.get("query", "")).contains("{%s}" % piece.id) and not str(piece.get("blank", "")).begins_with("enter_"):
+				said = "writes its missing piece %s as %s, not as a named enter_ blank" % [value, piece.get("blank", game.PIECE_MISSING)]
 			if said != "":
 				_board_flag("%s/%s %s" % [c.id, piece.id, said])
 	if p != null and threat:
@@ -2188,8 +2216,9 @@ func walk_level_4(seed_value: int, seal: bool) -> void:
 	var ui: TerminalUI = level.terminal_ui
 	var p: Player = level.player
 	p.local_control = false
-	# The hall's papers, seen on the way in: the gantry card and the doors' signs.
-	for title in ["Gantry card", "Control room sign", "Bay sign"]:
+	# The hall's papers, seen on the way in: the doors' signs. (The gantry card is in
+	# the demonstration room, at the end of the labs.)
+	for title in ["Control room sign", "Bay sign"]:
 		read_paper(level, title)
 
 	# Quiet: the work order at the plant desk. Its UPDATE is last month's breaker, so
@@ -2207,6 +2236,41 @@ func walk_level_4(seed_value: int, seal: bool) -> void:
 	# A query's answer is what the panel shows now, with tonight's breaker on.
 	check_case_clues(level, where)
 	check_jots(level, where)
+
+	# The labs (Level4Labs), one door on from the last, with the Custodian docked: each
+	# lab's papers by its terminal, then its write. Design's ticket first.
+	check(await _until(func(): return not level.room_doors.hall_design.locked, 10.0), "%s: with the power back, Design's door opens" % where)
+	_doc(level, "Job ticket").open_reader(p).close()
+	read_paper(level, "Drawing")
+	ui.open(level.design_terminal, p)
+	h = await solve(level, ui, level.release_puzzle, _hunted(level))
+	check(h <= rescue_tier(level.release_puzzle) and level.release_puzzle.solved and level.room_doors.design_cut.is_open, "%s: tonight's job goes on to the cut shop, from the ticket's shape and its top line, or the ladder (hints %d)" % [where, h])
+	check(_said(level.design_terminal, Level4Labs.TIPS.tip_last_week), "%s: the ticket's own UPDATE, copied, gets SYSOP's why" % where)
+	ui.close()
+	# The cut shop: the interlock sheet names the table; look first, then close one.
+	for title in ["Interlock sheet", "Override log"]:
+		read_paper(level, title)
+	ui.open(level.cut_terminal, p)
+	h = await solve(level, ui, level.guard_puzzle, _hunted(level))
+	check(h <= rescue_tier(level.guard_puzzle) and level.guard_puzzle.solved and level.room_doors.cut_assembly.is_open, "%s: the open guard is found and closed, from the interlock sheet, or the ladder (hints %d)" % [where, h])
+	ui.close()
+	# Assembly: the platform card numbers the bays. Move it, then raise it.
+	_doc(level, "Platform card").open_reader(p).close()
+	ui.open(level.assembly_terminal, p)
+	h = await solve(level, ui, level.platform_puzzle, _hunted(level))
+	check(h <= rescue_tier(level.platform_puzzle) and level.platform_puzzle.solved, "%s: the work platform goes to the high door's bay and up, from the card, or the ladder (hints %d)" % [where, h])
+	ui.close()
+	# The test cell: the release card names the next stage; Design's write again.
+	_doc(level, "Release card").open_reader(p).close()
+	read_paper(level, "Run log")
+	ui.open(level.test_terminal, p)
+	h = await solve(level, ui, level.staging_puzzle, _hunted(level))
+	check(h <= rescue_tier(level.staging_puzzle) and level.staging_puzzle.solved and level.room_doors.test_bay.is_open and _game().case_info("labs").get("solved", false), "%s: tonight's job goes to staging, from the release card and the notebook, or the ladder, and the labs' case is solved (hints %d)" % [where, h])
+	ui.close()
+	check_case_clues(level, where)
+	check_jots(level, where)
+	# Across the bay, into the demonstration room: the gantry card on its wall.
+	read_paper(level, "Gantry card")
 
 	# The control room, open with the power back: the clipboard's rule, then the
 	# crew's own row in the log, read back. The clerk's crib is another contractor's.
