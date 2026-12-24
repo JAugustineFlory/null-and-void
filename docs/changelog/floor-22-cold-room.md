@@ -1,0 +1,1 @@
+- **Added:** Lab support on the security floor has a walk-in cold room. Shut the door behind you and you're out of sight, and its temperature log hangs on the door.

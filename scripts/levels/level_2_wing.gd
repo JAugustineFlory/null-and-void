@@ -103,7 +103,72 @@ static func build(level: Node3D) -> void:
 		Greybox.box(geo, at, STORE_SHELF_SIZE, Color(0.5, 0.52, 0.54), "StoreShelf")
 	Greybox.box(geo, GAS_BOTTLES, GAS_BOTTLES_SIZE, Color(0.25, 0.4, 0.3), "GasBottles")
 	Level2Floor.cupboard(level, "stores_cabinet", FLAMMABLES, "FlammablesCabinet")
+	_cold_room(level)
 	# The staff who just stepped out.
 	for k in ["lab_support", "research", "lab_c", "lab_stores"]:
 		var r: Rect2 = SecurityFloor.STAFF_ROOMS[k][0]
 		level.idle_spot(k, SecurityFloor.mid(r, 1.0), Vector3(r.size.x - 0.4, 2.0, r.size.y - 0.4))
+
+
+# --- X4, the cold room ---------------------------------------------------------------
+## Lab support's walk-in cold room in its north-west corner (layout plan X4): insulated
+## panel walls on its east and south sides, a roof, a door on the east side that swings
+## out into the room, wire shelving of samples down its west wall and a light of its own
+## on lab support's circuit. Shut inside, the Watcher can't follow: its doorway is too
+## narrow, like every side room's. Like a real walk-in it opens from inside too (call 3,
+## default a). Its temperature log (room find F4, approved) hangs on the door.
+const COLD_ROOM := Rect2(-39.9, -25.9, 3.3, 3.3)
+const COLD_H := 2.6
+const COLD_PANEL := 0.1
+const COLD_DOOR := Vector3(-36.65, 1.05, -24.25)
+const COLD_DOOR_SIZE := Vector3(0.1, 2.1, 1.0)
+const COLD_WHITE := Color(0.85, 0.87, 0.88)
+const COLD_SHELF := Vector3(-39.64, 0.9, -24.25)
+const COLD_SHELF_SIZE := Vector3(0.5, 1.8, 2.5)
+## F4, word for word as approved 2026-12-14 with Voice's edit ("C", not "°C"; plan/approvals/floor-22-room-finds-draft.md).
+const COLD_LOG_TITLE := "COLD ROOM 22-1  -  TEMPERATURE LOG"
+const COLD_LOG_RANGE := "KEEP BETWEEN 2 AND 8 C"
+const COLD_LOG_COLUMNS := ["DATE", "TIME", "CHART", "BY HAND", "INIT."]
+const COLD_LOG_ROWS := [
+	[["10/15", "08:00", "4.1", "4.0", "I.V."], 4],
+	[["10/15", "12:00", "4.0", "9.5", "I.V."], 3],
+	[["10/15", "16:00", "4.1", "11.0", "I.V."], 3],
+	[["10/15", "20:00", "4.0", "12.5", "I.V."], 3],
+]
+
+
+## The log's lines for Document: the heading, the range, the table (the printed cells
+## typed, the rest in her hand).
+static func cold_log_lines() -> Array:
+	var lines: Array = [COLD_LOG_TITLE, COLD_LOG_RANGE]
+	var widths := [3.0, 3.0, 3.0, 3.0, 2.0]
+	lines.append({"columns": COLD_LOG_COLUMNS, "widths": widths})
+	for r in COLD_LOG_ROWS:
+		lines.append({"row": r[0], "printed": r[1], "pen": 2, "widths": widths})
+	return lines
+
+
+static func _cold_room(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var r := COLD_ROOM
+	var x0 := r.position.x + 0.01
+	var x1 := r.end.x  # its east face
+	var z0 := r.position.y + 0.01
+	var z1 := r.end.y  # its south face
+	var dz0 := COLD_DOOR.z - COLD_DOOR_SIZE.z / 2.0
+	var dz1 := COLD_DOOR.z + COLD_DOOR_SIZE.z / 2.0
+	var ex := x1 - COLD_PANEL / 2.0
+	# The east side either side of the door, and over it; the south side up to it; the roof.
+	Greybox.box(geo, Vector3(ex, COLD_H / 2.0, (z0 + dz0) / 2.0), Vector3(COLD_PANEL, COLD_H, dz0 - z0), COLD_WHITE, "ColdRoomPanel")
+	Greybox.box(geo, Vector3(ex, COLD_H / 2.0, (dz1 + z1) / 2.0), Vector3(COLD_PANEL, COLD_H, z1 - dz1), COLD_WHITE, "ColdRoomPanel")
+	var head := COLD_DOOR_SIZE.y + 0.05
+	Greybox.box(geo, Vector3(ex, (head + COLD_H) / 2.0, COLD_DOOR.z), Vector3(COLD_PANEL, COLD_H - head, COLD_DOOR_SIZE.z), COLD_WHITE, "ColdRoomPanel")
+	Greybox.box(geo, Vector3((x0 + x1 - COLD_PANEL) / 2.0, COLD_H / 2.0, z1 - COLD_PANEL / 2.0), Vector3(x1 - COLD_PANEL - x0, COLD_H, COLD_PANEL), COLD_WHITE, "ColdRoomPanel")
+	Greybox.box(geo, Vector3((x0 + x1) / 2.0, COLD_H + 0.04, (z0 + z1) / 2.0), Vector3(x1 - x0, 0.08, z1 - z0), COLD_WHITE, "ColdRoomRoof")
+	Greybox.box(geo, COLD_SHELF, COLD_SHELF_SIZE, Color(0.6, 0.62, 0.64), "ColdShelf")
+	# The door, hinged on its north edge, swinging out into lab support.
+	var door := Door.create(level, "COLD-ROOM", COLD_DOOR, COLD_DOOR_SIZE, COLD_WHITE.darkened(0.05)).make_hinged(Vector3(0, 0, -COLD_DOOR_SIZE.z / 2.0), 90.0)
+	door.name = "Door_ColdRoom"
+	var log := Document.place(door, Vector3(COLD_DOOR_SIZE.x / 2.0 + 0.004, 0.25, 0.15), -90.0, COLD_LOG_TITLE, cold_log_lines(), false, "paper", Vector2(0.3, 0.24))
+	log.name = "Doc_ColdRoomLog"
+	level.add_light("wing_lab_support", Vector3((x0 + x1) / 2.0, COLD_H - 0.15, (z0 + z1) / 2.0), 3.0, 0.45, Color(0.85, 0.92, 1.0))

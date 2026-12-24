@@ -52,6 +52,7 @@ static func apply(level: LevelBase) -> void:
 	ArtDress.reskin(geo, [
 		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "BreakTable", "SignOutCounter", "SysTable", "StudyDesk", "StudyTable", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
 		{"names": ["FilingCabinet", "SupplyCupboard"], "mat": ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)},
+		{"names": ["ColdRoom"], "mat": ArtPalette.flat(Color(0.88, 0.9, 0.92), 0.45, 0.3)},
 		{"names": ["FlammablesCabinet"], "mat": ArtPalette.flat(Level2Wing.FLAMMABLES, 0.5, 0.4)},
 		{"names": ["MonitorDesk", "RecorderDesk"], "mat": ArtPalette.surface("laminate", Color(0.55, 0.55, 0.58))},
 		{"names": ["LabBench"], "mat": ArtPalette.flat(Color(0.86, 0.87, 0.86), 0.4)},
@@ -450,7 +451,7 @@ static func _equipment(geo: Node3D, dress: Node3D) -> void:
 ## one ArtMesh. Nothing here has words.
 static func _wing(geo: Node3D, dress: Node3D) -> void:
 	for b in geo.get_children():
-		if b is StaticBody3D and ArtDress._name_matches(b.name, ["WingBench", "WingKit", "WingStool", "GlassRack", "Bookcase", "StoreShelf", "GasBottles"]):
+		if b is StaticBody3D and ArtDress._name_matches(b.name, ["WingBench", "WingKit", "WingStool", "GlassRack", "Bookcase", "StoreShelf", "GasBottles", "ColdShelf"]):
 			ArtDress.hide_block(b)
 	for b in Level2Wing.BENCHES:
 		_see(ArtProps.lab_bench(dress, b[0], b[1], b[2]))
@@ -554,6 +555,24 @@ static func _wing(geo: Node3D, dress: Node3D) -> void:
 		for sx in [-1.0, 1.0]:
 			st.box(Vector3(gb.x + sx * (gs.x / 2.0 - 0.02), floor_at + y, gb.z + 0.03), Vector3(0.02, 0.05, 0.12), chain)
 	st.commit(dress, "LabStoresThings")
+	# The cold room (X4): wire shelving of sample boxes and racks of tubes.
+	var cold := ArtMesh.new()
+	var wire := Color(0.75, 0.77, 0.8)
+	var cs := Level2Wing.COLD_SHELF
+	var csz := Level2Wing.COLD_SHELF_SIZE
+	for sz in [-1.0, 1.0]:
+		for sx in [-1.0, 1.0]:
+			cold.box(cs + Vector3(sx * (csz.x / 2.0 - 0.02), 0, sz * (csz.z / 2.0 - 0.02)), Vector3(0.025, csz.y - 0.012, 0.025), wire)
+	var samples := [Color(0.85, 0.85, 0.82), Color(0.3, 0.45, 0.7), Color(0.75, 0.6, 0.2), Color(0.6, 0.25, 0.25)]
+	for k in 4:
+		var y: float = cs.y - csz.y / 2.0 + 0.2 + k * 0.48
+		cold.box(Vector3(cs.x, y, cs.z), Vector3(csz.x - 0.012, 0.015, csz.z - 0.06), wire)
+		for j in 5:
+			if (j + k) % 4 == 3:
+				continue
+			var h := 0.1 + float((j * 3 + k) % 3) * 0.05
+			cold.box(Vector3(cs.x - 0.02, y + 0.0105 + h / 2.0, cs.z - 1.0 + j * 0.5), Vector3(0.34, h, 0.36), samples[(j + k * 3) % samples.size()])
+	cold.commit(dress, "ColdRoomThings")
 
 
 ## A lab incubator on its own: a white cabinet with a glass door and a small readout,
