@@ -84,6 +84,7 @@ func _run_group(g: String) -> void:
 		"floor_18_sets":  # floor 18's ducts and set pieces, apart: floor_18 is long already
 			await _run_file("res://tests/archive_vents_tests.gd")
 			await _run_file("res://tests/archive_key_tests.gd")
+			await _run_file("res://tests/map_chest_tests.gd")
 		"floor_10": await _group_floor_10()
 		"floor_9": await _group_floor_9()
 		"floor_b1": await _group_floor_b1()

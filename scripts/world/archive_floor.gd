@@ -456,6 +456,12 @@ const FURNITURE := [
 	# The microfiche room: a rotary fiche rack and a table of fiche boxes by the reader-printer.
 	["FicheCarousel", Vector3(12.5, 0.6, -58.5), Vector3(0.7, 1.2, 0.7), 0.0],
 	["FicheTable", Vector3(16.0, 0.38, -58.5), Vector3(1.8, 0.76, 0.9), 0.0],
+	# The map room: three plan chests of the building's drawings along the door wall,
+	# south of the door and between the shelving's floor rails (Y8). One drawer, by the
+	# run seed, holds the floor's own duct plan (DressLevel3._map_chest).
+	["MapChest", Vector3(-20.66, 0.45, -17.25), Vector3(1.0, 0.9, 1.4), -90.0],
+	["MapChest", Vector3(-20.66, 0.45, -15.75), Vector3(1.0, 0.9, 1.4), -90.0],
+	["MapChest", Vector3(-20.66, 0.45, -14.25), Vector3(1.0, 0.9, 1.4), -90.0],
 ]
 
 
