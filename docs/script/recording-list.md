@@ -1,6 +1,6 @@
 # Recording list
 
-1186 recordings in all, 1378 lines.
+1188 recordings in all, 1381 lines.
 
 Generated from `scripts/audio/voice_lines.gd`. The full script with scene context is in [script.md](script.md).
 
@@ -73,7 +73,7 @@ Recordings marked **later** are written ahead for a level that isn't built yet. 
 | [ ] | `l7_rourke_dark` | "Lights out suits me fine." | Low, right next to them. | Level 7 |
 | [ ] | `l7_rourke_down` | "Not... done..." | Winded, on the floor. | Level 7 |
 
-## WARDEN (51 recordings, 73 lines)
+## WARDEN (53 recordings, 76 lines)
 
 > Calm, polite, flat. Customer-service cadence with even pauses. Two phases. While visitors have their escort it is neutral and procedural: courteous, policy-minded, like any building system. Once protocol is breached it turns cold and hostile: refusals, warnings and quiet threats. It never helps in either phase. The sarcasm is in the words, never the tone, and it never raises its voice. From Level 4 its fault lets its own personality leak out: some lines are the automatic announcement first, then a separate teasing beat in its own dry voice. Subtitles are in capitals because that is how WARDEN prints; say them at normal volume. Record dry: the game adds the PA speaker sound.
 
@@ -110,6 +110,8 @@ Recordings marked **later** are written ahead for a level that isn't built yet. 
 | [ ] | `l4_upgrade_2` | "I HAVE ADAPTED." | After a long pause, his own voice. As if trying the word out, then deciding to keep it. Quiet. This is the moment, so don't play it big. | Level 4 |
 | [ ] | `l4_over_pa_1_block` | "SECURITY NOTICE. FLOOR TEN IS UNDER CONTAINMENT." "NOBODY CARES ABOUT THE FRIDGE." | The automatic announcement, over the tape. He doesn't wait for it any more. His own voice, over the tape. Irritated, dry. | Level 4 |
 | [ ] | `l4_bay_sealed_block` | "LOCKOUT ENTRY ACCEPTED. CHARGING BAY SEALED." "FINALLY. SOMETHING PUT BACK WHERE IT BELONGS." | The automatic announcement: flat and procedural. A separate beat, his own voice. Almost pleased. | Level 4 |
+| [ ] | `l4_custodian_down` | "POWER FAULT IN THE CHARGING BAY. CUSTODIAN OFFLINE. AUTOMATIC REBOOT SCHEDULED." | Flat. "Scheduled" is the warning: this only buys them time. | Level 4, later |
+| [ ] | `l4_custodian_reboot_block` | "CUSTODIAN FAULT CLEARED. REBOOT COMPLETE. NORMAL DUTIES RESUMED." "THE DAMAGE HAS BEEN BILLED TO YOUR EMPLOYER." | Procedural, the same even pace as the Epsilon notices. A separate beat, his own voice. Polite and petty: it knows they're contractors. | Level 4, later |
 | [ ] | `l4_stairs_block` | "REMINDER: IN CASE OF EMERGENCY, DO NOT USE THE ELEVATORS." "NOT THAT YOU COULD." | The automatic announcement: a routine safety reminder. A separate beat, his own voice. Teasing; the lifts are already off. | Level 4 |
 | [ ] | `l5_arrive_block` | "VISITORS ON FLOOR NINE. NO ESCORT ON RECORD. NONESSENTIAL CIRCUITS HAVE BEEN SHED UNDER PROTOCOL EPSILON." "THE NIGHT SHIFT WILL BE SO PLEASED TO SEE YOU." | Flat, over the tape's last word. The cause, never the fix. A separate beat, his own voice. He knows what's sitting at the desks. | Level 5 |
 | [ ] | `l5_power_back_block` | "LOAD SHEDDING ON FLOOR NINE HAS BEEN OVERRIDDEN. THIS HAS BEEN LOGGED." "YOU TURNED SOMETHING OFF TO DO IT. I NOTICED." | The announcement, as the lights come up. A separate beat. Almost approving. | Level 5 |

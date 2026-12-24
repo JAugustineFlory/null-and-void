@@ -1,6 +1,6 @@
 # WARDEN
 
-*Your script for Null & Void: 51 recordings.*
+*Your script for Null & Void: 53 recordings.*
 
 ## Who you are
 
@@ -304,7 +304,31 @@ Send the files back as they are. They go in `audio/voice/warden/` in the game.
 
 "FINALLY. SOMETHING PUT BACK WHERE IT BELONGS."
 
-## Scene 10: The lobby, locked in
+## Scene 10: Floor 10: the Custodian's short-circuit
+
+**Halcyon Tower, floor 10, the Custodian's charging bay among the engineering labs. After midnight.**
+
+> The crew has short-circuited the Custodian, the labs' big robot, on its own charger. Your protocol says a faulted unit gets restarted, so you schedule its reboot, and a few minutes later you start it up again. You are not angry about it. You are tidy about it.
+
+**[ ] `l4_custodian_down.wav`**
+
+*Only if the crew short-circuits the Custodian on its charger. Once a run, as the sparks die. Over the speakers, in a bay smelling of burnt wiring. Flat. "Scheduled" is the warning: this only buys them time.*
+
+"POWER FAULT IN THE CHARGING BAY. CUSTODIAN OFFLINE. AUTOMATIC REBOOT SCHEDULED."
+
+**[ ] `l4_custodian_reboot_block.wav`**
+
+*A few minutes after the short-circuit, the moment the Custodian gets up again. Over the speakers, as something heavy starts moving again. Procedural, the same even pace as the Epsilon notices.*
+
+"CUSTODIAN FAULT CLEARED. REBOOT COMPLETE. NORMAL DUTIES RESUMED."
+
+*1 second pause*
+
+*Over the speakers, pleasantly. A separate beat, his own voice. Polite and petty: it knows they're contractors.*
+
+"THE DAMAGE HAS BEEN BILLED TO YOUR EMPLOYER."
+
+## Scene 11: The lobby, locked in
 
 **Halcyon Tower, ground floor lobby. After midnight.**
 
@@ -322,7 +346,7 @@ Send the files back as they are. They go in `audio/voice/warden/` in the game.
 
 "NOT THAT YOU COULD."
 
-## Scene 11: Floor 9: Personnel
+## Scene 12: Floor 9: Personnel
 
 **Halcyon Tower, floor 9, Personnel. Just after midnight.**
 
@@ -400,7 +424,7 @@ Send the files back as they are. They go in `audio/voice/warden/` in the game.
 
 "TWO OF THEM WERE REAL. THE OTHERS ARE STILL HERE."
 
-## Scene 12: B1: the cold store
+## Scene 13: B1: the cold store
 
 **Halcyon Tower, basement B1, the sample and records cold store. Later that night.**
 
@@ -466,7 +490,7 @@ Send the files back as they are. They go in `audio/voice/warden/` in the game.
 
 "TIDY. I DID NOT THINK YOU HAD IT IN YOU."
 
-## Scene 13: B2: the dark floor
+## Scene 14: B2: the dark floor
 
 **Halcyon Tower, basement B2, building services: the machine room under the cold store. Later that night.**
 
