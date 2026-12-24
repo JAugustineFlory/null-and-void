@@ -2754,6 +2754,9 @@ func test_level_2_cage() -> void:
 		"the door stands outside the cage, in the room")
 	check(p.inventory.has(VentGrille.SCREWDRIVER), "the screwdriver isn't used up")
 	check(net.profile.earned.has(Level2Cage.FOUND), "whoever took the door off earns Lost Property")
+	var skin: Dictionary = Cosmetics.info("badge", "vis07_torn")
+	check(skin.get("name", "") == "VIS-07 (torn)" and Cosmetics.is_secret(skin) and Cosmetics.unlocked_by(Level2Cage.FOUND) == [skin] and net.profile.has_item("badge/vis07_torn"),
+		"and with it the VIS-07 (torn) badge skin (W32), a secret until it's theirs")
 	level.queue_free()
 	await process_frame
 
