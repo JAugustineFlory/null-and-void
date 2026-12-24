@@ -1237,6 +1237,9 @@ func _find_pieces(result: Dictionary) -> void:
 			sync.event("_piece", ["power", "breaker", "The breaker panel"])
 		if id == data.bay_breaker and (circuit == Level4Data.DECOYS[0][0] or rows.size() == 1) and not Game.has_piece("seal", "breaker"):
 			sync.event("_piece", ["seal", "breaker", "The breaker panel"])
+		# Tonight's job, shown still in Design (or on its own): the labs' job piece.
+		if id == labs.job and (str(row.get("stage", "")).strip_edges().to_upper() == "DESIGN" or rows.size() == 1) and not Game.has_piece("labs", "job"):
+			sync.event("_piece", ["labs", "job", "The job ticket on Design's desk"])
 		# The open guard, shown open (or on its own): the labs' guard piece.
 		if id == labs.open_guard and (str(row.get("guard", "")) == "open" or rows.size() == 1) and not Game.has_piece("labs", "guard"):
 			sync.event("_piece", ["labs", "guard", "The machine with its guard up"])
@@ -2114,11 +2117,16 @@ func _swing_away(doorway: String, leaf: Door) -> float:
 	return 0.0
 
 
-## Host: a write on the job tickets. One that moved more than one job is put back;
-## otherwise tonight's job may have reached a lab's stage.
+## Host: a write on the job tickets. One that moved more than one job is put back,
+## and so is one that leaves the jobs not as dealt (tonight's deleted or renamed, or
+## one added: no WHERE wasn't the trouble, so no tip); otherwise tonight's job may
+## have reached a lab's stage.
 func _jobs_written(changed: int, lower: String, which: String) -> void:
 	if changed > 1:
 		sync.event("_jobs_put_back", [which])
+		return
+	if not _same_ids("job_tickets", labs.tickets):
+		sync.event("_jobs_put_back", [which, false])
 		return
 	_tip_if(lower.contains(str(labs.last_week).to_lower()) and not release_puzzle.solved, "last_week", which)
 	if not release_puzzle.solved and release_puzzle.state_ok(db):
@@ -2129,7 +2137,7 @@ func _jobs_written(changed: int, lower: String, which: String) -> void:
 
 ## Every machine: a job write with no WHERE is put back, every job as it was (and
 ## tonight's at the stage it had reached). The lab doors bang open and slam again.
-func _jobs_put_back(which: String) -> void:
+func _jobs_put_back(which: String, tip: bool = true) -> void:
 	db.run_silent("DELETE FROM job_tickets")
 	for t in labs.tickets:
 		var stage: String = Level4Labs.STAGES[job_rank] if t[0] == labs.job else t[1]
@@ -2140,7 +2148,8 @@ func _jobs_put_back(which: String) -> void:
 		if d.kind == "process" and leaf and leaf.locked and not leaf.is_open:
 			leaf.set_open(true, false, _swing_away(d.name, leaf))
 			get_tree().create_timer(0.9, false).timeout.connect(func(): if is_instance_valid(leaf) and leaf.locked: leaf.set_open(false))
-	_tip("jobs_no_where", which)
+	if tip:
+		_tip("jobs_no_where", which)
 
 
 ## Host: a write on the machine guards. One that changed more than one guard is put back.
@@ -2148,32 +2157,50 @@ func _guards_written(changed: int, which: String) -> void:
 	if changed > 1:
 		sync.event("_guards_put_back", [which])
 		return
+	if not _same_ids("machine_guards", labs.guards):
+		sync.event("_guards_put_back", [which, false])
+		return
 	sync.event("_show_guards")
 	if not guard_puzzle.solved and guard_puzzle.state_ok(db):
 		sync.event("_on_solved", ["lab_guard"])
 
 
 ## Every machine: every guard as it was (all closed, once the open one has been).
-func _guards_put_back(which: String) -> void:
+func _guards_put_back(which: String, tip: bool = true) -> void:
 	db.run_silent("DELETE FROM machine_guards")
 	for g in labs.guards:
 		var state: String = "closed" if guard_puzzle.solved else str(g[2])
 		db.run_silent("INSERT INTO machine_guards VALUES ('%s', '%s', '%s')" % [g[0], g[1], state])
 	_show_guards()
 	hud.notice(Level4Labs.GUARDS_PUT_BACK, 5.0, ThemeUtil.RED)
-	_tip("guards_no_where", which)
+	if tip:
+		_tip("guards_no_where", which)
 
 
-## Every machine: the job ticket has been read. The labs' case is open.
+## Does `table` hold exactly the rows dealt (by id, each once)? A delete, a rename
+## or an extra row would leave a lab's check unpassable.
+func _same_ids(table: String, dealt: Array) -> bool:
+	var want := dealt.map(func(r): return str(r[0]))
+	want.sort()
+	var have := db.run_silent("SELECT id FROM %s" % table).map(func(r): return str(r["id"]))
+	have.sort()
+	return have == want
+
+
+## Every machine: the job ticket has been read. The labs' case is open, with the
+## table; tonight's job is the crew's to pick out (its top line, not last week's).
 func _ask_labs() -> void:
 	Game.open_case("labs", Level4Labs.CASE_TITLE, ["job_tickets"])
-	for piece in ["table", "job"]:
-		Game.collect_piece("labs", piece, "The job ticket on Design's desk")
+	Game.collect_piece("labs", "table", "The job ticket on Design's desk")
 
 
 ## Every machine: someone came through the high door onto the test cell's gallery.
+## The platform's step counts as done however they got up (a leg-up, say), so the
+## case moves on to staging.
 func _through_high_door() -> void:
 	through_high_door = true
+	if platform_puzzle and not platform_puzzle.solved:
+		_on_solved("lab_platform")
 	_next_todo()
 
 

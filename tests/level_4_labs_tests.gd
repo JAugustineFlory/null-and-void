@@ -191,15 +191,38 @@ func _chain(run_seed: int) -> void:
 	await _frames(20)
 	check(not level.exec_door.is_open and level.db.run_silent("SELECT locked FROM doors WHERE id = 'EXEC-10'")[0]["locked"] == 1,
 		"%s: the crew can't open the executive entrance early, from any terminal" % where)
-	_doc(level, "Job ticket").open_reader(level.player).close()
+	var ticket: Document = _doc(level, "Job ticket")
+	ticket.open_reader(level.player).close()
 	await _frames(5)
-	check(_game().has_piece("labs", "job") and _game().has_piece("labs", "table"), "%s: the ticket gives tonight's job and the table" % where)
+	check(_game().has_piece("labs", "table") and not _game().has_piece("labs", "job"), "%s: reading the ticket gives the table, not tonight's job (that's the crew's to pick out)" % where)
+	if run_seed % 2 == 1:
+		var top := -1
+		for at in ticket.piece_lines():
+			if at.piece == "job":
+				top = at.line
+		check(top == 1, "%s: tonight's job is on the ticket's top line (got line %d)" % [where, top])
+		ticket.take_line(level.player, top)
+		await _frames(5)
+		check(_game().has_piece("labs", "job"), "%s: pointing at the ticket's top line gives tonight's job" % where)
+	else:
+		ui.terminal = level.design_terminal
+		ui.run("SELECT id, stage FROM job_tickets;")
+		await _frames(5)
+		check(_game().has_piece("labs", "job"), "%s: looking at the jobs finds tonight's, still in Design" % where)
 	# Design: last week's line copied, then no WHERE, then tonight's.
 	ui.terminal = level.design_terminal
 	ui.run("UPDATE job_tickets SET stage = 'CUT' WHERE id = '%s';" % d.last_week)
 	await _frames(5)
 	check(doors.design_cut.locked and not level.release_puzzle.solved and _said(level.design_terminal, Level4Labs.TIPS.tip_last_week),
 		"%s: the ticket's own example moves last week's job; the door waits, and SYSOP says why" % where)
+	# Deleting or renaming tonight's job, or adding one, would leave the door bolted
+	# for good: they're put back too, without the no-WHERE tip.
+	for q in ["DELETE FROM job_tickets WHERE id = '%s';" % d.job, "UPDATE job_tickets SET id = 'J-1' WHERE id = '%s';" % d.job, "INSERT INTO job_tickets VALUES ('J-2', 'CUT');"]:
+		ui.run(q)
+		await _frames(5)
+		var back: bool = d.tickets.all(func(r): return _stage(level.db, r[0]) == r[1]) and int(level.db.run_silent("SELECT COUNT(*) AS n FROM job_tickets")[0]["n"]) == d.tickets.size()
+		check(back and doors.design_cut.locked and not level.tips_sent.has("jobs_no_where"),
+			"%s: %s is put back, with no tip about WHERE" % [where, q.split(" ")[0]])
 	ui.run("UPDATE job_tickets SET stage = 'CUT';")
 	await _frames(5)
 	var as_dealt: bool = d.tickets.all(func(r): return _stage(level.db, r[0]) == r[1])
@@ -214,6 +237,12 @@ func _chain(run_seed: int) -> void:
 	ui.run("SELECT id, guard FROM machine_guards WHERE guard = 'open';")
 	await _frames(5)
 	check(_game().has_piece("labs", "guard"), "%s: looking first finds the open guard" % where)
+	for q in ["DELETE FROM machine_guards WHERE id = '%s';" % d.open_guard, "INSERT INTO machine_guards VALUES ('G-05', 'Saw 5', 'closed');", "UPDATE machine_guards SET id = 'G-09' WHERE id = '%s';" % d.open_guard]:
+		ui.run(q)
+		await _frames(5)
+		var back: bool = d.guards.all(func(g): return level.db.run_silent("SELECT guard FROM machine_guards WHERE id = '%s'" % g[0]).size() == 1) and int(level.db.run_silent("SELECT COUNT(*) AS n FROM machine_guards")[0]["n"]) == d.guards.size()
+		check(back and not level.guard_puzzle.solved and doors.cut_assembly.locked and not level.tips_sent.has("guards_no_where"),
+			"%s: guards %s is put back, with no tip about WHERE" % [where, q.split(" ")[0]])
 	ui.run("UPDATE machine_guards SET guard = 'closed';")
 	await _frames(5)
 	check(not level.guard_puzzle.solved and doors.cut_assembly.locked and level.db.run_silent("SELECT guard FROM machine_guards WHERE id = '%s'" % d.open_guard)[0]["guard"] == "open"
@@ -242,15 +271,18 @@ func _chain(run_seed: int) -> void:
 	check(_said(level.assembly_terminal, Level4Labs.PLATFORM_BOLTED % wp) and int(level.db.run_silent("SELECT COUNT(*) AS n FROM work_platforms")[0]["n"]) == 1, "%s: deleting it is refused" % where)
 	ui.run("UPDATE work_platforms SET raised = 0 WHERE id = '%s';" % wp)
 	check(await _until(func(): return level.work_platform.position.y < PlantFloor.PLATFORM_LOW + 0.05, 600), "%s: lowered, it comes back down" % where)
-	for q in _hint_queries(level.platform_puzzle.hints[-1]):
-		ui.run(q)
-		await _frames(2)
 	var door_z: float = PlantFloor.HIGH_DOOR_Z
-	check(await _until(func(): return level.work_platform.position.y > PlantFloor.PLATFORM_HIGH - 0.01 and absf(level.work_platform.position.z - door_z) < 0.01, 900) and level.platform_puzzle.solved,
-		"%s: moved to the door's bay and raised, the platform is level with the high door's sill" % where)
-	# Through the high door: the task is the test cell's.
+	if run_seed % 2 == 1:
+		for q in _hint_queries(level.platform_puzzle.hints[-1]):
+			ui.run(q)
+			await _frames(2)
+		check(await _until(func(): return level.work_platform.position.y > PlantFloor.PLATFORM_HIGH - 0.01 and absf(level.work_platform.position.z - door_z) < 0.01, 900) and level.platform_puzzle.solved,
+			"%s: moved to the door's bay and raised, the platform is level with the high door's sill" % where)
+	# Through the high door: the task is the test cell's. Up some other way (a
+	# leg-up, on even seeds), the platform's step counts and the case moves on too.
 	level.player.global_position = level.to_global(Vector3(19.3, PlantFloor.HIGH_SILL + 0.1, door_z))
 	check(await _until(func(): return level.through_high_door, 120) and _game().current_todo() == Level4Labs.TASKS.todo_staging[1], "%s: on the gallery through the high door, the task is the release" % where)
+	check(level.platform_puzzle.solved and _game().case_info("labs").get("query", "") == Level4Labs.STAGING_QUERY, "%s: through the high door, the case's step is staging" % where)
 	ui.terminal = level.test_terminal
 	ui.run("UPDATE job_tickets SET stage = 'TEST' WHERE id = '%s';" % d.job)
 	await _frames(5)
