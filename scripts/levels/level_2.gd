@@ -35,6 +35,9 @@ const BREAKERS := 5
 const LIFT_BREAKER := 5
 ## X3: the lab wing's lighting panel (Lab A's fuse is missing).
 var lab_power: Level2LabPower
+## X6: the camera lines' patch panel, and whether CAM-4 (the break room's) runs.
+var camera_patch: Level2Patch
+var cam4_live := false
 ## Where the SEC-EXIT door's bolt and motor are: its sounds come from here.
 var SEC_EXIT_FRAME := SecurityFloor.door_at("SEC-EXIT", 1.2)
 ## Where each camera can see, as boxes in the level's own space (see _in()).
@@ -301,6 +304,8 @@ func build() -> void:
 	Greybox.share_walls(geo)
 	Level2Floor.build(self)
 	lab_power = Level2LabPower.fit(self)  # X3: the lab wing's lighting panel
+	camera_patch = Level2Patch.fit(self)  # X6: the camera lines' patch panel
+	camera_patch.panel.patched.connect(_on_cam_patched)
 	var bs := SecurityFloor.BACK_DOOR_SIZE
 	back_door = Door.create(self, SecurityFloor.BACK_DOOR, SecurityFloor.door_at(SecurityFloor.BACK_DOOR, bs.y / 2.0), Vector3(0.1, bs.y, bs.x)).make_hinged(Vector3(0, 0, -bs.x / 2.0), -90.0)
 	back_door.locked = true
@@ -973,7 +978,29 @@ func update_cameras() -> void:
 		if frozen_cams.has(id):
 			continue
 		var sees := 1 if _in(cam_zones[id], watcher.global_position) else 0
+		if id == Level2Patch.LOOSE and not cameras_puzzle.solved:
+			sees = 0  # while the cameras' case is open, CAM-2's is the one motion line
 		db.run_silent("UPDATE cameras SET last_frame = '%s', motion = %d WHERE id = '%s'" % [now, sees, id])
+
+
+## Host: a lead moved on the camera patch panel. CAM-4 runs only while its own lead
+## is in its own jack; the change plays out on every machine.
+func _on_cam_patched(_port: String, _jack: String, _peer: int) -> void:
+	if sync.is_host() and camera_patch.live() != cam4_live:
+		sync.event("_set_cam4", [camera_patch.live()])
+
+
+## Every machine: CAM-4 runs, or stops again. Its row in the cameras table says so,
+## and while it runs it holds the Watcher in the break room like any working camera.
+func _set_cam4(on: bool) -> void:
+	cam4_live = on
+	camera_patch.show_live(on)
+	if on:
+		cam_zones[Level2Patch.LOOSE] = [Level2Patch.ZONE]
+		db.run_silent("UPDATE cameras SET status = 'live', last_frame = '%s', motion = 0, note = 'normal' WHERE id = '%s'" % [server_time(), Level2Patch.LOOSE])
+	else:
+		cam_zones.erase(Level2Patch.LOOSE)
+		db.run_silent("UPDATE cameras SET status = 'offline', last_frame = NULL, motion = 0, note = 'unplugged for the coffee machine' WHERE id = '%s'" % Level2Patch.LOOSE)
 
 
 func _camera_holds(w: Watcher) -> bool:

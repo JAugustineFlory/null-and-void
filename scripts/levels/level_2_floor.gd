@@ -498,11 +498,9 @@ const KEY_CABINET_SIZE := Vector3(0.12, 0.7, 0.55)
 const SIGN_OUT_COUNTER := Vector3(-14.0, 0.45, -13.59)
 const SIGN_OUT_COUNTER_SIZE := Vector3(2.4, 0.9, 0.6)
 ## The security systems room: the camera server's racks along its east wall (the last
-## is WARDEN's floor node), the patch panel, the badge readers' controller, a table
-## with a monitor and its chair.
+## is WARDEN's floor node), the badge readers' controller, a table with a monitor and
+## its chair. The camera lines' patch panel is X6's (Level2Patch).
 const SYSTEM_RACKS := [Vector3(-6.61, 0, -38.9), Vector3(-6.61, 0, -38.28), Vector3(-6.61, 0, -37.66), Vector3(-6.61, 0, -37.04), Vector3(-6.61, 0, -36.42)]
-const SYS_PATCH_PANEL := Vector3(-11.0, 1.5, -39.84)
-const SYS_PATCH_PANEL_SIZE := Vector3(1.2, 0.6, 0.1)
 const READER_CONTROLLER := Vector3(-10.0, 1.4, -32.21)
 const READER_CONTROLLER_SIZE := Vector3(0.6, 0.8, 0.2)
 const SYS_TABLE := Vector3(-13.0, 0.38, -32.46)
@@ -521,7 +519,6 @@ static func _equipment_rooms(level: Node3D) -> void:
 	level.idle_spot("equipment", SecurityFloor.mid(eq, 1.0), Vector3(eq.size.x - 0.4, 2.0, eq.size.y - 0.4))
 	for at in SYSTEM_RACKS:
 		Greybox.box(geo, at + Vector3(0, 1.0, 0), Vector3(1.0, 2.0, 0.6), Color(0.15, 0.15, 0.16), "SysRack")
-	Greybox.box(geo, SYS_PATCH_PANEL, SYS_PATCH_PANEL_SIZE, Color(0.12, 0.12, 0.14), "SysPatchPanel")
 	Greybox.box(geo, READER_CONTROLLER, READER_CONTROLLER_SIZE, Color(0.55, 0.56, 0.52), "ReaderController")
 	Greybox.box(geo, SYS_TABLE, SYS_TABLE_SIZE, Color(0.36, 0.3, 0.25), "SysTable")
 	for c in SYS_CHAIRS:

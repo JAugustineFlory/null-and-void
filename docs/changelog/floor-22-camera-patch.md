@@ -1,0 +1,1 @@
+- **Added:** The camera lines' patch panel in the security floor's systems room can be re-wired.
