@@ -58,6 +58,9 @@ const LIST := [
 	{"id": "secret:cleared_for_takeoff", "name": "Cleared for Takeoff", "hint": "Fly the paper airplane off the top of the lobby sign."},
 	# The capped duct: each of the crew who crawls to the end of it.
 	{"id": "secret:dead_end", "name": "Dead End", "hint": "Open a duct that goes nowhere."},
+	# Floor 22's confiscation cage: whoever takes its door off (approved by Augustine
+	# 2026-12-24 17:55Z, plan/approvals/floor-22-set-pieces-words-draft.md, W27/W28).
+	{"id": "secret:lost_property", "name": "Lost Property", "hint": "Got into the security floor's confiscation cage."},
 ]
 
 const NOTICE := "Achievement: %s"

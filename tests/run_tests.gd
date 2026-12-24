@@ -354,6 +354,7 @@ func _group_floor_22() -> void:
 	await test_level_2_badge_terminal()
 	await test_level_2_leave_gear()
 	await test_level_2_camera_patch()
+	await test_level_2_cage()
 	await test_level_2_cold_room()
 	await test_level_2_room_finds()
 
@@ -2701,6 +2702,59 @@ func test_level_2_camera_patch() -> void:
 		level.queue_free()
 		await process_frame
 		await process_frame
+
+
+## X1: the equipment room's confiscation cage. Padlocked; holding the screwdriver, the
+## hinge pins lift out and the door comes off. The carton's tag is W26, and whoever
+## takes the door off earns Lost Property (W27/W28), only them.
+func test_level_2_cage() -> void:
+	print("Floor 22: X1, the equipment cage")
+	_game().new_run(5)
+	_game().rourke_fate = "killed"
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	_books_read([level])
+	for i in 10:
+		await physics_frame
+	var sf = load("res://scripts/world/security_floor.gd")
+	var c: Level2Cage = level.cage
+	var p: Player = level.player
+	var r: Rect2 = Level2Cage.CAGE
+	check(sf.EQUIPMENT.encloses(r) and not c.is_open, "the cage stands in the equipment room, shut")
+	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+	var through := func() -> Dictionary:  # straight in through the doorway, at chest height
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(level.to_global(Vector3(Level2Cage.DOOR_X, 1.2, r.position.y - 0.5)), level.to_global(Vector3(Level2Cage.DOOR_X, 1.2, r.position.y + 0.3)), 1))
+	var shut: Dictionary = through.call()
+	check(not shut.is_empty() and str(shut.collider.name) == "CageDoorBody", "its door blocks the way in")
+	check(c.tag.title == "CONFISCATED - FLOOR 22" and c.tag.plain_text().contains("Badge: VIS-07") and c.tag.plain_text().contains("Hold for the security manager.") and c.tag.lines()[-1].hand and c.tag.lines()[-1].text == "Never collected.",
+		"the carton's tag is W26, word for word")
+	check(Achievements.LIST.any(func(a): return a.id == Level2Cage.FOUND and a.name == "Lost Property" and a.hint == "Got into the security floor's confiscation cage."), "Lost Property is W27/W28, word for word")
+	# Empty hands, a screwdriver in a pocket, one in hand.
+	var bare: String = c.lock.get_prompt(p)
+	p.inventory.add(VentGrille.SCREWDRIVER)
+	if p.inventory.active_item() == VentGrille.SCREWDRIVER:
+		p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.SCREWDRIVER))
+	var pocketed: String = c.lock.get_prompt(p)
+	c.lock.interact(p)
+	await physics_frame
+	check(bare == Level2Cage.PADLOCKED and pocketed == VentGrille.TOOL_HINT % "screwdriver" and not c.is_open,
+		"empty-handed: \"%s\"; with the screwdriver in a pocket: \"%s\", and it stays shut" % [bare, pocketed])
+	p.inventory.use_slot(p.inventory.hotbar.find(VentGrille.SCREWDRIVER))
+	var held: String = c.lock.get_prompt(p)
+	var net := get_root().get_node("/root/Net")
+	net.profile.earned.erase(Level2Cage.FOUND)
+	c.lock.interact(p)
+	for i in 3:
+		await physics_frame
+	check(held == "[E] " + Level2Cage.LIFT_PINS and c.is_open and c.lock.get_prompt(p) == "", "in hand: \"%s\", and the door comes off" % held)
+	var open: Dictionary = through.call()
+	check(open.is_empty() or str(open.collider.name) == "CageCarton", "the doorway is clear (%s)" % [open.get("collider", null)])
+	check(not r.has_point(Vector2(c.door.position.x, c.door.position.z)) and sf.EQUIPMENT.grow(-0.3).has_point(Vector2(c.door.position.x, c.door.position.z)),
+		"the door stands outside the cage, in the room")
+	check(p.inventory.has(VentGrille.SCREWDRIVER), "the screwdriver isn't used up")
+	check(net.profile.earned.has(Level2Cage.FOUND), "whoever took the door off earns Lost Property")
+	level.queue_free()
+	await process_frame
 
 
 ## X4: lab support's walk-in cold room, a place to shut yourself in away from the Watcher.

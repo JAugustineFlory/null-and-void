@@ -37,6 +37,8 @@ const LIFT_BREAKER := 5
 var lab_power: Level2LabPower
 ## X6: the camera lines' patch panel, and whether CAM-4 (the break room's) runs.
 var camera_patch: Level2Patch
+## X1: the equipment room's confiscation cage.
+var cage: Level2Cage
 var cam4_live := false
 ## Where the SEC-EXIT door's bolt and motor are: its sounds come from here.
 var SEC_EXIT_FRAME := SecurityFloor.door_at("SEC-EXIT", 1.2)
@@ -305,6 +307,7 @@ func build() -> void:
 	Level2Floor.build(self)
 	lab_power = Level2LabPower.fit(self)  # X3: the lab wing's lighting panel
 	camera_patch = Level2Patch.fit(self)  # X6: the camera lines' patch panel
+	cage = Level2Cage.fit(self)  # X1: the equipment room's confiscation cage
 	camera_patch.panel.patched.connect(_on_cam_patched)
 	var bs := SecurityFloor.BACK_DOOR_SIZE
 	back_door = Door.create(self, SecurityFloor.BACK_DOOR, SecurityFloor.door_at(SecurityFloor.BACK_DOOR, bs.y / 2.0), Vector3(0.1, bs.y, bs.x)).make_hinged(Vector3(0, 0, -bs.x / 2.0), -90.0)
