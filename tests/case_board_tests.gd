@@ -384,7 +384,7 @@ func test_growing_case() -> void:
 	g.open_case("named", "Named blanks")
 	g.set_pieces("named", named, "SELECT * FROM {table} {order} {column};")
 	check(g.case_query("named") == "SELECT * FROM enter_table_name enter_sort_words enter_column_name;", "a missing value is named as its hint names it, and a missing word by what it does: never ? (Augustine, 2026-12-24)")
-	check(PieceKind.of_piece(named[1]) == PieceKind.KEYWORD and PieceKind.of_piece(named[2]) == PieceKind.VALUE, "a word's named blank is still drawn as a keyword")
+	check(PieceKind.of_piece(named[1]) == PieceKind.KEYWORD and PieceKind.of_piece(named[2]) == PieceKind.COLUMN, "a word's named blank is still drawn as a keyword")
 	check(NotebookPages.blank_name("enter_sort_words") == "sort words", "and the page's dashed box names it too")
 	var typed := "SELECT * FROM memo_fragments enter_sort_words piece_no;"
 	check(TerminalUI.word_blank_in(typed) == "enter_sort_words" and TerminalUI._explain(null, typed, 'near "piece_no": syntax error') == TerminalUI.PIECE_TYPED % "enter_sort_words", "a missing word's blank typed in as it is: SYSOP says it's a piece still to find (U244)")
