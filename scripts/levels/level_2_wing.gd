@@ -125,9 +125,9 @@ const COLD_DOOR_SIZE := Vector3(0.1, 2.1, 1.0)
 const COLD_WHITE := Color(0.85, 0.87, 0.88)
 const COLD_SHELF := Vector3(-39.64, 0.9, -24.25)
 const COLD_SHELF_SIZE := Vector3(0.5, 1.8, 2.5)
-## F4, word for word as approved 2026-12-14 (plan/approvals/floor-22-room-finds-draft.md).
+## F4, word for word as approved 2026-12-14 with Voice's edit ("C", not "°C"; plan/approvals/floor-22-room-finds-draft.md).
 const COLD_LOG_TITLE := "COLD ROOM 22-1  -  TEMPERATURE LOG"
-const COLD_LOG_RANGE := "KEEP BETWEEN 2 AND 8 °C"
+const COLD_LOG_RANGE := "KEEP BETWEEN 2 AND 8 C"
 const COLD_LOG_COLUMNS := ["DATE", "TIME", "CHART", "BY HAND", "INIT."]
 const COLD_LOG_ROWS := [
 	[["10/15", "08:00", "4.1", "4.0", "I.V."], 4],

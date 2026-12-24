@@ -2506,7 +2506,7 @@ func test_level_2_cold_room() -> void:
 	var at: Vector3 = level.to_local(door.global_position)
 	check(absf(at.x - cr.end.x + Level2Wing.COLD_PANEL / 2.0) < 0.01 and at.z > cr.position.y and at.z < cr.end.y and door.size.z <= sf.SIDE_DOOR, "its door is in its east side, no wider than a side room's (too narrow for the Watcher)")
 	var log: Document = door.get_node_or_null("Doc_ColdRoomLog")
-	check(log != null and log.title == "COLD ROOM 22-1  -  TEMPERATURE LOG" and log.plain_text().contains("KEEP BETWEEN 2 AND 8 °C") and log.plain_text().contains("12.5"), "the cold room's temperature log (room find F4) hangs on its door, word for word")
+	check(log != null and log.title == "COLD ROOM 22-1  -  TEMPERATURE LOG" and log.plain_text().contains("KEEP BETWEEN 2 AND 8 C") and log.plain_text().contains("12.5"), "the cold room's temperature log (room find F4) hangs on its door, word for word")
 	var inside_light := false
 	for l in level.lights.get("wing_lab_support", []):
 		var p: Vector3 = level.to_local(l.global_position)
