@@ -1,0 +1,1 @@
+- **Changed:** a case's query on the terminal now names each word still to find (like `enter_sort_words`) instead of showing `????`, and a stray `?` in a query gets a plain error.
