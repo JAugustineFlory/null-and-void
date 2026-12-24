@@ -411,6 +411,32 @@ const STAFF_FURNITURE := {
 }
 
 
+## Y6: the workroom's spare terminal, at the end of a folding table by its chairs
+## (its bottom, yaw: the screen faces the chairs), switched off for the night with no
+## keyboard and no power cord; and where each of those might be, one picked by the
+## run's seed. The keyboard: the processing desk, the break room's table or the
+## archivist's desk. The cord: a sorting table in processing, the break room's
+## counter, the archivist's desk under the lamp, or the floor of the legal-hold cage
+## (ventilation call 1). [bottom, yaw].
+const WORK_TERMINAL := [Vector3(-25.1, 0.76, -4.5), 90.0]
+## Its screen's title bar: blank until Augustine OKs the words
+## (plan/approvals/floor-18-workroom-title-draft.md).
+const WORK_TERMINAL_NAME := ""
+const WORK_KEYBOARDS := [[Vector3(-5.75, 0.76, -65.2), 0.0], [Vector3(24.0, 0.76, 10.4), 10.0], [Vector3(27.15, 0.76, -0.35), 90.0]]
+const WORK_CORDS := [[Vector3(4.3, 0.9, -59.55), 20.0], [Vector3(29.55, 0.9, 10.0), 0.0], [Vector3(27.3, 0.76, 0.2), -15.0], [Vector3(28.7, 0.0, -20.5), 40.0]]
+## What the workroom terminal needs that this floor hands out: it stays on 18.
+const WORK_GEAR := ["keyboard", "power_cord"]
+
+
+## Going down: the workroom terminal's keyboard and cord stay on 18 with it.
+static func leave_work_gear(inventory: Inventory) -> void:
+	if inventory == null:
+		return
+	for item in WORK_GEAR:
+		while inventory.has(item):
+			inventory.remove(item)
+
+
 ## The `i`th piece called `label` in a staff room's furniture: [middle, size].
 static func staff_piece(room: String, label: String, i := 0) -> Array:
 	var n := 0

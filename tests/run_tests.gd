@@ -85,6 +85,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/archive_vents_tests.gd")
 			await _run_file("res://tests/archive_key_tests.gd")
 			await _run_file("res://tests/map_chest_tests.gd")
+			await _run_file("res://tests/workroom_terminal_tests.gd")
 		"floor_10": await _group_floor_10()
 		"floor_9": await _group_floor_9()
 		"floor_b1": await _group_floor_b1()
@@ -8835,7 +8836,7 @@ func test_level_3_scene() -> void:
 	check(_point_at(ui, "badge_id", level.data.visitor_badge) and level.keyholder_puzzle.solved and level.room_slot == "" and not g.case_info("room").get("solved", false), "pointing at the badge on that room's reader fills the second slot; the case closes at the door")
 	ui.run("SELECT box_id FROM retrieval_slips WHERE returned_at = NULL")
 	check(said.call(level.TEXT.tip_null) == 1 and not level.unreturned_puzzle.solved, "= NULL finds nothing, and SYSOP says the word is IS NULL")
-	check(level.find_children("*", "Terminal", true, false).size() == 2 and level.geo.get_node_or_null("FicheTerminal") == null, "two terminals on 18, the desk and Mercer's PC: the microfiche room has none")
+	check(level.find_children("*", "Terminal", true, false).size() == 3 and level.geo.get_node_or_null("FicheTerminal") == null, "three terminals on 18, the desk, the workroom's spare and Mercer's PC: the microfiche room has none")
 	# Mercer's PC: its own little database, off the building's, and off the policy.
 	ui.close()
 	ui.open(level.pc, p)
