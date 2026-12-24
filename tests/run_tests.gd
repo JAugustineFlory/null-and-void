@@ -350,6 +350,7 @@ func _group_floor_22() -> void:
 	await test_level_2_book_huddles()
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
 	await test_level_2_lab_power()
+	await test_level_2_cold_room()
 
 
 ## Floor 22's Secure Lab B, once per way the Rourke fight can end.
@@ -2483,6 +2484,38 @@ func test_level_2_lab_power() -> void:
 	check(energy.call("LAB-C") == 0.0 and level.player.inventory.has("fuse"), "pulling SECURE LAB C's fuse darkens Lab C and hands over the fuse")
 	lp.fuse_box.slot("SECURE LAB A")._set_state(me, "good")
 	check(lp.lit("LAB-A") and energy.call("LAB-A") > 0.0 and lp.note.enabled and not level.player.inventory.has("fuse"), "fitted in SECURE LAB A, the fuse lights Lab A and the note can be read")
+	level.queue_free()
+	await process_frame
+
+
+## X4: lab support's walk-in cold room, a place to shut yourself in away from the Watcher.
+## It opens from inside too (call 3, default a); its temperature log is room find F4.
+func test_level_2_cold_room() -> void:
+	print("Floor 22: X4, the cold room")
+	_game().new_run(5)
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var sf = load("res://scripts/world/security_floor.gd")
+	var cr: Rect2 = Level2Wing.COLD_ROOM
+	var door: Door = level.get_node_or_null("Door_ColdRoom")
+	check(door != null and not door.is_open and not door.locked and not door.one_way, "the cold room's door starts shut, and opens from either side")
+	check(sf.LAB_SUPPORT.encloses(cr), "the cold room stands inside lab support")
+	var inner := Rect2(cr.position + Vector2(0.01, 0.01), cr.size - Vector2(Level2Wing.COLD_PANEL + 0.01, Level2Wing.COLD_PANEL + 0.01))
+	check(inner.size.x >= 3.0 and inner.size.y >= 3.0 and Level2Wing.COLD_H >= CrewBody.largest().stand + 0.3, "inside, the cold room fits the crew's largest body standing")
+	var at: Vector3 = level.to_local(door.global_position)
+	check(absf(at.x - cr.end.x + Level2Wing.COLD_PANEL / 2.0) < 0.01 and at.z > cr.position.y and at.z < cr.end.y and door.size.z <= sf.SIDE_DOOR, "its door is in its east side, no wider than a side room's (too narrow for the Watcher)")
+	var log: Document = door.get_node_or_null("Doc_ColdRoomLog")
+	check(log != null and log.title == "COLD ROOM 22-1  -  TEMPERATURE LOG" and log.plain_text().contains("KEEP BETWEEN 2 AND 8 °C") and log.plain_text().contains("12.5"), "the cold room's temperature log (room find F4) hangs on its door, word for word")
+	var inside_light := false
+	for l in level.lights.get("wing_lab_support", []):
+		var p: Vector3 = level.to_local(l.global_position)
+		inside_light = inside_light or inner.has_point(Vector2(p.x, p.z))
+	check(inside_light, "the cold room has a light of its own, on lab support's fuse")
+	door.set_open(true, true)
+	check(door.is_open, "the cold room's door opens")
+	door.set_open(false, true)
+	check(not door.is_open, "and shuts again")
 	level.queue_free()
 	await process_frame
 
