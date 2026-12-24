@@ -113,20 +113,62 @@ const MERCER_STAIR_FOOT := 4.6
 const MERCER_STAIR_TOP := -3.4
 const MERCER_LANDING_Y := 4.0
 const MERCER_HATCH_V := -4.65
-## The generator and the battery bank along the north wall, as [u, v] (safe_at):
-## the bank's first battery, the next two 0.9 m apart toward the door. His desk,
-## cot and the rest stand where they always did from the room's middle.
-const MERCER_GENERATOR := Vector2(1.0, -5.2)
-const MERCER_BATTERY := Vector2(-0.5, -5.55)
-const MERCER_BATTERY_STEP := -0.9
+## His power room, built with the building (Augustine 2026-12-23 picked a separate
+## room behind one door): the office's north wall is flush and panelled, its face
+## at v PLANT_WALL (PLANT_THICK thick), from the door wall to a return at u
+## PLANT_EAST that leaves the stair's alcove, landing and hatch in the office. The
+## power room is behind it, from a partition at u PLANT_WEST to the return, through
+## one doorway (its middle's u and width in PLANT_DOOR, PLANT_DOOR_H high) with a
+## panelled walnut door standing open. West of the partition the wall holds the
+## credenza's recess, u CREDENZA_RECESS, set back to v CREDENZA_RECESS_BACK,
+## CREDENZA_RECESS_H high.
+const MERCER_PLANT_WALL := -4.4
+const MERCER_PLANT_THICK := 0.15
+const MERCER_PLANT_EAST := 3.6
+const MERCER_PLANT_WEST := -1.85
+const MERCER_PLANT_DOOR := Vector2(0.9, 1.0)
+const MERCER_PLANT_DOOR_H := 2.2
+const MERCER_PLANT_CEILING := 2.7
+const MERCER_CREDENZA_RECESS := Vector2(-4.1, -2.3)
+const MERCER_CREDENZA_RECESS_BACK := -4.95
+const MERCER_CREDENZA_RECESS_H := 2.0
+## The plant: the standby set on its plinth (its middle as [u, v] and its size along
+## u, up, along v), and the battery rack's three bays against the north wall, the
+## first at MERCER_BATTERY, the next two MERCER_BATTERY_STEP along u. His desk, cot
+## and the rest stand where they always did from the room's middle.
+const MERCER_GENERATOR := Vector2(1.75, -5.2)
+const MERCER_GENERATOR_SIZE := Vector3(1.3, 1.1, 1.15)
+const MERCER_BATTERY := Vector2(-1.1, -5.6)
+const MERCER_BATTERY_STEP := 0.8
+const MERCER_BATTERY_SIZE := Vector3(0.78, 1.2, 0.5)
+## The power room's walls as solid blocks: [name, middle as (u, y, v), size as
+## (along u, up, along v)]. The dressing panels their office faces in walnut.
+const MERCER_PLANT_WALLS := [
+	["MercerPlantWall", Vector3(-4.5, 3.2, -4.475), Vector3(0.8, 6.4, 0.15)],  # door wall to the recess
+	["MercerPlantWall", Vector3(-3.2, 1.0, -4.875), Vector3(1.8, 2.0, 0.15)],  # the recess's back
+	["MercerPlantWall", Vector3(-4.15, 1.0, -4.675), Vector3(0.1, 2.0, 0.25)],  # its sides
+	["MercerPlantWall", Vector3(-2.25, 1.0, -4.675), Vector3(0.1, 2.0, 0.25)],
+	["MercerPlantWall", Vector3(-3.2, 2.05, -4.75), Vector3(1.8, 0.1, 0.4)],  # its top
+	["MercerPlantWall", Vector3(-3.2, 4.2, -4.475), Vector3(1.8, 4.4, 0.15)],  # over it
+	["MercerPlantWall", Vector3(-0.95, 3.2, -4.475), Vector3(2.7, 6.4, 0.15)],  # to the power room's door
+	["MercerPlantWall", Vector3(0.9, 4.3, -4.475), Vector3(1.0, 4.2, 0.15)],  # over it
+	["MercerPlantWall", Vector3(2.525, 3.2, -4.475), Vector3(2.25, 6.4, 0.15)],  # on to the return
+	["MercerPlantWall", Vector3(-1.85, 3.2, -5.225), Vector3(0.1, 6.4, 1.35)],  # the power room's west wall
+	["MercerPlantWall", Vector3(3.6, 3.2, -5.225), Vector3(0.1, 6.4, 1.35)],  # the return
+]
+## His supplies, on a shelf at the power room's east end: [name, middle as (u, y,
+## v), size (u, up, v)].
+const MERCER_PLANT_FIXTURES := [
+	["MercerPlantShelf", Vector3(3.0, 1.0, -5.65), Vector3(0.7, 2.0, 0.45)],
+]
 ## His office's solid furniture (concept B, the 1970s pass): [name, middle as (u, y, v)
 ## (safe_at), size as (along u, up, along v), the way its front faces ("-v" north,
-## "+u" toward the far wall, "-u" toward the door)]. level_3 builds each as a block,
+## "+v" south, "+u" toward the far wall, "-u" toward the door)]. level_3 builds each as a block,
 ## the dressing draws it. All of it stays clear of the way from the door to the
 ## stair's foot, the respawn spot between the desk and the daybed, and the hook.
 const MERCER_FURNITURE := [
 	["MercerShelf", Vector3(-1.3, 1.4, 5.655), Vector3(6.6, 2.8, 0.41), "-v"],  # the south wall's bookcase
-	["MercerCredenza", Vector3(1.25, 0.36, -1.2), Vector3(0.5, 0.72, 1.8), "-u"],  # behind his desk, facing it
+	["MercerCredenza", Vector3(-3.2, 0.36, -4.56), Vector3(1.7, 0.72, 0.45), "+v"],  # in its recess in the power room's wall
 	["MercerLounge", Vector3(-4.0, 0.4, 3.9), Vector3(0.85, 0.8, 0.85), "+u"],
 	["MercerLounge", Vector3(-1.8, 0.4, 3.9), Vector3(0.85, 0.8, 0.85), "-u"],
 	["MercerTable", Vector3(-2.9, 0.2, 3.9), Vector3(1.0, 0.4, 0.6), "-v"],
