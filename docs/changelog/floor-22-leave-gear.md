@@ -1,0 +1,1 @@
+- **Changed:** The keyboard, power cord and fuses found on the security floor stay there when the crew moves on.

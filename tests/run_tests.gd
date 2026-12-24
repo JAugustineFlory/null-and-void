@@ -351,6 +351,7 @@ func _group_floor_22() -> void:
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
 	await test_level_2_lab_power()
 	await test_level_2_badge_terminal()
+	await test_level_2_leave_gear()
 	await test_level_2_cold_room()
 	await test_level_2_room_finds()
 
@@ -2588,6 +2589,29 @@ func test_level_2_badge_terminal() -> void:
 		level.queue_free()
 		await process_frame
 		await process_frame
+
+
+## What floor 22 hands out stays on floor 22: X2's keyboard and cord and X3's fuses are
+## left behind at either way out (floor 18 has its own to find); the break-glass
+## screwdriver goes on down, for floor G's way out.
+func test_level_2_leave_gear() -> void:
+	print("Floor 22: its gear stays on the floor")
+	var inv := Inventory.new()
+	for item in ["keyboard", "power_cord", "fuse", "fuse", VentGrille.SCREWDRIVER, "walkie"]:
+		inv.add(item)
+	SecurityFloor.leave_gear(inv)
+	check(not inv.has("keyboard") and not inv.has("power_cord") and not inv.has("fuse") and inv.has(VentGrille.SCREWDRIVER),
+		"the keyboard, the cord and every fuse stay on floor 22; the screwdriver goes on down")
+	check(not SecurityFloor.LEAVE_ON_22.has(VentGrille.SCREWDRIVER), "the screwdriver is never on floor 22's leave list")
+	SecurityFloor.leave_gear(null)  # a machine with no player yet: nothing to drop
+	# Both ways out drop it, on every machine: the exit lift and the stairs.
+	var src: String = FileAccess.get_file_as_string("res://scripts/levels/level_2.gd")
+	var body := func(fn: String) -> String:
+		var at := src.find("func %s(" % fn)
+		var end := src.find("\nfunc ", at + 1)
+		return src.substr(at, end - at) if at >= 0 else ""
+	check(body.call("_on_exit_lift_closed").contains("SecurityFloor.leave_gear(player.inventory)") and body.call("_on_exit").contains("SecurityFloor.leave_gear(player.inventory)"),
+		"the exit lift and the stairs both leave floor 22's gear behind")
 
 
 ## X4: lab support's walk-in cold room, a place to shut yourself in away from the Watcher.

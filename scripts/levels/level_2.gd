@@ -1791,6 +1791,8 @@ func _on_exit_lift_closed() -> void:
 		next = world.wings.get("level_3")
 	if next and next.get("lift_car4") is Elevator:
 		exit_lift.link_to(next.lift_car4)
+	if player:
+		SecurityFloor.leave_gear(player.inventory)  # what this floor handed out stays on it
 	await exit_lift.ride()
 	get_node("/root/Net").earn("achievement:floor_22", hud)
 	Game.completed_level = "level_2"
@@ -1842,6 +1844,7 @@ func _on_exit(_b: Node) -> void:
 	get_node("/root/Net").earn("achievement:floor_22", hud)
 	if not player:
 		return
+	SecurityFloor.leave_gear(player.inventory)  # what this floor handed out stays on it
 	var next: Node = world.wings.get("level_3") if world else null
 	if next:
 		stairs.seal(Stairwell.of(stair_door))
