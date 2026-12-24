@@ -2535,6 +2535,8 @@ func test_level_2_room_finds() -> void:
 	var text: String = book.plain_text() if book else ""
 	check(book != null and book.title == finds.VISITOR_BOOK_TITLE and sf.box(sf.RECEPTION, 2).has_point(level.to_local(book.global_position)), "the visitor book lies open on the night desk")
 	check(["M. Ashby / Tri-County Cable", "Ceiling, lab corridor", "22:05", "Tri-County Cable Co.", "17:40", "18:55", "Byte-Right IT x", "Secure Lab B", "23:55", "escort: R-0117"].all(func(t): return text.contains(t)), "the visitor book says what was approved (F1, with Voice's edits)")
+	var order: Document = level.geo.get_node_or_null("Doc_WorkOrder4471")
+	check(order != null and sf.box(sf.SERVER, 2).has_point(level.to_local(order.global_position)) and order.plain_text().contains("Status still reads LIVE.") and order.plain_text().contains("- Facilities") and order.lines()[-1].hand, "the CAM-2 work order (F2) lies in the security systems room's in-tray, word for word")
 	var ped: Node3D = level.geo.get_node_or_null("ValePedestal")
 	var desk: Vector3 = finds.vale_desk()
 	check(ped != null and Vector2(ped.position.x, ped.position.z).distance_to(Vector2(desk.x, desk.z)) < 0.8 and sf.box(sf.RESEARCH, 2).has_point(ped.position), "Vale's desk in the research office has a pedestal of drawers")

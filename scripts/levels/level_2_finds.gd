@@ -11,6 +11,19 @@ const VISITOR_BOOK_AT := Vector3(-4.0, 1.1, 11.3)
 const VISITOR_BOOK_TITLE := "HALCYON DATA SYSTEMS  -  AFTER-HOURS VISITORS      DATE: 10/15"
 const VISITOR_COLUMNS := ["NAME / COMPANY", "VISITING", "IN", "OUT", "BADGE"]
 const VISITOR_WIDTHS := [7.0, 5.0, 2.0, 2.0, 2.5]
+## F2, the CAM-2 work order: in an in-tray on the security systems room's table (the
+## manager's office it was approved for was never built; the architect OK'd the move
+## 2026-12-24). Closed by Facilities, re-opened by hand.
+const WORK_ORDER_TITLE := "WORK ORDER 4471  -  SECURITY SYSTEMS"
+const WORK_ORDER := [
+	WORK_ORDER_TITLE,
+	"Camera: CAM-2 (security office)",
+	"Fault: picture freezes on its last frame. Status still reads LIVE.",
+	"Reported: night shift, 09/28",
+	"Action: could not reproduce. CLOSED 10/01.  - Facilities",
+	{"text": "It did it again on 10/09. Re-open this.", "hand": true},
+]
+const IN_TRAY := Vector3(-12.45, 0.76, -32.5)
 ## F5, Dr. Vale's desk: the research office's far desk in the west row, with a
 ## pedestal of drawers under it. Her note (and a cardigan folded small, a box of throat
 ## lozenges, a photo face down) in the top drawer.
@@ -45,6 +58,13 @@ static func build(level: Node3D) -> void:
 	var crew: int = maxi(1, net.roster.size()) if net and net.get("roster") != null else 1
 	var book := Document.place(geo, VISITOR_BOOK_AT, 0.0, VISITOR_BOOK_TITLE, visitor_lines(crew), true, "paper", Vector2(0.3, 0.21))
 	book.name = "Doc_VisitorBook"
+	# F2: the in-tray on the systems table, the work order on top.
+	var tray := ArtPalette.flat(Color(0.2, 0.2, 0.22), 0.6)
+	ArtProps._piece(geo, Vector3(0.3, 0.008, 0.36), IN_TRAY + Vector3(0, 0.005, 0), tray)
+	for sx in [-1.0, 1.0]:
+		ArtProps._piece(geo, Vector3(0.008, 0.05, 0.36), IN_TRAY + Vector3(sx * 0.146, 0.034, 0), tray)
+	var order := Document.place(geo, IN_TRAY + Vector3(0, 0.011, 0), 180.0, WORK_ORDER_TITLE, WORK_ORDER, true, "paper")
+	order.name = "Doc_WorkOrder4471"
 	# F5: the pedestal under her desk, toward her chair (east), between the desk's legs.
 	var d := vale_desk()
 	var ds := Level2Wing.STUDY_DESK_SIZE
