@@ -322,6 +322,8 @@ var plant_door: Door  # Mercer's power room's, standing open
 ## The air (E10, ArchiveVents): the crawlable ducts' grilles, the supply fan and its
 ## fuse in the plant room, the gate, and the tools that open them.
 var vents: ArchiveVents
+## Y2: the box conveyor from processing to the records desk (ArchiveConveyor).
+var conveyor: ArchiveConveyor
 ## Y1: the archivist's key in the archivist's filing cabinet, and the stacks lights'
 ## key switch on the records desk (ArchiveKey).
 var archivist_key: ArchiveKey
@@ -889,6 +891,17 @@ func _build_vents() -> void:
 	for r in ArchiveVents.rooms_with_holes():
 		ArchiveVents.cut_floor(geo, r)
 	vents = ArchiveVents.fit(self)
+	# Y2: the box conveyor's tunnel over the ceilings, its shafts down through two.
+	ArchiveConveyor.build(geo)
+	for room in ArchiveConveyor.CEILING_HOLES:
+		ArchiveConveyor.cut_ceiling(geo, room)
+	conveyor = ArchiveConveyor.fit(self, geo)
+	vents.fuse_box.circuit_changed.connect(func(c, live, _p): if c == ArchiveConveyor.CIRCUIT: conveyor.on_circuit(live))
+
+
+## Every machine: the box conveyor starts or stops (`trip`: its thermal cutout).
+func _conveyor_run(on: bool, trip: bool) -> void:
+	conveyor.run(on, trip)
 
 
 ## Words someone left where they hid (Augustine 12-14: easter eggs from the missing
@@ -968,7 +981,7 @@ func _table(pos: Vector3, size: Vector3) -> void:
 
 func _build_stacks(colors: Dictionary) -> void:
 	# A tall room: the shelf tops are 2 m under the ceiling, so you can stand up there.
-	Greybox.room(geo, F.mid(F.STACKS), F.box_size(F.STACKS, F.STACKS_H), {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.35, 0.35, 0.34)}, F.gaps("stacks"))
+	Greybox.room(geo, F.mid(F.STACKS), F.box_size(F.STACKS, F.STACKS_H), {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.35, 0.35, 0.34)}, F.gaps("stacks") + ArchiveConveyor.STACKS_GAPS.duplicate(true))
 	var shelf_c := Color(0.42, 0.44, 0.4)
 	var half := F.STACK_UNIT_LEN / 2
 	# Two runs of five ranges, either side of the cross aisle; the south run (nearer

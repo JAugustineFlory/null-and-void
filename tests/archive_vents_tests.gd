@@ -148,7 +148,8 @@ func test_routes() -> void:
 	var telltale: Array = level.find_children("*", "Label3D", true, false).filter(func(l): return words.search(l.text.to_upper()) != null).map(func(l): return l.text)
 	check(telltale.is_empty(), "nothing says where the ducts are (%s)" % [telltale])
 	var printed: Array = v.fuse_box.find_children("*", "Label3D", false, false).map(func(l): return l.text)
-	check(printed == ["AIR\nHANDLER"], "the plant room's panel: one fuse, labelled (%s)" % [printed])
+	var conveyor := ArchiveConveyor.LABEL.replace(" ", "\n")
+	check(printed == ["AIR\nHANDLER", conveyor], "the plant room's panel: the air handler's fuse and the box conveyor's slot, labelled (%s)" % [printed])
 
 	# The stacks' grille: nothing with empty hands; the crowbar's in processing.
 	var s: VentGrille = v.openings["stacks"]
