@@ -28,6 +28,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_supply_fan()
 	await test_dread_sounds()
 	test_plant_sounds()
+	test_archive_sounds()
 	await test_monster_sounds()
 	await test_stepped_out()
 	await test_heard_through_walls()
@@ -668,6 +669,37 @@ func test_plant_sounds() -> void:
 			check(Sfx.KINDS[k].get("bus") == Sfx.AMBIENCE and Sfx.KINDS[k].has("max"), "%s is ambience, and fades out within its room" % k)
 	check(SfxPlant.make("boiler") == null, "there's no plant sound that isn't listed")
 	check(total < 200_000, "the plant's sounds stay under 200 KB (%d bytes)" % total)
+
+
+## Floor 18's machines: the desk radio (and its click off), the fiche printer, the
+## box conveyor.
+func test_archive_sounds() -> void:
+	var total := 0
+	for k in SfxArchive.KINDS:
+		var w := SfxArchive.make(k)
+		if w == null:
+			check(false, "archive sound %s is made" % k)
+			continue
+		total += w.data.size()
+		var loops := w.loop_mode == AudioStreamWAV.LOOP_FORWARD
+		var secs := w.data.size() / 2.0 / w.mix_rate
+		check(_peak(w) > 0.2 and _clipped(w) < 0.001 and Sfx.KINDS.has(k) and Sfx.stream(k) != null and loops == (k in SfxArchive.LOOPS) and absf(secs - SfxArchive.KINDS[k]) < 0.01,
+			"archive sound %s is made, heard, not clipped, %.1f s, has its loudness and %s (peak %.2f)" % [k, secs, "loops" if loops else "plays once", _peak(w)])
+		if loops:
+			# A busy sound (the station's hats, its static) jumps a lot from sample to
+			# sample anyway: the seam's jump is no bigger than its ordinary ones (99%).
+			var n := w.loop_end
+			var steps := []
+			for s_i in range(1, n):
+				steps.append(absf(w.data.decode_s16(s_i * 2) - w.data.decode_s16((s_i - 1) * 2)) / 26000.0)
+			steps.sort()
+			var usual: float = steps[int(steps.size() * 0.99)]
+			var seam := absf(w.data.decode_s16(0) - w.data.decode_s16((n - 1) * 2)) / 26000.0
+			check(seam <= maxf(usual, 0.02), "%s loops without a click (seam %.3f, 99%% of steps under %.3f)" % [k, seam, usual])
+	check(SfxArchive.KINDS.radio_station >= 15.0, "the station plays long enough not to sound like a loop")
+	check(_peak(SfxArchive.make("conveyor_motor")) > _peak(SfxArchive.make("radio_station")) and Sfx.KINDS.conveyor_motor.max >= Sfx.KINDS.radio_station.max, "the conveyor is the loudest, and carries furthest")
+	check(SfxArchive.make("jukebox") == null, "there's no archive sound that isn't listed")
+	check(total < 450_000, "the archive's sounds stay under 450 KB (%d bytes)" % total)
 
 
 func test_dread_sounds() -> void:
