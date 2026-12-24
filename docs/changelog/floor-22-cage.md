@@ -1,0 +1,1 @@
+- **Added:** A locked cage in the security floor's equipment room, and a secret achievement for getting into it.
