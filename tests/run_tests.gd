@@ -2496,7 +2496,7 @@ func test_level_2_lab_power() -> void:
 ## X2: the badge office's spare terminal. Dead until its keyboard and power cord are
 ## found (seeded spots in the break room, the research office and the lab stores) and
 ## it's switched on; then it is the booth again: the same puzzles, judged by result
-## sets, answered on its own screen. Its name and first line stay blank until W31.
+## sets, answered on its own screen, under its own name (W31).
 func test_level_2_badge_terminal() -> void:
 	print("Floor 22: X2, the badge office terminal")
 	var sf = load("res://scripts/world/security_floor.gd")
@@ -2526,8 +2526,8 @@ func test_level_2_badge_terminal() -> void:
 		check(sf.box(sf.BADGE, 3).has_point(at) and not on.is_empty() and str(on.collider.name) == "CounterTop" and absf(level.to_local(on.position).y - at.y) < 0.03,
 			"the spare terminal stands on the badge office's counter (%s)" % at)
 		check(t.puzzles == level.booth.puzzles and t.policy and t.api == level.booth.api, "it carries the booth's own puzzles (not copies), its policy and its server")
-		check(t.terminal_name == "" and t.boot_lines[0] == "" and t.boot_lines.slice(1) == level.booth.boot_lines.slice(1),
-			"its boot lines are the booth's, with the name and first line left blank until W31 is OK'd")
+		check(t.terminal_name == "BADGE OFFICE" and t.boot_lines[0] == "HALCYON DATA SYSTEMS  -  WARDEN v3.1  -  BADGE OFFICE" and t.boot_lines.slice(1) == level.booth.boot_lines.slice(1),
+			"its name is BADGE OFFICE and its boot lines are the booth's under its own header, word for word (W31)")
 		check(rig.missing.has("power") and rig.missing.has("power_cord") and rig.missing.has("keyboard") and not rig.lit(), "it starts dead: no keyboard, no cord, switched off")
 		# Every place a part can lie: resting on something, clear, in its rooms, whose doors open.
 		var bad: Array = []
