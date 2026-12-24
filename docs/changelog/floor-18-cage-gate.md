@@ -1,0 +1,1 @@
+- **Added:** The Records Archive's legal-hold cage now has a locked gate, and its key is somewhere on the floor.

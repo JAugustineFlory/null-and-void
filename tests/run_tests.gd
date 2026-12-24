@@ -86,6 +86,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/archive_key_tests.gd")
 			await _run_file("res://tests/map_chest_tests.gd")
 			await _run_file("res://tests/workroom_terminal_tests.gd")
+			await _run_file("res://tests/archive_cage_tests.gd")
 		"floor_10": await _group_floor_10()
 		"floor_9": await _group_floor_9()
 		"floor_b1": await _group_floor_b1()
@@ -8724,7 +8725,7 @@ func test_level_3_scene() -> void:
 	check(L3_LANDING_BOX.has_point(level.to_local(p.global_position)) and p.is_on_floor(), "players start on the stairwell landing (%s)" % level.to_local(p.global_position))
 	var af = load("res://scripts/world/archive_floor.gd")
 	var staff: Array = af.STAFF_ROOMS.values().map(func(r): return r[1])
-	var ids: Array = level.doors.keys().filter(func(id): return not id in staff)
+	var ids: Array = level.doors.keys().filter(func(id): return not id in staff and id != "ARC-LEGAL-CAGE")  # the cage's gate: archive_cage_tests
 	ids.sort()
 	check(ids == ["ARC-COLD", "ARC-FICHE", "ARC-MAP", "ARC-SHRED", "ARC-SUPPLY", "ARC-VAULT-C"] and ids.all(func(id): return (level.doors[id].is_hinged() or id == "ARC-SHRED") and not level.doors[id].locked),
 		"every side room has an ordinary door that shuts, in the doors table; the shredding room a roll-up (%s)" % [ids])

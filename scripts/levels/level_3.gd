@@ -311,6 +311,8 @@ var vents: ArchiveVents
 ## Y1: the archivist's key in the archivist's filing cabinet, and the stacks lights'
 ## key switch on the records desk (ArchiveKey).
 var archivist_key: ArchiveKey
+## The legal-hold cage's gate, and its key on the archivist's key board (ArchiveCage).
+var cage: ArchiveCage
 var lift_car4: Elevator  # in the World: the car floor 22's exit lift comes down in (E9)
 ## The push-button lock on Mercer's door, and whether its code has been entered.
 var lock: Level2Keypad
@@ -623,6 +625,7 @@ func build() -> void:
 	noise.connect(func(at, loudness): if sync.is_host(): shredder.hear(at, loudness))
 	DressLevel3.apply(self)
 	archivist_key = ArchiveKey.fit(self)  # its drawer is the dressing's
+	cage = ArchiveCage.fit(self)
 
 
 ## A spot on a stairwell's landing, clear of the flight, facing its door.
@@ -2171,6 +2174,7 @@ func _on_exit() -> void:
 	ArchiveVents.leave_gear(player.inventory)  # what this floor handed out stays on it
 	F.leave_work_gear(player.inventory)
 	ArchiveKey.leave(player.inventory)
+	ArchiveCage.leave(player.inventory)
 	var next: Node = world.wings.get("level_4") if world else null
 	if next:
 		stairs.seal(Stairwell.of(stair_out))
