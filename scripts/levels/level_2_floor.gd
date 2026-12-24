@@ -61,6 +61,7 @@ static func build(level: Node3D) -> void:
 	_kept_rooms(level)
 	_staff_rooms(level)
 	_equipment_rooms(level)
+	Level2Wing.build(level)
 	_lights(level)
 
 
@@ -155,6 +156,14 @@ static func _lights(level: Node3D) -> void:
 	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM, SecurityFloor.BADGE,
 			SecurityFloor.BREAK, SecurityFloor.MEN, SecurityFloor.WOMEN, SecurityFloor.JANITOR, SecurityFloor.EQUIPMENT, SecurityFloor.SERVER]:
 		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
+	# The lab wing's rooms (Lab A stays dark: its fuse is pulled, X3). The long ones get two.
+	for r in [SecurityFloor.RESEARCH, SecurityFloor.LAB_STORES]:
+		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
+	for dz in [-3.0, 3.0]:
+		level.add_light("side_rooms", SecurityFloor.mid(SecurityFloor.LAB_SUPPORT, 3.2) + Vector3(0, 0, dz), 7.0, 0.7)
+	# Lab C's over each aisle, so both faces of the island catch one.
+	for off in [Vector3(2.2, 0, -2.5), Vector3(-2.2, 0, 2.5)]:
+		level.add_light("side_rooms", SecurityFloor.mid(SecurityFloor.LAB_C, 3.2) + off, 7.0, 0.7)
 	FlickerLight.attach(level.lights["service"][0], 0.3)
 
 
@@ -213,15 +222,14 @@ const DOOR_T := 0.02
 ## A tall two-door supply cupboard at a named place (the floor under its middle, its
 ## doors' facing), built hollow so whoever hides inside sees the backs of its doors,
 ## with a cabinet hide in it named Hide_<place>. Returns the hide.
-static func cupboard(level: Node3D, place: String) -> HidingSpot:
+static func cupboard(level: Node3D, place: String, paint := Color(0.5, 0.52, 0.5), prefix := "SupplyCupboard") -> HidingSpot:
 	var geo: Node3D = level.geo
 	var at := SecurityFloor.at(place)
 	var yaw := deg_to_rad(SecurityFloor.yaw(place))
 	var turn := Basis(Vector3.UP, yaw)
-	var paint := Color(0.5, 0.52, 0.5)
 	var c := CUPBOARD
 	var put := func(center: Vector3, size: Vector3, color: Color, part: String) -> void:
-		Greybox.box(geo, at + turn * center, (turn * size).abs(), color, "SupplyCupboard" + part)
+		Greybox.box(geo, at + turn * center, (turn * size).abs(), color, prefix + part)
 	# Sides the full depth; the top, back and plinth between them, none overlapping.
 	for sx in [-1.0, 1.0]:
 		put.call(Vector3(sx * (c.x / 2.0 - PANEL_T / 2.0), c.y / 2.0, 0), Vector3(PANEL_T, c.y, c.z), paint, "Side")

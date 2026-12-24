@@ -2572,6 +2572,22 @@ func test_security_floor_places() -> void:
 	var key_cab = level.geo.get_node_or_null("KeyCabinet")
 	check(key_cab != null and not ArtProps.drawers_of(key_cab).is_empty(), "the equipment room's key cabinet has a door that opens")
 	check(level.get_node_or_null("IdleSpot_equipment") != null, "the equipment room's staff just stepped out (an idle spot)")
+	# The lab wing (rooms PR 7): every room open; the lab stores' flammables cabinet is a
+	# hide; Lab A stays dark (its fuse is X3's); the others are lit.
+	for k in ["lab_a", "lab_support", "research", "lab_c", "lab_stores"]:
+		check(k in sf.OPEN_ROOMS, "the %s room stands open" % k)
+	var flam = level.get_node_or_null("Hide_stores_cabinet")
+	check(flam is HidingSpot and sf.box(sf.LAB_STORES, 3).has_point(flam.global_position), "the lab stores' flammables cabinet is a hiding spot, in the stores")
+	var lit_in := func(r: Rect2) -> bool:
+		for l in level.lights.get("side_rooms", []):
+			if sf.box(r, 4).has_point(l.global_position):
+				return true
+		return false
+	check(not lit_in.call(sf.LAB_A), "Lab A has no light of its own yet: its fuse is pulled")
+	for r in [sf.LAB_SUPPORT, sf.RESEARCH, sf.LAB_C, sf.LAB_STORES]:
+		check(lit_in.call(r), "the lab wing's room at %s has a light" % r.position)
+	for k in ["lab_support", "research", "lab_c", "lab_stores"]:
+		check(level.get_node_or_null("IdleSpot_" + k) != null, "the %s room's staff just stepped out (an idle spot)" % k)
 	for room in {"office": "security office", "cctv": "CCTV room"}.keys():
 		check(level.get_node_or_null("IdleSpot_" + room) != null, "the %s's staff just stepped out (an idle spot)" % {"office": "security office", "cctv": "CCTV room"}[room])
 	# The first hiding spot once it wakes: the supply cupboard by the booth, with the
