@@ -637,6 +637,7 @@ func build() -> void:
 	shredder.position = SHREDDER_HOME  # before add_child: a body at the origin for a step can set off triggers
 	add_child(shredder)
 	noise.connect(func(at, loudness): if sync.is_host(): shredder.hear(at, loudness))
+	shredder.shoved_free.connect(func(): if sync.is_host(): _on_shoved_free())
 	DressLevel3.apply(self)
 	archivist_key = ArchiveKey.fit(self)  # its drawer is the dressing's
 	cage = ArchiveCage.fit(self)
@@ -2283,7 +2284,7 @@ func _physics_process(_delta: float) -> void:
 
 
 ## Host, each physics step: shelving rolling shut stops for the crew and pins the
-## Shredder; a pinned Shredder that's shaken it off shoves the units open.
+## Shredder (it shoves the units open on its own signal, _on_shoved_free).
 func _watch_shelving() -> void:
 	for room in shelf_moving:
 		if shelf_moving[room] != "shut":
@@ -2292,7 +2293,11 @@ func _watch_shelving() -> void:
 			sync.event("_shelf_back", [room, false])
 		elif shredder and shredder.active and _in_aisle(room, to_local(shredder.global_position), SHREDDER_RADIUS):
 			sync.event("_shelf_pin", [room])
-	if shelf_pinned != "" and shredder and shredder.state != "stunned":
+
+
+## Host: the pinned Shredder's hold ran out; it shoves the units open, loudly.
+func _on_shoved_free() -> void:
+	if shelf_pinned != "":
 		sync.event("_shelf_back", [shelf_pinned, true])
 
 

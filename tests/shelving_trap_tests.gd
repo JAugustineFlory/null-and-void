@@ -17,6 +17,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_both_ways()
 	await test_crew_in_aisle()
 	await test_pin()
+	await test_pin_rules()
 	await test_mercer_side()
 
 
@@ -176,4 +177,64 @@ func test_mercer_side() -> void:
 	level.cranks[host].interact(p)
 	await _rest(level, host)
 	check(not level.cranked[host] and inner.enabled, "shut again from the room, his side's crank is ready to open them")
+	level.free()
+
+
+## The Shredder's side of a pin (Combat's rules): it holds PIN_HOLD and says so once
+## when it ends; a blast mid-pin doesn't cut it short; a repeat within the stun
+## window holds half as long; it lets go of whoever it held; then it heads for the crank.
+func test_pin_rules() -> void:
+	var level := await _level(25)
+	var p: Player = level.player
+	var s: Shredder = level.shredder
+	s.wake()
+	s.global_position = level.to_global(Vector3(0, 0.05, -4.0))
+	s.velocity = Vector3.ZERO
+	await _frames(5)
+	var freed := [0]
+	s.shoved_free.connect(func(): freed[0] += 1)
+	var crank := level.to_global(Vector3(5.0, 1.0, -4.0))
+	s.remove_meta("counter_stunned_at")
+	s.held = p
+	s.counter("pinned", crank)
+	check(s.state == "stunned" and s.held == null, "pinned, it's held still, and lets go of whoever it had")
+	await t._until(func(): return freed[0] > 0, Shredder.PIN_HOLD - 1.2)
+	var early: bool = freed[0] > 0
+	s.counter("extinguisher", crank)  # a blast with ~1 s left: it stays down the longer of the two
+	var waited := 0.0
+	while freed[0] == 0 and waited < 6.0:
+		await t.physics_frame
+		waited += 1.0 / Engine.physics_ticks_per_second
+	check(not early and freed[0] == 1 and waited < 1.6, "a blast late in a pin doesn't free it early, and the pin ends once (shoved_free, %.1f s on)" % waited)
+	await _frames(30)
+	check(freed[0] == 1, "shoved_free goes out once a pin")
+	var d0: float = Vector2(s.global_position.x - crank.x, s.global_position.z - crank.z).length()
+	await t._until(func(): return s.state == "investigating", 3.0)
+	await _frames(90)
+	var d1: float = Vector2(s.global_position.x - crank.x, s.global_position.z - crank.z).length()
+	check(d1 < d0 - 1.0, "free, it heads for the crank (%.1f m to %.1f m)" % [d0, d1])
+	# A blast 1 s into a pin doesn't free it before PIN_HOLD.
+	s.remove_meta("counter_stunned_at")
+	s.state = "investigating"
+	freed[0] = 0
+	s.counter("pinned", crank)
+	var held := 0.0
+	var blasted := false
+	while freed[0] == 0 and held < 8.0:
+		await t.physics_frame
+		held += 1.0 / Engine.physics_ticks_per_second
+		if not blasted and held >= 1.0:
+			blasted = true
+			s.counter("extinguisher", crank)
+	check(held > Shredder.PIN_HOLD - 0.2 and held < Shredder.PIN_HOLD + 0.3, "a blast 1 s into a pin doesn't free it before %.0f s (%.1f s)" % [Shredder.PIN_HOLD, held])
+	# Again within the stun window: half as long.
+	freed[0] = 0
+	s.state = "investigating"
+	s.set_meta("counter_stunned_at", Time.get_ticks_msec() / 1000.0)
+	s.counter("pinned", crank)
+	held = 0.0
+	while freed[0] == 0 and held < 8.0:
+		await t.physics_frame
+		held += 1.0 / Engine.physics_ticks_per_second
+	check(absf(held - Shredder.PIN_HOLD / 2.0) < 0.3, "pinned again soon after, it's held half as long (%.1f s)" % held)
 	level.free()

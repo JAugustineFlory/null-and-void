@@ -14,7 +14,8 @@ extends Node
 ##     safe unless the enemy saw you get in: then it comes and searches that spot.
 ##
 ## Each enemy says what these do to it (host):
-##   counter(how: String, from: Vector3)   how: "extinguisher", "strobe" or "thrown"
+##   counter(how: String, from: Vector3)   how: "extinguisher", "strobe", "thrown", or
+##                                         "pinned" (floor 18's shelving: the Shredder)
 ##   counter_saw(body: Node3D) -> bool     it saw (or heard) them get into hiding
 ##   counter_search(spot: HidingSpot)      go and look in there
 ## and keeps hidden players out of its own sight with can_see() below.
