@@ -288,6 +288,15 @@ const ROAM_POINTS := ArchiveFloor.ROAM_POINTS
 
 var data: Dictionary
 var desk: Terminal
+## Y6: the workroom's spare terminal, a second screen on the desk's stations (the
+## same puzzles, one hint ladder whichever screen asks) once someone brings it a
+## keyboard and a power cord and switches it on.
+var work: Terminal
+var work_rig: TerminalRig
+var work_keyboard: GearPickup
+var work_cord: GearPickup
+## The screen the crew last queried at (the desk's or the workroom's): SYSOP's lines go there.
+var screen: Terminal
 var stair_in: Door
 var stair_out: Door
 var room_doors := {}  # reader room -> Door
@@ -579,6 +588,7 @@ func build() -> void:
 		var a: Rect2 = F.IDLE_SPOTS[room]
 		idle_spot(room, Vector3(a.get_center().x, 1.0, a.get_center().y), Vector3(a.size.x, 2.0, a.size.y))
 	_build_staff_rooms(colors)
+	_build_workroom_terminal()
 	# The restrooms are tiled to shoulder height (DressLevel3): no wall in there a
 	# first-aid cabinet can hang on, so the floor's cabinets leave them out.
 	for k in ["women", "men"]:
@@ -648,6 +658,7 @@ func _build_reading_room(colors: Dictionary) -> void:
 	]
 	desk.queried.connect(_on_query.bind("desk"))
 	desk.screen_changed.connect(_on_typing.bind(desk))
+	screen = desk
 	# The clipboard on the slip spike: the night clerk's three chores (R2). The open
 	# slips aren't listed on it any more, so the count has to be asked. Its date is
 	# the night's, written the way the archive files things (and the readers log
@@ -1446,6 +1457,8 @@ func _order_hints() -> void:
 		if not order.has(p):
 			order.append(p)
 	desk.puzzles = order
+	if work:
+		work.puzzles = order
 
 
 ## Host: a query ran at the desk or on Mercer's PC. A step solved by the whole
@@ -1458,6 +1471,8 @@ func _on_query(sql: String, result: Dictionary, _ui: TerminalUI, which: String) 
 		if pc_puzzle.matches(pc_db, result):
 			pc_listed = true
 		return
+	if (which == "work") != (screen == work):
+		sync.event("_set_screen", [which])
 	# The whole result, past the policy's cap, for the checks that need every row.
 	var full := result
 	if result.get("capped", false):
@@ -1513,7 +1528,7 @@ func _miss_line(id: String, text: String) -> void:
 	if misses_said.has(id):
 		return
 	misses_said[id] = true
-	desk.print_line(TerminalUI.sysop(text))
+	screen.print_line(TerminalUI.sysop(text))
 
 
 func _tip_if(when: bool, id: String) -> void:
@@ -1521,12 +1536,35 @@ func _tip_if(when: bool, id: String) -> void:
 		sync.event("_tip", [id])
 
 
-## Every machine: a line from SYSOP on the desk's screen (once per tip).
+## Every machine: a line from SYSOP on the screen the crew's at (once per tip).
 func _tip(id: String) -> void:
 	if tips_sent.has(id):
 		return
 	tips_sent[id] = true
-	desk.print_line(TerminalUI.sysop(TEXT["tip_" + id]))
+	screen.print_line(TerminalUI.sysop(TEXT["tip_" + id]))
+
+
+## Every machine: the crew's working at the desk's screen or the workroom's now.
+func _set_screen(which: String) -> void:
+	screen = work if which == "work" and work != null else desk
+
+
+## Y6: the workroom's spare terminal on the folding table, switched off with no
+## keyboard or power cord; both are somewhere on the floor (F.WORK_KEYBOARDS,
+## F.WORK_CORDS, by the run's seed). Its screen is the desk's system: the same
+## stations, the same policy, the same boot lines.
+func _build_workroom_terminal() -> void:
+	var spot: Array = F.WORK_TERMINAL
+	work = Terminal.spawn(geo, spot[0], spot[1], "WORKROOM", db, terminal_ui)
+	work.name = "WorkroomTerminal"
+	work.puzzles = desk.puzzles
+	work.policy = true
+	work.boot_lines = desk.boot_lines
+	work.queried.connect(_on_query.bind("work"))
+	work.screen_changed.connect(_on_typing.bind(work))
+	work_rig = TerminalRig.attach(work, ["power", "power_cord", "keyboard"])
+	work_keyboard = GearPickup.place(self, "keyboard", F.WORK_KEYBOARDS, "f18_keyboard")
+	work_cord = GearPickup.place(self, "power_cord", F.WORK_CORDS, "f18_power_cord")
 
 
 ## Every machine: a station's check passed. The clerk's departments and tally are
@@ -2131,6 +2169,7 @@ func _on_exit() -> void:
 	if not player:
 		return
 	ArchiveVents.leave_gear(player.inventory)  # what this floor handed out stays on it
+	F.leave_work_gear(player.inventory)
 	ArchiveKey.leave(player.inventory)
 	var next: Node = world.wings.get("level_4") if world else null
 	if next:
