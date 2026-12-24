@@ -377,13 +377,23 @@ func test_growing_case() -> void:
 	check(g.has_piece("memo", "column") and not g.has_piece("memo", "order"), "and one found before the case had it is in too")
 	check(g.case_checklist("memo").any(func(l): return l.text == "Run it" and l.done), "a step ticked stays ticked")
 	var named: Array = PIECES.map(func(p): return p.duplicate())
+	named[0]["blank"] = "enter_table_name"
+	named[1]["blank"] = "enter_sort_words"
+	named[1]["word"] = true
 	named[2]["blank"] = "enter_column_name"
 	g.open_case("named", "Named blanks")
 	g.set_pieces("named", named, "SELECT * FROM {table} {order} {column};")
-	check(g.case_query("named") == "SELECT * FROM ???? ???? enter_column_name;", "a missing value is named as its hint names it; a missing word is ????")
+	check(g.case_query("named") == "SELECT * FROM enter_table_name enter_sort_words enter_column_name;", "a missing value is named as its hint names it, and a missing word by what it does: never ? (Augustine, 2026-12-24)")
+	check(PieceKind.of_piece(named[1]) == PieceKind.KEYWORD and PieceKind.of_piece(named[2]) == PieceKind.VALUE, "a word's named blank is still drawn as a keyword")
+	check(NotebookPages.blank_name("enter_sort_words") == "sort words", "and the page's dashed box names it too")
+	var typed := "SELECT * FROM memo_fragments enter_sort_words piece_no;"
+	check(TerminalUI.word_blank_in(typed) == "enter_sort_words" and TerminalUI._explain(null, typed, 'near "piece_no": syntax error') == TerminalUI.PIECE_TYPED % "enter_sort_words", "a missing word's blank typed in as it is: SYSOP says it's a piece still to find (U244)")
+	check(TerminalUI.word_blank_in("SELECT * FROM memo_fragments ORDER BY enter_column_name;") == "", "a value's blank isn't one: it gets the hint's answer")
 	g.collect_piece("named", "table")
 	g.set_assemble("named", false)
-	check(g.has_piece("named", "table") and g.case_query("named") == "SELECT * FROM ???? ???? enter_column_name;", "under pressure the page keeps the piece found, but the query so far stays the bare shape")
+	check(g.has_piece("named", "table") and g.case_query("named") == "SELECT * FROM enter_table_name enter_sort_words enter_column_name;", "under pressure the page keeps the piece found, but the query so far stays the bare shape")
+	g.collect_piece("named", "order")
+	check(TerminalUI.word_blank_in(typed) == "", "once the word is found, its blank isn't a missing piece any more")
 	var pages := NotebookPages.new()
 	var items := pages._case_items(g)
 	var qb: Control = items.filter(func(i): return i.name == "QueryBlocks")[0]

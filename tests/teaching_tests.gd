@@ -1586,7 +1586,8 @@ var _board_from := 0
 ##     down only what the player was shown (a paper three rooms away hasn't been),
 ##   - the Tables page finds only tables: a column picked from several stays the
 ##     hint's enter_ blank,
-##   - a missing value reads as its hint's enter_ blank; only a missing word is ????,
+##   - a missing piece reads as a named enter_ blank: a value as its hint names it, a
+##     word by what it does (enter_sort_words); never ? (Augustine, 2026-12-24),
 ##   - a puzzle typed under threat doesn't write its pieces in (Game.set_assemble).
 func check_board(level: Node, ui: TerminalUI, p: Puzzle = null, threat := false) -> void:
 	var game := _game()
@@ -1604,8 +1605,8 @@ func check_board(level: Node, ui: TerminalUI, p: Puzzle = null, threat := false)
 			elif piece.found and piece.get("from", "") == "Tables page" and not level.db.table_names().has(value) \
 					and not TABLES_PAGE_COLUMNS.get(c.id, []).has(piece.id):
 				said = "takes %s from the Tables page, but only tables are found there" % value
-			elif not piece.found and not str(piece.get("blank", "")).begins_with("enter_") and not _is_word(value):
-				said = "writes its missing value %s as %s, not as the hint's enter_ blank" % [value, piece.get("blank", game.PIECE_MISSING)]
+			elif not piece.found and str(c.get("query", "")).contains("{%s}" % piece.id) and not str(piece.get("blank", "")).begins_with("enter_"):
+				said = "writes its missing piece %s as %s, not as a named enter_ blank" % [value, piece.get("blank", game.PIECE_MISSING)]
 			if said != "":
 				_board_flag("%s/%s %s" % [c.id, piece.id, said])
 	if p != null and threat:

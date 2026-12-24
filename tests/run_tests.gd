@@ -1903,6 +1903,9 @@ func test_caller_answer() -> void:
 			ui.run("SELECT name FROM staff_directory WHERE name = 'enter_name';")
 			await process_frame
 			check(screen_text(ui).contains("enter_name is the blank from the hint"), "terminal: and so does a quoted one, which finds nothing")
+			ui.run("SELECT name FROM staff_directory WHERE name = ?;")
+			await process_frame
+			check(screen_text(ui).contains('near "?": syntax error') and screen_text(ui).contains(FacilityDB.explain_error("syntax error")) and not screen_text(ui).contains("? is the blank"), "terminal: a typed ? gets the ordinary error, no tip: no hint uses one (Augustine, 2026-12-24)")
 			ui.run("SELECT name, extension FROM staff_directory WHERE extension != %s;" % ext)
 			await process_frame
 			check(_game().has_piece("caller", "column") and _game().case_query("caller") == "SELECT name, extension FROM staff_directory;" and chip.toast.visible, "terminal: the directory's columns turn up, so the column piece is found and the query whole (%s)" % _game().case_query("caller"))
