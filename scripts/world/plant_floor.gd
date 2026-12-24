@@ -326,8 +326,11 @@ const PLACES := {
 	# The charging bay's door side: its signs and the bay's own panel.
 	"bay_label": [Vector3(20, 3.1, -1.88), 0.0],
 	"bay_sign": [Vector3(22, 1.5, -1.88), 180.0],
-	"bay_desk": [Vector3(23.8, 0.5, -3.2), 0.0],
-	"bay_terminal": [Vector3(23.8, 1.0, -3.2), 0.0],
+	# The panel's desk stands against the bay's west wall, round the corner from the
+	# roll-up, its screen facing into the bay (more than 8 m from the booth's papers
+	# through the wall).
+	"bay_desk": [Vector3(14.48, 0.5, -5.0), 90.0],
+	"bay_terminal": [Vector3(14.48, 1.0, -5.0), 90.0],
 	# Its back wall: the cradle and charger, and the night guard it took on Tuesday.
 	"cradle": [Vector3(21, 0.2, -21.2), 0.0],
 	"charger": [Vector3(21, 1.6, -21.8), 0.0],

@@ -977,8 +977,8 @@ func _build_bay(colors: Dictionary) -> void:
 	# The charging cradle against the back wall.
 	Greybox.box(geo, PlantFloor.at("cradle"), Vector3(2.4, 0.4, 1.2), Color(0.2, 0.2, 0.22), "Cradle")
 	Greybox.box(geo, PlantFloor.at("charger"), Vector3(1.6, 2.4, 0.3), Color(0.25, 0.25, 0.28), "Charger")
-	# The bay's own panel, by the door: where a lockout is read back.
-	Greybox.box(geo, PlantFloor.at("bay_desk"), Vector3(1.2, 1.0, 0.7), Color(0.38, 0.38, 0.4), "BayDesk")
+	# The bay's own panel, just inside the door: where a lockout is read back.
+	Greybox.box(geo, PlantFloor.at("bay_desk"), Vector3(0.7, 1.0, 1.2), Color(0.38, 0.38, 0.4), "BayDesk")
 	bay_terminal = Terminal.spawn(geo, PlantFloor.at("bay_terminal"), PlantFloor.yaw("bay_terminal"), "BAY 10 PANEL", db, terminal_ui)
 	bay_terminal.name = "BayTerminal"
 	bay_terminal.puzzles = [readback_puzzle]
