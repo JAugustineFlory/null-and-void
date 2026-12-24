@@ -60,6 +60,7 @@ static func build(level: Node3D) -> void:
 	_office(level)
 	_kept_rooms(level)
 	_staff_rooms(level)
+	_equipment_rooms(level)
 	_lights(level)
 
 
@@ -152,7 +153,7 @@ static func _lights(level: Node3D) -> void:
 	for hall in [SecurityFloor.NORTH_HALL, SecurityFloor.SOUTH_HALL]:
 		level.add_light("service", SecurityFloor.mid(hall, 3.2), 6.0, 0.4)
 	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM, SecurityFloor.BADGE,
-			SecurityFloor.BREAK, SecurityFloor.MEN, SecurityFloor.WOMEN, SecurityFloor.JANITOR]:
+			SecurityFloor.BREAK, SecurityFloor.MEN, SecurityFloor.WOMEN, SecurityFloor.JANITOR, SecurityFloor.EQUIPMENT, SecurityFloor.SERVER]:
 		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
 	FlickerLight.attach(level.lights["service"][0], 0.3)
 
@@ -474,3 +475,43 @@ static func _staff_rooms(level: Node3D) -> void:
 	Greybox.box(geo, JANITOR_SHELF, JANITOR_SHELF_SIZE, Color(0.45, 0.45, 0.47), "JanitorShelf")
 	Greybox.box(geo, MOP_SINK, Vector3(0.7, 0.3, 0.7), Color(0.8, 0.8, 0.76), "MopSink")
 	Greybox.box(geo, JANITOR_CART, JANITOR_CART_SIZE, Color(0.2, 0.3, 0.55), "JanitorCart")
+
+
+# --- The equipment room and the security systems room -------------------------------
+## The equipment room, where guards sign out radios, torches and keys: the charging
+## rack on its east wall, the key cabinet (it opens), the sign-out counter.
+const CHARGER_RACK := Vector3(-12.335, 1.0, -11.6)
+const CHARGER_RACK_SIZE := Vector3(0.45, 2.0, 3.0)
+const KEY_CABINET := Vector3(-12.17, 1.5, -7.6)
+const KEY_CABINET_SIZE := Vector3(0.12, 0.7, 0.55)
+const SIGN_OUT_COUNTER := Vector3(-14.0, 0.45, -13.59)
+const SIGN_OUT_COUNTER_SIZE := Vector3(2.4, 0.9, 0.6)
+## The security systems room: the camera server's racks along its east wall (the last
+## is WARDEN's floor node), the patch panel, the badge readers' controller, a table
+## with a monitor and its chair.
+const SYSTEM_RACKS := [Vector3(-6.61, 0, -38.9), Vector3(-6.61, 0, -38.28), Vector3(-6.61, 0, -37.66), Vector3(-6.61, 0, -37.04), Vector3(-6.61, 0, -36.42)]
+const SYS_PATCH_PANEL := Vector3(-11.0, 1.5, -39.84)
+const SYS_PATCH_PANEL_SIZE := Vector3(1.2, 0.6, 0.1)
+const READER_CONTROLLER := Vector3(-10.0, 1.4, -32.21)
+const READER_CONTROLLER_SIZE := Vector3(0.6, 0.8, 0.2)
+const SYS_TABLE := Vector3(-13.0, 0.38, -32.46)
+const SYS_TABLE_SIZE := Vector3(1.4, 0.76, 0.7)
+const SYS_CHAIRS := [[Vector3(-13.0, 0, -33.3), 180.0]]
+
+
+static func _equipment_rooms(level: Node3D) -> void:
+	var geo: Node3D = level.geo
+	var grey := Color(0.4, 0.41, 0.43)
+	Greybox.box(geo, CHARGER_RACK, CHARGER_RACK_SIZE, grey, "ChargerRack")
+	var keys := Greybox.box(geo, KEY_CABINET, KEY_CABINET_SIZE, Color(0.5, 0.52, 0.5), "KeyCabinet")
+	ArtProps.door_fronts(keys, Vector3(-KEY_CABINET_SIZE.x / 2.0, 0, 0), Vector2(KEY_CABINET_SIZE.z - 0.02, KEY_CABINET_SIZE.y - 0.02), 90.0, 1, Color(0.5, 0.52, 0.5), "cabinet")
+	Greybox.box(geo, SIGN_OUT_COUNTER, SIGN_OUT_COUNTER_SIZE, Color(0.36, 0.3, 0.25), "SignOutCounter")
+	var eq := SecurityFloor.EQUIPMENT
+	level.idle_spot("equipment", SecurityFloor.mid(eq, 1.0), Vector3(eq.size.x - 0.4, 2.0, eq.size.y - 0.4))
+	for at in SYSTEM_RACKS:
+		Greybox.box(geo, at + Vector3(0, 1.0, 0), Vector3(1.0, 2.0, 0.6), Color(0.15, 0.15, 0.16), "SysRack")
+	Greybox.box(geo, SYS_PATCH_PANEL, SYS_PATCH_PANEL_SIZE, Color(0.12, 0.12, 0.14), "SysPatchPanel")
+	Greybox.box(geo, READER_CONTROLLER, READER_CONTROLLER_SIZE, Color(0.55, 0.56, 0.52), "ReaderController")
+	Greybox.box(geo, SYS_TABLE, SYS_TABLE_SIZE, Color(0.36, 0.3, 0.25), "SysTable")
+	for c in SYS_CHAIRS:
+		Greybox.box(geo, c[0] + Vector3(0, CHAIR_BLOCK.y / 2.0, 0), CHAIR_BLOCK, Color(0.16, 0.17, 0.2), "OfficeSeat")

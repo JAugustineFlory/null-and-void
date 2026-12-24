@@ -1,0 +1,1 @@
+- **Changed:** The security floor's equipment room and security systems room are open and furnished: radio chargers, a torch rail, a key cabinet that opens, a first-aid box, the camera server's racks, a patch panel and the badge readers' controller.
