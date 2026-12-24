@@ -1903,7 +1903,7 @@ func test_dressed_level_4() -> void:
 	var dark_when_off := not lamp.visible
 	robot.set_powered(true)
 	check(dark_when_off and lamp.visible, "its visor lights when it has power and goes dark without")
-	var guard: Node = dressing.get_node_or_null("NightGuard")
+	var guard: Node = dressing.find_child("NightGuard", true, false)
 	check(guard != null and guard.find_children("*", "Skeleton3D", true, false).size() + guard.find_children("*", "MeshInstance3D", true, false).size() > 0,
 		"the night guard lies where the bay's greybox had him, as a person")
 	_check_polish(level, "Level 4")

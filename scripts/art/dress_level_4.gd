@@ -1,28 +1,34 @@
 class_name DressLevel4
 extends RefCounted
-## Furnishing for Level 4, floor 10: the Power Plant. The tower's mechanical floor
+## Furnishing for Level 4, floor 10: the Power Plant. The tower's engineering floor
 ## at night: a painted-block lift lobby, a tall switchgear hall in grey-green epoxy
 ## with its walkways lined in yellow, the breaker lineup along the west wall, ladder
-## trays and ducts overhead, the transformer in its cage, the gantry on its I-beam;
-## the door and lift control room on its raised floor, with the relay cabinets and
-## the mimic board; the Custodian's charging bay, its dock and charger; and the
-## ground floor's lobby as the crew left it. Called once at the end of Level 4's
-## build(), before navigation bakes.
+## trays and ducts overhead, the transformer in its cage; the labs in sealed
+## concrete; the gantry on its I-beam in the demonstration room, and the door and
+## lift control booth on its raised floor, with the relay cabinets and the mimic
+## board; the Custodian's charging bay, its dock and charger; and the ground floor's
+## lobby as the crew left it. Called once at the end of Level 4's build(), before
+## navigation bakes. The booth and the bay are laid out as they were before the
+## floor was rebuilt (layout C1 v2), so their pieces are drawn where they were,
+## under a node moved by the distance they moved (PlantFloor.BOOTH_SHIFT and the bay's).
 ##
 ## Nothing added on floor 10 collides: every prop is visual only, against a wall,
 ## overhead, or over a Greybox block whose collider stays (ArtDress.hide_block). The
 ## ground floor is Level 0's lobby (DressLevel0.ground), so its solid props (plants,
 ## water cooler, cabinets, the receptionist's chair, archive boxes) stand on g_geo
 ## as they do there, and navigation bakes around them; the rest is visual only. The strip
-## along the hall's north wall stays clear for the gantry and whoever rides it.
+## along the booth's south wall stays clear for the gantry and whoever rides it.
 ## Papers on the walls are plant life, never hints.
 
-# Each room's material zone (PlantFloor's rooms, 0.1 m in from their walls).
-static var LOBBY := PlantFloor.zone(PlantFloor.LOBBY, 3.0)
-static var HALL := PlantFloor.zone(PlantFloor.HALL, 6.5)
-static var CTRL := PlantFloor.zone(PlantFloor.CTRL, 5.5)
-static var BAY := PlantFloor.zone(PlantFloor.BAY, 3.5)
+# The lobby's and the hall's main parts (PlantFloor's rooms, 0.1 m in from their
+# walls): where the lights must explain every dark corner.
+static var LOBBY := PlantFloor.zone(PlantFloor.LOBBY, 3.6)
+static var HALL := PlantFloor.zone(PlantFloor.HALL, 6.0)
 static var DARK_CHECK := [LOBBY, HALL]
+## The labs, in process order, and the small rooms off them and off the hall.
+const LABS := ["design", "cut", "assembly", "test", "demo"]
+const SIDE_ROOMS := ["materials", "scrap", "crib", "print", "model", "paint", "battery"]
+const UTILITIES := ["men", "women", "kitchen", "lockers", "office"]
 
 const STEEL := Color(0.5, 0.52, 0.53)
 const CABINET := Color(0.62, 0.64, 0.6)  # ANSI 61 grey switchgear
@@ -45,20 +51,25 @@ static func apply(level: LevelBase) -> void:
 	var dress := ArtDress.dressing_root(level)
 	var block := ArtPalette.surface("drywall", Color(0.95, 0.97, 0.92))
 	var concrete := ArtPalette.surface("concrete", Color(1.05, 1.05, 1.0))
+	var sealed := ArtPalette.surface("concrete", Color(0.86, 0.86, 0.84))  # the labs' sealed slab
+	var tile := ArtPalette.surface("floor_tile", Color(0.85, 0.86, 0.84))
+	var slab := ArtPalette.surface("concrete", Color(0.72, 0.72, 0.72))
 	ArtDress.reskin(geo, [
-		{"names": ["Floor"], "zone": HALL, "mat": ArtPalette.surface("concrete", Color(0.72, 0.86, 0.8))},  # epoxy
-		{"names": ["Floor"], "zone": CTRL, "mat": ArtPalette.surface("floor_tile", Color(0.95, 0.95, 1.0))},  # raised floor
-		{"names": ["Floor"], "zone": BAY, "mat": ArtPalette.surface("concrete", Color(0.8, 0.8, 0.8))},
-		{"names": ["Floor"], "zone": LOBBY, "mat": ArtPalette.surface("floor_tile", Color(0.85, 0.86, 0.84))},
-		{"names": ["Wall_"], "zone": BAY, "mat": ArtPalette.surface("concrete", Color(0.85, 0.85, 0.82))},
-		{"names": ["Wall_"], "zone": HALL, "mat": concrete},
+		{"names": ["Floor_hall", "Floor_lobby_hall"], "mat": ArtPalette.surface("concrete", Color(0.72, 0.86, 0.8))},  # epoxy
+		{"names": ["Floor_booth"], "mat": ArtPalette.surface("floor_tile", Color(0.95, 0.95, 1.0))},  # raised floor
+		{"names": ["Floor_bay"], "mat": ArtPalette.surface("concrete", Color(0.8, 0.8, 0.8))},
+		{"names": ["Floor_lobby"] + UTILITIES.map(func(r): return "Floor_" + r), "mat": tile},
+		{"names": ["Floor_"], "mat": sealed},
+		{"names": ["Wall_bay", "Wall_battery"], "mat": ArtPalette.surface("concrete", Color(0.85, 0.85, 0.82))},
+		{"names": ["Wall_hall", "Wall_lobby_hall"] + LABS.map(func(r): return "Wall_" + r) + ["Wall_hall_design", "Wall_cut_inner", "Wall_cut_assembly", "Wall_assembly_test"], "mat": concrete},
 		{"names": ["Wall_"], "mat": block},
-		{"names": ["Ceiling"], "zone": HALL, "mat": ArtPalette.surface("concrete", Color(0.7, 0.7, 0.7))},
-		{"names": ["Ceiling"], "zone": BAY, "mat": ArtPalette.surface("concrete", Color(0.75, 0.75, 0.75))},
+		{"names": ["Ceiling_hall", "Ceiling_bay"] + LABS.map(func(r): return "Ceiling_" + r), "mat": slab},
 		{"names": ["Ceiling"], "mat": ArtPalette.surface("ceiling_tile")},
 		{"names": ["ControlDesk"], "mat": ArtPalette.surface("laminate", Color(0.75, 0.75, 0.72))},
 		{"names": ["DoorWedge"], "mat": ArtPalette.flat(Color(0.55, 0.4, 0.22), 0.8)},
 	])
+	_skirting(dress, ["lobby"] + LABS + SIDE_ROOMS + UTILITIES + ["booth", "bay"], 0.1, null)
+	_skirting(dress, ["hall"], 0.12, ArtPalette.flat(Color(0.2, 0.22, 0.2), 0.7))
 	_lobby(dress)
 	_hall(level, dress)
 	_switchgear(level, dress)
@@ -91,11 +102,50 @@ static func _hide(geo: Node3D, node_name: String, near: Vector3) -> void:
 		ArtDress.hide_block(b)
 
 
+## A node under the dressing moved by `shift`: what's drawn under it with the old
+## layout's numbers lands where its room is now.
+static func _moved(dress: Node3D, node_name: String, shift: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = node_name
+	n.position = shift
+	dress.add_child(n)
+	return n
+
+
+## Skirting along every wall of `rooms` (PlantFloor, built by GridShell), on the
+## wall's face, stopping at each doorway's jambs.
+static func _skirting(dress: Node3D, rooms: Array, height: float, mat: Material) -> void:
+	if mat == null:
+		mat = ArtPalette.flat(ArtPalette.OFFICE_TRIM, 0.6)
+	for run in GridShell.runs(PlantFloor.cells(), PlantFloor.heights()):
+		if not rooms.has(run.room):
+			continue
+		var face: float = run.line + run.side * (GridShell.T + 0.01)
+		# Round a reflex corner it runs on to meet the next wall's skirting; at any
+		# other corner it stops inside the wall across its end (an end face on that
+		# wall's face would flicker).
+		var lo: float = run.from - 0.02 if run.reflex[0] else run.from + GridShell.T / 2.0
+		var hi: float = run.to + 0.02 if run.reflex[1] else run.to - GridShell.T / 2.0
+		for seg in GridShell.segments(lo, hi, height, GridShell.gaps_for(PlantFloor.DOORWAYS, run, height)):
+			if seg[2] > 0.0:
+				continue  # a lintel
+			var a: float = seg[0] + (0.005 if seg[0] > lo else 0.0)
+			var b: float = seg[1] - (0.005 if seg[1] < hi else 0.0)
+			if b - a < 0.05:
+				continue
+			var mid := (a + b) / 2.0
+			if run.axis == "x":
+				ArtDress.trim(dress, Vector3(mid, height / 2.0, face), Vector3(b - a, height, 0.02), mat)
+			else:
+				ArtDress.trim(dress, Vector3(face, height / 2.0, mid), Vector3(0.02, height, b - a), mat)
+
+
 # --- Lift lobby ------------------------------------------------------------------
 
 ## The lift lobby: steel lift doors with their call buttons dark, a fire notice.
 static func _lobby(dress: Node3D) -> void:
-	ArtDress.skirting(dress, PlantFloor.mid(PlantFloor.LOBBY), PlantFloor.box_size(PlantFloor.LOBBY, PlantFloor.height("lobby")), PlantFloor.floor_gaps("lobby"))
+	# The lifts' doors (drawn where the old lobby had them, 10 m nearer the hall).
+	var lifts := _moved(dress, "LobbyLifts", Vector3(0, 0, PlantFloor.LIFT_Z - 7.88))
 	var m := ArtMesh.new()
 	var frame := Color(0.62, 0.64, 0.66)
 	var leaf := Color(0.55, 0.57, 0.6)
@@ -110,9 +160,11 @@ static func _lobby(dress: Node3D) -> void:
 		m.box(Vector3(px, 1.1, 7.885), Vector3(0.12, 0.26, 0.02), frame)
 		for y in [1.04, 1.16]:
 			m.box(Vector3(px, y, 7.873), Vector3(0.04, 0.04, 0.01), Color(0.25, 0.25, 0.26))
-	# Through the way into the hall: a strip of yellow on the floor, and a kick plate.
-	m.box(Vector3(0, 0.003, 4.0), Vector3(2.4, 0.004, 0.2), ArtPalette.SAFETY_YELLOW)
-	m.commit(dress, "Lobby", true, 0.5, 0.4)
+	m.commit(lifts, "Lobby", true, 0.5, 0.4)
+	# Through the way into the hall: a strip of yellow on the floor.
+	var way := ArtMesh.new()
+	way.box(Vector3(0, 0.003, 4.0), Vector3(2.4, 0.004, 0.2), ArtPalette.SAFETY_YELLOW)
+	way.commit(dress, "LobbyWay", true, 0.5, 0.4)
 	ArtProps.fire_extinguisher(dress, Vector3(-3.5, 1.1, 4.11), 180)
 	ArtProps.poster(dress, Vector3(-2.3, 1.55, 4.11), 180,
 		"PLANT FLOOR\nHEARING PROTECTION\nBEYOND THIS POINT", Vector2(0.5, 0.4), Color(0.95, 0.85, 0.3), 22)
@@ -125,81 +177,89 @@ static func _lobby(dress: Node3D) -> void:
 ## bench, and the safety kit by the way in.
 static func _hall(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
-	ArtDress.skirting(dress, PlantFloor.mid(PlantFloor.HALL), PlantFloor.box_size(PlantFloor.HALL, PlantFloor.height("hall")), PlantFloor.floor_gaps("hall"),
-		0.12, ArtPalette.flat(Color(0.2, 0.22, 0.2), 0.7))
 	var m := ArtMesh.new()
 	var yellow := ArtPalette.SAFETY_YELLOW
-	# Walkway lines: in from the lobby, then along the hall to both doors.
+	# Walkway lines: in from the lobby, up the hall, and across to Design's door.
 	for x in [-1.3, 1.3]:
-		m.box(Vector3(x, 0.003, 1.0), Vector3(0.08, 0.004, 6.0), yellow)
-	for z in [-8.2, -2.2]:
-		m.box(Vector3(0, 0.003, z), Vector3(17.0, 0.004, 0.08), yellow)
-	# Hatched keep-out round the transformer.
-	var tx := Vector3(7.5, 0, 1.5)
+		m.box(Vector3(x, 0.003, -3.9), Vector3(0.08, 0.004, 11.8), yellow)
+	for z in [-12.2, -9.8]:
+		m.box(Vector3(-5.35, 0.003, z), Vector3(13.3, 0.004, 0.08), yellow)
+	# Hatched keep-out round the transformer, on its open (south) side.
+	var tx := Vector3(PlantFloor.at("transformer").x, 0, PlantFloor.at("transformer").z)
 	for sx in [-1.0, 1.0]:
-		m.box(tx + Vector3(sx * 1.9, 0.003, 0), Vector3(0.1, 0.004, 3.8), yellow)
-	m.box(tx + Vector3(0, 0.003, -1.9), Vector3(3.9, 0.004, 0.1), yellow)
+		m.box(tx + Vector3(sx * 1.9, 0.003, 0.05), Vector3(0.1, 0.004, 3.7), yellow)
+	m.box(tx + Vector3(0, 0.003, 1.9), Vector3(3.9, 0.004, 0.1), yellow)
 	for k in 8:
 		var stripe := Basis(Vector3.UP, deg_to_rad(45.0))
-		m.oriented_box(tx + Vector3(-1.7 + k * 0.48, 0.003, -1.72), Vector3(0.08, 0.004, 0.36), Color(0.12, 0.12, 0.1), stripe)
+		m.oriented_box(tx + Vector3(-1.7 + k * 0.48, 0.003, 1.72), Vector3(0.08, 0.004, 0.36), Color(0.12, 0.12, 0.1), stripe)
 	m.commit(dress, "HallFloor", false, 0.6)
 	_transformer(level, dress, tx)
 	# Ladder trays with their cables on the greybox trays' colliders.
 	var trays := ArtMesh.new()
-	for z in [-6.5, -1.0]:
-		_hide(geo, "CableTray", Vector3(0, 4.6, z))
+	var tray_x := PlantFloor.CABLE_TRAY_X
+	var half := PlantFloor.CABLE_TRAY_LEN / 2.0
+	for z in PlantFloor.CABLE_TRAY_Z:
+		_hide(geo, "CableTray", Vector3(tray_x, 4.6, z))
 		for side in [-0.28, 0.28]:
-			trays.box(Vector3(0, 4.62, z + side), Vector3(18, 0.1, 0.03), STEEL)
-		for k in 37:
-			trays.box(Vector3(-9.0 + k * 0.5, 4.56, z), Vector3(0.03, 0.02, 0.56), STEEL)
+			trays.box(Vector3(tray_x, 4.62, z + side), Vector3(PlantFloor.CABLE_TRAY_LEN, 0.1, 0.03), STEEL)
+		for k in int(PlantFloor.CABLE_TRAY_LEN / 0.5) - 1:
+			trays.box(Vector3(tray_x - half + 0.5 + k * 0.5, 4.56, z), Vector3(0.03, 0.02, 0.56), STEEL)
 		for c in 6:
 			var cz: float = z - 0.2 + c * 0.08
-			trays.rod(Vector3(-9.0, 4.62, cz), Vector3(9.0, 4.62, cz), 0.03, CABLE if c % 3 else Color(0.45, 0.12, 0.08), 6)
-		for x in [-8.0, -2.0, 4.0]:
+			trays.rod(Vector3(tray_x - half + 0.5, 4.62, cz), Vector3(tray_x + half - 0.5, 4.62, cz), 0.03, CABLE if c % 3 else Color(0.45, 0.12, 0.08), 6)
+		for x in [-8.0, -3.0, 2.0]:
 			trays.box(Vector3(x, 5.32, z), Vector3(0.04, 1.36, 0.04), STEEL)  # hangers from the slab
 	# The supply duct, galvanised, between the trays; and conduit along the walls.
 	var galv := Color(0.62, 0.64, 0.66)
-	trays.box(Vector3(0, 5.45, -3.75), Vector3(19.8, 0.7, 1.0), galv)
-	for k in 10:
-		trays.box(Vector3(-9.0 + k * 2.0, 5.45, -3.75), Vector3(0.05, 0.74, 1.04), galv.darkened(0.12))
-	for z in [-3.0, 1.0]:
-		trays.box(Vector3(0, 5.08, z - 0.75), Vector3(0.6, 0.04, 0.4), Color(0.25, 0.25, 0.27))  # supply grilles
+	var duct_z := (PlantFloor.CABLE_TRAY_Z[0] + PlantFloor.CABLE_TRAY_Z[1]) / 2.0
+	trays.box(Vector3(tray_x, 5.45, duct_z), Vector3(PlantFloor.CABLE_TRAY_LEN + 0.5, 0.7, 1.0), galv)
+	for k in 7:
+		trays.box(Vector3(tray_x - 6.0 + k * 2.0, 5.45, duct_z), Vector3(0.05, 0.74, 1.04), galv.darkened(0.12))
+	for x in [-6.0, 0.0]:
+		trays.box(Vector3(x, 5.08, duct_z), Vector3(0.6, 0.04, 0.4), Color(0.25, 0.25, 0.27))  # supply grilles
 	for y in [3.9, 4.05]:
-		trays.rod(Vector3(9.88, y, -9.6), Vector3(9.88, y, 3.6), 0.025, galv, 6)
-		trays.rod(Vector3(-9.6, y + 0.4, 3.88), Vector3(9.6, y + 0.4, 3.88), 0.025, galv, 6)
+		trays.rod(Vector3(3.88, y, -17.6), Vector3(3.88, y, -10.4), 0.025, galv, 6)
+		trays.rod(Vector3(-9.6, y + 0.4, 1.88), Vector3(3.6, y + 0.4, 1.88), 0.025, galv, 6)
 	trays.commit(dress, "Overhead", true, 0.45, 0.5)
 	# The maintenance bench: a steel workbench with a vice, a parts tray and a
 	# pegboard along its back edge (the terminal's front stays clear).
-	var bench := _block(geo, "MaintDesk", Vector3(-6, 0.5, 1.6))
+	var desk_at := PlantFloor.at("maint_desk")
+	var bench := _block(geo, "MaintDesk", desk_at)
 	if bench:
 		ArtDress.table_look(bench, ArtPalette.surface("metal", Color(0.8, 0.82, 0.8)), ArtPalette.flat(Color(0.25, 0.3, 0.28), 0.5, 0.5), 0.05)
 	var kit := ArtMesh.new()
-	kit.box(Vector3(-7.0, 1.04, 1.4), Vector3(0.14, 0.08, 0.1), Color(0.2, 0.35, 0.55))  # the vice
-	kit.box(Vector3(-7.0, 1.1, 1.4), Vector3(0.2, 0.04, 0.06), Color(0.2, 0.35, 0.55))
-	kit.box(Vector3(-4.95, 1.03, 1.4), Vector3(0.4, 0.06, 0.25), Color(0.65, 0.15, 0.1))  # parts tray
+	var bz := desk_at.z  # the old bench's numbers, at its z of 1.6
+	kit.box(Vector3(-7.0, 1.04, bz - 0.2), Vector3(0.14, 0.08, 0.1), Color(0.2, 0.35, 0.55))  # the vice
+	kit.box(Vector3(-7.0, 1.1, bz - 0.2), Vector3(0.2, 0.04, 0.06), Color(0.2, 0.35, 0.55))
+	kit.box(Vector3(-4.95, 1.03, bz - 0.2), Vector3(0.4, 0.06, 0.25), Color(0.65, 0.15, 0.1))  # parts tray
 	for k in 5:
-		kit.rod(Vector3(-5.1 + k * 0.07, 1.06, 1.4), Vector3(-5.1 + k * 0.07, 1.09, 1.4), 0.012, Color(0.7, 0.62, 0.35), 6, true)
-	kit.box(Vector3(-5.4, 1.45, 1.22), Vector3(1.2, 0.7, 0.02), Color(0.45, 0.34, 0.22))  # the pegboard, beside the screen
+		kit.rod(Vector3(-5.1 + k * 0.07, 1.06, bz - 0.2), Vector3(-5.1 + k * 0.07, 1.09, bz - 0.2), 0.012, Color(0.7, 0.62, 0.35), 6, true)
+	kit.box(Vector3(-5.4, 1.45, bz - 0.38), Vector3(1.2, 0.7, 0.02), Color(0.45, 0.34, 0.22))  # the pegboard, beside the screen
 	for k in 4:
-		kit.box(Vector3(-5.85 + k * 0.3, 1.42 + (k % 2) * 0.12, 1.24), Vector3(0.04, 0.22, 0.02), Color(0.2, 0.2, 0.22))
+		kit.box(Vector3(-5.85 + k * 0.3, 1.42 + (k % 2) * 0.12, bz - 0.36), Vector3(0.04, 0.22, 0.02), Color(0.2, 0.2, 0.22))
 	kit.commit(dress, "Bench", true, 0.5, 0.3)
 	# Safety kit by the way in: an eyewash station, hard hats on hooks, an extinguisher.
 	var safe := ArtMesh.new()
-	safe.box(Vector3(-2.2, 1.4, 3.86), Vector3(0.5, 0.6, 0.18), Color(0.2, 0.55, 0.3))
-	safe.box(Vector3(-2.2, 1.78, 3.86), Vector3(0.5, 0.12, 0.2), Color(0.95, 0.95, 0.9))
+	safe.box(Vector3(-2.2, 1.4, 1.86), Vector3(0.5, 0.6, 0.18), Color(0.2, 0.55, 0.3))
+	safe.box(Vector3(-2.2, 1.78, 1.86), Vector3(0.5, 0.12, 0.2), Color(0.95, 0.95, 0.9))
 	for k in 3:
-		var hat := Vector3(2.0 + k * 0.4, 1.7, 3.84)
+		var hat := Vector3(2.0 + k * 0.4, 1.7, 1.84)
 		safe.box(hat + Vector3(0, 0.08, 0), Vector3(0.02, 0.02, 0.08), STEEL)
 		safe.rod(hat + Vector3(0, -0.02, -0.12), hat + Vector3(0, 0.08, -0.12), 0.13, [ArtPalette.SAFETY_YELLOW, Color(0.95, 0.95, 0.92), ArtPalette.SAFETY_YELLOW][k], 10, true)
 	safe.commit(dress, "SafetyKit", true, 0.5)
-	ArtProps.fire_extinguisher(dress, Vector3(-3.2, 1.1, 3.89), 0)
-	ArtProps.poster(dress, Vector3(4.0, 1.6, 3.885), 180, "DANGER\nHIGH VOLTAGE\n\nAUTHORISED PERSONS ONLY", Vector2(0.45, 0.6), Color(0.95, 0.95, 0.92), 22)
-	ArtProps.poster(dress, Vector3(9.885, 2.2, -4.0), -90, "ARC FLASH HAZARD\n\nPPE REQUIRED\nCAT 2", Vector2(0.4, 0.5), Color(0.95, 0.6, 0.15), 22)
+	ArtProps.fire_extinguisher(dress, Vector3(-3.2, 1.1, 1.89), 0)
+	ArtProps.poster(dress, Vector3(-4.3, 1.6, 1.885), 180, "DANGER\nHIGH VOLTAGE\n\nAUTHORISED PERSONS ONLY", Vector2(0.45, 0.6), Color(0.95, 0.95, 0.92), 22)
+	ArtProps.poster(dress, Vector3(3.885, 2.2, -11.0), -90, "ARC FLASH HAZARD\n\nPPE REQUIRED\nCAT 2", Vector2(0.4, 0.5), Color(0.95, 0.6, 0.15), 22)
 
 
-## The transformer: a dry-type unit, louvred, in a mesh cage on its keep-out.
-static func _transformer(level: LevelBase, dress: Node3D, at: Vector3) -> void:
-	_hide(level.geo, "Transformer", at + Vector3(0, 1.2, 0))
+## The transformer: a dry-type unit, louvred, in a mesh cage on its keep-out, its
+## cables up to the nearer tray. Drawn facing south, into the hall.
+static func _transformer(level: LevelBase, dress: Node3D, place: Vector3) -> void:
+	_hide(level.geo, "Transformer", place + Vector3(0, 1.2, 0))
+	var holder := _moved(dress, "TransformerAt", place)
+	holder.rotation_degrees.y = 180.0
+	var at := Vector3.ZERO
+	var to_tray := PlantFloor.CABLE_TRAY_Z[0] - place.z  # how far south the tray is
 	var m := ArtMesh.new()
 	var green := Color(0.3, 0.38, 0.33)
 	m.box(at + Vector3(0, 0.05, 0), Vector3(2.4, 0.1, 2.4), DARK)  # plinth
@@ -210,7 +270,7 @@ static func _transformer(level: LevelBase, dress: Node3D, at: Vector3) -> void:
 	for x in [-0.6, 0.0, 0.6]:
 		m.rod(at + Vector3(x, 2.0, 0), at + Vector3(x, 2.3, 0), 0.06, Color(0.75, 0.72, 0.62), 8, true)  # bushings
 		m.rod(at + Vector3(x, 2.3, 0), at + Vector3(x, 4.48, 0), 0.03, CABLE, 6)  # up to the tray
-		m.rod(at + Vector3(x, 4.48, 0), at + Vector3(x, 4.48, -2.5), 0.03, CABLE, 6)
+		m.rod(at + Vector3(x, 4.48, 0), at + Vector3(x, 4.48, -to_tray), 0.03, CABLE, 6)
 	# The cage: posts, a top rail and mesh panels (thin wires both ways).
 	var cage := 1.5
 	for sx in [-1.0, 1.0]:
@@ -223,7 +283,7 @@ static func _transformer(level: LevelBase, dress: Node3D, at: Vector3) -> void:
 			m.oriented_box(at + b * Vector3(-cage + 0.2 * k, 1.2, -cage), Vector3(0.008, 2.3, 0.008), STEEL.darkened(0.2), b)
 		for k in 12:
 			m.oriented_box(at + b * Vector3(0, 0.1 + 0.2 * k, -cage), Vector3(cage * 2, 0.008, 0.008), STEEL.darkened(0.2), b)
-	m.commit(dress, "Transformer", true, 0.55, 0.35)
+	m.commit(holder, "Transformer", true, 0.55, 0.35)
 
 
 # --- Breaker lineup -------------------------------------------------------------------
@@ -233,17 +293,18 @@ static func _transformer(level: LevelBase, dress: Node3D, at: Vector3) -> void:
 ## with its handle and a rating label. The lamps and labels stay the level's.
 static func _switchgear(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
-	_hide(geo, "PanelBack", Vector3(-9.7, 1.9, -4.75))
+	var back := PlantFloor.at("panel_back")
+	_hide(geo, "PanelBack", back)
 	var m := ArtMesh.new()
 	var x := -9.75
-	m.box(Vector3(x, 1.6, -4.75), Vector3(0.2, 3.2, 7.2), CABINET, 0.0, ["-x"])
+	m.box(Vector3(x, 1.6, back.z), Vector3(0.2, 3.2, 7.2), CABINET, 0.0, ["-x"])
 	for k in 7:
-		var z := -8.25 + k * 1.0 + 0.5
+		var z := back.z - 3.5 + k * 1.0 + 0.5
 		m.box(Vector3(x + 0.105, 1.6, z - 0.5), Vector3(0.01, 3.1, 0.02), CABINET.darkened(0.25))  # cabinet seams
 		for v in 4:
 			m.box(Vector3(x + 0.105, 0.2 + v * 0.05, z), Vector3(0.01, 0.015, 0.6), CABINET.darkened(0.35))  # kick vents
-	m.box(Vector3(x + 0.02, 3.35, -4.75), Vector3(0.3, 0.25, 7.2), CABINET.darkened(0.1))  # bus duct
-	m.box(Vector3(x + 0.15, 3.35, -4.75), Vector3(0.02, 0.02, 7.2), CABINET.darkened(0.3))
+	m.box(Vector3(x + 0.02, 3.35, back.z), Vector3(0.3, 0.25, 7.2), CABINET.darkened(0.1))  # bus duct
+	m.box(Vector3(x + 0.15, 3.35, back.z), Vector3(0.02, 0.02, 7.2), CABINET.darkened(0.3))
 	for b in geo.get_children():
 		if b is StaticBody3D and String(b.name).begins_with("Breaker"):
 			ArtDress.hide_block(b)
@@ -263,16 +324,18 @@ static func _switchgear(level: LevelBase, dress: Node3D) -> void:
 static func _gantry(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
 	var z := GANTRY_Z
-	_hide(geo, "GantryRail", Vector3(0, 5.85, z))
+	var rail := PlantFloor.GANTRY_RAIL
+	var length := PlantFloor.GANTRY_RAIL_LEN
+	_hide(geo, "GantryRail", rail)
 	var m := ArtMesh.new()
 	var beam := Color(0.75, 0.6, 0.15)
-	m.box(Vector3(0, 5.94, z), Vector3(19.5, 0.03, 0.3), beam)
-	m.box(Vector3(0, 5.76, z), Vector3(19.5, 0.03, 0.3), beam)
-	m.box(Vector3(0, 5.85, z), Vector3(19.5, 0.16, 0.03), beam)
-	for x in [-9.7, 9.7]:
+	m.box(Vector3(rail.x, 5.94, z), Vector3(length, 0.03, 0.3), beam)
+	m.box(Vector3(rail.x, 5.76, z), Vector3(length, 0.03, 0.3), beam)
+	m.box(Vector3(rail.x, 5.85, z), Vector3(length, 0.16, 0.03), beam)
+	for x in [rail.x - length / 2 + 0.05, rail.x + length / 2 - 0.05]:
 		m.box(Vector3(x, 5.85, z), Vector3(0.1, 0.25, 0.32), Color(0.75, 0.15, 0.1))  # end stops
-	for k in 20:
-		var cx := -9.3 + k * 0.98
+	for k in int((length - 0.8) / 0.98):
+		var cx := rail.x - length / 2 + 0.4 + k * 0.98
 		m.rod(Vector3(cx, 5.74, z + 0.22), Vector3(cx + 0.49, 5.5, z + 0.22), 0.015, CABLE, 4)  # festoon loops
 		m.rod(Vector3(cx + 0.49, 5.5, z + 0.22), Vector3(cx + 0.98, 5.74, z + 0.22), 0.015, CABLE, 4)
 	m.commit(dress, "GantryRail", true, 0.5, 0.5)
@@ -317,6 +380,8 @@ static func _gantry(level: LevelBase, dress: Node3D) -> void:
 ## lifts, the mimic board of the tower's doors and shafts, a phone, the chair.
 static func _control_room(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
+	var shift := PlantFloor.BOOTH_SHIFT
+	var room := _moved(dress, "Booth", shift)
 	var m := ArtMesh.new()
 	# Raised floor: tile seams.
 	for k in 13:
@@ -344,12 +409,12 @@ static func _control_room(level: LevelBase, dress: Node3D) -> void:
 			m.box(Vector3(wall + 0.022, y + 0.09, -15.4 + door * 0.45), Vector3(0.006, 0.05, 0.05), Color(0.35, 0.12, 0.1))
 	for shaft in 3:
 		m.box(Vector3(wall + 0.02, 1.9, -12.7 + shaft * 0.25), Vector3(0.006, 1.45, 0.012), Color(0.8, 0.8, 0.75))
-	m.commit(dress, "ControlRoom", true, 0.45, 0.3)
-	ArtProps.poster(dress, Vector3(wall + 0.03, 2.9, -14.0), -90, "HALCYON TOWER  -  DOORS AND LIFTS", Vector2(2.4, 0.2), Color(0.18, 0.22, 0.2), 30)
+	m.commit(room, "ControlRoom", true, 0.45, 0.3)
+	ArtProps.poster(room, Vector3(wall + 0.03, 2.9, -14.0), -90, "HALCYON TOWER  -  DOORS AND LIFTS", Vector2(2.4, 0.2), Color(0.18, 0.22, 0.2), 30)
 	# The relay cabinets for the three lifts, on the greybox cabinets' colliders.
 	var cab := ArtMesh.new()
 	for z in [-16.5, -14.5, -12.5]:
-		_hide(geo, "LiftController", Vector3(9.5, 1.1, z))
+		_hide(geo, "LiftController", shift + Vector3(9.5, 1.1, z))
 		cab.box(Vector3(9.5, 1.1, z), Vector3(0.8, 2.2, 1.56), Color(0.45, 0.47, 0.5), 0.0, ["bottom"])
 		for side in [-1.0, 1.0]:
 			cab.box(Vector3(9.09, 1.15, z + side * 0.385), Vector3(0.02, 1.9, 0.74), Color(0.5, 0.52, 0.55))
@@ -357,10 +422,10 @@ static func _control_room(level: LevelBase, dress: Node3D) -> void:
 		for v in 6:
 			cab.box(Vector3(9.075, 1.85 + v * 0.04, z), Vector3(0.006, 0.015, 1.3), Color(0.3, 0.32, 0.34))
 		cab.box(Vector3(9.08, 1.55, z - 0.4), Vector3(0.004, 0.12, 0.3), Color(0.92, 0.9, 0.82))  # its nameplate
-	cab.commit(dress, "LiftCabinets", true, 0.5, 0.4)
-	_hide(geo, "Corkboard", Vector3(7.9, 1.6, -17.92))
-	ArtProps.corkboard(dress, Vector3(7.9, 1.6, -17.92), 0, Vector2(1.8, 1.0))
-	ArtDress.visual_only(ArtProps.office_chair(dress, Vector3(6.2, 0, -15.6), 0))  # pulled up to the controller's desk
+	cab.commit(room, "LiftCabinets", true, 0.5, 0.4)
+	_hide(geo, "Corkboard", shift + Vector3(7.9, 1.6, -17.92))
+	ArtProps.corkboard(room, Vector3(7.9, 1.6, -17.92), 0, Vector2(1.8, 1.0))
+	ArtDress.visual_only(ArtProps.office_chair(room, Vector3(6.2, 0, -15.6), 0))  # pulled up to the controller's desk
 
 
 # --- Charging bay -----------------------------------------------------------------------
@@ -370,10 +435,13 @@ static func _control_room(level: LevelBase, dress: Node3D) -> void:
 ## night guard where it left him.
 static func _bay(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
-	_hide(geo, "Cradle", Vector3(-5, 0.2, -17.2))
-	_hide(geo, "Charger", Vector3(-5, 1.6, -17.8))
+	# Its back wall (the cradle, the charger) is the old bay's, moved whole.
+	var shift := PlantFloor.BAY_BACK_SHIFT
+	var back := _moved(dress, "BayBack", shift)
+	_hide(geo, "Cradle", PlantFloor.at("cradle"))
+	_hide(geo, "Charger", PlantFloor.at("charger"))
 	var m := ArtMesh.new()
-	var home := CUSTODIAN_HOME
+	var home := CUSTODIAN_HOME - shift
 	# The dock plate, striped round, with contact rails where the base sits.
 	m.box(Vector3(-5, 0.01, -16.6), Vector3(3.0, 0.02, 2.6), Color(0.3, 0.3, 0.32))
 	for k in 14:
@@ -395,32 +463,39 @@ static func _bay(level: LevelBase, dress: Node3D) -> void:
 	m.box(Vector3(-5, 1.2, -17.64), Vector3(0.8, 0.04, 0.02), ArtPalette.SAFETY_YELLOW)
 	for x in [-0.45, 0.45]:
 		m.rod(Vector3(-5 + x, 0.8, -17.66), Vector3(-5 + x * 0.8, 0.35, -17.45), 0.045, CABLE, 6)
-	# A parts rack against the east wall, with spare arm segments and drums.
-	var rack := Vector3(-0.6, 0, -15.5)
+	m.commit(back, "Bay", true, 0.55, 0.35)
+	# A parts rack against the wall by the test cell, with spare arm segments and drums.
+	var r := ArtMesh.new()
+	var rack := Vector3(25.6, 0, -19.0)
 	for y in [0.3, 0.9, 1.5]:
-		m.box(rack + Vector3(0, y, 0), Vector3(0.6, 0.04, 2.0), STEEL)
+		r.box(rack + Vector3(0, y, 0), Vector3(0.6, 0.04, 2.0), STEEL)
 	for sz in [-0.95, 0.95]:
 		for sx in [-0.27, 0.27]:
-			m.box(rack + Vector3(sx, 0.9, sz), Vector3(0.04, 1.8, 0.04), STEEL)
-	m.box(rack + Vector3(0, 0.37, -0.4), Vector3(0.2, 0.1, 1.0), Color(0.78, 0.6, 0.16))  # a spare arm segment
+			r.box(rack + Vector3(sx, 0.9, sz), Vector3(0.04, 1.8, 0.04), STEEL)
+	r.box(rack + Vector3(0, 0.37, -0.4), Vector3(0.2, 0.1, 1.0), Color(0.78, 0.6, 0.16))  # a spare arm segment
 	for k in 3:
-		m.rod(rack + Vector3(0, 0.92, -0.6 + k * 0.5), rack + Vector3(0, 1.28, -0.6 + k * 0.5), 0.17, Color(0.25, 0.32, 0.45), 10, true)
-	# Drag marks on the floor from the doorway to the dock.
-	for k in 7:
-		m.box(Vector3(-5.2 + (k % 2) * 0.4, 0.003, -11.0 - k * 0.6), Vector3(0.08, 0.004, 0.5), Color(0.15, 0.14, 0.13), (k % 3 - 1) * 6.0)
-	m.commit(dress, "Bay", true, 0.55, 0.35)
-	var desk := _block(geo, "BayDesk", Vector3(-1.2, 0.5, -11.2))
+		r.rod(rack + Vector3(0, 0.92, -0.6 + k * 0.5), rack + Vector3(0, 1.28, -0.6 + k * 0.5), 0.17, Color(0.25, 0.32, 0.45), 10, true)
+	# Drag marks on the floor from the roll-up door to the dock.
+	var from := Vector3(PlantFloor.BAY_DOOR_AT.x, 0.003, PlantFloor.BAY_DOOR_AT.z - 1.0)
+	var to := Vector3(CUSTODIAN_HOME.x, 0.003, CUSTODIAN_HOME.z + 1.4)
+	var yaw := rad_to_deg(atan2(to.x - from.x, to.z - from.z))
+	for k in 12:
+		var at := from.lerp(to, k / 11.0) + Vector3((k % 2) * 0.4 - 0.2, 0, 0)
+		r.box(at, Vector3(0.08, 0.004, 0.5), Color(0.15, 0.14, 0.13), yaw + (k % 3 - 1) * 6.0)
+	r.commit(dress, "BayRack", true, 0.55, 0.35)
+	var desk := _block(geo, "BayDesk", PlantFloor.at("bay_desk"))
 	if desk:
 		ArtDress.table_look(desk, ArtPalette.surface("metal", Color(0.75, 0.77, 0.78)), ArtPalette.flat(Color(0.22, 0.22, 0.24), 0.5, 0.5), 0.05)
-	ArtProps.poster(dress, Vector3(-9.885, 1.7, -12.5), 90, "CUSTODIAN UNIT C-10\nCHARGE CYCLE 6 H\n\nKEEP CLEAR OF\nDOCK WHILE ARMED", Vector2(0.5, 0.55), Color(0.95, 0.95, 0.92), 20)
-	_night_guard(level, dress)
+	ArtProps.poster(dress, Vector3(16.115, 1.7, -17.6), 90, "CUSTODIAN UNIT C-10\nCHARGE CYCLE 6 H\n\nKEEP CLEAR OF\nDOCK WHILE ARMED", Vector2(0.5, 0.55), Color(0.95, 0.95, 0.92), 20)
+	_night_guard(level, back)
 
 
-## The night guard it took on Tuesday, on his back behind the cradle.
+## The night guard it took on Tuesday, on his back behind the cradle (drawn under
+## the bay's back wall's node, at the old bay's numbers).
 static func _night_guard(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
-	_hide(geo, "NightGuardHead", Vector3(-8.6, 0.2, -15.6))
-	_hide(geo, "NightGuard", Vector3(-8.6, 0.15, -16.6))
+	_hide(geo, "NightGuardHead", PlantFloor.at("night_guard_head"))
+	_hide(geo, "NightGuard", PlantFloor.at("night_guard"))
 	var holder := Node3D.new()
 	holder.name = "NightGuard"
 	holder.position = Vector3(-8.6, 0, -16.45)

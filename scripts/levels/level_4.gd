@@ -21,8 +21,8 @@ extends LevelBase
 ##               it's wrong (the wing was quietly put back into use). Opening it is
 ##               the accident: the entities get out, the Custodian leaves its bay,
 ##               WARDEN announces Containment protocol Epsilon, and STAIR 1 releases.
-##      gantry   the control room's second way in: the gantry arm on the hall's ceiling
-##               rail, moved by UPDATE to the bay under the high access panel. Then a
+##      gantry   the control room's second way in: the gantry arm on the demonstration
+##               room's ceiling rail, moved by UPDATE to the bay under the high access panel. Then a
 ##               teammate's shoulders from its platform (fast), or raise it and climb
 ##               its mast (solo), or move and raise in one row change (advanced).
 ##   4. lockout  optional, under pressure: lock out the charging bay's breaker
@@ -44,16 +44,23 @@ extends LevelBase
 ## Every line players read is a draft in plan/approvals/l4-text.md until Augustine
 ## approves it word for word.
 ##
-## Layout (level space, north is -z):
-##   lift lobby       x -4..4,   z 4..8     stairs in (west wall), stairs down (east wall)
-##   switchgear hall  x -10..10, z -10..4   breaker panel on the west wall, the plant
-##                                          maintenance terminal, a 6 m ceiling, the
-##                                          gantry's rail along the north wall
-##   control room     x 2..10,   z -18..-10 the door and lift controller, its clipboard;
-##                                          the access panel high in its south wall
-##   charging bay     x -10..0,  z -18..-10 the Custodian's, behind a sealed roll-up door;
+## Layout (level space, north is -z): layout C1 v2 (plan/floor-10/c1-v2.md), its rooms,
+## doorways and named places in PlantFloor, built by GridShell:
+##   lift lobby       x -8..8,   z 6..18    stairs in (west wall), stairs down (east wall),
+##                                          the bosses' door into the demonstration room
+##   switchgear hall  x -10..4,  z -18..2   breaker panel on the west wall, the plant
+##                                          maintenance terminal, a 6 m ceiling; the
+##                                          restrooms, kitchen, lockers and office off it
+##   the labs         Design, the cut shop, assembly and the test cell, round the
+##                    west and north, each a door on from the last, with side rooms
+##   charging bay     x 16..32,  z -22..-2  the Custodian's, behind a sealed roll-up door;
 ##                                          its own panel terminal, and the night guard
-##                                          it took on Tuesday
+##   demonstration    x 14..30,  z -2..20   the gantry's rail along the control booth's
+##   room                                   south wall, the access panel high in it
+##   control booth    x 20..28,  z 0..8     door and lift control: the controller, its
+##                                          clipboard (the old control room, moved whole)
+## The Custodian's passages run between the rooms; until they're built their cavities
+## are solid.
 ##
 ## The ground floor is rebuilt here, in this wing, where Level 0's lobby stands in the
 ## World (Level 0's own wing is long unloaded by now): its lift hall, the corridor and
@@ -202,7 +209,7 @@ const W5 := ["42501?? That's the new policy.", "No more SELECT * on its own.", "
 ## The building engineer's sticky over the plant workshop's bench, off the route
 ## (U69): the cap is a setting in a table. Nothing else points at it.
 const RO_STICKY := ["After hours, Security caps our", "terminals at 20 rows. Can't check", "the whole building's lights like that.", "It's just a setting, in a table", "they forgot to hide.", "Put it back before you leave!   - R.O."]
-## The plant workshop's bench, on the hall's east wall (level space).
+## The plant workshop's bench, in the cut shop (level space).
 const WORKSHOP_AT: Vector3 = PlantFloor.PLACES["workshop"][0]
 ## Lifting a terminal's cap past 20 (U72): a secret, for whoever typed it.
 const LIFT_SECRET := "secret:security_through_obscurity"
@@ -276,7 +283,7 @@ const LOCKOUT_LINES := [
 	"2. A second person reads it back at the panel it covers within 45 seconds, or it lapses.",
 	"A locked-out breaker stays off until Facilities clears it.",
 ]
-## The gantry arm: its rail runs along the hall's north wall. Bay positions west to
+## The gantry arm: its rail runs along the control booth's south wall. Bay positions west to
 ## east (level space x); the bays are numbered from one end or the other (seeded),
 ## so the access panel over the east end is bay 4 or bay 1.
 const GANTRY_X := PlantFloor.GANTRY_X
@@ -333,7 +340,7 @@ const STAIR_OUT_AT := PlantFloor.STAIR_OUT_AT
 const PANEL_X := PlantFloor.PANEL_X
 const PANEL_Z0 := PlantFloor.PANEL_Z0
 const PANEL_PITCH := PlantFloor.PANEL_PITCH
-## The control room's and the bay's doors, in the hall's north wall.
+## The control booth's door and the bay's, both on the demonstration room.
 const CTRL_DOOR_AT := PlantFloor.CTRL_DOOR_AT
 const BAY_DOOR_AT := PlantFloor.BAY_DOOR_AT
 ## The control room and the bay, for tests and the art pass.
@@ -351,6 +358,12 @@ var data: Dictionary
 var maint: Terminal
 var controller: Terminal
 var stair_in: Door
+## The leaves in the labs' and side rooms' doors (PlantFloor.DOORWAYS), by doorway.
+var room_doors := {}
+## A layer no body collides with or looks along: what navigation alone bakes from.
+const NAV_ONLY_LAYER := 1 << 31
+## How much narrower navigation sees each doorway the Custodian can use, at each jamb.
+const NAV_COLLAR := 0.25
 var stair_out: Door
 var ctrl_door: Door
 var bay_door: Door
@@ -478,8 +491,8 @@ func build() -> void:
 	_make_puzzles()
 
 	var colors := {"floor": Color(0.3, 0.31, 0.3), "wall": Color(0.55, 0.56, 0.52)}
+	_build_shell(colors)
 	# Lift lobby: the dead lifts on the south wall, stairs either side.
-	_room("lobby", colors)
 	Greybox.label(geo, PlantFloor.at("floor_sign"), "10   PLANT", 56, Color(0.75, 0.75, 0.7), PlantFloor.yaw("floor_sign"))
 	for x in PlantFloor.LIFT_X:
 		# Its back runs just into the wall, so it never shares a face with the skirting.
@@ -728,15 +741,62 @@ func player_spawn(index: int) -> Transform3D:
 	return global_transform * Transform3D(spawn.basis, Stairwell.landing_slot(STAIR_IN_AT, PlantFloor.STAIR_IN_YAW, index))
 
 
-## One of floor 10's rooms (PlantFloor), with its doorways.
-func _room(name: String, colors: Dictionary) -> void:
-	var r: Rect2 = PlantFloor.rooms()[name]
-	Greybox.room(geo, PlantFloor.mid(r), PlantFloor.box_size(r, PlantFloor.height(name)), colors, PlantFloor.gaps(name))
+## Floor 10's rooms (PlantFloor, layout C1 v2), their doorways and door signs, and
+## a leaf in each side room's and lab's door. The doors in the building's doors
+## table (the booth's, the bay's) and STAIR 1's are hung where they're built.
+func _build_shell(colors: Dictionary) -> void:
+	var looks := {}
+	for room in PlantFloor.room_names():
+		looks[room] = colors
+	looks["hall"] = {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.32, 0.33, 0.33)}
+	looks["booth"] = {"floor": Color(0.25, 0.26, 0.28), "wall": colors.wall}
+	looks["bay"] = {"floor": Color(0.22, 0.23, 0.25), "wall": colors.wall.darkened(0.2)}
+	GridShell.build(geo, PlantFloor.cells(), PlantFloor.heights(), PlantFloor.DOORWAYS, looks)
+	for s in PlantFloor.SIGNS:
+		Greybox.label(geo, s[1], s[0], 40 if s[1].y > 2.6 else 28, Color(0.85, 0.85, 0.8), s[2]).name = "DoorSign"
+	for d in PlantFloor.DOORWAYS:
+		if d.kind in ["open", "db"]:
+			_nav_collars(d)
+		if d.kind != "door":
+			continue
+		var along_x: bool = d.axis == "x"
+		var at := PlantFloor.doorway_at(d) + Vector3(0, d.height / 2.0, 0)
+		var size := Vector3(d.width, d.height, 0.08) if along_x else Vector3(0.08, d.height, d.width)
+		var leaf := Door.create(self, "PLANT-" + d.name.to_upper(), at, size, Color(0.45, 0.46, 0.48))
+		leaf.make_hinged(Vector3(-d.width / 2.0, 0, 0) if along_x else Vector3(0, 0, -d.width / 2.0), 90.0)
+		# The side rooms are bare until they're furnished, and the labs' doors to the
+		# bay stay shut until it opens. The Custodian can't open a door, so its way
+		# round doesn't run through one: a block only navigation sees (it's on a
+		# layer nothing collides with), until the door opens.
+		leaf.locked = true
+		room_doors[d.name] = leaf
+		var stop := Greybox.box(geo, at, size + (Vector3(0, 0, 0.6) if along_x else Vector3(0.6, 0, 0)), Color.BLACK, "DoorNavStop")
+		stop.collision_layer = NAV_ONLY_LAYER
+		stop.collision_mask = 0
+		ArtDress.hide_block(stop)
+
+
+## The Custodian is a box, and it turns as it goes: rounding a doorway's jamb on the
+## line navigation gives it (half its width off the wall), its corner catches the
+## jamb and it sticks there. So navigation sees each doorway it can use a little
+## narrower than it is: a post at each jamb, on a layer nothing collides with.
+func _nav_collars(d: Dictionary) -> void:
+	var lines: Array = d.line.duplicate()
+	lines.sort()
+	var deep: float = lines[-1] - lines[0] + 2 * GridShell.T
+	var across: float = (lines[0] + lines[-1]) / 2.0
+	for side in [-1.0, 1.0]:
+		var along: float = d.at + side * (d.width / 2.0 - NAV_COLLAR / 2.0)
+		var at := Vector3(along, 1.0, across) if d.axis == "x" else Vector3(across, 1.0, along)
+		var size := Vector3(NAV_COLLAR, 2.0, deep) if d.axis == "x" else Vector3(deep, 2.0, NAV_COLLAR)
+		var post := Greybox.box(geo, at, size, Color.BLACK, "DoorNavCollar")
+		post.collision_layer = NAV_ONLY_LAYER
+		post.collision_mask = 0
+		ArtDress.hide_block(post)
 
 
 func _build_hall(colors: Dictionary) -> void:
 	# A tall plant room: ducts and cable trays above, the panel along the west wall.
-	_room("hall", {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.32, 0.33, 0.33)})
 	Greybox.label(geo, PlantFloor.at("hall_sign"), "PLANT 10  -  SWITCHGEAR", 48, Color(0.8, 0.8, 0.72), PlantFloor.yaw("hall_sign"))
 	# The breaker panel: one box per row of `breakers`, its label and a lamp on the
 	# front, and a paper tag hanging off any breaker with a note.
@@ -786,17 +846,16 @@ func _build_hall(colors: Dictionary) -> void:
 	wo.read_by.connect(func(_p):
 		sync.event("_ask_power")
 		sync.event("_book_huddle", ["easy_sql_update"]))
-	# Cable trays and ducts overhead, a transformer cage in the south-east corner.
-	# (Clear of the gantry's rail and anyone on its mast, along the north wall.)
+	# Cable trays and ducts overhead, a transformer cage in the north-west corner.
 	for z in PlantFloor.CABLE_TRAY_Z:
-		Greybox.box(geo, Vector3(0, 4.6, z), Vector3(18, 0.15, 0.6), Color(0.45, 0.45, 0.42), "CableTray")
+		Greybox.box(geo, Vector3(PlantFloor.CABLE_TRAY_X, 4.6, z), Vector3(PlantFloor.CABLE_TRAY_LEN, 0.15, 0.6), Color(0.45, 0.45, 0.42), "CableTray")
 	Greybox.box(geo, PlantFloor.at("transformer"), Vector3(3.0, 2.4, 3.0), Color(0.3, 0.34, 0.32), "Transformer")
 	Greybox.label(geo, PlantFloor.at("transformer_warning"), "DANGER  480V", 36, Color(0.9, 0.75, 0.1), PlantFloor.yaw("transformer_warning"))
 	_build_workshop()
 
 
-## The plant workshop, on the hall's east wall away from the walk to the control
-## room (the WORKSHOP breaker feeds its sockets): a bench, a pegboard over it, and
+## The plant workshop, in the cut shop's north-east corner (the WORKSHOP breaker
+## feeds its sockets): a bench, a pegboard over it, and
 ## on the pegboard the building engineer's sticky about the cap (U69).
 func _build_workshop() -> void:
 	var at := WORKSHOP_AT
@@ -806,7 +865,6 @@ func _build_workshop() -> void:
 	Document.place(geo, PlantFloor.at("engineers_sticky"), PlantFloor.yaw("engineers_sticky"), "Sticky note", RO_STICKY.map(func(l): return {"text": l, "hand": true}), false, "sticky").name = "EngineersSticky"
 
 func _build_control_room(colors: Dictionary) -> void:
-	_room("ctrl", {"floor": Color(0.25, 0.26, 0.28), "wall": colors.wall})
 	Greybox.label(geo, PlantFloor.at("ctrl_label"), "DOOR AND LIFT CONTROL", 32, Color(0.8, 0.8, 0.72), PlantFloor.yaw("ctrl_label"))
 	Document.place(geo, PlantFloor.at("ctrl_sign"), PlantFloor.yaw("ctrl_sign"), "Control room sign", CTRL_SIGN_LINES, false, "laminated", Vector2(0.3, 0.2))
 	# A powered sliding door: unlocked in the doors table, but no power to its actuator.
@@ -913,15 +971,14 @@ func _clipboard_lines() -> Array:
 
 
 func _build_bay(colors: Dictionary) -> void:
-	_room("bay", {"floor": Color(0.22, 0.23, 0.25), "wall": colors.wall.darkened(0.2)})
 	Greybox.label(geo, PlantFloor.at("bay_label"), "CHARGING BAY", 40, Color(0.85, 0.7, 0.2), PlantFloor.yaw("bay_label"))
 	Document.place(geo, PlantFloor.at("bay_sign"), PlantFloor.yaw("bay_sign"), "Bay sign", BAY_SIGN_LINES, false, "laminated", Vector2(0.3, 0.2))
 	bay_door = add_door("PLANT-BAY", BAY_DOOR_AT, PlantFloor.BAY_DOOR_SIZE)
 	# The charging cradle against the back wall.
 	Greybox.box(geo, PlantFloor.at("cradle"), Vector3(2.4, 0.4, 1.2), Color(0.2, 0.2, 0.22), "Cradle")
 	Greybox.box(geo, PlantFloor.at("charger"), Vector3(1.6, 2.4, 0.3), Color(0.25, 0.25, 0.28), "Charger")
-	# The bay's own panel, by the door: where a lockout is read back.
-	Greybox.box(geo, PlantFloor.at("bay_desk"), Vector3(1.2, 1.0, 0.7), Color(0.38, 0.38, 0.4), "BayDesk")
+	# The bay's own panel, just inside the door: where a lockout is read back.
+	Greybox.box(geo, PlantFloor.at("bay_desk"), Vector3(0.7, 1.0, 1.2), Color(0.38, 0.38, 0.4), "BayDesk")
 	bay_terminal = Terminal.spawn(geo, PlantFloor.at("bay_terminal"), PlantFloor.yaw("bay_terminal"), "BAY 10 PANEL", db, terminal_ui)
 	bay_terminal.name = "BayTerminal"
 	bay_terminal.puzzles = [readback_puzzle]
@@ -1635,14 +1692,15 @@ func _build_ground() -> void:
 # --- The gantry arm -------------------------------------------------------------------
 
 func _build_gantry() -> void:
-	# The rail along the hall's ceiling, the bays' plates on the north wall under it.
-	Greybox.box(geo, PlantFloor.GANTRY_RAIL, Vector3(19.5, 0.2, 0.35), Color(0.5, 0.45, 0.2), "GantryRail")
+	# The rail along the demonstration room's ceiling, the bays' plates on the booth's
+	# wall under it.
+	Greybox.box(geo, PlantFloor.GANTRY_RAIL, Vector3(PlantFloor.GANTRY_RAIL_LEN, 0.2, 0.35), Color(0.5, 0.45, 0.2), "GantryRail")
 	for bay in range(1, 5):
-		Greybox.label(geo, Vector3(_bay_x(bay), PlantFloor.GANTRY_PLATE_Y, PlantFloor.NORTH_WALL_Z), "BAY %d" % bay, 40, Color(0.9, 0.75, 0.1), 0)
+		Greybox.label(geo, Vector3(_bay_x(bay), PlantFloor.GANTRY_PLATE_Y, PlantFloor.GANTRY_WALL_Z), "BAY %d" % bay, 40, Color(0.9, 0.75, 0.1), 0)
 	var park_x := _bay_x(data.park_bay)
 	var lines := GANTRY_CARD.duplicate()
 	lines[2] = GANTRY_CARD[2] % [data.park_bay, data.hatch_bay]
-	var card := Document.place(geo, Vector3(park_x + (1.2 if park_x < 0 else -1.2), 1.6, PlantFloor.NORTH_WALL_Z), 180, "Gantry card", lines, false, "laminated", Vector2(0.3, 0.24))
+	var card := Document.place(geo, Vector3(park_x + (1.2 if park_x < PlantFloor.GANTRY_RAIL.x else -1.2), 1.6, PlantFloor.GANTRY_WALL_Z), 180, "Gantry card", lines, false, "laminated", Vector2(0.3, 0.24))
 	card.read_by.connect(func(_p): sync.event("_book_huddle", ["easy_sql_update"]))  # its UPDATE may be the first one read
 	# The carriage: a platform hung from the rail, with a mast to climb on its open side.
 	gantry = AnimatableBody3D.new()

@@ -1,0 +1,1 @@
+- **Changed:** floor 10 is rebuilt at twice the size as a working engineering floor: the switchgear hall now opens onto a chain of engineering labs with their own side rooms, restrooms, a kitchen and lockers, and door and lift control is now a booth in a showroom for the bosses.
