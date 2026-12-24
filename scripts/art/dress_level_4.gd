@@ -17,11 +17,12 @@ extends RefCounted
 ## along the hall's north wall stays clear for the gantry and whoever rides it.
 ## Papers on the walls are plant life, never hints.
 
-const LOBBY := AABB(Vector3(-3.9, -0.5, 4.1), Vector3(7.8, 3.5, 3.8))
-const HALL := AABB(Vector3(-9.9, -0.5, -9.9), Vector3(19.8, 7.0, 13.8))
-const CTRL := AABB(Vector3(2.1, -0.5, -17.9), Vector3(7.8, 6.0, 7.8))
-const BAY := AABB(Vector3(-9.9, -0.5, -17.9), Vector3(9.8, 4.0, 7.8))
-const DARK_CHECK := [LOBBY, HALL]
+# Each room's material zone (PlantFloor's rooms, 0.1 m in from their walls).
+static var LOBBY := PlantFloor.zone(PlantFloor.LOBBY, 3.0)
+static var HALL := PlantFloor.zone(PlantFloor.HALL, 6.5)
+static var CTRL := PlantFloor.zone(PlantFloor.CTRL, 5.5)
+static var BAY := PlantFloor.zone(PlantFloor.BAY, 3.5)
+static var DARK_CHECK := [LOBBY, HALL]
 
 const STEEL := Color(0.5, 0.52, 0.53)
 const CABINET := Color(0.62, 0.64, 0.6)  # ANSI 61 grey switchgear
@@ -29,12 +30,13 @@ const DARK := Color(0.12, 0.12, 0.13)
 const CABLE := Color(0.1, 0.1, 0.11)
 const CLIMB := Traversal.RUST  # what you can climb is this colour everywhere
 
-# Level 4's own spots (level_4.gd has no class name: it reads Game at parse time).
-const CTRL_DOOR_X := 6.0
-const BAY_DOOR_X := -5.0
-const GANTRY_Z := -9.3
-const GANTRY_HIGH := 3.65
-const CUSTODIAN_HOME := Vector3(-5, 0, -15.8)
+# Level 4's own spots, from PlantFloor (level_4.gd has no class name: it reads Game
+# at parse time).
+const CTRL_DOOR_X := PlantFloor.CTRL_DOOR_AT.x
+const BAY_DOOR_X := PlantFloor.BAY_DOOR_AT.x
+const GANTRY_Z := PlantFloor.GANTRY_Z
+const GANTRY_HIGH := PlantFloor.GANTRY_HIGH
+const CUSTODIAN_HOME: Vector3 = PlantFloor.PLACES["custodian_home"][0]
 const G_FRONT_AT := Vector3(0, 1.3, 6.95)
 
 
@@ -93,8 +95,7 @@ static func _hide(geo: Node3D, node_name: String, near: Vector3) -> void:
 
 ## The lift lobby: steel lift doors with their call buttons dark, a fire notice.
 static func _lobby(dress: Node3D) -> void:
-	ArtDress.skirting(dress, Vector3(0, 0, 6), Vector3(8, 3.2, 4), [
-		{"wall": "n", "at": 0.0, "width": 2.4}, {"wall": "w", "at": 0.0, "width": Stairwell.DOOR_W}, {"wall": "e", "at": 0.0, "width": Stairwell.DOOR_W}])
+	ArtDress.skirting(dress, PlantFloor.mid(PlantFloor.LOBBY), PlantFloor.box_size(PlantFloor.LOBBY, PlantFloor.height("lobby")), PlantFloor.floor_gaps("lobby"))
 	var m := ArtMesh.new()
 	var frame := Color(0.62, 0.64, 0.66)
 	var leaf := Color(0.55, 0.57, 0.6)
@@ -124,9 +125,8 @@ static func _lobby(dress: Node3D) -> void:
 ## bench, and the safety kit by the way in.
 static func _hall(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
-	ArtDress.skirting(dress, Vector3(0, 0, -3), Vector3(20, 6.0, 14), [
-		{"wall": "s", "at": 0.0, "width": 2.4}, {"wall": "n", "at": CTRL_DOOR_X, "width": 1.6},
-		{"wall": "n", "at": BAY_DOOR_X, "width": 3.0}], 0.12, ArtPalette.flat(Color(0.2, 0.22, 0.2), 0.7))
+	ArtDress.skirting(dress, PlantFloor.mid(PlantFloor.HALL), PlantFloor.box_size(PlantFloor.HALL, PlantFloor.height("hall")), PlantFloor.floor_gaps("hall"),
+		0.12, ArtPalette.flat(Color(0.2, 0.22, 0.2), 0.7))
 	var m := ArtMesh.new()
 	var yellow := ArtPalette.SAFETY_YELLOW
 	# Walkway lines: in from the lobby, then along the hall to both doors.
