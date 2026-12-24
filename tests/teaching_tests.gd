@@ -504,6 +504,16 @@ func _answer_query(p: Puzzle) -> String:
 	return p.solution_sql
 
 
+## Every statement of the exact-query tier, in order, when the answer takes more
+## than one (UPDATE the platform's bay, then raise it); else just the answer.
+func _answer_queries(p: Puzzle) -> Array:
+	var q := _answer_query(p)
+	if p.hints.is_empty() or p is RequestPuzzle or _shape(p) == "":
+		return [q]
+	var all: Array = queries_in(_plain(p.hints[-1])).filter(func(x): return not has_blank(x))
+	return all if all.size() > 1 and all[0] == q else [q]
+
+
 ## How many hints a player who only copies needs at most: the tier with the exact query.
 ## `.hint` names a spot in the building before its tiers (Puzzle.spots): a lost
 ## player asks, then goes where it says, reading the paper there or running
@@ -720,8 +730,13 @@ func check_ladder(ui: TerminalUI, p: Puzzle) -> void:
 	if FacilityAPI.is_request(q):
 		check(q.begins_with("GET /"), "%s: the exact-query hint is a request the player can type (%s)" % [p.id, q])
 	else:
+		# An answer in two statements (move the platform, then raise it) is typed in order.
+		var all := _answer_queries(p)
 		var on: FacilityDB = _scratch(ui.terminal.db) if FacilityDB.is_write(q) else ui.terminal.db
-		check(p.matches(on, on.execute(q)), "%s: the exact-query hint solves it (%s)" % [p.id, q])
+		var res := {}
+		for each in all:
+			res = on.execute(each)
+		check(p.matches(on, res), "%s: the exact-query hint solves it (%s)" % [p.id, " ".join(all)])
 	var missing := []
 	var lined: Array = []
 	for k in keywords_in(q):
