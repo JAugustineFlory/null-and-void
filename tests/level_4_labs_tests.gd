@@ -271,6 +271,13 @@ func _chain(run_seed: int) -> void:
 	check(_said(level.assembly_terminal, Level4Labs.PLATFORM_BOLTED % wp) and int(level.db.run_silent("SELECT COUNT(*) AS n FROM work_platforms")[0]["n"]) == 1, "%s: deleting it is refused" % where)
 	ui.run("UPDATE work_platforms SET raised = 0 WHERE id = '%s';" % wp)
 	check(await _until(func(): return level.work_platform.position.y < PlantFloor.PLATFORM_LOW + 0.05, 600), "%s: lowered, it comes back down" % where)
+	# The card's own example: the platform drives to the paint booth's bay, and SYSOP says so.
+	ui.run("UPDATE work_platforms SET bay = %d WHERE id = '%s';" % [d.paint_bay, wp])
+	await _frames(5)
+	check(not level.platform_puzzle.solved and int(level.db.run_silent("SELECT bay FROM work_platforms")[0]["bay"]) == d.paint_bay and _said(level.assembly_terminal, Level4Labs.TIPS.tip_paint_example),
+		"%s: the platform card's example sends it to the paint booth's bay, and SYSOP says that was the example" % where)
+	check(level.platform_puzzle.hints.all(func(h): return not h.contains("?")) and Level4Labs.bay_piece(d).blank == "enter_bay_number",
+		"%s: the platform's hints and its case blank name the bay (enter_bay_number), never a ?" % where)
 	var door_z: float = PlantFloor.HIGH_DOOR_Z
 	if run_seed % 2 == 1:
 		for q in _hint_queries(level.platform_puzzle.hints[-1]):

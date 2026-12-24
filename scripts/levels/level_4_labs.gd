@@ -66,6 +66,8 @@ const TIPS := {
 	"tip_last_week": "that's last week's job: it moved, but the cut shop's door waits on tonight's. tonight's job is at the top of the ticket.",
 	"tip_jobs_no_where": "that moved every job, so they've all been put back. move only tonight's: WHERE id = its number.",
 	"tip_guards_no_where": "that changed every guard, so the interlock put them all back. look first, then close only the open one.",
+	# U243 (Augustine 2026-12-24, the named-blanks sheet): the platform card's example copied.
+	"tip_paint_example": "that's the card's example: it went to the paint booth's bay. the high door's bay is on the card too: under the mezzanine door.",
 }
 
 ## The terminals in the labs, by the names on their doors (U74 to U77).
@@ -279,17 +281,19 @@ static func platform_puzzle(d: Dictionary) -> StatePuzzle:
 	var wp: String = d.platform
 	var p := StatePuzzle.new("lab_platform", "UPDATE work_platforms SET bay = %d WHERE id = '%s'" % [d.door_bay, wp],
 		"SELECT bay, raised FROM work_platforms WHERE id = '%s'" % wp, "SELECT %d AS bay, 1 AS raised" % d.door_bay, ["bay", "raised"], [
-		"the shape, with the bay left as ?:\n" +
-		"    [color=#ffffff]UPDATE work_platforms SET bay = ? WHERE id = '%s';[/color]\n" % wp +
+		"the shape, with the bay left blank:\n" +
+		"    [color=#ffffff]UPDATE work_platforms SET bay = enter_bay_number WHERE id = '%s';[/color]\n" % wp +
 		"  UPDATE work_platforms   change the platform's row\n" +
-		"  SET bay = ?   move it to that bay. ? is a number: no quotes\n" +
+		"  SET bay = enter_bay_number   move it to that bay. it's a number: no quotes\n" +
 		"  WHERE id = '%s'   only that platform\n" % wp +
-		"? is the bay under the mezzanine door: the platform card says which. then raise it: SET raised = 1.",
+		"replace enter_bay_number with the bay under the mezzanine door: the platform card says which. then raise it: SET raised = 1.",
 		"read the platform card by where it parks: it numbers the bays and names the one under the door. it has to be down to move:\n" +
 		"    [color=#ffffff]SELECT bay, raised FROM work_platforms WHERE id = '%s';[/color]" % wp,
 		"type this, then Enter:\n" +
 		"    [color=#ffffff]UPDATE work_platforms SET bay = %d WHERE id = '%s';[/color]\n" % [d.door_bay, wp] +
-		"then [color=#ffffff]UPDATE work_platforms SET raised = 1 WHERE id = '%s';[/color] and climb up to the door." % wp,
+		"then\n" +
+		"    [color=#ffffff]UPDATE work_platforms SET raised = 1 WHERE id = '%s';[/color]\n" % wp +
+		"and climb up to the door.",
 	])
 	p.case_id = "labs"
 	return p
@@ -319,7 +323,7 @@ static func guard_piece(d: Dictionary) -> Dictionary:
 
 
 static func bay_piece(d: Dictionary) -> Dictionary:
-	return {"id": "bay", "label": "The high door's bay", "value": str(d.door_bay), "task": "Find the bay under the mezzanine door", "where": "The work platform card", "blank": "?"}
+	return {"id": "bay", "label": "The high door's bay", "value": str(d.door_bay), "task": "Find the bay under the mezzanine door", "where": "The work platform card", "blank": "enter_bay_number"}
 
 
 ## The refusal for the platform's row as it stands after a write, or "" if it can go.

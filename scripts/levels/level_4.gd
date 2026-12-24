@@ -1138,6 +1138,9 @@ func _on_query(sql: String, result: Dictionary, _ui: TerminalUI, which: String) 
 	if changed > 0 and lower.contains("work_platforms"):
 		if not platform_puzzle.solved and platform_puzzle.matches(db, result):
 			sync.event("_on_solved", ["lab_platform"])
+		# The card's own example drives it to the paint booth's bay (U243).
+		var rows := db.run_silent("SELECT bay FROM work_platforms WHERE id = '%s'" % labs.platform)
+		_tip_if(not platform_puzzle.solved and rows.size() == 1 and int(rows[0]["bay"]) == int(labs.paint_bay), "paint_example", which)
 		sync.event("_platform_changed")
 	if changed > 0 and lower.contains("gantry"):
 		if not gantry_puzzle.solved and gantry_puzzle.matches(db, result):
