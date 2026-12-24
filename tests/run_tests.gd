@@ -354,6 +354,7 @@ func _group_floor_22() -> void:
 	await test_level_2_badge_terminal()
 	await test_level_2_leave_gear()
 	await test_level_2_camera_patch()
+	await test_level_2_incubator_alarm()
 	await test_level_2_cold_room()
 	await test_level_2_room_finds()
 
@@ -2701,6 +2702,58 @@ func test_level_2_camera_patch() -> void:
 		level.queue_free()
 		await process_frame
 		await process_frame
+
+
+## X7: Secure Lab C's incubator alarm. Switched on, it beeps and flashes, and each beep
+## is a loud noise the hunting Watcher hears from anywhere on the floor; after ALARM_S
+## WARDEN silences it (Augustine's call 2b), and it can be switched on again.
+func test_level_2_incubator_alarm() -> void:
+	print("Floor 22: X7, the incubator alarm")
+	_game().new_run(5)
+	_game().rourke_fate = "killed"
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	_books_read([level])
+	for i in 10:
+		await physics_frame
+	var sf = load("res://scripts/world/security_floor.gd")
+	var a: Level2Alarm = level.incubator_alarm
+	var p: Player = level.player
+	check(sf.box(sf.LAB_C, 3).has_point(level.to_local(a.switch.global_position)) and a.switch.get_prompt(p) == "[E] " + Level2Alarm.SWITCH_ON and not a.on and not a.light.visible,
+		"Lab C's incubator has an alarm switch, off, its light dark")
+	var near: Array = Level2Wing.EQUIPMENT.filter(func(e): return e[2] == "incubator" and e[0].distance_to(Level2Alarm.INCUBATOR) < 0.01)
+	check(near.size() == 1, "the switch is on one of Lab C's incubators")
+	# The Watcher hunting at the far end of the floor.
+	var w: Watcher = level.watcher
+	w.active = true
+	w.hunts = true
+	w.global_position = level.to_global(Vector3(-3, 0.05, 8.0))
+	w.heard_at = Vector3.INF
+	a.switch.interact(p)
+	await physics_frame
+	await physics_frame
+	var at: Vector3 = level.to_global(Level2Alarm.SWITCH)
+	check(a.on and a.switch.get_prompt(p) == "[E] " + Level2Alarm.SWITCH_OFF and w.heard_at.distance_to(at) < 0.01,
+		"switched on, it sounds, and the Watcher hears it from the booth corridor, %.0f m away" % w.global_position.distance_to(at))
+	check((a.get_meta("sounds_played", []) as Array).size() > 0, "it beeps")
+	# After its time, WARDEN silences it.
+	a._sounded = Level2Alarm.ALARM_S - 0.01
+	await physics_frame
+	await physics_frame
+	check(not a.on and not a.light.visible and a.switch.get_prompt(p) == "[E] " + Level2Alarm.SWITCH_ON, "after %d s WARDEN silences it, and it can be switched on again" % int(Level2Alarm.ALARM_S))
+	var said: String = "\n".join(Array(level.booth.transcript) + Array(level.booth.boot_lines))
+	check(Level2Alarm.WARDEN_LINE != "" or not said.contains("INCUBATOR"), "WARDEN says nothing on screen until its line is approved")
+	w.heard_at = Vector3.INF
+	for i in 5:
+		await physics_frame
+	check(w.heard_at == Vector3.INF, "silenced, it lures nothing")
+	a.switch.interact(p)
+	await physics_frame
+	a.switch.interact(p)
+	await physics_frame
+	check(not a.on, "switched on and off again by hand")
+	level.queue_free()
+	await process_frame
 
 
 ## X4: lab support's walk-in cold room, a place to shut yourself in away from the Watcher.
