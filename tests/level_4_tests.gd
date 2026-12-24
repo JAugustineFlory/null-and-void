@@ -7,7 +7,7 @@ extends RefCounted
 var t: SceneTree
 var _check: Callable
 ## On the stairwell landing by 10's west-wall door (Level 4 local).
-const LANDING_BOX := AABB(Vector3(-7.0, -0.5, 4.0), Vector3(3.2, 2.5, 4.0))
+const LANDING_BOX := AABB(Vector3(-11.0, -0.5, 11.0), Vector3(3.2, 2.5, 4.0))
 
 
 func run(tree: SceneTree, check: Callable) -> void:
@@ -350,7 +350,7 @@ func test_scene() -> void:
 	# The clock over the door reads from the controller: it faces the room, in front
 	# of the wall, nothing in the way, and its digits big enough to make out.
 	var clock: Label3D = level.find_children("Clock", "Label3D", true, false)[0]
-	var eye: Vector3 = level.to_global(Vector3(5.4, 1.6, -15.9))  # standing at the controller
+	var eye: Vector3 = level.to_global(PlantFloor.BOOTH_SHIFT + Vector3(5.4, 1.6, -15.9))  # standing at the controller
 	var to_eye: Vector3 = eye - clock.global_position
 	check(clock.global_basis.z.dot(to_eye.normalized()) > 0.5, "the clock over the control room door faces into the room, toward the controller")
 	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
@@ -412,17 +412,39 @@ func test_scene() -> void:
 ## its walls, every named place is in a room, and the desks, terminals, papers,
 ## doors, lights and the Custodian stand where PlantFloor says.
 func _plant_floor_places(level: Node) -> void:
-	var rooms := PlantFloor.rooms()
-	var walls_ok := true
-	for k in PlantFloor.DOORWAYS:
-		var r: Rect2 = rooms[k]
-		for d in PlantFloor.DOORWAYS[k]:
-			var along_x: bool = d[0] == "n" or d[0] == "s"
-			var lo: float = r.position.x if along_x else r.position.y
-			var hi: float = lo + (r.size.x if along_x else r.size.y)
-			if d[1] - d[2] / 2.0 < lo or d[1] + d[2] / 2.0 > hi or d[3] > PlantFloor.height(k):
-				walls_ok = false
-	check(walls_ok and PlantFloor.STAIR_DOOR == Vector2(Stairwell.DOOR_W, Stairwell.DOOR_H), "every doorway on floor 10 fits on its room's wall")
+	# Each doorway joins its rooms across its line (or a passage's cavity between
+	# two lines), all along its width, and fits under both rooms' ceilings.
+	var bad := []
+	for d in PlantFloor.DOORWAYS:
+		var lines: Array = d.line.duplicate()
+		lines.sort()
+		var want: Array = d.rooms.duplicate() if d.rooms.size() == 2 else [d.rooms[0], ""]
+		want.sort()
+		var t: float = -d.width / 2.0 + 0.05
+		while t < d.width / 2.0:
+			var along := floori(d.at + t)
+			var cell := func(across: int) -> Vector2i: return Vector2i(along, across) if d.axis == "x" else Vector2i(across, along)
+			var sides := [PlantFloor.room_at(cell.call(int(lines[0]) - 1)), PlantFloor.room_at(cell.call(int(lines[-1])))]
+			sides.sort()
+			var cavity := range(int(lines[0]), int(lines[-1])).all(func(i): return PlantFloor.room_at(cell.call(i)) == "")
+			var low: float = [cell.call(int(lines[0]) - 1), cell.call(int(lines[-1]))].map(func(c): return PlantFloor.height_at(c)).filter(func(h): return h > 0.0).min()
+			if sides != want or not cavity or d.height > low:
+				bad.append(d.name)
+				break
+			t += 0.25
+	check(bad.is_empty() and PlantFloor.STAIR_DOOR == Vector2(Stairwell.DOOR_W, Stairwell.DOOR_H), "every doorway on floor 10 joins its rooms through their walls (%s)" % [bad])
+	# And every room has a way in, from the lobby.
+	var reached := {"lobby": true}
+	var grew := true
+	while grew:
+		grew = false
+		for d in PlantFloor.DOORWAYS:
+			if d.rooms.size() == 2 and (reached.has(d.rooms[0]) != reached.has(d.rooms[1])):
+				reached[d.rooms[0]] = true
+				reached[d.rooms[1]] = true
+				grew = true
+	var shut := PlantFloor.room_names().filter(func(r): return not reached.has(r))
+	check(shut.is_empty(), "every room on floor 10 has a doorway in from the lobby's side (%s)" % [shut])
 	var lost := PlantFloor.PLACES.keys().filter(func(k): return PlantFloor.room_of(PlantFloor.at(k)) == "")
 	check(lost.is_empty(), "every named place on floor 10 is in one of its rooms (%s)" % [lost])
 	var off := []
@@ -457,7 +479,7 @@ func _plant_floor_places(level: Node) -> void:
 	check(lights_ok, "floor 10's lights hang where PlantFloor lists them")
 	check(level.to_local(level.custodian.global_position).distance_to(PlantFloor.at("custodian_home")) < 0.5 and level.CUSTODIAN_HOME == PlantFloor.at("custodian_home"),
 		"the Custodian rests on its cradle, PlantFloor's custodian_home")
-	check(DressLevel4.HALL == PlantFloor.zone(PlantFloor.HALL, 6.5) and DressLevel4.CTRL_DOOR_X == PlantFloor.CTRL_DOOR_AT.x, "the dressing reads the same rooms and doors")
+	check(DressLevel4.HALL == PlantFloor.zone(PlantFloor.HALL, 6.0) and DressLevel4.CTRL_DOOR_X == PlantFloor.CTRL_DOOR_AT.x, "the dressing reads the same rooms and doors")
 
 
 func test_right_first_time() -> void:
@@ -526,8 +548,9 @@ func test_deck_cart() -> void:
 	var cart: ItemDock = level.deck_cart
 	check(level.CTRL_ROOM.has_point(level.to_local(cart.global_position)) and cart.models.size() == 6, "the loaner cart is in door and lift control, with six decks")
 	var cart_box := AABB(level.DECK_CART_AT - Vector3(level.DECK_CART_SIZE.x / 2, 0, level.DECK_CART_SIZE.z / 2), level.DECK_CART_SIZE)
-	var desk_box := AABB(Vector3(4.5, 0, -17.0), Vector3(3.0, 1.0, 0.8))
-	check(not cart_box.intersects(desk_box) and not cart_box.intersects(AABB(Vector3(4.3, 0, -10.6), Vector3(3.3, 2.4, 0.6))) and cart_box.position.x >= 2.0 and cart_box.end.z <= -10.0,
+	var booth := PlantFloor.BOOTH_SHIFT
+	var desk_box := AABB(booth + Vector3(4.5, 0, -17.0), Vector3(3.0, 1.0, 0.8))
+	check(not cart_box.intersects(desk_box) and not cart_box.intersects(AABB(booth + Vector3(4.3, 0, -10.6), Vector3(3.3, 2.4, 0.6))) and cart_box.position.x >= booth.x + 2.0 and cart_box.end.z <= booth.z - 10.0,
 		"it stands clear of the desk and the door, inside the room")
 	check(not cart.enabled and cart.get_prompt(p) == "", "while the room's dark the decks are locked on the cart")
 	cart.interact(p)
@@ -662,8 +685,8 @@ func test_accident() -> void:
 	check(await _until(func(): return level.stairs_released, 2400) and _game().case_info("seal").get("open", false), "once the stair door lets go after the lockdown, the card read earlier opens the seal case (M2) (released %s)" % level.stairs_released)
 	# Seen, chased, caught.
 	var cust: Custodian = level.custodian
-	cust.global_position = level.to_global(Vector3(-5, 0, -15))
-	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(-5, 0.1, -11.5)))
+	cust.global_position = level.to_global(PlantFloor.BAY_BACK_SHIFT + Vector3(-5, 0, -15))
+	p.global_transform = Transform3D(Basis(), level.to_global(PlantFloor.BAY_BACK_SHIFT + Vector3(-5, 0.1, -11.5)))
 	check(await _until(func(): return p.combat.grabbed_by == cust, 300), "the Custodian sees a player in the open, follows, and grabs them (state %s)" % cust.state)
 	check(cust.state == "dragging" and p.input_locked, "and drags them, helpless")
 	var mate := Node3D.new()  # a teammate's strikes (Combat's rule: three while it drags)
