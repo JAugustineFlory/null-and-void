@@ -17,6 +17,9 @@ static var RECEPTION := SecurityFloor.zone(SecurityFloor.RECEPTION, 3.5)
 static var CAMERA_ROOM := SecurityFloor.zone(SecurityFloor.CAMERA_ROOM, 3.5)
 ## Secure Lab B's own half of each wall it shares is white too (zone with no inset).
 static var LAB := SecurityFloor.zone(SecurityFloor.LAB_B, 4.0, 0.0)
+## The lab wing's labs (A, support, C) and its research office.
+static var WING_LABS := [SecurityFloor.zone(SecurityFloor.LAB_A, 4.0, 0.0), SecurityFloor.zone(SecurityFloor.LAB_SUPPORT, 4.0, 0.0), SecurityFloor.zone(SecurityFloor.LAB_C, 4.0, 0.0)]
+static var WING_RESEARCH := SecurityFloor.zone(SecurityFloor.RESEARCH, 3.5)
 ## The lab corridor and the halls at its ends: bare concrete, their own halves of the
 ## walls included.
 static var SERVICE := [SecurityFloor.zone(SecurityFloor.SERVICE, 3.5, 0.0), SecurityFloor.zone(SecurityFloor.NORTH_HALL, 3.5, 0.0),
@@ -47,8 +50,9 @@ static func apply(level: LevelBase) -> void:
 	var concrete := ArtPalette.surface("concrete")
 	var metal_green := ArtPalette.flat(Color(0.32, 0.38, 0.33), 0.5, 0.4)
 	ArtDress.reskin(geo, [
-		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "BreakTable", "SignOutCounter", "SysTable", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
+		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "BreakTable", "SignOutCounter", "SysTable", "StudyDesk", "StudyTable", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
 		{"names": ["FilingCabinet", "SupplyCupboard"], "mat": ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)},
+		{"names": ["FlammablesCabinet"], "mat": ArtPalette.flat(Level2Wing.FLAMMABLES, 0.5, 0.4)},
 		{"names": ["MonitorDesk", "RecorderDesk"], "mat": ArtPalette.surface("laminate", Color(0.55, 0.55, 0.58))},
 		{"names": ["LabBench"], "mat": ArtPalette.flat(Color(0.86, 0.87, 0.86), 0.4)},
 		{"names": ["Lockers", "LockerRow", "LockerWall"], "mat": metal_green},
@@ -62,6 +66,13 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Floor"], "zone": CAMERA_ROOM, "mat": carpet},
 		{"names": ["Floor"], "zone": LAB, "mat": ArtPalette.surface("floor_tile", Color(1.3, 1.32, 1.32))},
 		{"names": ["Wall_"], "zone": LAB, "mat": lab_white},
+		{"names": ["Floor"], "zone": WING_LABS[0], "mat": ArtPalette.surface("floor_tile", Color(1.3, 1.32, 1.32))},
+		{"names": ["Floor"], "zone": WING_LABS[1], "mat": ArtPalette.surface("floor_tile", Color(1.3, 1.32, 1.32))},
+		{"names": ["Floor"], "zone": WING_LABS[2], "mat": ArtPalette.surface("floor_tile", Color(1.3, 1.32, 1.32))},
+		{"names": ["Wall_"], "zone": WING_LABS[0], "mat": lab_white},
+		{"names": ["Wall_"], "zone": WING_LABS[1], "mat": lab_white},
+		{"names": ["Wall_"], "zone": WING_LABS[2], "mat": lab_white},
+		{"names": ["Floor"], "zone": WING_RESEARCH, "mat": carpet},
 		{"names": ["Ceiling"], "zone": LAB, "mat": ArtPalette.surface("ceiling_tile", Color(1.05, 1.05, 1.05))},
 		{"names": ["Floor", "Wall_", "Ceiling"], "zone": SERVICE[0], "mat": concrete},
 		{"names": ["Floor", "Wall_", "Ceiling"], "zone": SERVICE[1], "mat": concrete},
@@ -72,7 +83,7 @@ static func apply(level: LevelBase) -> void:
 	])
 	var legs := ArtPalette.flat(Color(0.3, 0.3, 0.31), 0.5, 0.6)
 	for b in geo.get_children():
-		if b is StaticBody3D and ArtDress._name_matches(b.name, ["Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "InterviewTable", "BriefingTable"]):
+		if b is StaticBody3D and ArtDress._name_matches(b.name, ["Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "InterviewTable", "BriefingTable", "StudyTable"]):
 			ArtDress.table_look(b, ArtPalette.surface("laminate"), legs)
 
 	_front(geo, dress)
@@ -81,6 +92,7 @@ static func apply(level: LevelBase) -> void:
 	_kept(geo, dress)
 	_staff(geo, dress)
 	_equipment(geo, dress)
+	_wing(geo, dress)
 	_outside(level)
 
 	ArtDress.link_light_panels(level)
@@ -126,7 +138,7 @@ static func _front(geo: Node3D, dress: Node3D) -> void:
 	for b in geo.get_children():
 		if b is StaticBody3D and String(b.name).begins_with("OfficeSeat"):
 			ArtDress.hide_block(b)
-			for c in Level2Floor.OFFICE_CHAIRS + Level2Floor.KEPT_CHAIRS + Level2Floor.SYS_CHAIRS:
+			for c in Level2Floor.OFFICE_CHAIRS + Level2Floor.KEPT_CHAIRS + Level2Floor.SYS_CHAIRS + Level2Wing.STUDY_CHAIRS:
 				if Vector2(c[0].x, c[0].z).distance_to(Vector2(b.position.x, b.position.z)) < 0.05:
 					_see(ArtProps.office_chair(dress, c[0], c[1]))
 	var lead := Level2Floor.LEAD_DESK
@@ -430,3 +442,133 @@ static func _equipment(geo: Node3D, dress: Node3D) -> void:
 	ArtDress.trim(dress, rc + Vector3(0.2, 0.3, -Level2Floor.READER_CONTROLLER_SIZE.z / 2.0 - 0.003), Vector3(0.03, 0.03, 0.004), red)
 	var t := Level2Floor.SYS_TABLE
 	ArtProps.crt_monitor(dress, Vector3(t.x, Level2Floor.SYS_TABLE_SIZE.y, t.z), 0.0)
+
+
+## The lab wing (Level2Wing): the labs' benches and equipment, the incubators, lab
+## support's glass wash and glassware, the research office's monitors, mugs, bookcases
+## and printer, the lab stores' shelving and gas bottles. Each room's small things are
+## one ArtMesh. Nothing here has words.
+static func _wing(geo: Node3D, dress: Node3D) -> void:
+	for b in geo.get_children():
+		if b is StaticBody3D and ArtDress._name_matches(b.name, ["WingBench", "WingKit", "WingStool", "GlassRack", "Bookcase", "StoreShelf", "GasBottles"]):
+			ArtDress.hide_block(b)
+	for b in Level2Wing.BENCHES:
+		_see(ArtProps.lab_bench(dress, b[0], b[1], b[2]))
+	for e in Level2Wing.EQUIPMENT:
+		var at: Vector3 = e[0]
+		match e[2]:
+			"fume_hood": _see(ArtProps.fume_hood(dress, at, e[1], false))
+			"biosafety_cabinet": _see(ArtProps.biosafety_cabinet(dress, at, e[1], false))
+			"upright_freezer": _see(ArtProps.upright_freezer(dress, at, e[1], true))
+			"autoclave": _see(ArtProps.autoclave(dress, at, e[1], false))
+			"incubator": _incubator(dress, at, e[1])
+	for at in Level2Wing.STOOLS:
+		_see(ArtProps.bar_stool(dress, at, 0.72, Color(0.2, 0.22, 0.26)))
+	# Lab support: the glass wash's sink, and the glassware rack.
+	var m := ArtMesh.new()
+	var steel := Color(0.66, 0.67, 0.68)
+	var wash: Vector3 = Level2Wing.BENCHES[6][0]
+	m.box(wash + Vector3(-0.5, 0.926, -0.06), Vector3(0.6, 0.008, 0.4), steel)
+	m.box(wash + Vector3(-0.5, 0.929, -0.06), Vector3(0.46, 0.004, 0.28), Color(0.25, 0.26, 0.27))  # the basin's dark well
+	m.rod(wash + Vector3(-0.5, 0.93, 0.095), wash + Vector3(-0.5, 1.15, 0.095), 0.012, steel, 6)  # the tap
+	m.rod(wash + Vector3(-0.5, 1.15, 0.095), wash + Vector3(-0.5, 1.15, -0.03), 0.012, steel, 6)
+	var rack := Level2Wing.GLASS_RACK
+	var rs := Level2Wing.GLASS_RACK_SIZE
+	for sx in [-1.0, 1.0]:
+		m.box(rack + Vector3(sx * (rs.x / 2.0 - 0.025), 0, 0), Vector3(0.03, rs.y - 0.012, rs.z - 0.012), steel)
+	var glass := Color(0.72, 0.8, 0.82)
+	var amber := Color(0.45, 0.25, 0.08)
+	for k in 4:
+		var y: float = rack.y - rs.y / 2.0 + 0.3 + k * 0.45
+		m.box(Vector3(rack.x, y, rack.z), Vector3(rs.x - 0.08, 0.02, rs.z - 0.012), steel)
+		for j in 9:
+			var h := 0.12 + float((j * 7 + k * 3) % 4) * 0.04
+			m.box(Vector3(rack.x - 0.76 + j * 0.19, y + 0.013 + h / 2.0, rack.z + (0.06 if j % 2 else -0.06)), Vector3(0.08, h, 0.08), amber if (j + k) % 4 == 0 else glass)
+	m.commit(dress, "LabSupportGlass")
+	# The research office: monitors off, a mug on every desk, the bookcases, the printer.
+	var r := ArtMesh.new()
+	var mugs := [Color(0.85, 0.85, 0.82), Color(0.2, 0.3, 0.6), Color(0.7, 0.15, 0.12), Color(0.2, 0.45, 0.3)]
+	for i in Level2Wing.STUDY_DESKS.size():
+		var d: Vector3 = Level2Wing.STUDY_DESKS[i]
+		ArtProps.crt_monitor(dress, Vector3(d.x, Level2Wing.STUDY_DESK_SIZE.y, d.z), -90.0, "off")
+		var mug := Vector3(d.x + 0.1, Level2Wing.STUDY_DESK_SIZE.y + 0.048, d.z + 0.5 * (1.0 if i % 2 else -1.0))
+		r.box(mug, Vector3(0.08, 0.09, 0.08), mugs[i % mugs.size()])
+	var wood := Color(0.42, 0.3, 0.2)
+	var spines := [Color(0.5, 0.12, 0.1), Color(0.12, 0.2, 0.42), Color(0.15, 0.32, 0.2), Color(0.75, 0.7, 0.6), Color(0.2, 0.2, 0.22), Color(0.6, 0.45, 0.15)]
+	var bs := Level2Wing.BOOKCASE_SIZE
+	for n in Level2Wing.BOOKCASES.size():
+		var c: Vector3 = Level2Wing.BOOKCASES[n]
+		var floor_y: float = c.y - bs.y / 2.0
+		var back: float = c.x + bs.x / 2.0  # the wall side
+		r.box(Vector3(back - 0.016, c.y, c.z), Vector3(0.02, bs.y - 0.012, bs.z - 0.012), wood)
+		for sz in [-1.0, 1.0]:
+			r.box(Vector3(c.x - 0.004, c.y, c.z + sz * (bs.z / 2.0 - 0.016)), Vector3(bs.x - 0.02, bs.y - 0.012, 0.02), wood)
+		for k in 5:
+			var y: float = floor_y + 0.08 + k * 0.42
+			r.box(Vector3(c.x - 0.006, y, c.z), Vector3(bs.x - 0.04, 0.025, bs.z - 0.06), wood)
+			if k == 4:
+				break
+			var z: float = c.z - bs.z / 2.0 + 0.04
+			var j := 0
+			while z < c.z + bs.z / 2.0 - 0.08:
+				var t := 0.03 + float((j * 5 + k * 3 + n) % 3) * 0.012
+				var h := 0.24 + float((j * 7 + k + n * 2) % 4) * 0.025
+				if (j * 3 + k * 5 + n) % 11 == 0:
+					z += 0.12  # a gap where a book's been taken out
+				r.box(Vector3(c.x - 0.02, y + 0.0155 + h / 2.0, z + t / 2.0), Vector3(0.22, h, t), spines[(j + k * 2 + n) % spines.size()])
+				z += t + 0.004
+				j += 1
+	r.commit(dress, "ResearchThings")
+	var pt := Level2Wing.STUDY_PRINTER
+	_see(ArtProps.dot_matrix_printer(dress, Vector3(pt.x, Level2Wing.STUDY_PRINTER_SIZE.y, pt.z), 180.0))
+	# The lab stores: steel shelving with boxes and jars, the gas bottles chained up.
+	var st := ArtMesh.new()
+	var ss := Level2Wing.STORE_SHELF_SIZE
+	var cartons := [Color(0.62, 0.48, 0.3), Color(0.55, 0.42, 0.26), Color(0.85, 0.85, 0.82)]
+	for n in Level2Wing.STORE_SHELVES.size():
+		var c: Vector3 = Level2Wing.STORE_SHELVES[n]
+		for sz in [-1.0, 1.0]:
+			for sx in [-1.0, 1.0]:
+				st.box(c + Vector3(sx * (ss.x / 2.0 - 0.025), 0, sz * (ss.z / 2.0 - 0.025)), Vector3(0.03, ss.y - 0.012, 0.03), steel)
+		for k in 4:
+			var y: float = c.y - ss.y / 2.0 + 0.15 + k * 0.55
+			st.box(Vector3(c.x, y, c.z), Vector3(ss.x - 0.012, 0.02, ss.z - 0.07), steel)
+			if k == 3:
+				continue
+			for j in 3:
+				if (j + k + n) % 5 == 4:
+					continue
+				var h := 0.22 + float((j + k * 2 + n) % 3) * 0.06
+				st.box(Vector3(c.x - 0.02, y + 0.013 + h / 2.0, c.z - 0.55 + j * 0.55), Vector3(0.36, h, 0.44), cartons[(j * 2 + k + n) % cartons.size()])
+	var gb := Level2Wing.GAS_BOTTLES
+	var gs := Level2Wing.GAS_BOTTLES_SIZE
+	var floor_at: float = gb.y - gs.y / 2.0
+	var bottle_colors := [Color(0.15, 0.35, 0.2), Color(0.55, 0.56, 0.58), Color(0.15, 0.15, 0.17), Color(0.15, 0.35, 0.2)]
+	for k in 4:
+		var x: float = gb.x - 0.51 + k * 0.34
+		st.rod(Vector3(x, floor_at + 0.003, gb.z), Vector3(x, floor_at + 1.3, gb.z), 0.11, bottle_colors[k], 12, true)
+		st.rod(Vector3(x, floor_at + 1.3, gb.z), Vector3(x, floor_at + 1.42, gb.z), 0.03, Color(0.7, 0.6, 0.3), 6, true)  # the valve
+	var chain := Color(0.35, 0.35, 0.36)
+	for y in [0.7, 1.05]:
+		st.box(Vector3(gb.x, floor_at + y, gb.z - 0.118), Vector3(gs.x - 0.02, 0.02, 0.008), chain)
+		for sx in [-1.0, 1.0]:
+			st.box(Vector3(gb.x + sx * (gs.x / 2.0 - 0.02), floor_at + y, gb.z + 0.03), Vector3(0.02, 0.05, 0.12), chain)
+	st.commit(dress, "LabStoresThings")
+
+
+## A lab incubator on its own: a white cabinet with a glass door and a small readout,
+## dark for the night. Facing as ArtProps (0 faces -Z).
+static func _incubator(dress: Node3D, at: Vector3, facing: float) -> void:
+	var m := ArtMesh.new()
+	var s: Vector3 = Level2Wing.KIT_SIZE["incubator"]
+	var shell := Color(0.86, 0.87, 0.85)
+	var turn := Basis(Vector3.UP, deg_to_rad(facing))
+	var put := func(c: Vector3, size: Vector3, color: Color) -> void:
+		m.oriented_box(at + turn * c, size, color, turn)
+	put.call(Vector3(0, s.y / 2.0, 0), Vector3(s.x - 0.012, s.y - 0.006, s.z - 0.012), shell)
+	var front := -s.z / 2.0 + 0.006
+	put.call(Vector3(0, 0.95, front - 0.015), Vector3(s.x - 0.06, 1.4, 0.03), shell.darkened(0.05))  # the door
+	put.call(Vector3(0, 1.0, front - 0.036), Vector3(s.x - 0.2, 1.1, 0.008), Color(0.35, 0.42, 0.45))  # its glass
+	put.call(Vector3(s.x / 2.0 - 0.1, 0.95, front - 0.045), Vector3(0.025, 0.3, 0.025), Color(0.3, 0.3, 0.31))  # the handle
+	put.call(Vector3(0, s.y - 0.12, front - 0.004), Vector3(0.3, 0.08, 0.006), Color(0.08, 0.1, 0.08))  # the readout, dark
+	m.commit(dress, "Incubator", true)

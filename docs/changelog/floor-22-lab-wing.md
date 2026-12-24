@@ -1,0 +1,1 @@
+- **Changed:** The security floor's lab wing is open and furnished: two more secure labs with benches, fume hoods, biosafety cabinets and incubators, a lab support room with sample freezers and a glass wash, a research office with six desks and bookcases, and the lab stores with steel shelving, gas bottles and a flammables cabinet you can hide in.
