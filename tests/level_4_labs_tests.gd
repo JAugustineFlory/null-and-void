@@ -182,6 +182,15 @@ func _chain(run_seed: int) -> void:
 	await _frames(40)
 	check(not doors.hall_design.locked and doors.hall_design.is_open and doors.design_cut.locked, "%s: with the power back, Design's door opens; the cut shop's stays bolted" % where)
 	check(_game().case_info("labs").get("open", false) and _game().current_todo() == Level4Labs.TASKS.todo_labs[1], "%s: the labs' case is open, and the task is Design's" % where)
+	# The executive entrance's actuator is faulted: no write of the crew's opens it early.
+	for term in [level.controller, level.design_terminal]:
+		ui.terminal = term
+		ui.run("UPDATE doors SET locked = 0, actuator_fault = 0 WHERE id = 'EXEC-10';")
+		ui.run("UPDATE doors SET locked = 0 WHERE id = 'EXEC-10';")
+	level.db.sync_world()
+	await _frames(20)
+	check(not level.exec_door.is_open and level.db.run_silent("SELECT locked FROM doors WHERE id = 'EXEC-10'")[0]["locked"] == 1,
+		"%s: the crew can't open the executive entrance early, from any terminal" % where)
 	_doc(level, "Job ticket").open_reader(level.player).close()
 	await _frames(5)
 	check(_game().has_piece("labs", "job") and _game().has_piece("labs", "table"), "%s: the ticket gives tonight's job and the table" % where)
