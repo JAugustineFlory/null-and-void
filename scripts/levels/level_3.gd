@@ -295,6 +295,7 @@ var cranks := {}  # reader room -> Interactable
 var shelving := {}  # reader room -> Array[AnimatableBody3D]
 var cranked := {}  # reader room -> bool
 var safe_door: Door
+var plant_door: Door  # Mercer's power room's, standing open
 ## The air (E10, ArchiveVents): the crawlable ducts' grilles, the supply fan and its
 ## fuse in the plant room, the gate, and the tools that open them.
 var vents: ArchiveVents
@@ -1182,17 +1183,21 @@ func _build_north(colors: Dictionary) -> void:
 ## behind locked doors until each one's PR furnishes it. Each door has its sign on
 ## the corridor side; none has a reader (access_log stays as approved).
 ## Floors you can hear (Player.SURFACE_LOUDNESS): the carpeted rooms' floors are
-## carpet; the shelf tops, the conveyor and Mercer's stair are steel.
+## carpet, Mercer's room's too; the shelf tops and the conveyor are steel, Mercer's
+## stair walnut.
 func _mark_surfaces() -> void:
 	var carpet: Array[Rect2] = []
 	for k in F.CARPET_ROOMS:
 		carpet.append(F.STAFF_ROOMS[k][0] if F.STAFF_ROOMS.has(k) else {"reading": F.READING, "fiche": F.FICHE}[k])
+	carpet.append(F.safe_room(data.host))  # Mercer's olive carpet (DressLevel3)
 	for b in geo.find_children("*", "StaticBody3D", true, false):
 		var n := String(b.name)
 		if n.begins_with("Floor") and b.get_parent() == geo and carpet.any(func(r: Rect2): return r.has_point(Vector2(b.position.x, b.position.z))):
 			b.set_meta("surface", "carpet")
-		elif n.begins_with("ShelfUnit") or n.begins_with("Conveyor") or n.begins_with("RampMercer") or n.begins_with("SlabMercer"):
+		elif n.begins_with("ShelfUnit") or n.begins_with("Conveyor"):
 			b.set_meta("surface", "metal")
+		elif n.begins_with("RampMercer") or n.begins_with("SlabMercer"):
+			b.set_meta("surface", "wood")
 
 
 ## The rooms' furniture (F.FURNITURE, the open staff rooms', the fiche cabinets): solid
@@ -1272,14 +1277,31 @@ func _build_safe_room() -> void:
 	found.name = "SafeRoomFound"
 	found.entered.connect(func(_b): sync.event("_enter_safe_room"), CONNECT_ONE_SHOT)
 	_build_mercer_stair(host)
-	# Generator and battery bank along the north wall, the lantern on the desk.
+	# His power room along the north wall, built with the room: its walls, the
+	# standby set and the battery rack in it, his shelf.
+	for wall in F.MERCER_PLANT_WALLS + F.MERCER_PLANT_FIXTURES:
+		var mid: Vector3 = wall[1]
+		Greybox.box(geo, F.safe_at(host, mid.x, mid.z, mid.y), wall[2], Color(0.42, 0.38, 0.32), wall[0])
+	# Its door: an ordinary hinged door that opens out into the office, standing
+	# open (he left it so), the generator in reach. Anyone can shut it.
+	var pd := F.MERCER_PLANT_DOOR
+	plant_door = Door.create(self, "MERCER_PLANT", F.safe_at(host, pd.x, F.MERCER_PLANT_WALL - F.MERCER_PLANT_THICK / 2.0, F.MERCER_PLANT_DOOR_H / 2.0), Vector3(pd.y, F.MERCER_PLANT_DOOR_H, 0.08), Color(0.3, 0.17, 0.1))
+	plant_door.make_hinged(Vector3(-back.x * pd.y / 2.0, 0, 0.04), -90.0 * back.x)  # hinged on its west edge, at the office face
+	plant_door.one_way = true
+	plant_door.set_open(true, true)
 	var gen := F.MERCER_GENERATOR
-	Greybox.box(geo, F.safe_at(host, gen.x, gen.y, 0.5), Vector3(1.0, 1.0, 1.2), Color(0.6, 0.25, 0.1), "Generator")
+	var gs := F.MERCER_GENERATOR_SIZE
+	Greybox.box(geo, F.safe_at(host, gen.x, gen.y, gs.y / 2.0), gs, Color(0.6, 0.25, 0.1), "Generator")
+	var bs := F.MERCER_BATTERY_SIZE
 	for i in 3:
 		var bat := F.MERCER_BATTERY + Vector2(F.MERCER_BATTERY_STEP * i, 0)
-		Greybox.box(geo, F.safe_at(host, bat.x, bat.y, 0.25), Vector3(0.8, 0.5, 0.5), Color(0.1, 0.1, 0.12), "Battery")
+		Greybox.box(geo, F.safe_at(host, bat.x, bat.y, bs.y / 2.0), bs, Color(0.1, 0.1, 0.12), "Battery")
 	Greybox.box(geo, Vector3(c.x, 0.2, c.z + 2.2), Vector3(1.9, 0.4, 0.8), Color(0.3, 0.32, 0.28), "Cot")
 	Greybox.box(geo, Vector3(c.x - back.x * 0.4, 0.38, c.z - 1.0), Vector3(1.6, 0.76, 0.8), Color(0.4, 0.34, 0.28), "MercerDesk")
+	for f in F.MERCER_FURNITURE:
+		var at: Vector3 = f[1]
+		var size: Vector3 = f[2]
+		Greybox.box(geo, F.safe_at(host, at.x, at.z, at.y), size, Color(0.4, 0.3, 0.22), f[0])
 	var lantern := OmniLight3D.new()
 	lantern.position = Vector3(c.x - back.x * 0.4, 1.1, c.z - 1.0)
 	lantern.omni_range = 7.0
@@ -1318,7 +1340,7 @@ func _build_safe_room() -> void:
 	Greybox.panel(geo, Vector3(wall_x + back.x * 0.3, 1.5, spec.center.z + 2.0), Vector3(0.03, 0.08, 0.03), Color(0.5, 0.5, 0.5))
 
 
-## Mercer's stair: steel treads up the far wall from the south end to a landing at
+## Mercer's stair: treads up the far wall from the south end to a landing at
 ## the north wall, and the hatch over the landing, its wheel dogged shut. You walk
 ## a hidden ramp in the treads (as on the stairwells: nobody's body steps up).
 func _build_mercer_stair(host: String) -> void:

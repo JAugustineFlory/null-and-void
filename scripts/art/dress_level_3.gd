@@ -35,6 +35,14 @@ static var SUPPLY := F.zone(F.SUPPLY, 3.5)
 ## them: which one is real changes with the run).
 static var SIDE := ["VAULT C", "MAP ROOM", "COLD STORE"].map(func(r): return F.zone(F.side_room(r), 3.5))
 static var SAFE := ["VAULT C", "MAP ROOM", "COLD STORE"].map(func(r): return F.zone(F.safe_room(r), 3.5))
+static var SAFE_HIGH := ["VAULT C", "MAP ROOM", "COLD STORE"].map(func(r): return F.zone(F.safe_room(r), F.SAFE_ROOM_SIZE.y + 0.5))
+## Mercer's room, in walnut and brass (concept B, "Walnut and Brass Mogul").
+const WALNUT := Color(0.3, 0.17, 0.1)
+const BRASS := Color(0.79, 0.64, 0.29)
+const OXBLOOD := Color(0.42, 0.14, 0.11)
+static var WALNUT_WOOD := ArtPalette.surface("laminate", Color(0.78, 0.66, 0.58))
+static var WALNUT_DARK := ArtPalette.surface("laminate", Color(0.55, 0.46, 0.4))
+static var OLIVE_CARPET := ArtPalette.surface("carpet", Color(1.1, 1.08, 0.58))
 ## Every room and corridor, for ArtDress.explain_dark.
 static var DARK_CHECK := [LOBBY, READING, STACKS, HALL_W, HALL_E, NORTH, SHRED, FICHE, SUPPLY, SIDE[0], SIDE[1], SIDE[2]]
 
@@ -73,9 +81,14 @@ static func apply(level: LevelBase) -> void:
 		{"names": ["Floor"], "zone": SIDE[1], "mat": concrete},
 		{"names": ["Floor"], "zone": SIDE[2], "mat": concrete},
 		{"names": ["Floor"], "zone": SUPPLY, "mat": concrete},
-		{"names": ["Floor", "Wall_", "Ceiling"], "zone": SAFE[0], "mat": ArtPalette.surface("concrete", Color(0.95, 0.9, 0.82))},
-		{"names": ["Floor", "Wall_", "Ceiling"], "zone": SAFE[1], "mat": ArtPalette.surface("concrete", Color(0.95, 0.9, 0.82))},
-		{"names": ["Floor", "Wall_", "Ceiling"], "zone": SAFE[2], "mat": ArtPalette.surface("concrete", Color(0.95, 0.9, 0.82))},
+		# Mercer's room (the foot of his private stair, Augustine's pick B 12-19): olive
+		# carpet, a walnut ceiling; the walls are panelled by _mercer_style.
+		{"names": ["Floor"], "zone": SAFE[0], "mat": OLIVE_CARPET},
+		{"names": ["Floor"], "zone": SAFE[1], "mat": OLIVE_CARPET},
+		{"names": ["Floor"], "zone": SAFE[2], "mat": OLIVE_CARPET},
+		{"names": ["Ceiling"], "zone": SAFE_HIGH[0], "mat": WALNUT_DARK},
+		{"names": ["Ceiling"], "zone": SAFE_HIGH[1], "mat": WALNUT_DARK},
+		{"names": ["Ceiling"], "zone": SAFE_HIGH[2], "mat": WALNUT_DARK},
 		{"names": ["Floor"], "mat": lino},
 		{"names": ["Wall_"], "mat": block},
 		{"names": ["Ceiling"], "mat": ArtPalette.surface("ceiling_tile")},
@@ -710,8 +723,9 @@ static func _fiche_cabinet(m: ArtMesh, fw: float, cz: float) -> void:
 
 # --- Mercer's room ---------------------------------------------------------------------------
 
-## Mercer's room behind the host room: the generator, his battery bank wired to an
-## inverter, a camp cot, his old wooden desk and the lantern hung over it.
+## Mercer's room behind the host room: his power room behind its own wall, his
+## daybed, his desk with the power coming up through the floor, and the lantern
+## hung over it.
 static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 	var geo := level.geo
 	var l3 = level
@@ -722,83 +736,935 @@ static func _safe_room(level: LevelBase, dress: Node3D) -> void:
 	var back: Vector3 = spec.back
 	var c: Vector3 = F.safe_center(host)
 	var m := ArtMesh.new()
-	var g := F.MERCER_GENERATOR
-	var gen := _block(geo, "Generator", F.safe_at(host, g.x, g.y, 0.5))
-	if gen:
-		ArtDress.hide_block(gen)
-		ArtProps.model(dress, "generator", gen.position - Vector3(0, 0.5, 0), 0, Vector3(1.4, 1.4, 1.4))
-	for i in 3:
-		var bv := F.MERCER_BATTERY + Vector2(F.MERCER_BATTERY_STEP * i, 0)
-		var bat := _block(geo, "Battery", F.safe_at(host, bv.x, bv.y, 0.25))
-		if bat == null:
-			continue
-		ArtDress.hide_block(bat)
-		var p := bat.position - Vector3(0, 0.25, 0)
-		m.box(p + Vector3(0, 0.22, 0), Vector3(0.78, 0.44, 0.46), Color(0.1, 0.1, 0.11))
-		m.box(p + Vector3(0, 0.455, 0), Vector3(0.8, 0.03, 0.48), Color(0.18, 0.18, 0.2))
-		for k in 2:
-			var t := p + Vector3(-0.12 + k * 0.24, 0.49, 0.12)
-			m.rod(t - Vector3(0, 0.02, 0), t + Vector3(0, 0.03, 0), 0.025, Color(0.75, 0.12, 0.08) if k == 0 else Color(0.08, 0.08, 0.08), 6, true)
-		if i < 2:
-			m.rod(p + Vector3(-0.12, 0.52, 0.12), p + Vector3(-0.12 + back.x * F.MERCER_BATTERY_STEP, 0.52, 0.12), 0.012, Color(0.75, 0.12, 0.08))
-	# The inverter at the end of the bank, and a cable from it to the desk along the floor.
-	var inv := F.safe_at(host, F.MERCER_BATTERY.x + 3 * F.MERCER_BATTERY_STEP, F.MERCER_BATTERY.y + 0.1, 0.15)
-	m.box(inv, Vector3(0.4, 0.3, 0.3), Color(0.6, 0.6, 0.58))
-	m.rod(Vector3(inv.x, 0.01, inv.z + 0.16), Vector3(c.x - back.x * 0.4, 0.01, c.z - 1.45), 0.012, Color(0.1, 0.1, 0.1))
-	# The camp cot: canvas on an X frame, a grey blanket folded at its foot.
+	var brass := ArtMesh.new()  # his brass, one shiny mesh
+	# The power room, built in behind its own wall (_mercer_plant).
+	_mercer_plant(level, dress)
+	# His daybed (where the cot was): tufted oxblood leather on a slim walnut frame and
+	# tall brass legs, a buttoned back along its south side and a bolster at one end.
+	# The cushion's top stays just under the note.
 	var cot := _block(geo, "Cot", Vector3(c.x, 0.2, c.z + 2.2))
 	if cot:
 		ArtDress.hide_block(cot)
-		var p := cot.position - Vector3(0, 0.2, 0)
-		m.box(p + Vector3(0, 0.37, 0), Vector3(1.86, 0.03, 0.72), Color(0.36, 0.38, 0.26))
-		for sz in [-0.36, 0.36]:
-			m.rod(p + Vector3(-0.95, 0.37, sz), p + Vector3(0.95, 0.37, sz), 0.016, Color(0.4, 0.4, 0.38))
-		for sx in [-0.7, 0.0, 0.7]:
-			for k in 2:
-				var s := 1.0 if k == 0 else -1.0
-				m.rod(p + Vector3(sx, 0.0, -0.34 * s), p + Vector3(sx, 0.37, 0.34 * s), 0.012, Color(0.4, 0.4, 0.38))
-		m.box(p + Vector3(0.68, 0.42, 0), Vector3(0.4, 0.07, 0.66), Color(0.4, 0.41, 0.42))
+		_daybed(dress, cot.position - Vector3(0, 0.2, 0))
 	# His desk: the pack's old wooden desk, the PC on it facing his chair.
 	var desk := _block(geo, "MercerDesk", Vector3(c.x - back.x * 0.4, 0.38, c.z - 1.0))
 	if desk:
 		ArtDress.hide_block(desk)
-		ArtProps.model(dress, "wood_desk", desk.position - Vector3(0, 0.38, 0), 180, Vector3(1.6 / 1.5, 1, 0.8 / 0.7))
-		ArtProps.model(dress, "wood_chair", desk.position + Vector3(0.3, -0.38, 0.75), 0)
+		ArtProps.model(dress, "wood_desk", desk.position - Vector3(0, 0.38, 0), 180, Vector3(1.6 / 1.5, 1, 0.8 / 0.7)).material_override = WALNUT_WOOD
+		# Pushed back from the desk's far end and swung aside, as if he'd just got up:
+		# the PC stays in plain view.
+		_swivel_chair(dress, desk.position + Vector3(-back.x * 0.35, -0.38, 0.9), 25.0 * back.x)
+		_bankers_lamp(dress, F.safe_at(host, -0.95, -1.3, 0.76), back)
+		# His power comes up through the floor: a brass floor box under the desk, its
+		# lead straight up the desk's back to the PC. Nothing crosses the carpet.
+		var fbox: Vector3 = F.safe_at(host, -0.2, -1.25, 0.01)  # on the desk's rug
+		brass.box(fbox, Vector3(0.2, 0.006, 0.2), BRASS)
+		m.box(fbox + Vector3(0, 0.0045, 0), Vector3(0.12, 0.003, 0.06), Color(0.1, 0.09, 0.08))  # its flap's slot
+		m.rod(fbox + Vector3(0, 0.006, 0), fbox + Vector3(0, 0.74, 0), 0.008, Color(0.1, 0.1, 0.1))
 	# The lantern, hung from a hook over the desk: frame, cap and chain up to the ceiling.
 	var lantern: Vector3 = Vector3(c.x - back.x * 0.4, 1.1, c.z - 1.0)
-	var iron := Color(0.15, 0.15, 0.14)
-	m.box(lantern - Vector3(0, 0.115, 0), Vector3(0.17, 0.03, 0.17), iron)
-	m.box(lantern + Vector3(0, 0.115, 0), Vector3(0.15, 0.03, 0.15), iron)
+	# A brass storm lantern now, on its chain.
+	brass.box(lantern - Vector3(0, 0.115, 0), Vector3(0.17, 0.03, 0.17), BRASS)
+	brass.box(lantern + Vector3(0, 0.115, 0), Vector3(0.15, 0.03, 0.15), BRASS)
+	brass.rod(lantern + Vector3(0, 0.13, 0), lantern + Vector3(0, 0.17, 0), 0.05, BRASS, 8, true)  # its cap
 	for sx in [-0.07, 0.07]:
 		for sz in [-0.07, 0.07]:
-			m.box(lantern + Vector3(sx, 0, sz), Vector3(0.012, 0.22, 0.012), iron)
-	m.rod(lantern + Vector3(0, 0.13, 0), lantern + Vector3(0, F.SAFE_ROOM_SIZE.y - lantern.y, 0), 0.004, iron, 4)
+			brass.box(lantern + Vector3(sx, 0, sz), Vector3(0.012, 0.22, 0.012), BRASS)
+	brass.rod(lantern + Vector3(0, 0.17, 0), lantern + Vector3(0, F.SAFE_ROOM_SIZE.y - lantern.y, 0), 0.004, BRASS, 4)
 	# A rug under the desk.
-	m.box(Vector3(c.x - back.x * 0.3, 0.004, c.z - 0.6), Vector3(1.8, 0.008, 1.4), Color(0.42, 0.18, 0.14))
+	m.box(Vector3(c.x - back.x * 0.3, 0.004, c.z - 0.6), Vector3(1.8, 0.008, 1.4), Color(0.3, 0.1, 0.08))
 	# The stair's handrail on its open side: posts and a rail up the flight and along the landing.
 	var u := F.MERCER_STAIR_U - F.MERCER_STAIR_W / 2.0 - 0.03
 	var foot := F.safe_at(host, u, F.MERCER_STAIR_FOOT, 0.0)
 	var head := F.safe_at(host, u, F.MERCER_STAIR_TOP, F.MERCER_LANDING_Y)
-	var end := F.safe_at(host, u, -F.SAFE_ROOM_SIZE.z / 2.0 + 0.15, F.MERCER_LANDING_Y)
-	var rail := Color(0.25, 0.26, 0.27)
-	m.rod(foot + Vector3(0, 0.95, 0), head + Vector3(0, 0.95, 0), 0.022, rail, 6)
-	m.rod(head + Vector3(0, 0.95, 0), end + Vector3(0, 0.95, 0), 0.022, rail, 6)
+	var end := F.safe_at(host, u, F.MERCER_PLANT_WALL + 0.06, F.MERCER_LANDING_Y)  # to the power room's wall
+	brass.rod(foot + Vector3(0, 0.95, 0), head + Vector3(0, 0.95, 0), 0.022, BRASS, 8)
+	brass.rod(head + Vector3(0, 0.95, 0), end + Vector3(0, 0.95, 0), 0.022, BRASS, 8)
 	for k in 5:
 		var t := float(k) / 4.0
 		var at := foot.lerp(head, t)
-		m.rod(at, at + Vector3(0, 0.95, 0), 0.02, rail, 6, true)
-	m.rod(end, end + Vector3(0, 0.95, 0), 0.02, rail, 6, true)
-	m.commit(dress, "MercerRoom", true, 0.7, 0.2)
-	# A rack of his supplies on the north wall, beside the generator.
-	var rack := F.safe_at(host, 2.6, -F.SAFE_ROOM_SIZE.z / 2.0 + 0.38)
-	ArtProps.model(dress, "metal_rack", rack, 180)
-	var s := ArtMesh.new()
-	for k in 3:
-		s.box(rack + Vector3(-0.2, 0.47 + k * 0.48 + 0.14, 0), Vector3(0.3, 0.28, 0.3), BOX_TONES[k])
-		s.rod(rack + Vector3(0.2, 0.47 + k * 0.48, 0), rack + Vector3(0.2, 0.47 + k * 0.48 + 0.3, 0), 0.1, Color(0.75, 0.82, 0.88), 8, true)
-	s.commit(dress, "MercerSupplies", true, 0.5)
+		brass.rod(at, at + Vector3(0, 0.95, 0), 0.02, BRASS, 8, true)
+	brass.rod(end, end + Vector3(0, 0.95, 0), 0.02, BRASS, 8, true)
+	_mercer_style(level, dress, m, brass)
+	m.commit(dress, "MercerRoom", true, 0.6, 0.05)
+	brass.commit(dress, "MercerBrass", true, 0.3, 0.75)
+	_mercer_door(level, dress)
+	_mercer_stair_look(level, dress)
 
 
+
+
+## Mercer's room as the foot of his private stair (Augustine 2026-12-19, concept B,
+## plan/safe-room-hub.md section 10): walnut panels floor to ceiling with a brass
+## line at chair-rail height, warm downlights in the walnut ceiling fed from his own
+## power room behind the north wall (why this room is lit while 18 is dark; the
+## wiring runs in the walls), and the sealed hatch framed in walnut and brass.
+## Dressing only: nothing collides.
+static func _mercer_style(level: LevelBase, dress: Node3D, m: ArtMesh, brass: ArtMesh) -> void:
+	var host: String = level.data.host
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var hu := F.SAFE_ROOM_SIZE.x / 2.0 - 0.1  # the walls' inner faces, from the middle
+	var hv := F.SAFE_ROOM_SIZE.z / 2.0 - 0.1
+	var top := F.SAFE_ROOM_SIZE.y - 0.02
+	var door_v := F.MERCER_DOOR_AT  # the door from the vault, in the near wall
+	var pw := F.MERCER_PLANT_WALL
+	var op := Vector2(F.MERCER_PLANT_DOOR.x - F.MERCER_PLANT_DOOR.y / 2.0, F.MERCER_PLANT_DOOR.x + F.MERCER_PLANT_DOOR.y / 2.0)  # the power room's doorway
+	var rc := F.MERCER_CREDENZA_RECESS
+	var ret := F.MERCER_PLANT_EAST + 0.05  # the return's face toward the stair
+	# The panelling: [wall, its face's offset from the middle along its normal (u or
+	# v), which way the face is from the panels (+1: the panels stand on its -
+	# side), runs along it as [from, to, bottom, top (the ceiling if left out)]].
+	# The near wall leaves the doorway from the vault, the north wall the power
+	# room's doorway and the credenza's recess.
+	# Over a doorway or the credenza's recess the boards run on whole
+	# from the top of its casing, so no seam shows up the wall above it.
+	var d0 := door_v - F.MERCER_DOOR.x / 2.0 - 0.05
+	var d1 := door_v + F.MERCER_DOOR.x / 2.0 + 0.05
+	var dh := F.MERCER_DOOR.y + 0.08
+	var oh := F.MERCER_PLANT_DOOR_H + 0.08
+	var rh := F.MERCER_CREDENZA_RECESS_H + 0.08
+	var walls := [
+		["u", hu, 1.0, [[-hv, hv, 0.0]]],
+		["u", -hu, -1.0, [[pw, d0, 0.0, dh], [d1, hv, 0.0, dh], [pw, hv, dh]]],
+		["v", -hv, -1.0, [[ret, hu, 0.0]]],  # behind the landing
+		["v", hv, 1.0, [[-hu, hu, 0.0]]],
+		["v", pw, -1.0, [[-hu, rc.x - 0.05, 0.0, oh], [rc.x - 0.11, rc.y + 0.11, rh, oh], [rc.y + 0.05, op.x - 0.05, 0.0, oh], [op.y + 0.05, ret, 0.0, oh], [-hu, ret, oh]]],
+		["u", ret, -1.0, [[-hv, pw, 0.0]]],  # the return, in the stair's alcove
+	]
+	for w in walls:
+		var sign: float = w[2]
+		var grid: float = (-hv if w[0] == "u" else -hu) + 0.63  # the joints line up run to run
+		# One mesh per wall (the compatibility renderer lights a mesh by its nearest few lights).
+		var wm := ArtMesh.new()
+		var wb := ArtMesh.new()
+		for run in w[3]:
+			var a: float = run[0] + 0.03
+			var b: float = run[1] - 0.03
+			var y0: float = run[2]
+			var y1: float = run[3] if run.size() > 3 else top
+			var mid := (a + b) / 2.0
+			var len := b - a
+			var h := y1 - y0
+			# Each layer a little prouder than the last, so no two share a face.
+			var put := func(along: float, y: float, alen: float, ht: float, proud: float, depth: float, col: Color, mesh: ArtMesh) -> void:
+				var off: float = w[1] - sign * (proud + depth / 2.0)
+				var p: Vector3 = at.call(off, along, y) if w[0] == "u" else at.call(along, off, y)
+				var size := Vector3(depth, ht, alen) if w[0] == "u" else Vector3(alen, ht, depth)
+				mesh.box(p, size, col)
+			put.call(mid, y0 + h / 2.0, len, h, 0.004, 0.015, WALNUT, wm)  # the boards
+			var k := grid
+			while k < b - 0.1:
+				if k > a + 0.1:
+					put.call(k, y0 + h / 2.0, 0.012, h, 0.019, 0.003, WALNUT.darkened(0.45), wm)  # a joint
+				k += 1.2
+			if y0 == 0.0:
+				put.call(mid, 0.06, len, 0.12, 0.019, 0.006, WALNUT.darkened(0.55), wm)  # the skirting
+				put.call(mid, 1.05, len, 0.035, 0.019, 0.007, BRASS, wb)  # the brass line
+			if y0 < 3.2 and y1 > 3.2:
+				put.call(mid, 3.2, len, 0.025, 0.019, 0.007, BRASS, wb)  # and its echo up high
+		wm.commit(dress, "MercerPanels", true, 0.6, 0.05)
+		wb.commit(dress, "MercerPanelBrass", false, 0.3, 0.75)
+	# A lamp over the landing, so the way up isn't in the dark.
+	m = ArtMesh.new()
+	brass = ArtMesh.new()
+	var landing := OmniLight3D.new()
+	landing.name = "MercerLandingLamp"
+	landing.omni_range = 4.0
+	landing.light_energy = 1.2
+	landing.light_color = Color(1.0, 0.82, 0.58)
+	dress.add_child(landing)
+	var sconce: Vector3 = at.call(F.MERCER_STAIR_U - 0.2, -hv + 0.04, F.MERCER_LANDING_Y + 1.9)
+	brass.box(sconce, Vector3(0.16, 0.24, 0.02), BRASS)  # its plate on the panelling
+	Greybox.panel(dress, sconce + Vector3(0, 0, 0.08), Vector3(0.12, 0.14, 0.12), Color(1.0, 0.9, 0.7), 2.0)  # its shade
+	landing.position = sconce + Vector3(0, 0, 0.3)
+	# The sealed hatch, framed: a walnut surround and a brass lip round the plate.
+	var hatch: Vector3 = at.call(F.MERCER_STAIR_U, F.MERCER_HATCH_V, F.SAFE_ROOM_SIZE.y - 0.035)
+	for k in 4:
+		var along := k < 2
+		var off := (0.52 if k % 2 == 0 else -0.52)
+		var p: Vector3 = hatch + (Vector3(off, 0, 0) if along else Vector3(0, 0, off))
+		m.box(p, Vector3(0.1, 0.05, 1.14) if along else Vector3(1.14, 0.05, 0.1), WALNUT.darkened(0.2))
+		brass.box(p - (Vector3(off, 0, 0) if along else Vector3(0, 0, off)).normalized() * 0.055 - Vector3(0, 0.005, 0), Vector3(0.012, 0.05, 0.96) if along else Vector3(0.96, 0.05, 0.012), BRASS)
+	m.commit(dress, "MercerHatchFrame", true, 0.6, 0.05)
+	brass.commit(dress, "MercerHatchBrass", true, 0.3, 0.75)
+	_mercer_office(level, dress)
+
+
+## Mercer's office, the 1970s pass (concept B, "Walnut and Brass"): a coffered walnut
+## ceiling with a warm light in each coffer and its recess glowing, so the upper walls
+## catch the light; the bookcase, credenza, lounge chairs, low table and drinks cart
+## (F.MERCER_FURNITURE, solid blocks level_3 builds); a framed cross-section of the
+## tower with his riser in red; sconces up the stair. No words. One mesh per piece.
+const LEATHER := Color(0.4, 0.2, 0.1)  # cognac, the lounge chairs
+const SMOKED := Color(0.1, 0.085, 0.075)
+const GLOW := Color(1.0, 0.82, 0.58)
+
+static func _mercer_office(level: LevelBase, dress: Node3D) -> void:
+	var host: String = level.data.host
+	var back: Vector3 = F.SIDE_ROOMS[host].back
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var hu := F.SAFE_ROOM_SIZE.x / 2.0 - 0.1
+	var hv := F.SAFE_ROOM_SIZE.z / 2.0 - 0.1
+	var ceil := F.SAFE_ROOM_SIZE.y
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1970
+	# The furniture.
+	for f in F.MERCER_FURNITURE:
+		var mid: Vector3 = f[1]
+		var block := _block(level.geo, f[0], at.call(mid.x, mid.z, mid.y))
+		if block == null:
+			continue
+		ArtDress.hide_block(block)
+		var facing: String = f[3]
+		var yaw := 180.0 if facing == "-v" else (0.0 if facing == "+v" else (90.0 * back.x if facing == "+u" else -90.0 * back.x))
+		var size: Vector3 = f[2]
+		var local := size if facing.ends_with("v") else Vector3(size.z, size.y, size.x)
+		var wood := ArtMesh.new()
+		var hide := ArtMesh.new()
+		var shine := ArtMesh.new()
+		var fw := Frame.new(wood, block.position, yaw)
+		var fl := Frame.new(hide, block.position, yaw)
+		var fb := Frame.new(shine, block.position, yaw)
+		match f[0]:
+			"MercerShelf": _m_bookcase(fw, fb, local, rng)
+			"MercerCredenza": _m_credenza(fw, fb, local)
+			"MercerLounge": _m_lounge(fw, fl, fb, local)
+			"MercerTable": _m_table(fw, fb, local)
+			"MercerCart": _m_cart(fw, fb, local)
+		wood.commit(dress, f[0] + "Wood", true, 0.55, 0.05)
+		hide.commit(dress, f[0] + "Leather", true, 0.4, 0.0)
+		shine.commit(dress, f[0] + "Brass", true, 0.25, 0.8)
+	# The lounge's rug: a red ground, a gold border, a navy field and a medallion.
+	var rug := ArtMesh.new()
+	var rc: Vector3 = at.call(-2.9, 3.9)
+	var rs := Vector3(3.4, 0.0, 2.3)  # along u, -, along v (u is world x either way)
+	var layers := [[rs, Color(0.4, 0.09, 0.07)], [rs - Vector3(0.16, 0, 0.16), Color(0.72, 0.56, 0.28)], [rs - Vector3(0.26, 0, 0.26), Color(0.12, 0.15, 0.26)]]
+	for k in layers.size():
+		var sz: Vector3 = layers[k][0]
+		rug.box(rc + Vector3(0, 0.004 + k * 0.0025, 0), Vector3(sz.x, 0.008, sz.z), layers[k][1], 0.0, ["bottom"])
+	rug.box(rc + Vector3(0, 0.0115, 0), Vector3(0.9, 0.008, 0.9), Color(0.72, 0.56, 0.28), 45.0, ["bottom"])
+	rug.box(rc + Vector3(0, 0.014, 0), Vector3(0.6, 0.008, 0.6), Color(0.4, 0.09, 0.07), 45.0, ["bottom"])
+	rug.commit(dress, "MercerRug", false, 0.95)
+	# The tower in section, framed on the wall north of the door.
+	_tower_picture(dress, at.call(-hu + 0.045, -2.3, 2.05), 90.0 * back.x)
+	# The ceiling: walnut beams every 2.5 m across and 3 m along, a cornice round the
+	# walls, and in each coffer a glowing recess; a downlight in the middle eight.
+	# The office's north wall is the power room's (F.MERCER_PLANT_WALL); past its
+	# return the stair's alcove runs on to the room's own north wall.
+	var pw := F.MERCER_PLANT_WALL
+	var ret := F.MERCER_PLANT_EAST + 0.05
+	var beams := ArtMesh.new()
+	var bh := 0.22
+	var dark := WALNUT.darkened(0.25)
+	for v in [-3.0, 0.0, 3.0]:
+		beams.box(at.call(0.0, v, ceil - bh / 2.0), Vector3(hu * 2.0 - 0.38, bh, 0.16), WALNUT.darkened(0.1), 0.0, ["top"])
+	for u in [-2.5, 0.0, 2.5]:
+		beams.box(at.call(u, (pw + hv) / 2.0, ceil - bh / 2.0), Vector3(0.16, bh, hv - pw - 0.38), WALNUT.darkened(0.1), 0.0, ["top"])
+	# The cornice round the walls: the far wall's runs on into the alcove.
+	beams.box(at.call(hu - 0.105, 0.0, ceil - bh / 2.0), Vector3(0.16, bh, hv * 2.0 - 0.05), dark, 0.0, ["top"])
+	beams.box(at.call(-hu + 0.105, (pw + hv) / 2.0, ceil - bh / 2.0), Vector3(0.16, bh, hv - pw - 0.05), dark, 0.0, ["top"])
+	beams.box(at.call(0.0, hv - 0.105, ceil - bh / 2.0), Vector3(hu * 2.0 - 0.37, bh, 0.16), dark, 0.0, ["top"])
+	beams.box(at.call((-hu + ret) / 2.0, pw + 0.105, ceil - bh / 2.0), Vector3(ret + hu - 0.37, bh, 0.16), dark, 0.0, ["top"])
+	beams.box(at.call((ret + hu) / 2.0, -hv + 0.105, ceil - bh / 2.0), Vector3(hu - ret - 0.37, bh, 0.16), dark, 0.0, ["top"])
+	beams.commit(dress, "MercerBeams", true, 0.55, 0.05)
+	var cells_u := [[-hu + 0.185, -2.58], [-2.42, -0.08], [0.08, 2.42], [2.58, hu - 0.185]]
+	var cells_v := [[pw + 0.185, -3.08], [-2.92, -0.08], [0.08, 2.92], [3.08, hv - 0.185]]
+	for i in 4:
+		for j in 4:
+			if i == 3 and j == 0:
+				continue  # the hatch's coffer: its plate and frame
+			var cu: Vector2 = Vector2(cells_u[i][0], cells_u[i][1])
+			var cv: Vector2 = Vector2(cells_v[j][0], cells_v[j][1])
+			var mu := (cu.x + cu.y) / 2.0
+			var mv := (cv.x + cv.y) / 2.0
+			var recess := Greybox.panel(dress, at.call(mu, mv, ceil - 0.006), Vector3(absf(cu.y - cu.x) - 0.06, 0.004, absf(cv.y - cv.x) - 0.06), Color(0.55, 0.36, 0.2), 0.45)
+			recess.name = "MercerCoffer"
+			if j == 1 or j == 2:
+				var ring := ArtMesh.new()
+				var can: Vector3 = at.call(mu, mv, ceil - 0.008)
+				ring.rod(can, can - Vector3(0, 0.05, 0), 0.12, BRASS, 12, true)
+				ring.commit(dress, "MercerDownlightRing", false, 0.25, 0.8)
+				Greybox.panel(dress, can - Vector3(0, 0.054, 0), Vector3(0.15, 0.004, 0.15), Color(1.0, 0.86, 0.6), 3.0)
+				var light := SpotLight3D.new()
+				light.name = "MercerDownlight"
+				light.position = can - Vector3(0, 0.09, 0)
+				light.rotation_degrees.x = -90.0
+				light.spot_range = 9.0
+				light.spot_angle = 58.0
+				light.spot_attenuation = 0.4
+				light.light_energy = 4.0
+				light.light_color = GLOW
+				dress.add_child(light)
+	# The coffers' glow on the upper walls: a soft wash near each wall, high up.
+	for p in [Vector2(-hu + 0.9, 0.0), Vector2(hu - 0.9, 0.0), Vector2(0.0, pw + 0.9), Vector2(0.0, hv - 0.9)]:
+		var wash := OmniLight3D.new()
+		wash.name = "MercerWash"
+		wash.position = at.call(p.x, p.y, ceil - 0.9)
+		wash.omni_range = 5.5
+		wash.omni_attenuation = 1.2
+		wash.light_energy = 0.8
+		wash.light_color = GLOW
+		dress.add_child(wash)
+	# Sconces on the wall up the stair, brass plates and warm glass, unlit by the hub.
+	for k in 2:
+		var v: float = [1.5, -1.5][k]
+		var tread := F.MERCER_LANDING_Y * (F.MERCER_STAIR_FOOT - v) / (F.MERCER_STAIR_FOOT - F.MERCER_STAIR_TOP)
+		var sb := ArtMesh.new()
+		var plate: Vector3 = at.call(hu - 0.031, v, tread + 1.7)
+		sb.box(plate, Vector3(0.02, 0.24, 0.14), BRASS)
+		sb.rod(plate, plate - back * 0.12, 0.012, BRASS, 6)
+		sb.commit(dress, "MercerSconce", false, 0.25, 0.8)
+		var shade := Greybox.panel(dress, plate - back * 0.15 + Vector3(0, 0.05, 0), Vector3(0.12, 0.16, 0.12), Color(1.0, 0.88, 0.66), 2.0)
+		shade.name = "MercerSconceGlass"
+
+
+## His power room (Augustine 2026-12-23: "designed with the building, not like he moved
+## things into it"): a strip along the north wall behind a flush walnut wall
+## (F.MERCER_PLANT_WALLS, solid blocks level_3 builds), one framed opening whose six
+## louvred bi-fold leaves stand folded back at the jambs (it was left open), a
+## painted plant room with its own low ceiling and bulkhead lights; inside, a fixed
+## standby set on a concrete plinth with its flue into the wall, a steel rack of
+## battery cells (blank number plates), a switchboard over it with brass meters and
+## knife switches, and his supplies on shelves at each end. The credenza stands in
+## a lit recess in the wall. No words.
+const PLANT_PAINT := Color(0.62, 0.62, 0.56)
+const PLANT_FLOOR := Color(0.36, 0.37, 0.35)
+const GENSET := Color(0.2, 0.31, 0.23)
+const RACK_STEEL := Color(0.3, 0.31, 0.33)
+const CELL := Color(0.14, 0.18, 0.16)
+const SLATE := Color(0.11, 0.12, 0.13)
+
+static func _mercer_plant(level: LevelBase, dress: Node3D) -> void:
+	var geo := level.geo
+	var host: String = level.data.host
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var hu := F.SAFE_ROOM_SIZE.x / 2.0 - 0.1
+	var hv := F.SAFE_ROOM_SIZE.z / 2.0 - 0.1
+	var pw := F.MERCER_PLANT_WALL
+	var inner := pw - F.MERCER_PLANT_THICK  # the wall's face in the power room
+	var east := F.MERCER_PLANT_EAST - 0.05  # the return's face in the power room
+	var op := Vector2(F.MERCER_PLANT_DOOR.x - F.MERCER_PLANT_DOOR.y / 2.0, F.MERCER_PLANT_DOOR.x + F.MERCER_PLANT_DOOR.y / 2.0)  # its doorway
+	var oh := F.MERCER_PLANT_DOOR_H
+	var west := F.MERCER_PLANT_WEST + 0.05  # its west wall's face
+	var rc := F.MERCER_CREDENZA_RECESS
+	var rh := F.MERCER_CREDENZA_RECESS_H
+	var rback := F.MERCER_CREDENZA_RECESS_BACK + F.MERCER_PLANT_THICK
+	var room := ArtMesh.new()
+	# Its floor painted concrete, its walls painted, a low ceiling.
+	var mu := (east + west) / 2.0
+	var lu := east - west
+	var mv := (inner - hv) / 2.0
+	var lv := inner + hv
+	var ch := F.MERCER_PLANT_CEILING
+	room.box(at.call(mu, mv, 0.003), Vector3(lu, 0.006, lv), PLANT_FLOOR, 0.0, ["bottom"])
+	room.box(at.call(mu, -hv + 0.003, ch / 2.0), Vector3(lu - 0.01, ch, 0.006), PLANT_PAINT)
+	room.box(at.call(mu, mv, ch + 0.03), Vector3(lu, 0.06, lv), PLANT_PAINT.lightened(0.1), 0.0, ["top"])
+	for run in [[west, op.x], [op.y, east]]:
+		room.box(at.call((run[0] + run[1]) / 2.0, inner - 0.003, ch / 2.0), Vector3(run[1] - run[0] - 0.01, ch, 0.006), PLANT_PAINT)
+	room.box(at.call(east - 0.003, mv, ch / 2.0), Vector3(0.006, ch, lv - 0.01), PLANT_PAINT)
+	room.box(at.call(west + 0.003, mv, ch / 2.0), Vector3(0.006, ch, lv - 0.01), PLANT_PAINT)
+	# A brass threshold where the carpet meets its floor.
+	room.box(at.call((op.x + op.y) / 2.0, pw - F.MERCER_PLANT_THICK / 2.0, 0.004), Vector3(op.y - op.x - 0.02, 0.008, F.MERCER_PLANT_THICK), BRASS.darkened(0.35), 0.0, ["bottom"])
+	room.commit(dress, "MercerPlantRoom", true, 0.85)
+	# Bulkhead lights on its ceiling, one over the plant and one over his shelves.
+	for p in [Vector2(0.9, -5.0)]:
+		var lamp := ArtMesh.new()
+		var fit: Vector3 = at.call(p.x, p.y, F.MERCER_PLANT_CEILING - 0.035)
+		lamp.box(fit, Vector3(0.34, 0.07, 0.2), RACK_STEEL)
+		lamp.commit(dress, "MercerBulkhead", false, 0.5, 0.4)
+		Greybox.panel(dress, fit - Vector3(0, 0.04, 0), Vector3(0.26, 0.01, 0.13), Color(1.0, 0.94, 0.8), 2.0).name = "MercerBulkheadGlass"
+		var light := OmniLight3D.new()
+		light.name = "MercerPlantLight"
+		light.position = fit - Vector3(0, 0.25, 0)
+		light.omni_range = 4.0
+		light.light_energy = 1.1
+		light.light_color = Color(1.0, 0.92, 0.78)
+		dress.add_child(light)
+	_m_genset(level, dress)
+	_m_battery_rack(level, dress)
+	_m_switchboard(dress, at)
+	for f in F.MERCER_PLANT_FIXTURES:
+		var mid: Vector3 = f[1]
+		var block := _block(geo, f[0], at.call(mid.x, mid.z, mid.y))
+		if block == null:
+			continue
+		ArtDress.hide_block(block)
+		_m_plant_shelf(dress, block.position, f[2], int(mid.x * 10.0))
+	var door: Node3D = level.get("plant_door")
+	if door:
+		ArtDress.hide_block(door)  # its plain leaf: drawn in walnut, both faces
+		_m_door_leaf(door, Vector3(0, 0, 1), Vector3(F.SIDE_ROOMS[host].back.x, 0, 0), F.MERCER_PLANT_DOOR.y, oh, true)
+	# The doorway's walnut casing with a brass bead, and its linings.
+	var case := ArtMesh.new()
+	var shine := ArtMesh.new()
+	var face := pw + 0.022  # prouder than the panelling
+	for u in [op.x - 0.04, op.y + 0.04]:
+		case.box(at.call(u, face, oh / 2.0 + 0.04), Vector3(0.08, oh + 0.08, 0.04), WALNUT.darkened(0.3))
+	case.box(at.call((op.x + op.y) / 2.0, face, oh + 0.04), Vector3(op.y - op.x, 0.08, 0.04), WALNUT.darkened(0.3))
+	for u in [op.x + 0.005, op.y - 0.005]:
+		case.box(at.call(u, pw - F.MERCER_PLANT_THICK / 2.0, oh / 2.0), Vector3(0.01, oh, F.MERCER_PLANT_THICK - 0.004), WALNUT)
+	case.box(at.call((op.x + op.y) / 2.0, pw - F.MERCER_PLANT_THICK / 2.0, oh - 0.004), Vector3(op.y - op.x - 0.02, 0.008, F.MERCER_PLANT_THICK - 0.004), WALNUT)
+	for u in [op.x - 0.005, op.y + 0.005]:
+		shine.box(at.call(u, face + 0.021, oh / 2.0), Vector3(0.01, oh, 0.004), BRASS)  # a brass bead inside the casing
+	shine.box(at.call((op.x + op.y) / 2.0, face + 0.021, oh + 0.005), Vector3(op.y - op.x + 0.02, 0.01, 0.004), BRASS)
+	# The credenza's recess: lined in walnut, cased like the opening, lit from its top.
+	for u in [rc.x - 0.04, rc.y + 0.04]:
+		case.box(at.call(u, face, rh / 2.0 + 0.04), Vector3(0.08, rh + 0.08, 0.04), WALNUT.darkened(0.3))
+	case.box(at.call((rc.x + rc.y) / 2.0, face, rh + 0.04), Vector3(rc.y - rc.x, 0.08, 0.04), WALNUT.darkened(0.3))
+	case.box(at.call((rc.x + rc.y) / 2.0, rback + 0.004, rh / 2.0), Vector3(rc.y - rc.x - 0.01, rh - 0.01, 0.008), WALNUT)
+	for u in [rc.x + 0.004, rc.y - 0.004]:
+		case.box(at.call(u, (rback + pw) / 2.0, rh / 2.0), Vector3(0.008, rh - 0.01, pw - rback - 0.01), WALNUT)
+	case.box(at.call((rc.x + rc.y) / 2.0, (rback + pw) / 2.0, rh - 0.004), Vector3(rc.y - rc.x - 0.02, 0.008, pw - rback - 0.01), WALNUT)
+	shine.box(at.call((rc.x + rc.y) / 2.0, rback + 0.0115, 1.05), Vector3(rc.y - rc.x - 0.03, 0.035, 0.007), BRASS)
+	case.commit(dress, "MercerCasing", true, 0.6, 0.05)
+	shine.commit(dress, "MercerCasingBrass", false, 0.3, 0.75)
+	Greybox.panel(dress, at.call((rc.x + rc.y) / 2.0, (rback + pw) / 2.0, rh - 0.012), Vector3(rc.y - rc.x - 0.3, 0.006, 0.08), Color(1.0, 0.86, 0.6), 2.0).name = "MercerRecessLight"
+
+
+## The standby set on its plinth: a skid on concrete, the engine block with its
+## radiator toward the opening, the alternator and its control box, the silencer
+## and flue up and into the north wall.
+static func _m_genset(level: LevelBase, dress: Node3D) -> void:
+	var host: String = level.data.host
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var g := F.MERCER_GENERATOR
+	var s := F.MERCER_GENERATOR_SIZE
+	var block := _block(level.geo, "Generator", at.call(g.x, g.y, s.y / 2.0))
+	if block == null:
+		return
+	ArtDress.hide_block(block)
+	var body := ArtMesh.new()
+	var steel := ArtMesh.new()
+	var hv := F.SAFE_ROOM_SIZE.z / 2.0 - 0.1
+	body.box(at.call(g.x, g.y, 0.06), Vector3(s.x, 0.12, s.z), Color(0.5, 0.5, 0.47), 0.0, ["bottom"])  # the plinth
+	for dv in [-0.36, 0.36]:
+		steel.box(at.call(g.x, g.y + dv, 0.16), Vector3(s.x - 0.12, 0.08, 0.08), RACK_STEEL)  # the skid's rails
+	body.box(at.call(g.x - 0.18, g.y, 0.52), Vector3(0.62, 0.62, 0.64), GENSET)  # the engine
+	body.box(at.call(g.x - 0.18, g.y, 0.9), Vector3(0.46, 0.08, 0.4), GENSET.darkened(0.2))  # its rocker cover
+	body.box(at.call(g.x - 0.56, g.y, 0.6), Vector3(0.1, 0.8, 0.9), GENSET.darkened(0.1))  # the radiator
+	body.box(at.call(g.x - 0.615, g.y, 0.6), Vector3(0.012, 0.66, 0.76), Color(0.12, 0.12, 0.12))  # its core
+	steel.rod(at.call(g.x + 0.12, g.y, 0.55), at.call(g.x + 0.6, g.y, 0.55), 0.3, GENSET.darkened(0.15), 12, true)  # the alternator
+	body.box(at.call(g.x + 0.36, g.y, 0.98), Vector3(0.38, 0.26, 0.4), GENSET.darkened(0.05))  # its control box
+	for k in 2:
+		var dial: Vector3 = at.call(g.x + 0.28 + k * 0.16, g.y + 0.2, 0.99)
+		steel.rod(dial, dial + Vector3(0, 0, 0.012), 0.05, BRASS, 10, true)
+		body.box(dial + Vector3(0, 0, 0.0135), Vector3(0.07, 0.07, 0.002), CARD)
+	# The silencer and the flue: up from the engine and into the north wall.
+	var up: Vector3 = at.call(g.x - 0.18, g.y - 0.1, 0.91)
+	var bend: Vector3 = at.call(g.x - 0.18, g.y - 0.1, 2.35)
+	steel.rod(up, at.call(g.x - 0.18, g.y - 0.1, 1.5), 0.05, Color(0.2, 0.2, 0.2), 10)
+	steel.rod(at.call(g.x - 0.18, g.y - 0.1, 1.5), at.call(g.x - 0.18, g.y - 0.1, 2.1), 0.12, Color(0.32, 0.32, 0.3), 12, true)  # the silencer
+	steel.rod(at.call(g.x - 0.18, g.y - 0.1, 2.1), bend, 0.06, Color(0.2, 0.2, 0.2), 10)
+	steel.rod(bend, at.call(g.x - 0.18, -hv + 0.02, 2.35), 0.06, Color(0.2, 0.2, 0.2), 10)
+	steel.box(at.call(g.x - 0.18, -hv + 0.013, 2.35), Vector3(0.24, 0.24, 0.012), RACK_STEEL)  # its thimble in the wall
+	body.commit(dress, "MercerGenset", true, 0.6, 0.1)
+	steel.commit(dress, "MercerGensetSteel", true, 0.45, 0.6)
+
+
+## The battery rack's three bays: a steel frame with two shelves of cells, each with
+## its terminals, a blank number plate, and brass links along each row; the main
+## leads up to the switchboard.
+static func _m_battery_rack(level: LevelBase, dress: Node3D) -> void:
+	var host: String = level.data.host
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var s := F.MERCER_BATTERY_SIZE
+	var frame := ArtMesh.new()
+	var cells := ArtMesh.new()
+	var links := ArtMesh.new()
+	for i in 3:
+		var b := F.MERCER_BATTERY + Vector2(F.MERCER_BATTERY_STEP * i, 0)
+		var block := _block(level.geo, "Battery", at.call(b.x, b.y, s.y / 2.0))
+		if block == null:
+			continue
+		ArtDress.hide_block(block)
+		var hx := s.x / 2.0 - 0.02
+		var hz := s.z / 2.0 - 0.02
+		for du in [-hx, hx]:
+			for dv in [-hz, hz]:
+				frame.box(at.call(b.x + du, b.y + dv, (s.y - 0.03) / 2.0), Vector3(0.03, s.y - 0.03, 0.03), RACK_STEEL)
+		for y in [0.08, 0.62]:
+			frame.box(at.call(b.x, b.y, y), Vector3(s.x - 0.08, 0.03, s.z - 0.08), RACK_STEEL.darkened(0.15))
+			for k in 4:
+				var cu := b.x - 0.255 + k * 0.17
+				var floor_y: float = y + 0.015
+				cells.box(at.call(cu, b.y, floor_y + 0.15), Vector3(0.15, 0.3, 0.34), CELL)
+				cells.box(at.call(cu, b.y, floor_y + 0.31), Vector3(0.155, 0.02, 0.345), Color(0.22, 0.22, 0.2))  # its lid
+				cells.box(at.call(cu, b.y + 0.1726, floor_y + 0.2), Vector3(0.05, 0.03, 0.004), BRASS)  # its plate, blank
+				for t in [-0.04, 0.04]:
+					links.rod(at.call(cu + t, b.y - 0.05, floor_y + 0.32), at.call(cu + t, b.y - 0.05, floor_y + 0.36), 0.014, BRASS, 6, true)
+				if k < 3:
+					links.box(at.call(cu + 0.085, b.y - 0.05, floor_y + 0.365), Vector3(0.1, 0.01, 0.025), BRASS)  # the link to the next
+		frame.box(at.call(b.x, b.y, s.y - 0.015), Vector3(s.x - 0.04, 0.03, s.z - 0.04), RACK_STEEL)
+	# The main leads, from the rack's top up into the switchboard.
+	var lead_u := F.MERCER_BATTERY.x + F.MERCER_BATTERY_STEP
+	for du in [-0.12, 0.12]:
+		links.rod(at.call(lead_u + du, F.MERCER_BATTERY.y - 0.18, s.y), at.call(lead_u + du, F.MERCER_BATTERY.y - 0.18, 1.42), 0.016, Color(0.1, 0.1, 0.1), 6)
+	frame.commit(dress, "MercerRack", true, 0.5, 0.5)
+	cells.commit(dress, "MercerRackCells", true, 0.3, 0.1)
+	links.commit(dress, "MercerRackBrass", false, 0.3, 0.75)
+
+
+## The switchboard on the north wall over the rack: a slate panel in a steel frame,
+## a row of brass-rimmed meters, a row of knife switches on porcelain, all closed,
+## and its conduits up into the ceiling.
+static func _m_switchboard(dress: Node3D, at: Callable) -> void:
+	var hv := F.SAFE_ROOM_SIZE.z / 2.0 - 0.1
+	var mid_u := F.MERCER_BATTERY.x + F.MERCER_BATTERY_STEP
+	var w := 2.2
+	var bottom := 1.42
+	var h := 1.06
+	var face := -hv + 0.1
+	var board := ArtMesh.new()
+	var shine := ArtMesh.new()
+	board.box(at.call(mid_u, -hv + 0.0535, bottom + h / 2.0), Vector3(w, h, 0.093), RACK_STEEL)
+	board.box(at.call(mid_u, face + 0.004, bottom + h / 2.0), Vector3(w - 0.08, h - 0.08, 0.008), SLATE)
+	for k in 4:
+		var dial: Vector3 = at.call(mid_u - 0.75 + k * 0.5, face + 0.008, bottom + 0.78)
+		shine.rod(dial, dial + Vector3(0, 0, 0.03), 0.09, BRASS, 14, true)
+		board.box(dial + Vector3(0, 0, 0.0315), Vector3(0.12, 0.12, 0.002), CARD)
+		board.box(dial + Vector3(0.015, 0.01, 0.0335), Vector3(0.05, 0.005, 0.002), Color(0.08, 0.08, 0.08), 0.0)
+	for k in 5:
+		var sw: Vector3 = at.call(mid_u - 0.8 + k * 0.4, face + 0.008, bottom + 0.34)
+		board.box(sw + Vector3(0, 0, 0.012), Vector3(0.14, 0.24, 0.024), Color(0.88, 0.86, 0.8))  # porcelain
+		for dx in [-0.035, 0.035]:
+			shine.box(sw + Vector3(dx, 0, 0.04), Vector3(0.012, 0.2, 0.03), BRASS)  # the blades, closed
+		shine.rod(sw + Vector3(-0.045, 0.09, 0.055), sw + Vector3(0.045, 0.09, 0.055), 0.008, BRASS, 6)
+		board.box(sw + Vector3(0, 0.09, 0.085), Vector3(0.03, 0.03, 0.06), Color(0.06, 0.06, 0.06))  # its handle
+	for du in [-0.8, 0.0, 0.8]:
+		board.rod(at.call(mid_u + du, -hv + 0.05, bottom + h), at.call(mid_u + du, -hv + 0.05, F.MERCER_PLANT_CEILING), 0.022, RACK_STEEL.lightened(0.1), 8)
+	board.commit(dress, "MercerSwitchboard", true, 0.5, 0.3)
+	shine.commit(dress, "MercerSwitchboardBrass", false, 0.3, 0.75)
+
+
+## A run of plain fixed shelving, painted with the room, his supplies on it: boxes,
+## water, tins.
+static func _m_plant_shelf(dress: Node3D, center: Vector3, s: Vector3, salt: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1970 + salt
+	var shelf := ArtMesh.new()
+	var stock := ArtMesh.new()
+	var paint := PLANT_PAINT.darkened(0.35)
+	var base := center - Vector3(0, s.y / 2.0, 0)
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	for x in [-w + 0.02, w - 0.02]:
+		shelf.box(base + Vector3(x, s.y / 2.0, 0), Vector3(0.04, s.y, s.z), paint)
+	var levels := [0.1, 0.6, 1.1, 1.6, 1.97]
+	for y in levels:
+		shelf.box(base + Vector3(0, y, 0), Vector3(s.x - 0.08, 0.025, s.z - 0.02), paint)
+	for n in 4:
+		var y: float = levels[n] + 0.0125
+		var x := -w + 0.08
+		while true:
+			var kind := rng.randi_range(0, 2)
+			var bw := rng.randf_range(0.25, 0.4) if kind == 0 else 0.3
+			if x + bw > w - 0.06:
+				break
+			if kind == 0:
+				var bh := rng.randf_range(0.18, 0.32)
+				stock.box(base + Vector3(x + bw / 2.0, y + bh / 2.0, rng.randf_range(-0.03, 0.03)), Vector3(bw, bh, s.z - 0.12), BOX_TONES[rng.randi_range(0, BOX_TONES.size() - 1)])
+				x += bw + 0.04
+			elif kind == 1:
+				for j in 3:
+					stock.rod(base + Vector3(x + 0.05 + j * 0.1, y, -d + 0.15), base + Vector3(x + 0.05 + j * 0.1, y + 0.3, -d + 0.15), 0.04, Color(0.7, 0.8, 0.86), 8, true)
+				x += 0.34
+			else:
+				for j in 4:
+					stock.rod(base + Vector3(x + 0.04 + j * 0.08, y, 0.05), base + Vector3(x + 0.04 + j * 0.08, y + 0.11, 0.05), 0.035, Color(0.62, 0.6, 0.55), 8, true)
+				x += 0.36
+	shelf.commit(dress, "MercerPlantShelf", true, 0.7)
+	stock.commit(dress, "MercerPlantStock", true, 0.7)
+
+
+## The door from the vault, on his side: a walnut skin with two raised panels, a
+## brass knob and kick plate (on the door, so they swing with it), and a walnut
+## casing round the doorway to match the panels.
+static func _mercer_door(level: LevelBase, dress: Node3D) -> void:
+	var door: Node3D = level.get("safe_door")
+	if door == null:
+		return
+	var host: String = level.data.host
+	var back: Vector3 = F.SIDE_ROOMS[host].back
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var dh := F.MERCER_DOOR.y
+	var dw := F.MERCER_DOOR.x
+	_m_door_leaf(door, Vector3(back.x, 0, 0), Vector3(0, 0, 1), dw, dh, false)
+	var hu := F.SAFE_ROOM_SIZE.x / 2.0 - 0.1
+	var v0 := F.MERCER_DOOR_AT - dw / 2.0
+	var v1 := F.MERCER_DOOR_AT + dw / 2.0
+	var case := ArtMesh.new()
+	var off := -hu + 0.022
+	for v in [v0 - 0.04, v1 + 0.04]:
+		case.box(at.call(off, v, (dh + 0.08) / 2.0), Vector3(0.04, dh + 0.08, 0.08), WALNUT.darkened(0.3))
+	case.box(at.call(off, F.MERCER_DOOR_AT, dh + 0.04), Vector3(0.04, 0.08, dw), WALNUT.darkened(0.3))
+	case.commit(dress, "MercerDoorCasing", true, 0.6, 0.05)
+
+
+## A panelled walnut leaf drawn on a door, in its own frame so it swings with it:
+## `n` the way the face looks (his side), `a` along it toward the latch edge.
+## `whole` draws the leaf itself with both faces (the door's own look hidden);
+## otherwise a skin on the `n` face of the door's own 0.08 m leaf. Two raised
+## panels, a brass knob and kick plate on each face drawn.
+static func _m_door_leaf(door: Node3D, n: Vector3, a: Vector3, dw: float, dh: float, whole: bool) -> void:
+	var leaf := ArtMesh.new()
+	var shine := ArtMesh.new()
+	var up := Vector3.UP
+	var sz := func(along: float, high: float, thick: float) -> Vector3: return (a * along + up * high + n * thick).abs()
+	var skin := 0.035 if whole else 0.061  # each drawn face's offset from the door's middle
+	if whole:
+		leaf.box(Vector3.ZERO, sz.call(dw - 0.01, dh - 0.01, 0.07), WALNUT)
+	else:
+		leaf.box(n * 0.056, sz.call(dw - 0.02, dh - 0.02, 0.01), WALNUT)
+	for f in ([1.0, -1.0] if whole else [1.0]):
+		var o: Vector3 = n * f
+		for p in [[0.45, 0.9], [-0.5, 0.65]]:
+			leaf.box(o * (skin + 0.004) + up * p[0], sz.call(dw - 0.3, p[1], 0.006), WALNUT.lightened(0.06))
+			leaf.box(o * (skin + 0.002) + up * p[0], sz.call(dw - 0.26, p[1] + 0.04, 0.003), WALNUT.darkened(0.35))  # its moulding
+		shine.box(o * (skin + 0.002) + up * (0.12 - dh / 2.0), sz.call(dw - 0.1, 0.2, 0.004), BRASS)  # the kick plate
+		var knob: Vector3 = o * skin + up * -0.1 + a * (dw / 2.0 - 0.12)
+		shine.box(knob + o * 0.002, sz.call(0.05, 0.16, 0.004), BRASS)
+		shine.rod(knob, knob + o * 0.05, 0.01, BRASS, 8)
+		shine.rod(knob + o * 0.05, knob + o * 0.08, 0.03, BRASS, 12, true)
+	leaf.commit(door, "MercerLeaf", true, 0.6, 0.05)
+	shine.commit(door, "MercerLeafBrass", false, 0.3, 0.75)
+
+
+## His stair in walnut: the treads level_3 builds (hidden) drawn as walnut with brass
+## nosings on two walnut stringers, and the landing faced in walnut with a brass edge.
+static func _mercer_stair_look(level: LevelBase, dress: Node3D) -> void:
+	var host: String = level.data.host
+	var at := func(u: float, v: float, y := 0.0) -> Vector3: return F.safe_at(host, u, v, y)
+	var box := F.safe_room(host).grow(0.1)
+	var wood := ArtMesh.new()
+	var shine := ArtMesh.new()
+	var u := F.MERCER_STAIR_U
+	var w := F.MERCER_STAIR_W
+	var foot := F.MERCER_STAIR_FOOT
+	var top := F.MERCER_STAIR_TOP
+	var rise := F.MERCER_LANDING_Y
+	var run := (foot - top) / 16.0
+	for b in level.geo.get_children():
+		if b is StaticBody3D and String(b.name).begins_with("StairMercer") and box.has_point(Vector2(b.position.x, b.position.z)):
+			ArtDress.hide_block(b)
+	for i in 16:
+		var y := rise * float(i + 1) / 16.0
+		var front := foot - run * i
+		wood.box(at.call(u - 0.01, front - run / 2.0, y - 0.03), Vector3(w - 0.04, 0.05, run - 0.01), WALNUT.lightened(0.08))
+		shine.box(at.call(u - 0.01, front - 0.018, y - 0.007), Vector3(w - 0.06, 0.02, 0.03), BRASS)
+	var a: Vector3 = at.call(0.0, foot, 0.0)
+	var b2: Vector3 = at.call(0.0, top, rise)
+	var along := (b2 - a).normalized()
+	var side := Vector3.UP.cross(along).normalized()
+	var up := along.cross(side)
+	if up.y < 0.0:
+		up = -up
+	var basis := Basis(side, up, side.cross(up))
+	for du in [-0.42, 0.4]:
+		var p: Vector3 = (at.call(u + du, foot, 0.0) + at.call(u + du, top, rise)) / 2.0 - up * 0.17
+		wood.oriented_box(p, Vector3(0.07, 0.22, a.distance_to(b2) - 0.1), WALNUT.darkened(0.15), basis)
+	# The landing, faced.
+	var north := -F.SAFE_ROOM_SIZE.z / 2.0 + 0.1
+	var slab := _block(level.geo, "SlabMercerLanding", at.call(u, (top + north) / 2.0, rise - 0.1))
+	if slab:
+		ArtDress.hide_block(slab)
+	wood.box(at.call(u - 0.015, (top + north) / 2.0, rise - 0.1), Vector3(w - 0.03, 0.2, top - north - 0.004), WALNUT.darkened(0.1))
+	wood.box(at.call(u - 0.015, (top + north) / 2.0, rise + 0.004), Vector3(w - 0.05, 0.008, top - north - 0.02), WALNUT.lightened(0.08), 0.0, ["bottom"])
+	shine.box(at.call(u - w / 2.0 - 0.008, (top + north) / 2.0, rise - 0.012), Vector3(0.012, 0.025, top - north - 0.02), BRASS)
+	wood.commit(dress, "MercerStairWood", true, 0.55, 0.05)
+	shine.commit(dress, "MercerStairBrass", false, 0.3, 0.75)
+
+
+## The bookcase: walnut bays floor to near the brass line, six shelves of manuals and
+## ring binders (blank labels, no words), a brass rail along the top.
+static func _m_bookcase(fw: Frame, fb: Frame, s: Vector3, rng: RandomNumberGenerator) -> void:
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	fw.box(Vector3(0, 0, -d + 0.01), Vector3(s.x, s.y, 0.02), WALNUT.darkened(0.35))
+	fw.box(Vector3(0, h - 0.02, 0), Vector3(s.x, 0.04, s.z), WALNUT)
+	fw.box(Vector3(0, -h + 0.05, 0.0), Vector3(s.x - 0.04, 0.1, s.z - 0.04), WALNUT.darkened(0.5))
+	var bays := 6
+	var bay := (s.x - 0.04) / bays
+	for k in bays + 1:
+		fw.box(Vector3(-w + 0.02 + k * bay, 0, 0.01), Vector3(0.035, s.y - 0.04, s.z - 0.02), WALNUT)
+	var shelves := [0.1, 0.55, 1.0, 1.45, 1.9, 2.35]
+	for sy in shelves:
+		fw.box(Vector3(0, -h + sy, 0.01), Vector3(s.x - 0.04, 0.025, s.z - 0.02), WALNUT)
+	var binders := [Color(0.12, 0.16, 0.3), Color(0.35, 0.1, 0.08), Color(0.24, 0.28, 0.16), Color(0.1, 0.1, 0.1), Color(0.55, 0.42, 0.26), Color(0.82, 0.8, 0.74)]
+	for k in bays:
+		var x0 := -w + 0.02 + k * bay + 0.025
+		var x1 := x0 + bay - 0.05
+		for sy in shelves:
+			var floor_y: float = -h + sy + 0.0125
+			var room: float = (0.42 if sy < 2.35 else s.y - 2.35 - 0.06)
+			var x := x0
+			var kind := rng.randi_range(0, 2)
+			while x < x1 - 0.03:
+				if rng.randf() < 0.04:
+					x += rng.randf_range(0.1, 0.25)
+					continue
+				if rng.randf() < 0.08:
+					kind = rng.randi_range(0, 2)
+				var front := d - 0.035
+				if kind == 0:  # ring binders, a blank label and a finger hole on each spine
+					var bw := rng.randf_range(0.055, 0.08)
+					if x + bw > x1:
+						break
+					var bh := minf(0.31, room - 0.02)
+					var col: Color = binders[rng.randi_range(0, binders.size() - 1)]
+					fw.box(Vector3(x + bw / 2.0, floor_y + bh / 2.0, front - 0.14), Vector3(bw, bh, 0.28), col)
+					fw.box(Vector3(x + bw / 2.0, floor_y + bh * 0.66, front + 0.0015), Vector3(bw * 0.62, 0.07, 0.003), CARD)
+					fw.box(Vector3(x + bw / 2.0, floor_y + bh * 0.25, front + 0.0015), Vector3(bw * 0.3, 0.025, 0.003), col.darkened(0.6))
+					x += bw + 0.002
+				elif kind == 1:  # manuals, thin and of a set
+					var bw := rng.randf_range(0.02, 0.045)
+					if x + bw > x1:
+						break
+					var bh := minf(rng.randf_range(0.22, 0.29), room - 0.02)
+					fw.box(Vector3(x + bw / 2.0, floor_y + bh / 2.0, front - 0.11), Vector3(bw, bh, 0.22), BOOK_TONES[rng.randi_range(0, BOOK_TONES.size() - 1)])
+					x += bw + 0.002
+				else:  # a stack lying flat, a brass bookend after it
+					if x + 0.3 > x1:
+						kind = 0
+						continue
+					for n in rng.randi_range(3, 6):
+						var th := rng.randf_range(0.025, 0.05)
+						fw.box(Vector3(x + 0.14, floor_y + n * 0.05 + th / 2.0, front - 0.12), Vector3(0.26, th, 0.22), BOOK_TONES[rng.randi_range(0, BOOK_TONES.size() - 1)])
+					fb.box(Vector3(x + 0.29, floor_y + 0.08, front - 0.1), Vector3(0.008, 0.16, 0.12), BRASS)
+					x += 0.31
+					kind = rng.randi_range(0, 1)
+	fb.rod(Vector3(-w + 0.1, h - 0.16, d + 0.05), Vector3(w - 0.1, h - 0.16, d + 0.05), 0.015, BRASS)  # the library rail
+	for k in bays + 1:
+		fb.rod(Vector3(-w + 0.02 + k * bay, h - 0.16, d + 0.002), Vector3(-w + 0.02 + k * bay, h - 0.16, d + 0.05), 0.01, BRASS)
+
+
+## A walnut credenza on brass legs: four doors, a long top with his things on it.
+static func _m_credenza(fw: Frame, fb: Frame, s: Vector3) -> void:
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	fw.box(Vector3(0, h - 0.015, 0), Vector3(s.x, 0.03, s.z), WALNUT.lightened(0.06))
+	fw.box(Vector3(0, 0.025, -0.005), Vector3(s.x - 0.02, 0.61, s.z - 0.01), WALNUT.darkened(0.2))
+	var dw := (s.x - 0.06) / 4.0
+	for k in 4:
+		var cx := -w + 0.03 + dw * (k + 0.5)
+		fw.box(Vector3(cx, 0.025, d - 0.006), Vector3(dw - 0.012, 0.57, 0.008), WALNUT)
+		fb.box(Vector3(cx + (dw / 2.0 - 0.05) * (1.0 if k % 2 == 0 else -1.0), 0.1, d + 0.006), Vector3(0.014, 0.14, 0.014), BRASS)
+	for x in [-w + 0.07, w - 0.07]:
+		for z in [-d + 0.07, d - 0.07]:
+			fb.rod(Vector3(x, -h, z), Vector3(x, -h + 0.09, z), 0.016, BRASS)
+	# On it: three binders lying flat, a brass tray with a desk clock, a walnut box.
+	for n in 3:
+		fw.box(Vector3(-w + 0.3, h + 0.018 + n * 0.036, -0.02), Vector3(0.3, 0.035, 0.27), [Color(0.12, 0.16, 0.3), Color(0.35, 0.1, 0.08), Color(0.1, 0.1, 0.1)][n])
+	fb.box(Vector3(0.1, h + 0.008, 0.0), Vector3(0.42, 0.016, 0.28), BRASS)
+	fb.rod(Vector3(0.1, h + 0.016, -0.03), Vector3(0.1, h + 0.016 + 0.13, -0.03), 0.012, BRASS)
+	fb.rod(Vector3(0.1, h + 0.2, -0.05), Vector3(0.1, h + 0.2, 0.0), 0.07, BRASS)
+	fw.box(Vector3(0.1, h + 0.2, 0.004), Vector3(0.09, 0.09, 0.004), CARD)  # its face
+	fw.box(Vector3(0.1, h + 0.215, 0.0075), Vector3(0.006, 0.035, 0.003), Color(0.08, 0.08, 0.08))
+	fw.box(Vector3(0.112, h + 0.2, 0.0075), Vector3(0.028, 0.005, 0.003), Color(0.08, 0.08, 0.08))
+	fw.box(Vector3(w - 0.3, h + 0.05, -0.02), Vector3(0.26, 0.1, 0.18), WALNUT.lightened(0.1))
+	fb.box(Vector3(w - 0.3, h + 0.07, 0.072), Vector3(0.04, 0.02, 0.006), BRASS)
+
+
+## A 1970s club lounge chair in cognac leather: a deep seat, rolled arms with walnut
+## caps, a buttoned back, on brass feet.
+static func _m_lounge(fw: Frame, fl: Frame, fb: Frame, s: Vector3) -> void:
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	for x in [-w + 0.08, w - 0.08]:
+		for z in [-d + 0.08, d - 0.08]:
+			fb.rod(Vector3(x, -h, z), Vector3(x, -h + 0.08, z), 0.02, BRASS)
+	fl.box(Vector3(0, -h + 0.165, 0), Vector3(s.x, 0.17, s.z), LEATHER.darkened(0.2))
+	fl.box(Vector3(0, -h + 0.31, 0.04), Vector3(s.x - 0.26, 0.12, s.z - 0.12), LEATHER)  # the cushion
+	for x in [-w + 0.065, w - 0.065]:
+		fl.box(Vector3(x, -h + 0.42, 0.0), Vector3(0.13, 0.34, s.z - 0.04), LEATHER.darkened(0.08))
+		fw.box(Vector3(x, -h + 0.6, 0.0), Vector3(0.14, 0.024, s.z - 0.02), WALNUT)
+	fl.box(Vector3(0, -h + 0.55, -d + 0.08), Vector3(s.x - 0.26, 0.6, 0.16), LEATHER.darkened(0.05))
+	for bx in [-0.15, 0.0, 0.15]:
+		for by in [0.45, 0.6, 0.75]:
+			fl.box(Vector3(bx, -h + by, -d + 0.161), Vector3(0.02, 0.02, 0.003), LEATHER.darkened(0.5))
+
+
+## A low walnut table with a smoked glass top on brass legs, a shelf under it, an
+## ashtray and a tumbler on top.
+static func _m_table(fw: Frame, fb: Frame, s: Vector3) -> void:
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	fw.box(Vector3(0, h - 0.025, 0), Vector3(s.x, 0.05, s.z), WALNUT)
+	fw.box(Vector3(0, h - 0.0015, 0), Vector3(s.x - 0.1, 0.006, s.z - 0.1), SMOKED)
+	fw.box(Vector3(0, -h + 0.1, 0), Vector3(s.x - 0.12, 0.02, s.z - 0.12), WALNUT.darkened(0.2))
+	fw.box(Vector3(-0.15, -h + 0.125, 0.02), Vector3(0.3, 0.02, 0.22), Color(0.7, 0.62, 0.48))  # a magazine, face down
+	for x in [-w + 0.05, w - 0.05]:
+		for z in [-d + 0.05, d - 0.05]:
+			fb.rod(Vector3(x, -h, z), Vector3(x, h - 0.05, z), 0.015, BRASS)
+	fb.rod(Vector3(0.25, h + 0.002, 0.05), Vector3(0.25, h + 0.03, 0.05), 0.065, BRASS)
+	fw.rod(Vector3(-0.2, h + 0.002, -0.08), Vector3(-0.2, h + 0.09, -0.08), 0.035, Color(0.78, 0.82, 0.82))
+
+
+## His drinks cart: a brass frame on castors, two walnut trays with brass galleries,
+## a decanter and glasses on top, bottles below, an ice bucket.
+static func _m_cart(fw: Frame, fb: Frame, s: Vector3) -> void:
+	var h := s.y / 2.0
+	var w := s.x / 2.0
+	var d := s.z / 2.0
+	for x in [-w + 0.03, w - 0.03]:
+		for z in [-d + 0.03, d - 0.03]:
+			fb.rod(Vector3(x, -h + 0.07, z), Vector3(x, h - 0.12, z), 0.012, BRASS)
+			fw.rod(Vector3(x - 0.02, -h + 0.04, z), Vector3(x + 0.02, -h + 0.04, z), 0.04, Color(0.08, 0.08, 0.08))
+	for y in [h - 0.14, -h + 0.22]:
+		fw.box(Vector3(0, y, 0), Vector3(s.x - 0.02, 0.02, s.z - 0.02), WALNUT)
+		fb.box(Vector3(0, y + 0.035, d - 0.012), Vector3(s.x - 0.02, 0.006, 0.006), BRASS)
+		fb.box(Vector3(0, y + 0.035, -d + 0.012), Vector3(s.x - 0.02, 0.006, 0.006), BRASS)
+	fb.rod(Vector3(w, h - 0.1, -d + 0.05), Vector3(w + 0.08, h - 0.05, -d + 0.05), 0.01, BRASS)
+	fb.rod(Vector3(w, h - 0.1, d - 0.05), Vector3(w + 0.08, h - 0.05, d - 0.05), 0.01, BRASS)
+	fb.rod(Vector3(w + 0.08, h - 0.05, -d + 0.05), Vector3(w + 0.08, h - 0.05, d - 0.05), 0.012, BRASS)  # the handle
+	var top := h - 0.13
+	var amber := Color(0.55, 0.28, 0.08)
+	var glass := Color(0.78, 0.82, 0.82)
+	fw.rod(Vector3(-0.22, top, 0.0), Vector3(-0.22, top + 0.16, 0.0), 0.055, amber)  # the decanter
+	fw.rod(Vector3(-0.22, top + 0.16, 0.0), Vector3(-0.22, top + 0.24, 0.0), 0.02, glass)
+	fw.rod(Vector3(-0.22, top + 0.24, 0.0), Vector3(-0.22, top + 0.28, 0.0), 0.032, glass)
+	fw.box(Vector3(-0.06, top + 0.07, -0.08), Vector3(0.09, 0.14, 0.09), amber.lightened(0.1))  # a square one
+	for k in 4:
+		fw.rod(Vector3(0.06 + (k % 2) * 0.09, top, 0.04 + (k / 2) * 0.09 - 0.05), Vector3(0.06 + (k % 2) * 0.09, top + 0.085, 0.04 + (k / 2) * 0.09 - 0.05), 0.032, glass)
+	fb.rod(Vector3(0.28, top, -0.02), Vector3(0.28, top + 0.16, -0.02), 0.075, BRASS)  # the ice bucket
+	var low := -h + 0.23
+	for k in 4:
+		var x := -0.27 + k * 0.17
+		var col: Color = [Color(0.1, 0.25, 0.12), Color(0.4, 0.2, 0.06), Color(0.85, 0.85, 0.8), Color(0.1, 0.25, 0.12)][k]
+		fw.rod(Vector3(x, low, 0.0), Vector3(x, low + 0.22, 0.0), 0.04, col)
+		fw.rod(Vector3(x, low + 0.22, 0.0), Vector3(x, low + 0.3, 0.0), 0.014, col)
+
+
+## The tower in section, framed: a walnut frame with a brass fillet and a cream mat,
+## the building's storeys inked over a ground line, its two basements, the mast,
+## and one riser in red from the bottom to near the top, a small red room off it
+## between two storeys. A brass picture light over it. `facing` turns its face into
+## the room (0: +z).
+static func _tower_picture(dress: Node3D, at: Vector3, facing: float) -> void:
+	var m := ArtMesh.new()
+	var b := ArtMesh.new()
+	var f := Frame.new(m, at, facing)
+	var fb := Frame.new(b, at, facing)
+	var W := 1.0
+	var H := 2.0
+	for k in 4:
+		var side := k < 2
+		var sg := -1.0 if k % 2 == 0 else 1.0
+		f.box(Vector3(sg * (W / 2.0 - 0.035), 0, 0) if side else Vector3(0, sg * (H / 2.0 - 0.035), 0), Vector3(0.07, H, 0.04) if side else Vector3(W, 0.07, 0.04), WALNUT.darkened(0.15))
+	fb.box(Vector3(0, 0, 0.012), Vector3(W - 0.12, H - 0.12, 0.004), BRASS)
+	var mat_z := 0.0155
+	f.box(Vector3(0, 0, mat_z), Vector3(W - 0.15, H - 0.15, 0.003), Color(0.88, 0.85, 0.76))
+	var ink := Color(0.14, 0.16, 0.24)
+	var red := Color(0.72, 0.1, 0.07)
+	var z1 := mat_z + 0.0015 + 0.003  # the ink, on the mat (a few mm proud: from across the room it must not flicker)
+	var z2 := z1 + 0.003  # the red over it
+	var ground := -0.72
+	var storey := 0.05
+	var floors := 28
+	var tw := 0.48
+	var tx := -0.05
+	f.box(Vector3(0, ground, z1), Vector3(W - 0.3, 0.008, 0.0012), ink)
+	for side in [-1.0, 1.0]:
+		f.box(Vector3(tx + side * tw / 2.0, ground + floors * storey / 2.0 - storey, z1), Vector3(0.009, (floors + 2) * storey, 0.0012), ink)
+	for k in range(-2, floors + 1):
+		f.box(Vector3(tx, ground + k * storey, z1), Vector3(tw, 0.0045 if k != 0 else 0.008, 0.0012), ink)
+	f.box(Vector3(tx, ground + floors * storey + 0.08, z1), Vector3(0.007, 0.16, 0.0012), ink)  # the mast
+	var rx := tx + tw / 2.0 - 0.07
+	f.box(Vector3(rx, ground - 2 * storey + (floors * storey - 0.02 + 2 * storey) / 2.0, z2), Vector3(0.018, floors * storey - 0.02 + 2 * storey, 0.0012), red)
+	f.box(Vector3(rx + 0.045, ground + 18.5 * storey, z2), Vector3(0.08, storey * 0.7, 0.0012), red)  # his room, between floors
+	for k in [2, 6, 10, 14, 18, 22, 26]:
+		f.box(Vector3(rx - 0.025, ground + k * storey + storey * 0.5, z2), Vector3(0.05, 0.007, 0.0012), red)
+	# The picture light: a brass hood on an arm over the frame.
+	fb.rod(Vector3(0, H / 2.0 + 0.04, 0.005), Vector3(0, H / 2.0 + 0.06, 0.12), 0.01, BRASS)
+	fb.rod(Vector3(-0.3, H / 2.0 + 0.06, 0.13), Vector3(0.3, H / 2.0 + 0.06, 0.13), 0.03, BRASS)
+	m.commit(dress, "MercerPicture", true, 0.6, 0.05)
+	b.commit(dress, "MercerPictureBrass", true, 0.25, 0.8)
+	var glow := Greybox.panel(dress, f.c + f.b * Vector3(0, H / 2.0 + 0.025, 0.13), Vector3(0.5, 0.004, 0.03), Color(1.0, 0.9, 0.7), 2.0)
+	glow.basis = f.b
+	glow.name = "MercerPictureLight"
+
+
+## His daybed, from its middle on the floor: tufted oxblood leather on a walnut rail
+## and brass legs, a buttoned back along its south side, a bolster at one end. The
+## cushion's top is 0.395, just under the note.
+static func _daybed(dress: Node3D, p: Vector3) -> void:
+	var w := ArtMesh.new()
+	var l := ArtMesh.new()
+	var b := ArtMesh.new()
+	var hide := Color(0.36, 0.12, 0.08)
+	for fx in [-0.88, 0.88]:
+		for fz in [-0.34, 0.34]:
+			b.rod(p + Vector3(fx, 0, fz), p + Vector3(fx, 0.15, fz), 0.02, BRASS, 8, true)
+	w.box(p + Vector3(0, 0.185, 0), Vector3(1.9, 0.07, 0.8), WALNUT)
+	l.box(p + Vector3(0, 0.3075, 0), Vector3(1.86, 0.175, 0.76), hide)
+	# Tufting: buttons in a diamond.
+	for i in 7:
+		for j in 3:
+			if (i + j) % 2 != 0:
+				continue
+			var bx := -0.75 + i * 0.25
+			var bz := -0.24 + j * 0.24
+			l.box(p + Vector3(bx, 0.3955, bz), Vector3(0.024, 0.001, 0.024), hide.darkened(0.55))
+	l.box(p + Vector3(0, 0.56, 0.33), Vector3(1.86, 0.34, 0.1), hide.darkened(0.06))  # the back
+	for bx in [-0.6, -0.2, 0.2, 0.6]:
+		l.box(p + Vector3(bx, 0.6, 0.2785), Vector3(0.024, 0.024, 0.003), hide.darkened(0.55))
+	l.rod(p + Vector3(0.8, 0.475, -0.33), p + Vector3(0.8, 0.475, 0.26), 0.08, hide.darkened(0.1), 12, true)  # the bolster
+	w.commit(dress, "MercerDaybedWood", true, 0.55, 0.05)
+	l.commit(dress, "MercerDaybedLeather", true, 0.35, 0.0)
+	b.commit(dress, "MercerDaybedBrass", true, 0.25, 0.8)
+
+
+## His chair: a high-backed executive swivel chair in oxblood leather, buttoned, on a
+## five-star brass base (from its middle on the floor; it faces the desk, north).
+static func _swivel_chair(dress: Node3D, p: Vector3, turn := 0.0) -> void:
+	var l := ArtMesh.new()
+	var b := ArtMesh.new()
+	var r := Basis(Vector3.UP, deg_to_rad(turn))
+	var q := func(v: Vector3) -> Vector3: return p + r * v
+	for k in 5:
+		var a := TAU * k / 5.0 + PI / 2.0
+		var tip := Vector3(cos(a) * 0.3, 0.05, sin(a) * 0.3)
+		b.rod(q.call(Vector3(0, 0.08, 0)), q.call(tip), 0.018, BRASS, 6)
+		b.rod(q.call(tip - Vector3(0, 0.02, 0)), q.call(tip - Vector3(0, 0.05, 0)), 0.025, Color(0.08, 0.08, 0.08), 6, true)
+	b.rod(q.call(Vector3(0, 0.08, 0)), q.call(Vector3(0, 0.41, 0)), 0.03, BRASS, 8)
+	b.oriented_box(q.call(Vector3(0, 0.415, 0)), Vector3(0.36, 0.02, 0.36), Color(0.15, 0.15, 0.15), r)
+	l.oriented_box(q.call(Vector3(0, 0.475, 0)), Vector3(0.54, 0.1, 0.52), OXBLOOD, r)
+	l.oriented_box(q.call(Vector3(0, 0.88, 0.24)), Vector3(0.52, 0.66, 0.1), OXBLOOD.darkened(0.05), r)
+	l.rod(q.call(Vector3(-0.26, 1.21, 0.24)), q.call(Vector3(0.26, 1.21, 0.24)), 0.055, OXBLOOD, 10, true)
+	for bx in [-0.14, 0.0, 0.14]:
+		for by in [0.7, 0.86, 1.02]:
+			l.oriented_box(q.call(Vector3(bx, by, 0.1885)), Vector3(0.022, 0.022, 0.003), OXBLOOD.darkened(0.55), r)
+	for sx in [-1.0, 1.0]:
+		l.oriented_box(q.call(Vector3(sx * 0.3, 0.68, 0.02)), Vector3(0.07, 0.05, 0.4), OXBLOOD.darkened(0.1), r)
+		b.rod(q.call(Vector3(sx * 0.3, 0.52, 0.1)), q.call(Vector3(sx * 0.3, 0.655, 0.1)), 0.012, BRASS, 6)
+	l.commit(dress, "MercerChairLeather", true, 0.35, 0.0)
+	b.commit(dress, "MercerChairBrass", true, 0.25, 0.8)
+
+
+## A banker's lamp on his desk: a brass foot and stem, a green glass shade lying along
+## the desk, lit warm underneath.
+static func _bankers_lamp(dress: Node3D, p: Vector3, along: Vector3) -> void:
+	var b := ArtMesh.new()
+	b.box(p + Vector3(0, 0.012, 0), Vector3(0.12, 0.024, 0.18) if absf(along.x) < 0.5 else Vector3(0.18, 0.024, 0.12), BRASS)
+	b.rod(p + Vector3(0, 0.024, 0), p + Vector3(0, 0.32, 0), 0.01, BRASS, 6)
+	b.rod(p + Vector3(0, 0.32, 0), p + Vector3(0, 0.34, 0.08), 0.008, BRASS, 6)
+	b.commit(dress, "MercerLampBrass", true, 0.25, 0.8)
+	var g := ArtMesh.new()
+	var shade := p + Vector3(0, 0.35, 0.08)
+	g.rod(shade - along * 0.16, shade + along * 0.16, 0.06, Color(0.06, 0.32, 0.16), 12, true)
+	g.commit(dress, "MercerLampShade", false, 0.15, 0.0)
+	var glow := Greybox.panel(dress, shade - Vector3(0, 0.055, 0), Vector3(0.26, 0.004, 0.05) if absf(along.x) > 0.5 else Vector3(0.05, 0.004, 0.26), GLOW, 2.5)
+	glow.name = "MercerLampGlow"
+	var light := OmniLight3D.new()
+	light.name = "MercerLamp"
+	light.position = shade - Vector3(0, 0.1, 0)
+	light.omni_range = 2.2
+	light.light_energy = 0.7
+	light.light_color = GLOW
+	dress.add_child(light)
 
 
 # --- Kept rooms' furniture ---------------------------------------------------------------

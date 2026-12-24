@@ -8400,6 +8400,8 @@ func test_level_3_scene() -> void:
 		return best
 	check(steps.surface_of(floor_at.call(0.0, -4.0)) == "carpet" and steps.surface_of(floor_at.call(-25.0, -3.0)) == "carpet" and steps.surface_of(floor_at.call(25.0, 0.0)) == "carpet",
 		"the reading room, the workroom and the archivist's office are carpeted: a step there is quieter")
+	var safe: Vector3 = af.safe_center(level.data.host)
+	check(steps.surface_of(floor_at.call(safe.x, safe.z)) == "carpet", "Mercer's room is carpeted too")
 	check(level.stack_units.all(func(u): return steps.surface_of(u) == "metal") and steps.surface_of(floor_at.call(0.0, -30.0)) == "concrete",
 		"the shelf tops are steel (louder), the stacks' floor concrete")
 	var spots: Array = level.find_children("IdleSpot_*", "", false, false).map(func(t): return String(t.name).trim_prefix("IdleSpot_"))
