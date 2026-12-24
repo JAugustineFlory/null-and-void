@@ -150,7 +150,11 @@ static func attach(rig: CharacterRig, look: Dictionary) -> SkinnedBody:
 			var m: Array = _shaped(body, build, shape, part, mi.mesh, mi.skin)
 			mi.mesh = m[0]
 			mi.skin = m[1]
-		if look.get("badge_photo", false) and (part.begins_with("Badge") or part.begins_with("Lanyard_badge")):
+		var card := part.begins_with("Badge") or part.begins_with("Lanyard_badge")
+		var torn: Mesh = Vis07Badge.mesh(mi.mesh) if card and look.get("badge_skin", "") == "vis07_torn" else null
+		if torn:
+			mi.mesh = torn  # the badge slot's card, in the plain one's place
+		elif card and look.get("badge_photo", false):
 			mi.mesh = _photo_badge(mi.mesh, look.hair, look.skin)
 		mi.material_override = _material(part, keep[part])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _casts_shadow(part) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
