@@ -419,6 +419,9 @@ const STAFF_FURNITURE := {
 ## counter, the archivist's desk under the lamp, or the floor of the legal-hold cage
 ## (ventilation call 1). [bottom, yaw].
 const WORK_TERMINAL := [Vector3(-25.1, 0.76, -4.5), 90.0]
+## Its screen's title bar: blank until Augustine OKs the words
+## (plan/approvals/floor-18-workroom-title-draft.md).
+const WORK_TERMINAL_NAME := ""
 const WORK_KEYBOARDS := [[Vector3(-5.75, 0.76, -65.2), 0.0], [Vector3(24.0, 0.76, 10.4), 10.0], [Vector3(27.15, 0.76, -0.35), 90.0]]
 const WORK_CORDS := [[Vector3(4.3, 0.9, -59.55), 20.0], [Vector3(29.55, 0.9, 10.0), 0.0], [Vector3(27.3, 0.76, 0.2), -15.0], [Vector3(28.7, 0.0, -20.5), 40.0]]
 ## What the workroom terminal needs that this floor hands out: it stays on 18.

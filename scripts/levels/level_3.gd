@@ -1555,7 +1555,7 @@ func _set_screen(which: String) -> void:
 ## stations, the same policy, the same boot lines.
 func _build_workroom_terminal() -> void:
 	var spot: Array = F.WORK_TERMINAL
-	work = Terminal.spawn(geo, spot[0], spot[1], "WORKROOM", db, terminal_ui)
+	work = Terminal.spawn(geo, spot[0], spot[1], F.WORK_TERMINAL_NAME, db, terminal_ui)
 	work.name = "WorkroomTerminal"
 	work.puzzles = desk.puzzles
 	work.policy = true
