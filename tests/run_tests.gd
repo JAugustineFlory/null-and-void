@@ -349,6 +349,7 @@ func _group_floor_22() -> void:
 	await test_level_2_cases()
 	await test_level_2_book_huddles()
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
+	await test_level_2_lab_power()
 
 
 ## Floor 22's Secure Lab B, once per way the Rourke fight can end.
@@ -2452,6 +2453,40 @@ func test_server_floor_places() -> void:
 
 ## Floor 22's rooms and named places (SecurityFloor): every paper, terminal, keypad and
 ## door is built where SecurityFloor says, so the rebuild can move them all from there.
+## X3: the lab wing's lighting panel. Lab A's fuse is missing, so Lab A is dark and its
+## bench note can't be read; a fuse fitted (the spare, or another room's pulled) lights it.
+func test_level_2_lab_power() -> void:
+	print("Floor 22: X3, Lab A's lights")
+	_game().new_run(5)
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var lp: Level2LabPower = level.lab_power
+	var sf = load("res://scripts/world/security_floor.gd")
+	var energy := func(door: String) -> float:
+		var e := 0.0
+		for l in level.lights.get(Level2LabPower.group_of(door), []):
+			e += l.light_energy
+		return e
+	var labels: Array = lp.fuse_box.slots.map(func(sl): return sl.circuit)
+	check(labels == ["SECURE LAB A", "LAB SUPPORT", "RESEARCH OFFICE", "SECURE LAB C", "LAB STORES"], "the wing's panel has a fuse per room, labelled with its door sign (%s)" % [labels])
+	check(sf.box(sf.SERVICE, 3).has_point(level.to_local(lp.fuse_box.global_position)), "the panel hangs in the lab corridor")
+	check(not lp.lit("LAB-A") and energy.call("LAB-A") == 0.0 and level.lights.get("wing_lab_a", []).size() == 2, "Lab A's two lights are off: its fuse is missing")
+	for d in ["LAB-SUPPORT", "RESEARCH", "LAB-C", "LAB-STORES"]:
+		check(lp.lit(d) and energy.call(d) > 0.0, "%s's lights are on" % d)
+	check(not lp.note.enabled and sf.box(sf.LAB_A, 2).has_point(level.to_local(lp.note.global_position)), "Lab A's bench note is on its bench, unreadable in the dark")
+	check(lp.note.plain_text().contains("Don't trust the chart.") and lp.note.title == "BENCH RESERVED: BATCH 7 RE-TEST", "the bench note is room find F3, word for word")
+	check(sf.box(sf.EQUIPMENT, 2).has_point(level.to_local(lp.spare_fuse.global_position)) and lp.spare_fuse.item == "fuse", "a spare fuse lies in the equipment room")
+	# Pull Lab C's fuse and fit it in Lab A's slot: Lab C goes dark, Lab A lights.
+	var me: int = level.players.id_of(level.player)
+	lp.fuse_box.slot("SECURE LAB C")._set_state(me, "empty")
+	check(energy.call("LAB-C") == 0.0 and level.player.inventory.has("fuse"), "pulling SECURE LAB C's fuse darkens Lab C and hands over the fuse")
+	lp.fuse_box.slot("SECURE LAB A")._set_state(me, "good")
+	check(lp.lit("LAB-A") and energy.call("LAB-A") > 0.0 and lp.note.enabled and not level.player.inventory.has("fuse"), "fitted in SECURE LAB A, the fuse lights Lab A and the note can be read")
+	level.queue_free()
+	await process_frame
+
+
 func test_security_floor_places() -> void:
 	print("Floor 22: rooms and named places (SecurityFloor)")
 	var sf = load("res://scripts/world/security_floor.gd")
@@ -2579,11 +2614,12 @@ func test_security_floor_places() -> void:
 	var flam = level.get_node_or_null("Hide_stores_cabinet")
 	check(flam is HidingSpot and sf.box(sf.LAB_STORES, 3).has_point(flam.global_position), "the lab stores' flammables cabinet is a hiding spot, in the stores")
 	var lit_in := func(r: Rect2) -> bool:
-		for l in level.lights.get("side_rooms", []):
-			if sf.box(r, 4).has_point(l.global_position):
-				return true
+		for g in level.lights:
+			for l in level.lights[g]:
+				if sf.box(r, 4).has_point(level.to_local(l.global_position)) and l.light_energy > 0.0:
+					return true
 		return false
-	check(not lit_in.call(sf.LAB_A), "Lab A has no light of its own yet: its fuse is pulled")
+	check(not lit_in.call(sf.LAB_A), "Lab A is dark: its fuse is missing (X3)")
 	for r in [sf.LAB_SUPPORT, sf.RESEARCH, sf.LAB_C, sf.LAB_STORES]:
 		check(lit_in.call(r), "the lab wing's room at %s has a light" % r.position)
 	for k in ["lab_support", "research", "lab_c", "lab_stores"]:
