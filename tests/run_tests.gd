@@ -87,6 +87,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/map_chest_tests.gd")
 			await _run_file("res://tests/workroom_terminal_tests.gd")
 			await _run_file("res://tests/archive_cage_tests.gd")
+			await _run_file("res://tests/shelving_trap_tests.gd")
 		"floor_10": await _group_floor_10()
 		"floor_9": await _group_floor_9()
 		"floor_b1": await _group_floor_b1()
@@ -8988,10 +8989,10 @@ func test_level_3_scene() -> void:
 	level.cranks[host].interact(p)
 	for i in 180:
 		await physics_frame
-	var moved: bool = level.cranked[host] and not level.cranks[host].enabled
+	var moved: bool = level.cranked[host] and level.cranks[host].enabled  # it stays live: Y3 rolls them back (shelving_trap_tests)
 	for i in level.shelving[host].size():
 		moved = moved and (level.shelving[host][i].position - before[i]).is_equal_approx(-back * level.CRANK_TRAVEL)
-	check(moved, "the crank rolls every unit toward the door, once")
+	check(moved, "the crank rolls every unit toward the door")
 	check(level.shredder_awake, "the crank is the floor's first loud act: it wakes the Shredder (M1)")
 	q = PhysicsRayQueryParameters3D.create(level.to_global(rear + Vector3(0, 1.0, 2.5)), level.to_global(rear + Vector3(0, 1.0, -2.5)))
 	check(space.intersect_ray(q).is_empty(), "after cranking, the aisle along the back wall is clear")

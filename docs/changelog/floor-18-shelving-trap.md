@@ -1,0 +1,1 @@
+- **Added:** In the Records Archive, a side room's shelving crank now turns both ways. Roll the shelves back shut at the right moment and you might buy yourself a few seconds.
