@@ -1,0 +1,1 @@
+- **Added:** Two more things to find on the security floor: the after-hours visitor book on the night desk, and a note in a drawer of one research office desk.

@@ -351,6 +351,7 @@ func _group_floor_22() -> void:
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
 	await test_level_2_lab_power()
 	await test_level_2_cold_room()
+	await test_level_2_room_finds()
 
 
 ## Floor 22's Secure Lab B, once per way the Rourke fight can end.
@@ -2516,6 +2517,33 @@ func test_level_2_cold_room() -> void:
 	check(door.is_open, "the cold room's door opens")
 	door.set_open(false, true)
 	check(not door.is_open, "and shuts again")
+	level.queue_free()
+	await process_frame
+
+
+## The approved room finds F1 (the visitor book) and F5 (Vale's desk drawer), word for
+## word with Voice's edits; F3 and F4 have their own set pieces' tests.
+func test_level_2_room_finds() -> void:
+	print("Floor 22: room finds F1 and F5")
+	var finds = load("res://scripts/levels/level_2_finds.gd")  # by path: it reaches ArtDress, which reaches the Game autoload
+	_game().new_run(5)
+	var level = load("res://scenes/level_2.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	var sf = load("res://scripts/world/security_floor.gd")
+	var book: Document = level.geo.get_node_or_null("Doc_VisitorBook")
+	var text: String = book.plain_text() if book else ""
+	check(book != null and book.title == finds.VISITOR_BOOK_TITLE and sf.box(sf.RECEPTION, 2).has_point(level.to_local(book.global_position)), "the visitor book lies open on the night desk")
+	check(["M. Ashby / Tri-County Cable", "Ceiling, lab corridor", "22:05", "Tri-County Cable Co.", "17:40", "18:55", "Byte-Right IT x", "Secure Lab B", "23:55", "escort: R-0117"].all(func(t): return text.contains(t)), "the visitor book says what was approved (F1, with Voice's edits)")
+	var ped: Node3D = level.geo.get_node_or_null("ValePedestal")
+	var desk: Vector3 = finds.vale_desk()
+	check(ped != null and Vector2(ped.position.x, ped.position.z).distance_to(Vector2(desk.x, desk.z)) < 0.8 and sf.box(sf.RESEARCH, 2).has_point(ped.position), "Vale's desk in the research office has a pedestal of drawers")
+	var drawers: Array = ArtProps.drawers_of(ped) if ped else []
+	var note: Document = ped.find_child("Doc_ValeNote", true, false) if ped else null
+	check(drawers.size() == 3 and note != null and drawers[0].inside == note and not note.enabled, "her note lies in the top drawer, out of reach while it's shut")
+	check(note != null and note.plain_text() == finds.VALE_NOTE and note.lines()[0].hand, "the note is F5, in her hand, word for word")
+	drawers[0]._set_open(level.players.id_of(level.player), true)
+	check(note.enabled and note.visible, "opened, the drawer gives up the note")
 	level.queue_free()
 	await process_frame
 

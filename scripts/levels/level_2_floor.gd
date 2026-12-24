@@ -62,6 +62,7 @@ static func build(level: Node3D) -> void:
 	_staff_rooms(level)
 	_equipment_rooms(level)
 	Level2Wing.build(level)
+	Level2Finds.build(level)
 	_lights(level)
 
 
