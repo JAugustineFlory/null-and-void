@@ -47,7 +47,7 @@ static func apply(level: LevelBase) -> void:
 	var concrete := ArtPalette.surface("concrete")
 	var metal_green := ArtPalette.flat(Color(0.32, 0.38, 0.33), 0.5, 0.4)
 	ArtDress.reskin(geo, [
-		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "BreakTable", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
+		{"names": ["NightDesk", "BoothDesk", "PanelDesk", "Desk", "ShiftLeadDesk", "OperatorDesk", "PodDesk", "PrinterTable", "CoffeeCounter", "Lectern", "ObservationShelf", "BreakTable", "SignOutCounter", "SysTable", "InterviewTable", "BriefingTable", "ValeDesk"], "mat": ArtPalette.surface("laminate")},
 		{"names": ["FilingCabinet", "SupplyCupboard"], "mat": ArtPalette.flat(Color(0.55, 0.56, 0.52), 0.55, 0.5)},
 		{"names": ["MonitorDesk", "RecorderDesk"], "mat": ArtPalette.surface("laminate", Color(0.55, 0.55, 0.58))},
 		{"names": ["LabBench"], "mat": ArtPalette.flat(Color(0.86, 0.87, 0.86), 0.4)},
@@ -80,6 +80,7 @@ static func apply(level: LevelBase) -> void:
 	_back(dress)
 	_kept(geo, dress)
 	_staff(geo, dress)
+	_equipment(geo, dress)
 	_outside(level)
 
 	ArtDress.link_light_panels(level)
@@ -125,7 +126,7 @@ static func _front(geo: Node3D, dress: Node3D) -> void:
 	for b in geo.get_children():
 		if b is StaticBody3D and String(b.name).begins_with("OfficeSeat"):
 			ArtDress.hide_block(b)
-			for c in Level2Floor.OFFICE_CHAIRS + Level2Floor.KEPT_CHAIRS:
+			for c in Level2Floor.OFFICE_CHAIRS + Level2Floor.KEPT_CHAIRS + Level2Floor.SYS_CHAIRS:
 				if Vector2(c[0].x, c[0].z).distance_to(Vector2(b.position.x, b.position.z)) < 0.05:
 					_see(ArtProps.office_chair(dress, c[0], c[1]))
 	var lead := Level2Floor.LEAD_DESK
@@ -377,3 +378,55 @@ static func _staff(geo: Node3D, dress: Node3D) -> void:
 		ArtProps.restroom_mirror(dress, sinks, -90.0 + spin, 1.6)
 		var dryer := Level2Floor._turned(room, Vector3(room.position.x + 1.1, 1.2, room.end.y - 0.11), turn)
 		ArtProps.hand_dryer(dress, dryer, 0.0 + spin)
+
+
+## The equipment room's chargers, torches, first-aid box and extinguisher; the security
+## systems room's racks, patch panel, the readers' controller and the monitor.
+static func _equipment(geo: Node3D, dress: Node3D) -> void:
+	var black := ArtPalette.flat(Color(0.08, 0.08, 0.09), 0.5)
+	var beige := ArtPalette.flat(Color(0.8, 0.78, 0.72), 0.5)
+	var green := ArtPalette.glow(Color(0.2, 1.0, 0.35), 1.4)
+	var red := ArtPalette.glow(Color(1.0, 0.15, 0.1), 1.2)
+	# The charging rack: three rows of chargers on its face, a radio in each but two.
+	var rack := Level2Floor.CHARGER_RACK
+	var face: float = rack.x - Level2Floor.CHARGER_RACK_SIZE.x / 2.0
+	for row in 3:
+		var y := 0.7 + row * 0.5
+		for k in 7:
+			var z: float = rack.z - 1.2 + k * 0.4
+			ArtDress.trim(dress, Vector3(face - 0.035, y, z), Vector3(0.06, 0.08, 0.12), beige)
+			if (k + row * 2) % 5 == 3:
+				continue  # signed out
+			ArtDress.trim(dress, Vector3(face - 0.04, y + 0.15, z), Vector3(0.04, 0.22, 0.07), black)
+			ArtDress.trim(dress, Vector3(face - 0.068, y + 0.01, z + 0.04), Vector3(0.004, 0.015, 0.015), green)
+	# The torch rail on the west wall, north of the door: one torch gone.
+	var west := SecurityFloor.EQUIPMENT.position.x + 0.1
+	var steel := ArtPalette.flat(Color(0.6, 0.61, 0.62), 0.3, 0.8)
+	ArtDress.trim(dress, Vector3(west + 0.02, 1.4, -11.5), Vector3(0.03, 0.03, 2.0), steel)
+	for k in 6:
+		if k == 4:
+			continue
+		ArtDress.trim(dress, Vector3(west + 0.06, 1.25, -12.25 + k * 0.3), Vector3(0.05, 0.24, 0.05), black)
+	# The first-aid box by the door, and an extinguisher.
+	var aid := Vector3(west + 0.065, 1.4, -7.2)
+	ArtDress.trim(dress, aid, Vector3(0.12, 0.4, 0.35), ArtPalette.flat(Color(0.92, 0.92, 0.9), 0.4))
+	var cross := ArtPalette.flat(Color(0.75, 0.1, 0.1), 0.5)
+	ArtDress.trim(dress, aid + Vector3(0.062, 0, 0), Vector3(0.004, 0.2, 0.06), cross)
+	ArtDress.trim(dress, aid + Vector3(0.063, 0, 0), Vector3(0.004, 0.06, 0.2), cross)
+	ArtProps.fire_extinguisher(dress, Vector3(west + 0.01, 1.1, -6.6), -90)
+	# Security systems: the racks drawn over their blocks, the patch panel's ports, the
+	# controller's light, the monitor.
+	for b in geo.get_children():
+		if b is StaticBody3D and String(b.name).begins_with("SysRack"):
+			ArtDress.hide_block(b)
+	for at in Level2Floor.SYSTEM_RACKS:
+		_see(ArtProps.server_rack(dress, at, 90.0, true))
+	var pp := Level2Floor.SYS_PATCH_PANEL
+	var pfront: float = pp.z + Level2Floor.SYS_PATCH_PANEL_SIZE.z / 2.0 + 0.003
+	for row in 4:
+		for k in 12:
+			ArtDress.trim(dress, Vector3(pp.x - 0.5 + k * 0.09, pp.y + 0.18 - row * 0.12, pfront), Vector3(0.04, 0.03, 0.004), beige if (k + row) % 3 else green)
+	var rc := Level2Floor.READER_CONTROLLER
+	ArtDress.trim(dress, rc + Vector3(0.2, 0.3, -Level2Floor.READER_CONTROLLER_SIZE.z / 2.0 - 0.003), Vector3(0.03, 0.03, 0.004), red)
+	var t := Level2Floor.SYS_TABLE
+	ArtProps.crt_monitor(dress, Vector3(t.x, Level2Floor.SYS_TABLE_SIZE.y, t.z), 0.0)

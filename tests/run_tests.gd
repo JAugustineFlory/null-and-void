@@ -2559,6 +2559,12 @@ func test_security_floor_places() -> void:
 				"%s stall %d: a hide in the room, its door shuts while you're in it" % [slug, n])
 			check(st != null and absf(sat.x - door_at.x) > 3.0, "%s stall %d is across the room from its door" % [slug, n])
 	check(level.get_node_or_null("IdleSpot_break") != null, "the break room's staff just stepped out (an idle spot)")
+	# The equipment and security systems rooms (rooms PR 6): open; the key cabinet opens.
+	for k in ["equipment", "server"]:
+		check(k in sf.OPEN_ROOMS, "the %s room stands open" % k)
+	var key_cab = level.geo.get_node_or_null("KeyCabinet")
+	check(key_cab != null and not ArtProps.drawers_of(key_cab).is_empty(), "the equipment room's key cabinet has a door that opens")
+	check(level.get_node_or_null("IdleSpot_equipment") != null, "the equipment room's staff just stepped out (an idle spot)")
 	for room in {"office": "security office", "cctv": "CCTV room"}.keys():
 		check(level.get_node_or_null("IdleSpot_" + room) != null, "the %s's staff just stepped out (an idle spot)" % {"office": "security office", "cctv": "CCTV room"}[room])
 	# The first hiding spot once it wakes: the supply cupboard by the booth, with the
