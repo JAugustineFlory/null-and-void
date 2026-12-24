@@ -33,6 +33,8 @@ const GRATE_LOUDNESS := 0.8
 ## actuator); B-5 runs the exit lift's hoist, off since the lockdown (X5, E9).
 const BREAKERS := 5
 const LIFT_BREAKER := 5
+## X3: the lab wing's lighting panel (Lab A's fuse is missing).
+var lab_power: Level2LabPower
 ## Where the SEC-EXIT door's bolt and motor are: its sounds come from here.
 var SEC_EXIT_FRAME := SecurityFloor.door_at("SEC-EXIT", 1.2)
 ## Where each camera can see, as boxes in the level's own space (see _in()).
@@ -291,6 +293,7 @@ func build() -> void:
 	# side build one wall between them, each half painted its own room's colour.
 	Greybox.share_walls(geo)
 	Level2Floor.build(self)
+	lab_power = Level2LabPower.fit(self)  # X3: the lab wing's lighting panel
 	var bs := SecurityFloor.BACK_DOOR_SIZE
 	back_door = Door.create(self, SecurityFloor.BACK_DOOR, SecurityFloor.door_at(SecurityFloor.BACK_DOOR, bs.y / 2.0), Vector3(0.1, bs.y, bs.x)).make_hinged(Vector3(0, 0, -bs.x / 2.0), -90.0)
 	back_door.locked = true

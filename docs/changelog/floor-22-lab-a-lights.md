@@ -1,0 +1,1 @@
+- **Added:** Secure Lab A on the security floor is dark because a fuse is missing from the lab wing's lighting panel. Find one, or borrow another room's, to bring its lights back and see what its researcher left on the bench.

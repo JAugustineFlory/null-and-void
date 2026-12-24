@@ -156,14 +156,16 @@ static func _lights(level: Node3D) -> void:
 	for r in [SecurityFloor.INTERVIEW, SecurityFloor.BRIEFING, SecurityFloor.LOCKERS, SecurityFloor.CAMERA_ROOM, SecurityFloor.BADGE,
 			SecurityFloor.BREAK, SecurityFloor.MEN, SecurityFloor.WOMEN, SecurityFloor.JANITOR, SecurityFloor.EQUIPMENT, SecurityFloor.SERVER]:
 		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
-	# The lab wing's rooms (Lab A stays dark: its fuse is pulled, X3). The long ones get two.
+	# The lab wing's rooms, each its own group: the wing's lighting panel (Level2LabPower,
+	# X3) puts them on its fuses, and Lab A's is missing tonight. The long ones get two;
+	# the labs' over each aisle, so both faces of an island catch one.
 	for r in [SecurityFloor.RESEARCH, SecurityFloor.LAB_STORES]:
-		level.add_light("side_rooms", SecurityFloor.mid(r, 3.2), 7.0, 0.7)
+		level.add_light("wing_" + _room_key(r), SecurityFloor.mid(r, 3.2), 7.0, 0.7)
 	for dz in [-3.0, 3.0]:
-		level.add_light("side_rooms", SecurityFloor.mid(SecurityFloor.LAB_SUPPORT, 3.2) + Vector3(0, 0, dz), 7.0, 0.7)
-	# Lab C's over each aisle, so both faces of the island catch one.
-	for off in [Vector3(2.2, 0, -2.5), Vector3(-2.2, 0, 2.5)]:
-		level.add_light("side_rooms", SecurityFloor.mid(SecurityFloor.LAB_C, 3.2) + off, 7.0, 0.7)
+		level.add_light("wing_lab_support", SecurityFloor.mid(SecurityFloor.LAB_SUPPORT, 3.2) + Vector3(0, 0, dz), 7.0, 0.7)
+	for r in [SecurityFloor.LAB_A, SecurityFloor.LAB_C]:
+		for off in [Vector3(2.2, 0, -2.5), Vector3(-2.2, 0, 2.5)]:
+			level.add_light("wing_" + _room_key(r), SecurityFloor.mid(r, 3.2) + off, 7.0, 0.7)
 	FlickerLight.attach(level.lights["service"][0], 0.3)
 
 
@@ -523,3 +525,11 @@ static func _equipment_rooms(level: Node3D) -> void:
 	Greybox.box(geo, SYS_TABLE, SYS_TABLE_SIZE, Color(0.36, 0.3, 0.25), "SysTable")
 	for c in SYS_CHAIRS:
 		Greybox.box(geo, c[0] + Vector3(0, CHAIR_BLOCK.y / 2.0, 0), CHAIR_BLOCK, Color(0.16, 0.17, 0.2), "OfficeSeat")
+
+
+## A staff room's name in STAFF_ROOMS, from its rectangle.
+static func _room_key(r: Rect2) -> String:
+	for k in SecurityFloor.STAFF_ROOMS:
+		if SecurityFloor.STAFF_ROOMS[k][0] == r:
+			return k
+	return ""
