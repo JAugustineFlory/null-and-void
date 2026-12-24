@@ -463,3 +463,21 @@ const ROUND_BACK := [Vector3(-17.5, 0, -22), Vector3(-17.5, 0, -30), Vector3(-17
 	Vector3(-30.5, 0, -38.5), Vector3(-30.5, 0, -30), Vector3(-30.5, 0, -21), Vector3(-30.5, 0, -12)]
 const BEHIND_REAR := Vector3(-30.5, 0, -12)
 const INSIDE_REAR := Vector3(-28, 0, -12)
+
+
+# --- What stays on floor 22 -------------------------------------------------------
+## What floor 22 hands out stays on floor 22 (as floor 14's does, ServerFloor.
+## LEAVE_ON_14): the badge office terminal's keyboard and power cord (X2) and the lab
+## wing's fuses (X3) are this floor's, and floor 18 is built on finding its own. The
+## break-glass screwdrivers go on: floor G's way out needs the crew to carry one down.
+const LEAVE_ON_22 := ["keyboard", "power_cord", "fuse"]
+
+
+## Whoever carries floor 22's gear off the floor leaves it behind (run it on every
+## machine: each drops its own player's).
+static func leave_gear(inventory: Inventory) -> void:
+	if inventory == null:
+		return
+	for item in LEAVE_ON_22:
+		while inventory.has(item):
+			inventory.remove(item)
