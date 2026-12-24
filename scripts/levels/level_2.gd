@@ -50,6 +50,13 @@ var watcher: Watcher
 var back_door: Door
 var booth: Terminal
 var panel: Terminal
+## X2: the badge office's spare terminal, a second way into the booth's session (the
+## same puzzles, not copies), once someone finds its keyboard and power cord and
+## switches it on.
+var badge_term: Terminal
+var badge_rig: TerminalRig
+var badge_keyboard: GearPickup
+var badge_cord: GearPickup
 var api: FacilityAPI
 var breakers := {}
 ## The breaker box's own status readout: says what a wrong breaker just cut.
@@ -337,6 +344,7 @@ func build() -> void:
 
 	api = _make_api()
 	_build_booth()
+	_build_badge_terminal()
 	_build_office()
 	_build_vent()
 	_build_ledge()
@@ -376,6 +384,23 @@ func build() -> void:
 	DressLevel2.apply(self)  # furniture and materials (Graphics thread)
 	commentary_ids = COMMENTARY_IDS.duplicate()
 	start_commentary()
+
+
+## X2's name and first boot line wait on Augustine's OK (W31 in
+## plan/approvals/floor-22-set-pieces-words-draft.md), so they stay blank until then.
+const BADGE_TERMINAL_NAME := ""
+## Where its keyboard and power cord were left, picked by the run's seed: the break
+## room, the research office, the lab stores.
+const BADGE_KEYBOARDS := [
+	[Vector3(-11.35, 0.76, -18.1), 5.0],  # the break room's table
+	[Vector3(-35.97, 0.76, -8.95), 90.0],  # a research desk, in front of its monitor
+	[Vector3(-38.95, 0.0, 12.0), 90.0],  # the lab stores' floor, by the shelving
+]
+const BADGE_CORDS := [
+	[Vector3(-6.41, 0.9, -17.6), 15.0],  # the break room's counter
+	[Vector3(-34.5, 0.75, -13.5), -20.0],  # the research office's printer table
+	[Vector3(-37.3, 0.0, 17.45), 30.0],  # the lab stores' floor, by the gas bottles
+]
 
 
 func _build_booth() -> void:
@@ -572,6 +597,26 @@ func _build_panel() -> void:
 		b.used.connect(_on_breaker.bind(i))
 		breakers[i] = b
 		Greybox.label(geo, at + Vector3(0.03, 0.17, 0), "B-%d" % i, 20, Color(0.9, 0.9, 0.8), 90)
+
+
+## X2: the badge office's spare terminal. Its screen is a second way into the booth's
+## session (one hint ladder whichever screen asks): what a query or a pointed-at line
+## does there, the booth's own would do. Switched off for the night with its keyboard
+## and power cord gone.
+func _build_badge_terminal() -> void:
+	badge_term = Terminal.spawn(geo, SecurityFloor.at("badge_terminal"), SecurityFloor.yaw("badge_terminal"), BADGE_TERMINAL_NAME, db, terminal_ui)
+	badge_term.name = "BadgeTerminal"
+	badge_term.api = api
+	badge_term.puzzles = booth.puzzles
+	badge_term.policy = true
+	var lines: Array = booth.boot_lines.duplicate()
+	lines[0] = BADGE_TERMINAL_NAME
+	badge_term.boot_lines = lines
+	badge_term.queried.connect(_on_query.bind("badge"))
+	badge_term.requested.connect(_on_request.bind("badge"))
+	badge_rig = TerminalRig.attach(badge_term, ["power", "power_cord", "keyboard"])
+	badge_keyboard = GearPickup.place(self, "keyboard", BADGE_KEYBOARDS, "f22_keyboard")
+	badge_cord = GearPickup.place(self, "power_cord", BADGE_CORDS, "f22_power_cord")
 
 
 func _build_office() -> void:
@@ -809,10 +854,12 @@ func start() -> void:
 	_place_watcher(STAGES.hidden[0], STAGES.hidden[1])
 	if lab.wanted():
 		# Rourke is still their escort: he takes them to Vale's lab first, and turns there.
-		booth.locked = true
-		booth.locked_message = "NIGHT DESK TERMINAL. STAFF LOGIN REQUIRED."
+		for t in [booth, badge_term]:
+			t.locked = true
+			t.locked_message = "NIGHT DESK TERMINAL. STAFF LOGIN REQUIRED."
 		await lab.run()
 		booth.locked = false
+		badge_term.locked = false
 		_escape_radio(RADIO_AFTER_UNTIED if Game.rourke_fate == "untied" else -1.0)
 		# A quiet stretch: the alarm is over, and nothing moves until they find Pike.
 		await sync.gate("back_at_booth", func():
@@ -996,7 +1043,7 @@ func _camera_json(row: Dictionary) -> Dictionary:
 	}
 
 
-## Host: a request went through at `which` terminal ("booth" or "panel").
+## Host: a request went through at `which` terminal ("booth", "badge" or "panel").
 ## What it means plays out on every machine.
 func _on_request(line: String, res: Dictionary, _ui: TerminalUI, which: String) -> void:
 	if res.status != 200:
@@ -1030,7 +1077,7 @@ func sysop(t: Terminal, text: String) -> void:
 ## Lines for both security terminals, so they can go in the notebook: on screen if
 ## a terminal has been used, otherwise in what it shows when someone sits down.
 func _broadcast(lines: Array) -> void:
-	for t in [booth, panel]:
+	for t in [booth, badge_term, panel]:
 		if t.transcript.is_empty():
 			t.boot_lines.append_array(lines)
 		else:
@@ -1039,7 +1086,12 @@ func _broadcast(lines: Array) -> void:
 
 
 func _term(which: String) -> Terminal:
-	return panel if which == "panel" else booth
+	match which:
+		"panel":
+			return panel
+		"badge":
+			return badge_term
+	return booth
 
 
 func _on_cameras_found(which: String) -> void:

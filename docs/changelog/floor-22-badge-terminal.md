@@ -1,0 +1,1 @@
+- **Added:** A spare terminal in the security floor's badge office, switched off for the night and missing a few things.
