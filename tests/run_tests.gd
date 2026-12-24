@@ -352,6 +352,7 @@ func _group_floor_22() -> void:
 	await test_level_2_lab_power()
 	await test_level_2_badge_terminal()
 	await test_level_2_leave_gear()
+	await test_level_2_camera_patch()
 	await test_level_2_cold_room()
 	await test_level_2_room_finds()
 
@@ -2612,6 +2613,93 @@ func test_level_2_leave_gear() -> void:
 		return src.substr(at, end - at) if at >= 0 else ""
 	check(body.call("_on_exit_lift_closed").contains("SecurityFloor.leave_gear(player.inventory)") and body.call("_on_exit").contains("SecurityFloor.leave_gear(player.inventory)"),
 		"the exit lift and the stairs both leave floor 22's gear behind")
+
+
+## X6: the camera lines' patch panel in the security systems room. CAM-4's lead hangs
+## loose; plugged into its own jack, CAM-4's row reads live and it holds the Watcher in
+## the break room. While the cameras' case is open it never reads motion, so CAM-2's is
+## still the one line that answers it (Teaching's T31 and hint 2), before and after.
+func test_level_2_camera_patch() -> void:
+	print("Floor 22: X6, the camera re-patch")
+	var sf = load("res://scripts/world/security_floor.gd")
+	for seed in [5, 23, 41]:
+		_game().new_run(seed)
+		_game().rourke_fate = "killed"  # just the security section
+		var level = load("res://scenes/level_2.tscn").instantiate()
+		root.add_child(level)
+		_books_read([level])
+		for i in 10:
+			await physics_frame
+		var cp: Level2Patch = level.camera_patch
+		var panel: PatchPanel = cp.panel
+		var me: int = level.players.id_of(level.player)
+		var row := func(id: String) -> Dictionary: return level.db.run_silent("SELECT * FROM cameras WHERE id = '%s'" % id)[0]
+		var cams := func() -> Array: return JSON.parse_string(level.booth.api.request("GET /cameras").text)["cameras"]
+		var moving := func() -> Array: return cams.call().filter(func(c): return c["motion"] == true).map(func(c): return c["id"])
+		var port := func(label: String) -> PatchPoint: return panel.ports[panel.labels.find(label)]
+		var jack := func(label: String) -> PatchPoint: return panel.jacks[panel.jack_labels.find(label)]
+		var plug := func(lead: String, into: String) -> void:
+			port.call(lead)._act(me, "hold") if not panel.plugged.has(panel.labels.find(lead)) else jack.call(panel.jack_labels[panel.plugged[panel.labels.find(lead)]])._act(me, "unplug")
+			jack.call(into)._act(me, "plug")
+		check(sf.box(sf.SERVER, 3).has_point(level.to_local(panel.global_position)) and panel.labels == Level2Patch.LABELS, "the camera lines' patch panel hangs in the security systems room, a port per camera")
+		check(not panel.plugged.has(panel.labels.find("CAM-4")) and ["CAM-1", "CAM-2", "CAM-3", "CAM-5"].all(func(l): return panel.is_linked(l)), "CAM-4's lead hangs loose; the others are in their own jacks (seed %d)" % seed)
+		check(["CAM-2", "CAM-3", "CAM-5"].all(func(l): return not port.call(l).enabled and not jack.call(l).enabled) and port.call("CAM-4").enabled and port.call("CAM-1").enabled,
+			"the working cameras' leads are tied in (no prompt); CAM-4's and CAM-1's can be taken")
+		check(row.call("CAM-4").status == "offline" and not level.cam4_live and not cp.light.visible and not level.cam_zones.has("CAM-4"), "CAM-4 starts offline, its red light dark")
+		# CAM-4's lead in CAM-1's jack: still offline. CAM-1's lead out and back: still a smashed lens.
+		plug.call("CAM-4", "CAM-1")
+		check(not level.cam4_live and row.call("CAM-4").status == "offline" and row.call("CAM-1").status == "offline", "CAM-4's lead in CAM-1's jack runs nothing")
+		plug.call("CAM-1", "CAM-1")
+		check(panel.is_linked("CAM-1") and row.call("CAM-1").status == "offline" and row.call("CAM-1").note.begins_with("lens smashed"), "CAM-1 re-patched is still offline: its lens is smashed")
+		var g := _game()
+		check(await _until(func(): return g.case_info("cameras").has("blank"), 30.0), "the cameras' case opens as the crew arrives")
+		# Re-patched while the case is open: live, but it never reads motion.
+		plug.call("CAM-4", "CAM-4")
+		check(level.cam4_live and cp.light.visible and row.call("CAM-4").status == "live" and row.call("CAM-4").note == "normal" and row.call("CAM-4").last_frame != null, "CAM-4's lead in its own jack: its row reads live and its light comes on")
+		var w: Watcher = level.watcher
+		var home: Vector3 = w.global_position
+		w.global_position = level.to_global(Vector3(-11.0, 0.05, -15.5))
+		await physics_frame
+		check(not moving.call().has("CAM-4") and level._camera_holds(w), "with the Watcher in the break room and the case still open, CAM-4 holds it but reads no motion")
+		w.global_position = home
+		await physics_frame
+		check(moving.call() == ["CAM-2"], "CAM-2's is still the only motion line while the case is open (%s)" % [moving.call()])
+		var ui: TerminalUI = level.terminal_ui
+		var p: Player = level.player
+		var miss := func(id: String) -> String: return str(g.case_info(id).get("blank", {}).get("miss", ""))
+		p.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3, 0.1, 8.6))
+		ui.open(level.booth, p)
+		ui.run("GET /cameras")
+		var point_cam := func(id: String, column: String) -> Array:  # [found, answered]
+			var lines: Array = ui.noteable_lines()
+			var from := -1
+			for i in lines.size():
+				if lines[i].get("cells", []).any(func(c): return str(c.column) == "id" and str(c.value) == id):
+					from = i
+			for i in range(maxi(from, 0), lines.size()):
+				var cells: Array = lines[i].get("cells", [])
+				for j in cells.size():
+					if from >= 0 and str(cells[j].column) == column:
+						return [true, ui.use_cell(i, j)]
+			return [false, false]
+		var said: Array = point_cam.call("CAM-4", "status")
+		check(said == [true, false] and not level.cameras_puzzle.solved, "CAM-4's live status: not the answer")
+		said = point_cam.call("CAM-4", "motion")
+		check(said == [true, false] and miss.call("cameras") == level.CAM_OTHER, "CAM-4's motion: not that one")
+		check(_point_at(ui, "motion", "true") and level.cameras_puzzle.solved, "CAM-2's motion line still solves it with CAM-4 re-patched")
+		ui.close()
+		# After the case: CAM-4 reads motion like any camera; unplugged, it stops again.
+		w.global_position = level.to_global(Vector3(-11.0, 0.05, -15.5))
+		await physics_frame
+		check(moving.call().has("CAM-4"), "after the case, the Watcher in the break room shows on CAM-4 (%s)" % [moving.call()])
+		jack.call("CAM-4")._act(me, "unplug")
+		port.call("CAM-4")._act(me, "drop")
+		check(not level.cam4_live and not cp.light.visible and row.call("CAM-4").status == "offline" and row.call("CAM-4").last_frame == null and not level._camera_holds(w) and not moving.call().has("CAM-4"),
+			"pulled out again, CAM-4 is offline, dark, and holds nothing")
+		w.global_position = home
+		level.queue_free()
+		await process_frame
+		await process_frame
 
 
 ## X4: lab support's walk-in cold room, a place to shut yourself in away from the Watcher.

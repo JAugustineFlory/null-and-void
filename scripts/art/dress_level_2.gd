@@ -427,18 +427,13 @@ static func _equipment(geo: Node3D, dress: Node3D) -> void:
 	ArtDress.trim(dress, aid + Vector3(0.062, 0, 0), Vector3(0.004, 0.2, 0.06), cross)
 	ArtDress.trim(dress, aid + Vector3(0.063, 0, 0), Vector3(0.004, 0.06, 0.2), cross)
 	ArtProps.fire_extinguisher(dress, Vector3(west + 0.01, 1.1, -6.6), -90)
-	# Security systems: the racks drawn over their blocks, the patch panel's ports, the
-	# controller's light, the monitor.
+	# Security systems: the racks drawn over their blocks, the controller's light, the
+	# monitor (the camera lines' patch panel is the level's, Level2Patch).
 	for b in geo.get_children():
 		if b is StaticBody3D and String(b.name).begins_with("SysRack"):
 			ArtDress.hide_block(b)
 	for at in Level2Floor.SYSTEM_RACKS:
 		_see(ArtProps.server_rack(dress, at, 90.0, true))
-	var pp := Level2Floor.SYS_PATCH_PANEL
-	var pfront: float = pp.z + Level2Floor.SYS_PATCH_PANEL_SIZE.z / 2.0 + 0.003
-	for row in 4:
-		for k in 12:
-			ArtDress.trim(dress, Vector3(pp.x - 0.5 + k * 0.09, pp.y + 0.18 - row * 0.12, pfront), Vector3(0.04, 0.03, 0.004), beige if (k + row) % 3 else green)
 	var rc := Level2Floor.READER_CONTROLLER
 	ArtDress.trim(dress, rc + Vector3(0.2, 0.3, -Level2Floor.READER_CONTROLLER_SIZE.z / 2.0 - 0.003), Vector3(0.03, 0.03, 0.004), red)
 	var t := Level2Floor.SYS_TABLE
