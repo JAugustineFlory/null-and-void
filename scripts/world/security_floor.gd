@@ -306,6 +306,7 @@ const PLACES := {
 	"badge_office_notice": [Vector3(-12.14, 1.72, 1.0), 90.0],  # above it
 	# Terminals, keypads and things to use.
 	"booth_terminal": [Vector3(-3, 0.9, 9.5), 180.0],  # on the booth desk, facing the corridor
+	"badge_terminal": [Vector3(-14.0, 1.0, -2.65), 0.0],  # X2: the badge office's spare terminal, on its counter, facing the room
 	"vestibule_panel": [Vector3(-2.9, 0.9, -19.4), 0.0],  # under CAM-3
 	"vale_terminal": [Vector3(-24.4, 0.8, -18.2), 0.0],  # on Vale's desk in Secure Lab B
 	"office_pad": [Vector3(1.3, 1.3, 6.13), 0.0],  # SEC-OFFICE's guard-PIN keypad

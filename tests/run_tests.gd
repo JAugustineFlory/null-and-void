@@ -350,6 +350,7 @@ func _group_floor_22() -> void:
 	await test_level_2_book_huddles()
 	await test_level_2_lab_doors()  # here, not floor_22_lab, to keep that group under 3 minutes
 	await test_level_2_lab_power()
+	await test_level_2_badge_terminal()
 	await test_level_2_cold_room()
 	await test_level_2_room_finds()
 
@@ -2487,6 +2488,106 @@ func test_level_2_lab_power() -> void:
 	check(lp.lit("LAB-A") and energy.call("LAB-A") > 0.0 and lp.note.enabled and not level.player.inventory.has("fuse"), "fitted in SECURE LAB A, the fuse lights Lab A and the note can be read")
 	level.queue_free()
 	await process_frame
+
+
+## X2: the badge office's spare terminal. Dead until its keyboard and power cord are
+## found (seeded spots in the break room, the research office and the lab stores) and
+## it's switched on; then it is the booth again: the same puzzles, judged by result
+## sets, answered on its own screen. Its name and first line stay blank until W31.
+func test_level_2_badge_terminal() -> void:
+	print("Floor 22: X2, the badge office terminal")
+	var sf = load("res://scripts/world/security_floor.gd")
+	# Every seed: one place each, in its rooms, the two never in the same room twice over.
+	var seen_keys := {}
+	var seen_cords := {}
+	for seed in 60:
+		_game().new_run(seed)
+		seen_keys[KitPiece.seeded("f22_keyboard", 3)] = true
+		seen_cords[KitPiece.seeded("f22_power_cord", 3)] = true
+	check(seen_keys.size() == 3 and seen_cords.size() == 3, "across 60 seeds the keyboard and the cord each turn up in all three of their places")
+	for seed in [5, 23]:
+		_game().new_run(seed)
+		_game().rourke_fate = "killed"  # just the security section
+		var level = load("res://scenes/level_2.tscn").instantiate()
+		root.add_child(level)
+		_books_read([level])
+		for i in 10:
+			await physics_frame
+		var t: Terminal = level.badge_term
+		var rig: TerminalRig = level.badge_rig
+		var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+		var under := func(at: Vector3, skip: Array) -> Dictionary:
+			return space.intersect_ray(PhysicsRayQueryParameters3D.create(level.to_global(at + Vector3(0, 0.25, 0)), level.to_global(at + Vector3(0, -0.4, 0)), 0xFFFFFFFF, skip))
+		var at: Vector3 = level.to_local(t.global_position)
+		var on: Dictionary = under.call(at, [t.get_rid()])
+		check(sf.box(sf.BADGE, 3).has_point(at) and not on.is_empty() and str(on.collider.name) == "CounterTop" and absf(level.to_local(on.position).y - at.y) < 0.03,
+			"the spare terminal stands on the badge office's counter (%s)" % at)
+		check(t.puzzles == level.booth.puzzles and t.policy and t.api == level.booth.api, "it carries the booth's own puzzles (not copies), its policy and its server")
+		check(t.terminal_name == "" and t.boot_lines[0] == "" and t.boot_lines.slice(1) == level.booth.boot_lines.slice(1),
+			"its boot lines are the booth's, with the name and first line left blank until W31 is OK'd")
+		check(rig.missing.has("power") and rig.missing.has("power_cord") and rig.missing.has("keyboard") and not rig.lit(), "it starts dead: no keyboard, no cord, switched off")
+		# Every place a part can lie: resting on something, clear, in its rooms, whose doors open.
+		var bad: Array = []
+		var skip: Array = [level.badge_keyboard.get_rid(), level.badge_cord.get_rid()]
+		var rooms := [sf.BREAK, sf.RESEARCH, sf.LAB_STORES]
+		for pair in [["keyboard", level.BADGE_KEYBOARDS], ["power_cord", level.BADGE_CORDS]]:
+			var size: Vector3 = GearPickup.SIZES[pair[0]]
+			for n in pair[1].size():
+				var where: Vector3 = pair[1][n][0]
+				var hit: Dictionary = under.call(where, skip)
+				var rests: bool = not hit.is_empty() and absf(level.to_local(hit.position).y - where.y) < 0.04
+				var box := BoxShape3D.new()
+				box.size = size - Vector3(0.02, 0.02, 0.02)
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = box
+				q.transform = level.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(pair[1][n][1])), where + Vector3(0, size.y / 2.0 + 0.02, 0))
+				q.exclude = skip
+				var clear: bool = space.intersect_shape(q, 4).is_empty()
+				var inside: bool = rooms[n].grow(-0.2).has_point(Vector2(where.x, where.z))
+				if not (rests and clear and inside):
+					bad.append("%s at %s (rests %s, clear %s, in its room %s)" % [pair[0], where, rests, clear, inside])
+		check(bad.is_empty(), "every place the keyboard or the cord can lie is on something, clear, and in the break room, the research office or the lab stores (%s)" % [bad])
+		var room_doors: Array = level.find_children("*", "Door", true, false)
+		var shut: Array = ["BADGE", "BREAK", "RESEARCH", "LAB-STORES"].filter(func(id): return not room_doors.any(func(d: Door): return d.door_id == id and not d.locked))
+		check(shut.is_empty(), "the badge office and the rooms the parts lie in open by their doors (%s)" % [shut])
+		# Found, fitted and switched on.
+		var me: int = level.players.id_of(level.player)
+		for part in ["keyboard", "power_cord", "power"]:
+			rig._fix(part, me)
+		check(rig.lit() and rig.missing.is_empty(), "with its keyboard and cord fitted and its power on, it lights")
+		var g := _game()
+		var ui: TerminalUI = level.terminal_ui
+		var p: Player = level.player
+		var miss := func(id: String) -> String: return str(g.case_info(id).get("blank", {}).get("miss", ""))
+		check(await _until(func(): return g.case_info("cameras").has("blank"), 30.0), "the cameras' case opens as the crew arrives")
+		p.global_transform = Transform3D(Basis(), t.stand_point.global_position + Vector3(0, 0.1, 0))
+		while rig.booting:
+			await physics_frame
+		ui.open(t, p)
+		# The cameras: listed here, a wrong line refused, the right one answers it, and SYSOP says so here.
+		ui.run("GET /cameras")
+		check(not level.cameras_puzzle.solved and level._cams_at == "badge", "listing the cameras here doesn't answer it, and the click will answer on this screen")
+		check(not _point_at(ui, "motion", "false") and miss.call("cameras") == level.CAM_OTHER and not level.cameras_puzzle.solved, "another camera's motion: not that one, here too")
+		check(not _point_at(ui, "id", "CAM-2") and miss.call("cameras") == level.CAM_LINE, "CAM-2's id: the blank wants its motion line")
+		check(_point_at(ui, "motion", "true") and level.cameras_puzzle.solved, "pointing at the motion line that's true solves it from the badge office")
+		var here := "\n".join(Array(t.transcript))
+		check(here.contains("cam-2 says motion in the security office") and not "\n".join(Array(level.booth.transcript)).contains("cam-2 says motion"), "SYSOP answers on the screen that asked, not the booth's")
+		# Pike: the whole roster refused, a misspelt search finds nobody, the right one does.
+		ui.run("SELECT * FROM guards")
+		check(t.transcript[-1].contains("42501") and not level.pike_puzzle.solved, "the whole roster is refused here too: ERROR 42501")
+		ui.run("SELECT name, pin FROM guards WHERE name LIKE 'Pike'")
+		check(not level.pike_listed and not level.pike_puzzle.solved, "LIKE without the % finds nobody: not listed")
+		ui.run("SELECT name, pin FROM guards WHERE shift = 'night'")
+		check(not level.pike_listed, "every night guard isn't Pike's row on its own")
+		ui.run("SELECT name, pin FROM guards WHERE name LIKE 'Pike%'")
+		check(level.pike_listed and level._last_at == "badge" and not level.pike_puzzle.solved, "the right search lists Pike's row at this terminal")
+		check(not _point_at(ui, "name", "PIKE, H.") and miss.call("pin") == level.PIKE_ROW, "his name: the blank wants his PIN")
+		check(_point_at(ui, "pin", level.data.pike_pin) and level.pike_puzzle.solved and level.pin_slot == "last", "pointing at his PIN finds Pike, and the PIN case moves on (seed %d)" % seed)
+		check("\n".join(Array(t.transcript)).contains("Officer Pike's PIN is suspended"), "WARDEN's answer prints on the badge office's screen")
+		ui.close()
+		level.queue_free()
+		await process_frame
+		await process_frame
 
 
 ## X4: lab support's walk-in cold room, a place to shut yourself in away from the Watcher.
