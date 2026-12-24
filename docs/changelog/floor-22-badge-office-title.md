@@ -1,0 +1,1 @@
+- **Changed:** The badge office's spare terminal on the security floor now shows its name.

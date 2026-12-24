@@ -391,9 +391,10 @@ func build() -> void:
 	start_commentary()
 
 
-## X2's name and first boot line wait on Augustine's OK (W31 in
-## plan/approvals/floor-22-set-pieces-words-draft.md), so they stay blank until then.
-const BADGE_TERMINAL_NAME := ""
+## X2's name and first boot line (W31, approved by Augustine 2026-12-24 17:55Z,
+## plan/approvals/floor-22-set-pieces-words-draft.md): the booth's, with its name.
+const BADGE_TERMINAL_NAME := "BADGE OFFICE"
+const BADGE_TERMINAL_HEADER := "HALCYON DATA SYSTEMS  -  WARDEN v3.1  -  BADGE OFFICE"
 ## Where its keyboard and power cord were left, picked by the run's seed: the break
 ## room, the research office, the lab stores.
 const BADGE_KEYBOARDS := [
@@ -615,7 +616,7 @@ func _build_badge_terminal() -> void:
 	badge_term.puzzles = booth.puzzles
 	badge_term.policy = true
 	var lines: Array = booth.boot_lines.duplicate()
-	lines[0] = BADGE_TERMINAL_NAME
+	lines[0] = BADGE_TERMINAL_HEADER
 	badge_term.boot_lines = lines
 	badge_term.queried.connect(_on_query.bind("badge"))
 	badge_term.requested.connect(_on_request.bind("badge"))
