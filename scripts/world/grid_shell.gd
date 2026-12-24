@@ -169,12 +169,14 @@ static func _through(parent: Node, d: Dictionary, look: Dictionary) -> void:
 	var mid := (a + b) / 2.0
 	var w: float = d.width
 	var h: float = d.height
+	# A high doorway's floor is its sill, with the cavity's mass under it.
+	var low: float = d.get("bottom", 0.0)
 	var wall: Color = look.get("wall", Color(0.55, 0.56, 0.52))
 	var boxes := [
-		[Vector3(d.at, -SLAB / 2, mid), Vector3(w, SLAB, deep), look.get("floor", Color(0.3, 0.31, 0.3)), "Floor_"],
+		[Vector3(d.at, low - SLAB / 2, mid), Vector3(w, SLAB, deep), look.get("floor", Color(0.3, 0.31, 0.3)), "Floor_"],
 		[Vector3(d.at, h + SLAB / 2, mid), Vector3(w + 2 * T, SLAB, deep), wall, "Wall_"],
-		[Vector3(d.at - w / 2 - T / 2, h / 2, mid), Vector3(T, h, deep), wall, "Wall_"],
-		[Vector3(d.at + w / 2 + T / 2, h / 2, mid), Vector3(T, h, deep), wall, "Wall_"],
+		[Vector3(d.at - w / 2 - T / 2, (low + h) / 2, mid), Vector3(T, h - low, deep), wall, "Wall_"],
+		[Vector3(d.at + w / 2 + T / 2, (low + h) / 2, mid), Vector3(T, h - low, deep), wall, "Wall_"],
 	]
 	for bx in boxes:
 		var p: Vector3 = bx[0]

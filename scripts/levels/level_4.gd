@@ -14,6 +14,13 @@ extends LevelBase
 ##   2. login    the clipboard by the controller: contractors log in before touching
 ##               anything. The crew INSERTs its own job (practised safely). Until it
 ##               has, no terminal on 10 takes a write to the doors table.
+##   labs     the way on, lab by lab (Level4Labs; layout C1 v2): Design's job ticket
+##            (UPDATE job_tickets, tonight's job to CUT), the cut shop's guard
+##            interlock (look first, then close only the open guard), assembly's
+##            work platform moved and raised to the test cell's high door (the
+##            gantry's move in small), and the test cell's release to STAGING, which
+##            opens the charging bay. Each lab's door opens at its stage and stays
+##            open; a write that changes more than one row there is put back.
 ##   3. main_doors  Facilities' notice on the corkboard says the containment wing was
 ##               decommissioned and main_doors is now the east fire exit. Its row says
 ##               zone CONTAINMENT, and a sticky beside the notice says never open it,
@@ -483,6 +490,31 @@ var main_doors_puzzle: StatePuzzle
 var lockout_puzzle: StatePuzzle
 var readback_puzzle: Puzzle
 var gantry_puzzle: StatePuzzle
+## The lab chain (Level4Labs): this run's jobs, guards and platform, the labs'
+## terminals and stations, and how far tonight's job has got (its stage's rank in
+## Level4Labs.STAGES; the labs' doors stay open behind it).
+var labs: Dictionary
+var design_terminal: Terminal
+var cut_terminal: Terminal
+var assembly_terminal: Terminal
+var test_terminal: Terminal
+var release_puzzle: StatePuzzle
+var guard_puzzle: StatePuzzle
+var platform_puzzle: StatePuzzle
+var staging_puzzle: StatePuzzle
+var job_rank := 0
+## The cut shop's guards (their meshes), by id.
+var guards := {}
+## Assembly's work platform, its column, and where it is as the world has it.
+var work_platform: AnimatableBody3D
+var platform_column: MeshInstance3D
+var platform_at := {"bay": 0, "raised": 0}
+var _platform_tween: Tween
+## The executive entrance, shut for the night.
+var exec_door: Door
+## Someone has been through the high door, or into the demonstration room.
+var through_high_door := false
+var reached_demo := false
 
 
 func build() -> void:
@@ -511,6 +543,7 @@ func build() -> void:
 	_build_hall(colors)
 	_build_control_room(colors)
 	_build_bay(colors)
+	_build_labs()
 	_build_gantry()
 	_build_ground()
 
@@ -534,13 +567,14 @@ func build() -> void:
 	custodian.set_bay(to_global(CUSTODIAN_HOME))
 	# Every terminal on 10 sees the building's database through the floor's rules.
 	var guarded := GuardedDB.over(db, _guard, _write_check)
-	for term in [maint, controller, bay_terminal, front_desk, g_spare]:
+	for term in [maint, controller, bay_terminal, front_desk, g_spare, design_terminal, cut_terminal, assembly_terminal, test_terminal]:
 		term.db = guarded
 	# Read-only (from the lie on): the host's database refuses, and WARDEN answers on
 	# every machine.
 	db.write_refused.connect(func(_sql): if sync.is_host(): sync.event("_write_refused"))
 	# Each case's steps and pieces, and the read-backs answered by pointing at a cell.
 	_power_step("reset")
+	_labs_step("lab_release")
 	_login_step("login")
 	_seal_step("lockout")
 	_entrance_step("entrance")
@@ -577,6 +611,11 @@ func _make_puzzles() -> void:
 	])
 	reset_puzzle.case_id = "power"
 	reset_puzzle.spots = [{"id": "work_order", "text": SPOT_WORK_ORDER}]
+	labs = data.labs
+	release_puzzle = Level4Labs.release_puzzle(labs)
+	guard_puzzle = Level4Labs.guard_puzzle(labs)
+	platform_puzzle = Level4Labs.platform_puzzle(labs)
+	staging_puzzle = Level4Labs.staging_puzzle(labs)
 	# While the alarm sounds: put the others back. Listed first at the plant terminal,
 	# solved whenever no breaker but tonight's differs from the panel's (on or not on).
 	var lit_before := PackedStringArray()
@@ -755,25 +794,37 @@ func _build_shell(colors: Dictionary) -> void:
 	for s in PlantFloor.SIGNS:
 		Greybox.label(geo, s[1], s[0], 40 if s[1].y > 2.6 else 28, Color(0.85, 0.85, 0.8), s[2]).name = "DoorSign"
 	for d in PlantFloor.DOORWAYS:
-		if d.kind in ["open", "db"]:
-			_nav_collars(d)
-		if d.kind != "door":
-			continue
 		var along_x: bool = d.axis == "x"
 		var at := PlantFloor.doorway_at(d) + Vector3(0, d.height / 2.0, 0)
 		var size := Vector3(d.width, d.height, 0.08) if along_x else Vector3(0.08, d.height, d.width)
+		# The Custodian can't open a door, so its way round doesn't run through one
+		# that stays shut: a block only navigation sees (it's on a layer nothing
+		# collides with). The doors it can use, it sees a little narrower.
+		if (d.kind == "open" and d.get("bottom", 0.0) == 0.0) or d.kind in ["db", "process"]:
+			_nav_collars(d)
+		if d.kind != "door" and d.kind != "process":
+			continue
+		# A lab's door through a passage's cavity hangs on the next lab's side of it.
+		if d.has("leaf_line"):
+			at = Vector3(d.at, at.y, d.leaf_line) if along_x else Vector3(d.leaf_line, at.y, d.at)
 		var leaf := Door.create(self, "PLANT-" + d.name.to_upper(), at, size, Color(0.45, 0.46, 0.48))
 		leaf.make_hinged(Vector3(-d.width / 2.0, 0, 0) if along_x else Vector3(0, 0, -d.width / 2.0), 90.0)
-		# The side rooms are bare until they're furnished, and the labs' doors to the
-		# bay stay shut until it opens. The Custodian can't open a door, so its way
-		# round doesn't run through one: a block only navigation sees (it's on a
-		# layer nothing collides with), until the door opens.
+		# The side rooms are bare until they're furnished. The labs' doors are bolted
+		# until the job reaches them, and they're all open before the Custodian is
+		# ever loose (the chain is the only way to door and lift control), so
+		# navigation goes through them.
 		leaf.locked = true
 		room_doors[d.name] = leaf
-		var stop := Greybox.box(geo, at, size + (Vector3(0, 0, 0.6) if along_x else Vector3(0.6, 0, 0)), Color.BLACK, "DoorNavStop")
-		stop.collision_layer = NAV_ONLY_LAYER
-		stop.collision_mask = 0
-		ArtDress.hide_block(stop)
+		if d.kind == "door":
+			_nav_stop(at, size, along_x)
+
+
+## A block only navigation sees, in a doorway whose door stays shut.
+func _nav_stop(at: Vector3, size: Vector3, along_x: bool) -> void:
+	var stop := Greybox.box(geo, at, size + (Vector3(0, 0, 0.6) if along_x else Vector3(0.6, 0, 0)), Color.BLACK, "DoorNavStop")
+	stop.collision_layer = NAV_ONLY_LAYER
+	stop.collision_mask = 0
+	ArtDress.hide_block(stop)
 
 
 ## The Custodian is a box, and it turns as it goes: rounding a doorway's jamb on the
@@ -1011,6 +1062,8 @@ func start() -> void:
 	maint.ensure_booted()
 	controller.ensure_booted()
 	bay_terminal.ensure_booted()
+	for term in [design_terminal, cut_terminal, assembly_terminal, test_terminal]:
+		term.ensure_booted()
 	front_desk.ensure_booted()
 	_show_lamps()
 	if completed.get_connections().is_empty():
@@ -1040,7 +1093,7 @@ func _warden(ids: Array, pause := 1.0) -> void:
 # --- Terminals -------------------------------------------------------------------
 
 func puzzles() -> Array:
-	return [put_back_puzzle, reset_puzzle, check_puzzle, login_puzzle, login_read_puzzle, main_doors_puzzle, lockout_puzzle, readback_puzzle, gantry_puzzle, entrance_puzzle, verify_puzzle]
+	return [put_back_puzzle, reset_puzzle, check_puzzle, release_puzzle, guard_puzzle, platform_puzzle, staging_puzzle, login_puzzle, login_read_puzzle, main_doors_puzzle, lockout_puzzle, readback_puzzle, gantry_puzzle, entrance_puzzle, verify_puzzle]
 
 
 ## The floor's rule in front of every write (GuardedDB): no door writes before a
@@ -1077,6 +1130,15 @@ func _on_query(sql: String, result: Dictionary, _ui: TerminalUI, which: String) 
 	# bay's lockout starts its read-back clock.
 	if changed > 0 and lower.contains("breakers"):
 		sync.event("_breakers_changed")
+	# The labs' tables: a job, a guard, the platform.
+	if changed > 0 and lower.contains("job_tickets"):
+		_jobs_written(changed, lower, which)
+	if changed > 0 and lower.contains("machine_guards"):
+		_guards_written(changed, which)
+	if changed > 0 and lower.contains("work_platforms"):
+		if not platform_puzzle.solved and platform_puzzle.matches(db, result):
+			sync.event("_on_solved", ["lab_platform"])
+		sync.event("_platform_changed")
 	if changed > 0 and lower.contains("gantry"):
 		if not gantry_puzzle.solved and gantry_puzzle.matches(db, result):
 			sync.event("_on_solved", ["gantry"])
@@ -1175,6 +1237,9 @@ func _find_pieces(result: Dictionary) -> void:
 			sync.event("_piece", ["power", "breaker", "The breaker panel"])
 		if id == data.bay_breaker and (circuit == Level4Data.DECOYS[0][0] or rows.size() == 1) and not Game.has_piece("seal", "breaker"):
 			sync.event("_piece", ["seal", "breaker", "The breaker panel"])
+		# The open guard, shown open (or on its own): the labs' guard piece.
+		if id == labs.open_guard and (str(row.get("guard", "")) == "open" or rows.size() == 1) and not Game.has_piece("labs", "guard"):
+			sync.event("_piece", ["labs", "guard", "The machine with its guard up"])
 
 
 ## Every machine: a piece of case `id` is found, from `from`.
@@ -1249,12 +1314,13 @@ func _tip(id: String, which: String, n := -1) -> void:
 	if tips_sent.has(id):
 		return
 	tips_sent[id] = true
-	var line: String = TEXT["tip_" + id]
+	var line: String = TEXT.get("tip_" + id, Level4Labs.TIPS.get("tip_" + id, ""))
 	_terminal(which).print_line(TerminalUI.sysop(line % n if n >= 0 else line))
 
 
 func _terminal(which: String) -> Terminal:
-	return {"maint": maint, "controller": controller, "bay": bay_terminal, "desk": front_desk, "spare": g_spare}.get(which, controller)
+	return {"maint": maint, "controller": controller, "bay": bay_terminal, "desk": front_desk, "spare": g_spare,
+		"design": design_terminal, "cut": cut_terminal, "assembly": assembly_terminal, "test": test_terminal}.get(which, controller)
 
 
 ## Every machine: a station's check passed.
@@ -1269,8 +1335,12 @@ func _on_solved(id: String) -> void:
 		"check":
 			Game.open_case("power", CASES.power, ["breakers"])
 			Game.solve_case("power", TEXT.power_done % data.target)
-			if not logged_in:
-				_todo("todo_login_read" if login_puzzle.solved else "todo_login")
+			# With the power back, the way on is through the labs.
+			if not reached_demo:
+				Game.open_case("labs", Level4Labs.CASE_TITLE, ["job_tickets"])
+			_next_todo()
+		"lab_release", "lab_guard", "lab_platform", "lab_staging":
+			_lab_solved(id)
 		"login":
 			Game.open_case("login", CASES.login, ["contractor_log"])
 			_login_step("login_read")
@@ -1302,6 +1372,7 @@ func _ask_power() -> void:
 ## Every machine: the contractor clipboard has been read. Our company and our job
 ## number are on our own work order, in the notebook (U22, U23).
 func _ask_login() -> void:
+	reached_demo = true  # the clipboard's by the controller, in the booth
 	Game.open_case("login", CASES.login, ["contractor_log"])
 	for case_id in ["login", "seal"]:
 		for piece in ["company", "job"]:
@@ -1754,7 +1825,10 @@ func _place_gantry(at: Vector3) -> void:
 func _write_check() -> String:
 	if on_ground and db.run_silent("SELECT 1 FROM gates WHERE name = 'main_entrance'").is_empty():
 		return TEXT.gates_fixed
-	return _gantry_check()
+	var refused := _gantry_check()
+	if refused != "":
+		return refused
+	return Level4Labs.platform_refusal(db, labs, platform_at)
 
 
 func _gantry_check() -> String:
@@ -1813,6 +1887,373 @@ func _manual_release() -> void:
 		hud.notice(TEXT.released, 3.0)
 
 
+# --- The labs: Design, the cut shop, assembly and the test cell (Level4Labs) -----------
+
+func _build_labs() -> void:
+	# The bosses' door off the lobby: shut all night (its row's actuator has a fault).
+	exec_door = add_door("EXEC-10", PlantFloor.EXEC_DOOR_AT, PlantFloor.EXEC_DOOR_SIZE)
+	# 1 Design: the job ticket on the desk by its terminal, the drawing pinned over the
+	# drafting board beside it.
+	Greybox.box(geo, PlantFloor.at("design_desk"), Vector3(1.6, 1.0, 0.7), Color(0.4, 0.38, 0.34), "DesignDesk")
+	design_terminal = _lab_terminal("design", "design_terminal", [release_puzzle, staging_puzzle])
+	var ticket := Document.place(geo, PlantFloor.at("job_ticket"), PlantFloor.yaw("job_ticket"), "Job ticket", Level4Labs.job_ticket(labs), true)
+	ticket.pieces = [{"case": "labs", "piece": "table", "text": "job_tickets", "kind": "table"}, {"case": "labs", "piece": "job", "text": labs.job, "kind": "value"}]
+	ticket.read_by.connect(func(_p): sync.event("_ask_labs"))
+	Greybox.box(geo, PlantFloor.at("drafting_board"), Vector3(1.2, 0.9, 0.8), Color(0.5, 0.48, 0.42), "DraftingBoard")
+	Document.place(geo, PlantFloor.at("drawing"), PlantFloor.yaw("drawing"), "Drawing", Level4Labs.drawing(labs), false, "paper", Vector2(0.42, 0.3))
+	# 2 The cut shop: its saws along the north wall, each guard's id on its plate; the
+	# interlock sheet by the door to assembly and the foreman's desk beside it.
+	for i in Level4Labs.MACHINES.size():
+		var g: Array = labs.guards[i]
+		var at := Vector3(PlantFloor.SAW_X[i], 0.5, PlantFloor.SAW_Z)
+		Greybox.box(geo, at, Vector3(1.6, 1.0, 1.2), Color(0.42, 0.45, 0.4), "SawBase")
+		Greybox.label(geo, at + Vector3(0, 0.15, 0.611), str(g[0]), 32, Color(0.95, 0.95, 0.9), 0).name = "SawPlate"
+		# Its guard, over the blade: down when it's closed, swung up when it's open
+		# (it follows the table; nothing to stand on).
+		var guard := MeshInstance3D.new()
+		guard.name = "SawGuard"
+		guard.mesh = Greybox.box_mesh(Vector3(0.9, 0.4, 0.7))
+		guard.material_override = Greybox.mat(Color(0.95, 0.6, 0.1))
+		add_child(guard)
+		guards[str(g[0])] = guard
+	_show_guards()
+	Document.place(geo, PlantFloor.at("interlock_sheet"), PlantFloor.yaw("interlock_sheet"), "Interlock sheet", Level4Labs.INTERLOCK_SHEET, false, "laminated", Vector2(0.3, 0.24))
+	Greybox.box(geo, PlantFloor.at("foreman_desk"), Vector3(0.7, 1.0, 1.4), Color(0.4, 0.38, 0.34), "ForemanDesk")
+	cut_terminal = _lab_terminal("cut", "cut_terminal", [guard_puzzle])
+	Document.place(geo, PlantFloor.at("override_log"), PlantFloor.yaw("override_log"), "Override log", Level4Labs.override_log(labs), true, "clipboard")
+	# 3 Assembly: its terminal, the platform card over the track's north end, and the
+	# platform itself.
+	Greybox.box(geo, PlantFloor.at("assembly_desk"), Vector3(1.2, 1.0, 0.7), Color(0.4, 0.38, 0.34), "AssemblyDesk")
+	assembly_terminal = _lab_terminal("assembly", "assembly_terminal", [platform_puzzle])
+	var card := Document.place(geo, PlantFloor.at("platform_card"), PlantFloor.yaw("platform_card"), "Platform card", Level4Labs.platform_card(labs), false, "laminated", Vector2(0.3, 0.24))
+	card.read_by.connect(func(_p): sync.event("_piece", ["labs", "bay", "The work platform card"]))
+	_build_platform()
+	# 4 The test cell: the gallery behind the high door and its stair down, the
+	# terminal by the door into the bay, the release card and the run log beside it.
+	_build_gallery()
+	Greybox.box(geo, PlantFloor.at("test_desk"), Vector3(0.7, 1.0, 1.2), Color(0.4, 0.38, 0.34), "TestDesk")
+	test_terminal = _lab_terminal("test", "test_terminal", [staging_puzzle])
+	var release_card := Document.place(geo, PlantFloor.at("release_card"), PlantFloor.yaw("release_card"), "Release card", Level4Labs.RELEASE_CARD, false, "laminated", Vector2(0.3, 0.2))
+	release_card.read_by.connect(func(_p): sync.event("_piece", ["labs", "stage", "The release card by the bay door"]))
+	Document.place(geo, PlantFloor.at("run_log"), PlantFloor.yaw("run_log"), "Run log", Level4Labs.run_log(labs), false, "paper", Vector2(0.3, 0.24))
+	# Through the high door (on the gallery), and into the demonstration room: the
+	# next task each time.
+	var g0: Array = PlantFloor.GALLERY
+	var through := Trigger.create(self, Vector3((g0[0] + g0[2]) / 2.0, PlantFloor.HIGH_SILL + 1.0, (g0[1] + g0[3]) / 2.0), Vector3(g0[2] - g0[0], 2.0, g0[3] - g0[1]))
+	through.entered.connect(func(_b): sync.event("_through_high_door"))
+	var demo := Trigger.create(self, Vector3(25, 1.5, 9), Vector3(13.6, 3.0, 21.6))
+	demo.entered.connect(func(_b): sync.event("_reached_demo"))
+
+
+## A lab's terminal, under the policy, on the floor's own cap (not a terminal_policy row).
+func _lab_terminal(which: String, place: String, stations: Array) -> Terminal:
+	var term := Terminal.spawn(geo, PlantFloor.at(place), PlantFloor.yaw(place), Level4Labs.TERMINALS[which], db, terminal_ui)
+	term.name = which.capitalize() + "Terminal"
+	term.puzzles = stations
+	_policy_terminal(term, which)
+	term.reads_cap = false
+	return term
+
+
+## The test cell's gallery at the high door's sill, railed, with its stair down along
+## the west wall: visible treads, and one hidden ramp under them to walk on.
+func _build_gallery() -> void:
+	var g: Array = PlantFloor.GALLERY
+	var top := PlantFloor.HIGH_SILL
+	var grey := Color(0.4, 0.42, 0.44)
+	Greybox.box(geo, Vector3((g[0] + g[2]) / 2.0, top - 0.1, (g[1] + g[3]) / 2.0), Vector3(g[2] - g[0], 0.2, g[3] - g[1]), grey, "GalleryDeck")
+	var s: Array = PlantFloor.GALLERY_STAIR
+	# The rails: along the open east and south edges, and the north edge past the stair.
+	var rail := Color(0.85, 0.7, 0.15)
+	Greybox.box(geo, Vector3(g[2] - 0.025, top + 0.5, (g[1] + g[3]) / 2.0), Vector3(0.05, 1.0, g[3] - g[1]), rail, "GalleryRail")
+	Greybox.box(geo, Vector3((g[0] + g[2] - 0.05) / 2.0, top + 0.5, g[3] - 0.025), Vector3(g[2] - g[0] - 0.05, 1.0, 0.05), rail, "GalleryRail")
+	Greybox.box(geo, Vector3((s[2] + g[2] - 0.05) / 2.0, top + 0.5, g[1] + 0.025), Vector3(g[2] - s[2] - 0.05, 1.0, 0.05), rail, "GalleryRail")
+	# Clear of the skirting along the wall's foot.
+	var x0: float = s[0] + 0.04
+	var width: float = s[2] - x0
+	var run: float = s[3] - s[1]
+	var risers := 19
+	for i in risers - 1:
+		var tread_top := top * float(i + 1) / risers
+		var z: float = s[1] + run * (1.0 - (i + 0.5) / risers)
+		var deep := minf(0.4, tread_top)  # the lowest stop on the floor, not in it
+		var tread := Greybox.box(geo, Vector3(x0 + width / 2.0, tread_top - deep / 2.0, z), Vector3(width, deep, run / risers), grey.darkened(0.15), "GalleryStair")
+		for c in tread.get_children():
+			if c is CollisionShape3D:
+				(c as CollisionShape3D).disabled = true
+	var foot := Vector3(x0 + width / 2.0, 0.0, s[1])
+	var head := Vector3(x0 + width / 2.0, top, s[3])
+	var along := (head - foot).normalized()
+	var up := along.cross(Vector3.RIGHT)
+	if up.y < 0.0:
+		up = -up
+	var ramp := StaticBody3D.new()
+	ramp.name = "GalleryStairRamp"
+	ramp.transform = Transform3D(Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up)), (foot + head) / 2.0 - up * 0.05)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(width, 0.1, foot.distance_to(head))
+	shape.shape = box
+	ramp.add_child(shape)
+	geo.add_child(ramp, true)
+
+
+## Assembly's work platform: a deck on a lifting column, on its track along the east
+## wall. Lowered, it's under a step; raised, it's flush with the high door's sill.
+func _build_platform() -> void:
+	work_platform = AnimatableBody3D.new()
+	work_platform.name = "WorkPlatform"
+	work_platform.sync_to_physics = true
+	platform_at = {"bay": labs.park, "raised": 0}
+	work_platform.position = _platform_spot(labs.park, 0)
+	add_child(work_platform)
+	var deck: Vector3 = PlantFloor.PLATFORM_DECK
+	var mesh := MeshInstance3D.new()
+	mesh.name = "PlatformDeck"
+	mesh.mesh = Greybox.box_mesh(deck)
+	mesh.position.y = -deck.y / 2
+	mesh.material_override = Greybox.mat(Color(0.85, 0.65, 0.15), 0.0, 0.6)
+	work_platform.add_child(mesh)
+	var shape := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = deck
+	shape.shape = bs
+	shape.position.y = -deck.y / 2
+	work_platform.add_child(shape)
+	platform_column = MeshInstance3D.new()
+	platform_column.name = "PlatformColumn"
+	platform_column.mesh = Greybox.box_mesh(Vector3(0.5, 1.0, 0.5))
+	platform_column.material_override = Greybox.mat(Color(0.3, 0.3, 0.32))
+	work_platform.add_child(platform_column)
+	_place_platform(work_platform.position)
+
+
+## Where the platform's deck top is, at `bay`, lowered or raised.
+func _platform_spot(bay: int, raised: int) -> Vector3:
+	return Vector3(PlantFloor.PLATFORM_X, PlantFloor.PLATFORM_HIGH if raised == 1 else PlantFloor.PLATFORM_LOW, PlantFloor.PLATFORM_Z[Level4Labs.bay_index(labs, bay)])
+
+
+func _place_platform(at: Vector3) -> void:
+	work_platform.position = at
+	# The column reaches from the floor to the deck's underside.
+	var under := maxf(at.y - PlantFloor.PLATFORM_DECK.y - 0.01, 0.01)
+	platform_column.scale = Vector3(1, under, 1)
+	platform_column.position = Vector3(0, -PlantFloor.PLATFORM_DECK.y - under / 2.0 - 0.005, 0)
+
+
+## Every machine: the platform's row changed. Like the gantry, it travels first, then
+## lifts (or lowers first: it can't travel raised).
+func _platform_changed() -> void:
+	var rows := db.run_silent("SELECT bay, raised FROM work_platforms WHERE id = '%s'" % labs.platform)
+	if rows.is_empty():
+		return
+	var bay := int(rows[0]["bay"])
+	var raised := int(rows[0]["raised"])
+	if bay == int(platform_at.bay) and raised == int(platform_at.raised):
+		return
+	platform_at = {"bay": bay, "raised": raised}
+	if _platform_tween:
+		_platform_tween.kill()
+	_platform_tween = create_tween()
+	_platform_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var from := work_platform.position
+	var over := Vector3(from.x, from.y, _platform_spot(bay, raised).z)
+	var to := _platform_spot(bay, raised)
+	if not over.is_equal_approx(from):
+		_platform_tween.tween_method(_place_platform, from, over, maxf(0.5, from.distance_to(over) / 1.5))
+	if not to.is_equal_approx(over):
+		_platform_tween.tween_method(_place_platform, over, to, maxf(0.5, over.distance_to(to) / 1.0))
+	_platform_tween.tween_callback(_platform_arrived.bind(bay, raised))
+
+
+func _platform_arrived(bay: int, raised: int) -> void:
+	if bay == int(labs.door_bay) and raised == 1:
+		hud.notice(Level4Labs.PLATFORM_UP, 4.0)
+
+
+## Every machine: the guards follow the table: an open one stands up off its blade.
+func _show_guards() -> void:
+	for row in db.run_silent("SELECT id, guard FROM machine_guards"):
+		var guard: MeshInstance3D = guards.get(str(row["id"]))
+		if guard == null:
+			continue
+		var i := Level4Labs.MACHINES.size() - 1
+		for k in labs.guards.size():
+			if labs.guards[k][0] == str(row["id"]):
+				i = k
+		var at := Vector3(PlantFloor.SAW_X[i], 1.2, PlantFloor.SAW_Z)
+		var up := str(row["guard"]).strip_edges().to_lower() != "closed"
+		guard.position = at + (Vector3(0, 0.45, -0.1) if up else Vector3.ZERO)
+		guard.rotation_degrees.x = -35.0 if up else 0.0
+
+
+## Every machine: a lab's door unbolts and swings open into the next lab, and stays
+## open (each opens at its stage or any later one).
+func _open_lab_door(doorway: String) -> void:
+	var leaf: Door = room_doors.get(doorway)
+	if leaf == null or not leaf.locked:
+		return
+	leaf.locked = false
+	leaf.set_open(true, false, _swing_away(doorway, leaf))
+
+
+## Which way a lab's door swings to open into the room it leads to: away from the
+## room it's entered from (the doorway's first room).
+func _swing_away(doorway: String, leaf: Door) -> float:
+	var d := PlantFloor.doorway(doorway)
+	var across := Vector3(0, 0, 1) if d.axis == "x" else Vector3(1, 0, 0)
+	for side in [1.5, -1.5]:
+		var p: Vector3 = to_local(leaf.global_position) + across * side
+		if PlantFloor.room_of(p) == d.rooms[0]:
+			var mark := Node3D.new()
+			add_child(mark)
+			mark.position = p
+			var away := leaf.away_from(mark)
+			mark.queue_free()
+			return away
+	return 0.0
+
+
+## Host: a write on the job tickets. One that moved more than one job is put back;
+## otherwise tonight's job may have reached a lab's stage.
+func _jobs_written(changed: int, lower: String, which: String) -> void:
+	if changed > 1:
+		sync.event("_jobs_put_back", [which])
+		return
+	_tip_if(lower.contains(str(labs.last_week).to_lower()) and not release_puzzle.solved, "last_week", which)
+	if not release_puzzle.solved and release_puzzle.state_ok(db):
+		sync.event("_on_solved", ["lab_release"])
+	if not staging_puzzle.solved and staging_puzzle.state_ok(db):
+		sync.event("_on_solved", ["lab_staging"])
+
+
+## Every machine: a job write with no WHERE is put back, every job as it was (and
+## tonight's at the stage it had reached). The lab doors bang open and slam again.
+func _jobs_put_back(which: String) -> void:
+	db.run_silent("DELETE FROM job_tickets")
+	for t in labs.tickets:
+		var stage: String = Level4Labs.STAGES[job_rank] if t[0] == labs.job else t[1]
+		db.run_silent("INSERT INTO job_tickets VALUES ('%s', '%s')" % [t[0], stage])
+	hud.notice(Level4Labs.JOBS_PUT_BACK, 5.0, ThemeUtil.RED)
+	for d in PlantFloor.DOORWAYS:
+		var leaf: Door = room_doors.get(d.name)
+		if d.kind == "process" and leaf and leaf.locked and not leaf.is_open:
+			leaf.set_open(true, false, _swing_away(d.name, leaf))
+			get_tree().create_timer(0.9, false).timeout.connect(func(): if is_instance_valid(leaf) and leaf.locked: leaf.set_open(false))
+	_tip("jobs_no_where", which)
+
+
+## Host: a write on the machine guards. One that changed more than one guard is put back.
+func _guards_written(changed: int, which: String) -> void:
+	if changed > 1:
+		sync.event("_guards_put_back", [which])
+		return
+	sync.event("_show_guards")
+	if not guard_puzzle.solved and guard_puzzle.state_ok(db):
+		sync.event("_on_solved", ["lab_guard"])
+
+
+## Every machine: every guard as it was (all closed, once the open one has been).
+func _guards_put_back(which: String) -> void:
+	db.run_silent("DELETE FROM machine_guards")
+	for g in labs.guards:
+		var state: String = "closed" if guard_puzzle.solved else str(g[2])
+		db.run_silent("INSERT INTO machine_guards VALUES ('%s', '%s', '%s')" % [g[0], g[1], state])
+	_show_guards()
+	hud.notice(Level4Labs.GUARDS_PUT_BACK, 5.0, ThemeUtil.RED)
+	_tip("guards_no_where", which)
+
+
+## Every machine: the job ticket has been read. The labs' case is open.
+func _ask_labs() -> void:
+	Game.open_case("labs", Level4Labs.CASE_TITLE, ["job_tickets"])
+	for piece in ["table", "job"]:
+		Game.collect_piece("labs", piece, "The job ticket on Design's desk")
+
+
+## Every machine: someone came through the high door onto the test cell's gallery.
+func _through_high_door() -> void:
+	through_high_door = true
+	_next_todo()
+
+
+## Every machine: someone is in the demonstration room.
+func _reached_demo() -> void:
+	reached_demo = true
+	_next_todo()
+
+
+## Every machine: the labs' case's step, and its pieces.
+func _labs_step(step: String) -> void:
+	var job := Level4Labs.job_piece(labs)
+	match step:
+		"lab_release":
+			Game.set_pieces("labs", [Level4Labs.TABLE_PIECE, job], Level4Labs.RELEASE_QUERY, Level4Labs.STEPS)
+		"lab_guard":
+			Game.set_pieces("labs", [Level4Labs.guard_piece(labs)], Level4Labs.GUARD_QUERY, Level4Labs.STEPS)
+		"lab_platform":
+			Game.set_pieces("labs", [Level4Labs.bay_piece(labs)], Level4Labs.PLATFORM_QUERY % labs.platform, Level4Labs.STEPS)
+		"lab_staging":
+			Game.set_pieces("labs", [Level4Labs.TABLE_PIECE, job, Level4Labs.STAGE_PIECE], Level4Labs.STAGING_QUERY, Level4Labs.STEPS)
+
+
+## Every machine: a lab station passed. Its door opens, and the case moves on.
+func _lab_solved(id: String) -> void:
+	Game.open_case("labs", Level4Labs.CASE_TITLE, ["job_tickets"])
+	Game.tick_step("labs", id)
+	match id:
+		"lab_release":
+			job_rank = maxi(job_rank, 1)
+			_open_lab_door("design_cut")
+			hud.notice(Level4Labs.RELEASED, 4.0)
+		"lab_guard":
+			_open_lab_door("cut_assembly")
+			hud.notice(Level4Labs.GUARD_DOWN, 4.0)
+		"lab_staging":
+			job_rank = 4
+			_open_lab_door("test_bay")
+			_open_lab_door("bay_demo")
+			hud.notice(Level4Labs.STAGED, 5.0)
+	var next := ""
+	for st in Level4Labs.STEPS:
+		if next == "" and not _lab_station(st.id).solved:
+			next = st.id
+	if next == "":
+		Game.solve_case("labs", Level4Labs.CASE_DONE % labs.job)
+	else:
+		_labs_step(next)
+	_next_todo()
+
+
+func _lab_station(id: String) -> Puzzle:
+	return {"lab_release": release_puzzle, "lab_guard": guard_puzzle, "lab_platform": platform_puzzle, "lab_staging": staging_puzzle}[id]
+
+
+## Every machine: the task line for where the crew is now, once the alarm's quiet.
+func _next_todo() -> void:
+	if alarm:
+		_todo("todo_put_back")
+	elif not reset_puzzle.solved:
+		_todo("todo_power")
+	elif not check_puzzle.solved:
+		_todo("todo_check")
+	elif not reached_demo and not logged_in:
+		if not release_puzzle.solved:
+			_todo("todo_labs")
+		elif not guard_puzzle.solved:
+			_todo("todo_guard")
+		elif not (platform_puzzle.solved or through_high_door):
+			_todo("todo_platform")
+		elif not staging_puzzle.solved:
+			_todo("todo_staging")
+		else:
+			_todo("todo_bay")
+	elif not logged_in:
+		_todo("todo_login_read" if login_puzzle.solved else "todo_login")
+	elif not accident:
+		hud.todo("")
+
+
 # --- The breaker panel -------------------------------------------------------------
 
 ## The crew's lockout row for the bay is in the table.
@@ -1843,6 +2284,9 @@ func _accident() -> void:
 	main_doors_puzzle.solved = true
 	alarm = false
 	db.run_silent("UPDATE doors SET locked = 0 WHERE id = 'PLANT-BAY'")
+	# The executive entrance lets go too, the crew's way back to the lobby and STAIR 1
+	# (until the cut-off: the lockdown that seals it comes with the gantry's hatch).
+	db.run_silent("UPDATE doors SET locked = 0, actuator_fault = 0 WHERE id = 'EXEC-10'")
 	db.run_silent("UPDATE breakers SET state = 'on' WHERE id = '%s'" % data.bay_breaker)
 	# Epsilon: every door outside the plant locks; containment and the plant stay as they are.
 	db.run_silent("UPDATE doors SET locked = 1 WHERE zone NOT IN ('CONTAINMENT', 'P')")
@@ -2212,16 +2656,7 @@ func _breakers_changed() -> void:
 			line = TEXT.alarm if all_on else (TEXT.alarm_few if wrong > 1 else TEXT.alarm_one)
 			alarm_line = line
 		hud.notice(line, 5.0, ThemeUtil.RED if alarm else ThemeUtil.AMBER)
-		if alarm:
-			_todo("todo_put_back")
-		elif not reset_puzzle.solved:
-			_todo("todo_power")
-		elif not check_puzzle.solved:
-			_todo("todo_check")
-		elif not logged_in:
-			_todo("todo_login_read" if login_puzzle.solved else "todo_login")
-		else:
-			hud.todo("")
+		_next_todo()
 	if bay_on != bay_powered:
 		bay_powered = bay_on
 		db.run_silent("UPDATE lights SET is_on = %d WHERE id = 'L10-BAY'" % int(bay_on))
@@ -2279,6 +2714,7 @@ func _restore_power() -> void:
 	db.run_silent("UPDATE doors SET actuator_fault = 0 WHERE id = 'PLANT-CTRL'")
 	db.sync_world()
 	hud.notice(TEXT.power_back, 5.0)
+	_open_lab_door("hall_design")  # the labs' first door has its power too
 	gantry_puzzle.solved = true  # the door's open: the second way in isn't needed
 	if not alarm and not check_puzzle.solved:
 		_todo("todo_check")
@@ -2292,6 +2728,8 @@ func on_player_died() -> void:
 func _todo(key: String) -> void:
 	if key == "":
 		hud.todo("")
+	elif Level4Labs.TASKS.has(key):
+		hud.todo(Level4Labs.TASKS[key][0], Level4Labs.TASKS[key][1])
 	else:
 		hud.todo(TASK_TITLES[key], TEXT[key])
 

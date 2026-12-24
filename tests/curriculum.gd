@@ -259,6 +259,36 @@ const PUZZLES := {
 		"teaches": [],
 		"needs": ["SELECT", "FROM", "WHERE", "breakers", "state", "id"],
 	},
+	# The lab chain (Level4Labs, layout C1 v2), between the power case and the booth,
+	# all practised safely (the Custodian is docked). walk_level_4 doesn't type them yet.
+	# Design's job ticket: tonight's job on to the cut shop (its example is last week's).
+	"lab_release": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["job_tickets", "stage"],
+		"needs": ["UPDATE", "SET", "WHERE", "job_tickets", "stage", "id"],
+	},
+	# The cut shop's interlock: look first, then close only the open guard.
+	"lab_guard": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["machine_guards", "guard"],
+		"needs": ["SELECT", "FROM", "WHERE", "UPDATE", "SET", "machine_guards", "guard", "id"],
+	},
+	# Assembly's work platform to the high door: the gantry's move in small.
+	"lab_platform": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["work_platforms", "bay", "raised"],
+		"needs": ["UPDATE", "SET", "WHERE", "work_platforms", "bay", "raised", "id"],
+	},
+	# The test cell's release: Design's write again, with the next stage.
+	"lab_staging": {
+		"level": 4,
+		"pressure": false,
+		"teaches": ["STAGING"],
+		"needs": ["UPDATE", "SET", "WHERE", "job_tickets", "stage", "id", "STAGING"],
+	},
 	# The clipboard by the controller: the crew logs its own job, practised safely.
 	"login": {
 		"level": 4,

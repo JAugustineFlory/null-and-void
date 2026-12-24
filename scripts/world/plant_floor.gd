@@ -166,8 +166,9 @@ static func zones(name: String) -> Array:
 # across a passage's cavity between two lines: "axis" is the way the wall runs ("x"
 # for a wall along x, at z = line), "at" is where along it the doorway's middle is,
 # "line" the wall's line, or the cavity's two lines. "kind":
-#   open    a doorway with no leaf (the labs' process doors come with their puzzles)
+#   open    a doorway with no leaf ("bottom" a sill: the test cell's high door)
 #   door    a leaf Level 4 hangs, locked for now
+#   process a lab's door: a leaf Level 4 hangs, bolted until the job reaches its stage
 #   db      a leaf in the building's doors table (add_door), "id" its row
 #   stair   STAIR 1's door (Stairwell.build hangs it)
 #   hatch   the gantry's access panel, high in the wall ("bottom" its sill)
@@ -191,32 +192,43 @@ const BAY_DOOR_SIZE := Vector3(3.0, 2.8, 0.12)
 ## you duck through it.
 const HATCH_AT := Vector3(26.5, 4.35, 8)
 const HATCH_SIZE := Vector3(1.0, 1.4, 0.12)
+## The test cell's high door off assembly: its sill over assembly's floor and its middle.
+const HIGH_SILL := 3.5
+const HIGH_DOOR_Z := -34.0
+## The bosses' door, the executive entrance (its middle and size).
+const EXEC_DOOR_AT := Vector3(14, 1.2, 6)
+const EXEC_DOOR_SIZE := Vector3(0.12, 2.4, 2.0)
+## Each lab's door, and the stage the job must reach for it to open (Level4Labs.STAGES:
+## 1 is the cut shop, 4 staging). Design's opens with the power; assembly's with the
+## guard.
+const PROCESS_STAGE := {"design_cut": 1, "test_bay": 4, "bay_demo": 4}
 
 const DOORWAYS := [
 	{"name": "lobby_hall", "rooms": ["lobby", "hall"], "axis": "x", "at": 0.0, "line": [2.0, 4.0], "width": 3.0, "height": 2.4, "kind": "open"},
 	{"name": "stair_in", "rooms": ["lobby"], "axis": "z", "at": STAIR_IN_AT.z, "line": [STAIR_IN_AT.x], "width": STAIR_DOOR.x, "height": STAIR_DOOR.y, "kind": "stair"},
 	{"name": "stair_out", "rooms": ["lobby"], "axis": "z", "at": STAIR_OUT_AT.z, "line": [STAIR_OUT_AT.x], "width": STAIR_DOOR.x, "height": STAIR_DOOR.y, "kind": "stair"},
-	## The bosses' own way into the demonstration room. Open for now: its door, and
-	## the lockdown that seals it, come with the cut-off.
-	{"name": "executive", "rooms": ["lobby", "demo"], "axis": "z", "at": 6.0, "line": [14.0], "width": 2.0, "height": 2.4, "kind": "open"},
-	{"name": "hall_design", "rooms": ["hall", "design"], "axis": "z", "at": -11.0, "line": [-12.0, -14.0], "width": 2.0, "height": 2.4, "kind": "open"},
-	{"name": "design_cut", "rooms": ["design", "cut"], "axis": "x", "at": -22.0, "line": [-14.0], "width": 2.0, "height": 2.4, "kind": "open"},
+	## The bosses' own way into the demonstration room: shut at night (its row's
+	## actuator has a fault until the lockdown seals it; that comes with the cut-off).
+	{"name": "executive", "rooms": ["lobby", "demo"], "axis": "z", "at": 6.0, "line": [14.0], "width": 2.0, "height": 2.4, "kind": "db", "id": "EXEC-10"},
+	{"name": "hall_design", "rooms": ["hall", "design"], "axis": "z", "at": -11.0, "line": [-12.0, -14.0], "width": 2.0, "height": 2.4, "kind": "process", "leaf_line": -14.0},
+	{"name": "design_cut", "rooms": ["design", "cut"], "axis": "x", "at": -22.0, "line": [-14.0], "width": 2.0, "height": 2.4, "kind": "process"},
 	{"name": "design_print", "rooms": ["design", "print"], "axis": "z", "at": -5.0, "line": [-24.0], "width": 1.0, "height": 2.3, "kind": "door"},
 	{"name": "cut_crib", "rooms": ["cut", "crib"], "axis": "x", "at": -28.0, "line": [-14.0], "width": 1.2, "height": 2.3, "kind": "door"},
 	{"name": "cut_materials", "rooms": ["cut", "materials"], "axis": "z", "at": -26.0, "line": [-20.0], "width": 1.2, "height": 2.3, "kind": "door"},
 	{"name": "cut_scrap", "rooms": ["cut", "scrap"], "axis": "z", "at": -19.0, "line": [-20.0], "width": 1.2, "height": 2.3, "kind": "door"},
 	{"name": "cut_inner", "rooms": ["cut", "cut"], "axis": "x", "at": -25.0, "line": [-30.0, -32.0], "width": 2.6, "height": 2.4, "kind": "open"},
-	{"name": "cut_assembly", "rooms": ["cut", "assembly"], "axis": "z", "at": -37.0, "line": [-12.0, -10.0], "width": 2.4, "height": 2.4, "kind": "open"},
+	{"name": "cut_assembly", "rooms": ["cut", "assembly"], "axis": "z", "at": -37.0, "line": [-12.0, -10.0], "width": 2.4, "height": 2.4, "kind": "process", "leaf_line": -10.0},
 	{"name": "assembly_model", "rooms": ["assembly", "model"], "axis": "x", "at": -7.0, "line": [-26.0], "width": 1.2, "height": 2.3, "kind": "door"},
 	{"name": "assembly_paint", "rooms": ["assembly", "paint"], "axis": "x", "at": 13.0, "line": [-26.0], "width": 1.2, "height": 2.3, "kind": "door"},
-	## The test cell's high door: on the floor for now (the work platform that reaches
-	## it comes with assembly's puzzle).
-	{"name": "assembly_test", "rooms": ["assembly", "test"], "axis": "z", "at": -34.0, "line": [16.0, 18.0], "width": 2.0, "height": 2.4, "kind": "open"},
-	## The labs' last two doors, into the bay and out of it: shut until the bay opens
-	## (they come with the labs' puzzles).
-	{"name": "test_bay", "rooms": ["test", "bay"], "axis": "x", "at": 29.0, "line": [-16.0], "width": 1.6, "height": 2.4, "kind": "door"},
+	## The test cell's high door, up on the mezzanine: its sill is HIGH_SILL over
+	## assembly's floor, reached by the work platform, and a gallery on the test
+	## cell's side has stairs down.
+	{"name": "assembly_test", "rooms": ["assembly", "test"], "axis": "z", "at": HIGH_DOOR_Z, "line": [16.0, 18.0], "width": 2.0, "height": HIGH_SILL + 2.4, "bottom": HIGH_SILL, "kind": "open"},
+	## The labs' last two doors, into the bay and out of it: they open with the job
+	## released to staging.
+	{"name": "test_bay", "rooms": ["test", "bay"], "axis": "x", "at": 29.0, "line": [-16.0], "width": 1.6, "height": 2.4, "kind": "process"},
 	{"name": "bay_battery", "rooms": ["bay", "battery"], "axis": "x", "at": 16.0, "line": [-2.0], "width": 1.2, "height": 2.3, "kind": "door"},
-	{"name": "bay_demo", "rooms": ["bay", "demo"], "axis": "x", "at": 27.5, "line": [-2.0], "width": 1.2, "height": 2.4, "kind": "door"},
+	{"name": "bay_demo", "rooms": ["bay", "demo"], "axis": "x", "at": 27.5, "line": [-2.0], "width": 1.2, "height": 2.4, "kind": "process"},
 	{"name": "bay_rollup", "rooms": ["bay", "demo"], "axis": "x", "at": BAY_DOOR_AT.x, "line": [BAY_DOOR_AT.z], "width": BAY_DOOR_SIZE.x, "height": BAY_DOOR_SIZE.y, "kind": "db", "id": "PLANT-BAY"},
 	{"name": "booth", "rooms": ["booth", "demo"], "axis": "x", "at": CTRL_DOOR_AT.x, "line": [CTRL_DOOR_AT.z], "width": CTRL_DOOR_SIZE.x, "height": CTRL_DOOR_SIZE.y, "kind": "db", "id": "PLANT-CTRL"},
 	{"name": "hatch", "rooms": ["booth", "demo"], "axis": "x", "at": HATCH_AT.x, "line": [HATCH_AT.z], "width": HATCH_SIZE.x, "height": HATCH_AT.y + HATCH_SIZE.y / 2, "bottom": HATCH_AT.y - HATCH_SIZE.y / 2, "kind": "hatch"},
@@ -256,7 +268,7 @@ const SIGNS := [
 	["1  DESIGN STUDIO", Vector3(-11.88, 2.75, -11), 90.0],
 	["2  CUT SHOP", Vector3(-22, 2.75, -13.88), 0.0],
 	["3  ASSEMBLY", Vector3(-12.12, 2.75, -37), -90.0],
-	["4  TEST CELL", Vector3(15.88, 2.75, -34), -90.0],
+	["4  TEST CELL", Vector3(15.88, HIGH_SILL + 2.75, -34), -90.0],  # over the high door
 	["CHARGING BAY", Vector3(29, 2.75, -16.12), 180.0],
 	["5  DEMONSTRATION ROOM", Vector3(27.5, 2.75, -2.12), 180.0],
 	["EXECUTIVE ENTRANCE", Vector3(13.88, 2.75, 6), -90.0],
@@ -339,7 +351,47 @@ const PLACES := {
 	"guards_warning": [Vector3(17.8, 0.31, -20.4), 0.0],
 	# The Custodian's cradle: where it rests, and where it drags people.
 	"custodian_home": [Vector3(21, 0, -19.8), 0.0],
+	# 1 Design: its desk and terminal by the door on to the cut shop, the job ticket
+	# beside the screen, the drawing pinned over the drafting board next to it.
+	"design_desk": [Vector3(-17.5, 0.5, -13.5), 0.0],
+	"design_terminal": [Vector3(-17.9, 1.0, -13.5), 0.0],
+	"job_ticket": [Vector3(-17.05, 1.005, -13.45), 0.0],
+	"drafting_board": [Vector3(-15.5, 0.45, -13.45), 0.0],
+	"drawing": [Vector3(-15.5, 1.65, -13.88), 180.0],
+	# 2 The cut shop: the interlock sheet by the door to assembly, the foreman's desk
+	# (its terminal and the override log) beside it, the saws along the north wall.
+	"interlock_sheet": [Vector3(-12.12, 1.6, -35.0), 90.0],
+	"foreman_desk": [Vector3(-12.48, 0.5, -33.2), 90.0],
+	"cut_terminal": [Vector3(-12.48, 1.0, -33.5), -90.0],
+	"override_log": [Vector3(-12.48, 1.005, -32.8), -90.0],
+	# 3 Assembly: its terminal on the north wall, the platform card over the track's
+	# north end, where the platform parks.
+	"assembly_desk": [Vector3(11, 0.5, -43.52), 0.0],
+	"assembly_terminal": [Vector3(11, 1.0, -43.52), 0.0],
+	"platform_card": [Vector3(15.0, 1.6, -43.88), 180.0],
+	# 4 The test cell: its terminal by the door into the bay, the release card and the
+	# run log on the wall beside that door.
+	"test_desk": [Vector3(31.52, 0.5, -19.5), -90.0],
+	"test_terminal": [Vector3(31.52, 1.0, -19.5), -90.0],
+	"release_card": [Vector3(27.6, 1.5, -16.12), 0.0],
+	"run_log": [Vector3(26.8, 1.5, -16.12), 0.0],
 }
+
+## The cut shop's saws along its north wall (their x) and where they stand (z).
+const SAW_X := [-29.5, -26.0, -22.5, -19.0]
+const SAW_Z := -43.2
+## Assembly's work platform: its track along the east wall (the deck's middle x), its
+## bays north to south (z), and its deck's top lowered (under a step) and raised
+## (flush with the high door's sill).
+const PLATFORM_X := 15.05
+const PLATFORM_Z := [-42.0, -38.0, -34.0, -29.0]
+const PLATFORM_DECK := Vector3(1.6, 0.2, 1.6)
+const PLATFORM_LOW := 0.25
+const PLATFORM_HIGH := HIGH_SILL
+## The test cell's gallery behind the high door, at the sill's height, and its stair
+## down along the west wall to the north: [west x, north z, east x, south z].
+const GALLERY := [18.1, -36.0, 20.6, -32.0]
+const GALLERY_STAIR := [18.1, -41.3, 19.3, -36.0]
 ## How far the old control room's, the old bay's door side's and its back wall's
 ## things moved (the dressing builds them as they were, under a node this far over).
 const BOOTH_SHIFT := Vector3(18, 0, 18)
