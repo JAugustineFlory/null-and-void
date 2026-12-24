@@ -1,0 +1,1 @@
+- **Added:** One of the security floor's lab incubators has an alarm you can switch on.
