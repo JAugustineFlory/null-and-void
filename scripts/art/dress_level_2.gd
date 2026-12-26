@@ -42,6 +42,8 @@ static var DARK_CHECK := [
 
 static func apply(level: LevelBase) -> void:
 	var geo := level.geo
+	if level.get("watcher"):
+		WatcherLook.attach(level.watcher)  # its breakout stutters (plan/floor-22/watcher.md)
 	var dress := ArtDress.dressing_root(level)
 	var carpet := ArtPalette.surface("carpet", Color(0.75, 0.85, 1.05))
 	var lino := ArtPalette.surface("floor_tile", Color(0.82, 0.84, 0.82))

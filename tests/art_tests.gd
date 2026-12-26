@@ -32,6 +32,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_machine_room_props()
 	await test_pedestal_desk()
 	test_lab_props()
+	await test_watcher_look()
 	test_kits()
 	await test_held_items()
 	await test_gallery()
@@ -1590,6 +1591,45 @@ func test_lab_props() -> void:
 	check(lit.is_empty(), "switched off, nothing glows but an offline hood's red alarm (%s)" % ", ".join(lit.map(func(n): return n.name)))
 	var lam := ArtProps.laminator(stage, Vector3(0, 0.76, 8), 0)
 	check(lam.find_children("*", "CollisionShape3D", true, false).is_empty() and absf(lam.position.y - 0.76) < 0.001, "the laminator sits on a desk top and isn't solid")
+	stage.free()
+
+
+## The Watcher breaking out (WatcherLook): each burst makes it stutter for a
+## moment and leave a pale copy behind, then it stands as it was. It never
+## writes what co-op syncs (its transform, Body:rotation, the arm pivots'
+## rotation) or its collision shape, so every machine can play it.
+func test_watcher_look() -> void:
+	var stage := _stage()
+	var w := Watcher.new()
+	w.position = Vector3(2, 0, 3)
+	stage.add_child(w)
+	var look := WatcherLook.attach(w)
+	await _frames(2)
+	w.set_physics_process(false)  # no floor here: keep its own hunting out of the way
+	check(WatcherLook.attach(w) == look and w.get_node_or_null("Body/Shell") != null and w.get_node_or_null("Body/ArmL/Twitch") != null,
+		"attached once, it puts a Shell under Body and a Twitch under each arm")
+	var meshes_before := w.find_children("*", "MeshInstance3D", true, false).size()
+	var body: Node3D = w.get_node("Body")
+	var shape: CollisionShape3D = w.find_children("*", "CollisionShape3D", false, false)[0]
+	var synced := [w.transform, body.rotation, (w.get_node("Body/ArmL") as Node3D).rotation, (w.get_node("Body/ArmR") as Node3D).rotation, shape.transform]
+	w.burst.emit(1.0)
+	var moved := false
+	var ghost := false
+	for i in 6:
+		await t.process_frame
+		moved = moved or body.position.length() > 0.001 or not (w.get_node("Body/Shell") as Node3D).scale.is_equal_approx(Vector3.ONE)
+		ghost = ghost or stage.get_node_or_null("WatcherGhost") != null
+	check(moved and look.is_stuttering(), "a burst makes it stutter")
+	check(ghost, "and leaves a pale copy of it behind")
+	var now := [w.transform, body.rotation, (w.get_node("Body/ArmL") as Node3D).rotation, (w.get_node("Body/ArmR") as Node3D).rotation, shape.transform]
+	check(now == synced, "without touching what co-op syncs, or its collision shape")
+	var until := Time.get_ticks_msec() + int((WatcherLook.LONG + WatcherLook.GHOST_FADE + 0.3) * 1000.0)
+	while Time.get_ticks_msec() < until:  # frames run as fast as they can here: wait real time
+		await t.process_frame
+	await t.process_frame  # the ghost's queue_free
+	check(not look.is_stuttering() and body.position == Vector3.ZERO and (w.get_node("Body/Shell") as Node3D).scale == Vector3.ONE
+		and stage.get_node_or_null("WatcherGhost") == null and w.find_children("*", "MeshInstance3D", true, false).size() == meshes_before,
+		"then it stands as it was, and the copy is gone")
 	stage.free()
 
 
