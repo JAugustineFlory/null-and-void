@@ -118,7 +118,7 @@ const MEMO_PEEK_STEPS := [{"id": "peek", "text": "Run it at a terminal"}]
 const ORDER_PIECES := [
 	MEMO_PEEK_PIECES[0],
 	{"id": "column", "label": "The column that numbers the scraps", "value": "piece_no", "task": "Find the column that numbers the scraps", "where": "Something about the scanner, on the front desk", "blank": "enter_column_name"},
-	{"id": "order", "label": "The words that sort rows", "value": "ORDER BY", "task": "Find how to put rows in order", "where": "Someone's reminder, on the front desk"},
+	{"id": "order", "label": "The words that sort rows", "value": "ORDER BY", "task": "Find how to put rows in order", "where": "Someone's reminder, on the front desk", "blank": "enter_sort_words", "word": true},
 ]
 const ORDER_QUERY := "SELECT * FROM {table} {order} {column};"
 const ORDER_STEPS := [{"id": "run", "text": "Run it at a terminal"}]
@@ -169,8 +169,8 @@ const CALLER_ROUTES := [{"id": "printout", "name": "The mailroom's printout"}]
 const VISITOR_PIECES := [
 	{"id": "table", "label": "The table", "value": "visitors", "task": "Find where every visitor is logged", "where": "The visitor book, on the front desk", "seen_in": "visitors", "blank": "enter_table_name"},
 	{"id": "column", "label": "The column with the sign-in time", "value": "signed_in", "task": "Find the column that holds the sign-in time", "where": "Type .schema and the table's name at the terminal", "seen_in": "visitors", "blank": "enter_column_name"},
-	{"id": "desc", "label": "Newest first", "value": "DESC", "task": "Find how to put the newest first", "where": "A reminder beside the visitor book"},
-	{"id": "limit", "label": "Just the last few", "value": "LIMIT 5", "task": "Find how to keep only the last few", "where": "Another reminder beside the book"},
+	{"id": "desc", "label": "Newest first", "value": "DESC", "task": "Find how to put the newest first", "where": "A reminder beside the visitor book", "blank": "enter_newest_first", "word": true},
+	{"id": "limit", "label": "Just the last few", "value": "LIMIT 5", "task": "Find how to keep only the last few", "where": "Another reminder beside the book", "blank": "enter_last_few", "word": true},
 ]
 ## After the caller, the case names its columns (G22): each visitor's name, and
 ## the sign-in time it's sorted by.

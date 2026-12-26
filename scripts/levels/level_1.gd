@@ -146,7 +146,7 @@ const STUCK_PIECES := [
 	{"id": "doors", "label": "The table of doors", "value": "doors", "task": "Find the table that lists every door", "where": "The NOC shift log", "seen_in": "doors", "blank": "enter_table_name"},
 	{"id": "locked", "label": "What locked reads for a stuck door", "value": "1", "task": "Find the number a door that won't release shows", "where": "The NOC shift log", "blank": "enter_number"},
 ]
-const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout, on the printer"}
+const COUNT_PIECE := {"id": "count", "label": "How to count rows", "value": "COUNT(*)", "task": "Find how to get one number instead of the rows", "where": "WARDEN's printout, on the printer", "blank": "enter_count_rows", "word": true}
 ## The case's steps after its pieces, each the notebook page's Next line in its
 ## turn, with where to do it (Playtest fixes' one-page mock-up; Teaching's walk,
 ## plan/teaching/guidance-walks.md, adds the count's line, W8). Drafts for
@@ -642,7 +642,7 @@ static func controller_pieces(z: String) -> Array:
 static func hot_pieces() -> Array:
 	return [
 		{"id": "table", "label": "The table", "value": "racks", "task": "Find where rack temperatures are logged", "where": "Server Room B's monitoring card", "seen_in": "racks", "blank": "enter_table_name"},
-		{"id": "more", "label": "More than", "value": ">", "task": "Find how to keep only the hot ones", "where": "Server Room B's monitoring card"},  # W11
+		{"id": "more", "label": "More than", "value": ">", "task": "Find how to keep only the hot ones", "where": "Server Room B's monitoring card", "blank": "enter_more_than", "word": true},  # W11
 		{"id": "limit", "label": "The limit", "value": str(Level1Data.INTERLOCK_C), "task": "Find how hot is too hot", "where": "The sealed door itself", "blank": "enter_limit"},
 	]
 

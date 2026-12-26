@@ -143,6 +143,10 @@ func execute(sql: String, params := []) -> Dictionary:
 			res.changes = 0
 			return _refuse(res, sql)
 	if not ok:
+		# A ? typed in with no value to go in it: GDSQLite refuses it as "not an
+		# error". Say it the way SQLite says any stray symbol.
+		if params.is_empty() and has_bare_placeholder(sql):
+			error = 'near "?": syntax error'
 		res.error = error
 		res.changes = 0
 		return res
@@ -199,6 +203,11 @@ func sync_world() -> void:
 	if names.has("lights"):
 		for row in run_silent("SELECT id, is_on, status FROM lights"):
 			light_changed.emit(str(row["id"]), int(row["is_on"]) == 1 and str(row["status"]) != "dead")
+
+
+## Whether `sql` has a ? outside its 'quoted text' (a value placeholder).
+static func has_bare_placeholder(sql: String) -> bool:
+	return RegEx.create_from_string("'(?:[^']|'')*'").sub(sql, "''", true).contains("?")
 
 
 ## A plain-English explanation of a SQLite error. The terminal prints it as SYSOP.
