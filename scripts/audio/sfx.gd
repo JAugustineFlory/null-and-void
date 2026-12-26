@@ -141,6 +141,11 @@ const KINDS := {
 	"ups_hum": {"bus": AMBIENCE, "unit": 1.5, "db": -12.0, "max": 8.0},
 	"tape_robot": {"unit": 2.5, "db": -8.0, "max": 16.0, "pitch": 0.08},
 	"tape_hiss": {"bus": AMBIENCE, "unit": 1.0, "db": -20.0, "max": 4.0},
+	# Floor 18's machines (SfxArchive).
+	"radio_station": {"unit": 2.0, "db": -6.0, "max": 20.0},
+	"radio_off": {"unit": 2.0, "db": -6.0, "max": 12.0},
+	"fiche_printer": {"unit": 2.5, "db": -4.0, "max": 20.0},
+	"conveyor_motor": {"unit": 5.0, "db": -2.0, "max": 30.0},
 	"gears": {"unit": 2.0, "db": -8.0, "max": 14.0},
 }
 
@@ -201,6 +206,8 @@ static func stream(kind: String) -> AudioStream:
 				_streams[kind] = SfxDread.make(kind)
 			elif SfxPlant.KINDS.has(kind):
 				_streams[kind] = SfxPlant.make(kind)
+			elif SfxArchive.KINDS.has(kind):
+				_streams[kind] = SfxArchive.make(kind)
 			else:
 				_streams[kind] = SfxSynth.make(kind)
 	return _streams[kind]
