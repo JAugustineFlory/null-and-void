@@ -897,7 +897,7 @@ func _build_hall(colors: Dictionary) -> void:
 	wo.read_by.connect(func(_p):
 		sync.event("_ask_power")
 		sync.event("_book_huddle", ["easy_sql_update"]))
-	# Cable trays and ducts overhead, a transformer cage in the north-west corner.
+	# Cable trays and ducts overhead, a transformer cage in the south-west corner.
 	for z in PlantFloor.CABLE_TRAY_Z:
 		Greybox.box(geo, Vector3(PlantFloor.CABLE_TRAY_X, 4.6, z), Vector3(PlantFloor.CABLE_TRAY_LEN, 0.15, 0.6), Color(0.45, 0.45, 0.42), "CableTray")
 	Greybox.box(geo, PlantFloor.at("transformer"), Vector3(3.0, 2.4, 3.0), Color(0.3, 0.34, 0.32), "Transformer")
@@ -2234,10 +2234,11 @@ func _lab_solved(id: String) -> void:
 	match id:
 		"lab_release":
 			job_rank = maxi(job_rank, 1)
-			_open_lab_door("design_cut")
+			_open_lab_door("design_materials")  # on through the materials store (passages v3)
 			hud.notice(Level4Labs.RELEASED, 4.0)
 		"lab_guard":
 			_open_lab_door("cut_assembly")
+			_open_lab_door("hall_cut")  # the hall's own door to the cut shop: the way home
 			hud.notice(Level4Labs.GUARD_DOWN, 4.0)
 		"lab_staging":
 			job_rank = 4
@@ -2745,6 +2746,7 @@ func _restore_power() -> void:
 	db.sync_world()
 	hud.notice(TEXT.power_back, 5.0)
 	_open_lab_door("hall_design")  # the labs' first door has its power too
+	_open_lab_door("lobby_design")  # and the lobby's nook door into Design
 	gantry_puzzle.solved = true  # the door's open: the second way in isn't needed
 	if not alarm and not check_puzzle.solved:
 		_todo("todo_check")

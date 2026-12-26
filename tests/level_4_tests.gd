@@ -447,6 +447,33 @@ func _plant_floor_places(level: Node) -> void:
 	check(shut.is_empty(), "every room on floor 10 has a doorway in from the lobby's side (%s)" % [shut])
 	var lost := PlantFloor.PLACES.keys().filter(func(k): return PlantFloor.room_of(PlantFloor.at(k)) == "")
 	check(lost.is_empty(), "every named place on floor 10 is in one of its rooms (%s)" % [lost])
+	# Passages v3 (Augustine, 2026-12-26): the crew start in the switchgear hall,
+	# bottom-left, off a hallway from the lobby; Design is in the middle; and the way
+	# on is forced: the hall, Design, the materials store, the cut shop.
+	var v3: bool = PlantFloor.room_of(PlantFloor.at("panel_back") + Vector3(0.5, 0, 0)) == "hall" and PlantFloor.room_of(PlantFloor.at("maint_terminal")) == "hall" \
+		and PlantFloor.room_of(PlantFloor.at("transformer")) == "hall" and PlantFloor.room_of(PlantFloor.at("design_terminal")) == "design" \
+		and PlantFloor.room_of(Vector3(-20, 0, 10)) == "hall" and PlantFloor.room_of(Vector3(-3, 0, -8)) == "design" \
+		and PlantFloor.doorway("lobby_hallway").rooms == ["lobby", "hallway"] and PlantFloor.doorway("hallway_hall").rooms == ["hallway", "hall"]
+	check(v3, "the switchgear hall (the panel, its desk, the transformer) is bottom-left, down the hallway from the lobby, and Design is in the middle")
+	# With the lab doors still bolted, the hall reaches only the hallway, the lobby and
+	# its print room; Design's release opens the way on, through the materials store.
+	var from_hall := func(open: Array) -> Dictionary:
+		var got := {"hall": true}
+		var more := true
+		while more:
+			more = false
+			for d in PlantFloor.DOORWAYS:
+				if d.rooms.size() == 2 and (d.kind == "open" or open.has(d.name)) and (got.has(d.rooms[0]) != got.has(d.rooms[1])):
+					got[d.rooms[0]] = true
+					got[d.rooms[1]] = true
+					more = true
+		return got
+	var at_start: Dictionary = from_hall.call([])
+	var powered: Dictionary = from_hall.call(["hall_design", "lobby_design"])
+	var released: Dictionary = from_hall.call(["hall_design", "lobby_design", "design_materials"])
+	check(at_start.keys().all(func(r): return r in ["hall", "hallway", "lobby"]) and powered.has("design") and not powered.has("cut") and not powered.has("materials")
+		and released.has("materials") and released.has("cut") and PlantFloor.doorway("hall_cut").kind == "process" and PlantFloor.doorway("design_materials").kind == "process",
+		"the way on is forced: the hall, then Design (the power), then the materials store and the cut shop (the release); the hall's own cut-shop door waits")
 	var off := []
 	var near := func(n: Node3D, place: String) -> void:
 		if n == null or level.to_local(n.global_position).distance_to(PlantFloor.at(place)) > 0.01:
