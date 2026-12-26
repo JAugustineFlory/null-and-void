@@ -388,6 +388,8 @@ func _group_floor_18() -> void:
 ## Floor 10, the Power Plant (Level 4).
 func _group_floor_10() -> void:
 	await _run_file("res://tests/level_4_tests.gd")
+	# The lab chain: Design, the cut shop, assembly's platform, the test cell.
+	await _run_file("res://tests/level_4_labs_tests.gd")
 	# The ground floor on the way out: hiding, the extinguishers, Rourke's office.
 	await _run_file("res://tests/ground_way_out_tests.gd")
 	# Every floor's signs, here because floor 10's clock was the one reported.

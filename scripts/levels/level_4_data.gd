@@ -146,10 +146,12 @@ INSERT INTO terminal_policy VALUES
 
 -- doors and lights are building-wide (FacilityDB.SHARED_SCHEMA). This wing adds floor 10's
 -- rows. The control room's door is unlocked but has no power until its breaker is reset:
--- the database says open, the door stays shut (actuator_fault).
+-- the database says open, the door stays shut (actuator_fault). The executive entrance
+-- is locked for the night, and its actuator has a fault: no write moves it.
 INSERT INTO doors VALUES
 	('PLANT-CTRL', 'Plant 10, door and lift control', 'P', 0, 1),
 	('PLANT-BAY', 'Plant 10, charging bay', 'P', 1, 0),
+	('EXEC-10', 'Plant 10, executive entrance', 'P', 1, 1),
 	('main_doors', 'MAIN DOORS', 'CONTAINMENT', 1, 0);
 INSERT INTO lights VALUES
 	('L10-LOBBY', 'Lift lobby', 10, 1, 'ok'),
@@ -182,7 +184,10 @@ CREATE TABLE IF NOT EXISTS gates (
 INSERT OR IGNORE INTO gates VALUES
 	%s;
 """ % ",\n\t".join(gates.map(_values))
-	return {"sql": sql, "gates": gates, "gates_sql": gates_sql, "target": target_id, "breakers": rows, "start_states": start_states,
+	# The labs' chain (its own seed, so nothing above changes with it).
+	var labs := Level4Labs.build(run_seed, park_bay, hatch_bay)
+	sql += Level4Labs.sql(labs)
+	return {"sql": sql, "labs": labs, "gates": gates, "gates_sql": gates_sql, "target": target_id, "breakers": rows, "start_states": start_states,
 		"decoys": rows.filter(func(r): return r[0] != target_id and r[3] != "on").map(func(r): return r[0]),
 		"bay_breaker": rows.filter(func(r): return r[1] == DECOYS[0][0])[0][0],
 		"time_in": time_in, "ticket": ticket, "company": COMPANY, "log": log,

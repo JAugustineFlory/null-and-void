@@ -1,0 +1,1 @@
+- **Added:** floor 10's engineering labs work as a chain: each lab's door opens once its step of the job is done, from Design's job ticket and the cut shop's machine guards to a work platform raised to a high door in assembly and the test cell's sign-off.
