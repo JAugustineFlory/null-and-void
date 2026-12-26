@@ -86,6 +86,10 @@ const ITEMS := [
 	# Floor G's capped duct (Augustine 2026-12-15 22:44Z, plan/approvals/floor-g-eggs-draft.md).
 	# Nobody's by name, on purpose.
 	{"slot": "flashlight", "item": "somebodys", "name": "Somebody's flashlight", "unlock": "secret:dead_end"},
+	# Floor 22's confiscation cage (Lost Property): a torn visitor badge (W32, approved
+	# by Augustine 2026-12-24). The "badge" slot is Graphics' to draw; until it is in
+	# CharacterLooks.SLOTS the skin is owned but not shown.
+	{"slot": "badge", "item": "vis07_torn", "name": "VIS-07 (torn)", "unlock": "secret:lost_property"},
 	{"slot": "sticker", "item": "none", "name": "None", "unlock": "default"},
 	{"slot": "clip", "item": "none", "name": "None", "unlock": "default"},
 	# Floor 18 (Augustine, 2026-10-21 11:27Z; plan/approvals/l3-text.md): an archive box label

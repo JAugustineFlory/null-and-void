@@ -37,6 +37,8 @@ const LIFT_BREAKER := 5
 var lab_power: Level2LabPower
 ## X6: the camera lines' patch panel, and whether CAM-4 (the break room's) runs.
 var camera_patch: Level2Patch
+## X1: the equipment room's confiscation cage.
+var cage: Level2Cage
 ## X7: Secure Lab C's incubator alarm.
 var incubator_alarm: Level2Alarm
 var cam4_live := false
@@ -307,6 +309,7 @@ func build() -> void:
 	Level2Floor.build(self)
 	lab_power = Level2LabPower.fit(self)  # X3: the lab wing's lighting panel
 	camera_patch = Level2Patch.fit(self)  # X6: the camera lines' patch panel
+	cage = Level2Cage.fit(self)  # X1: the equipment room's confiscation cage
 	incubator_alarm = Level2Alarm.fit(self)  # X7: Lab C's incubator alarm, a lure
 	camera_patch.panel.patched.connect(_on_cam_patched)
 	var bs := SecurityFloor.BACK_DOOR_SIZE
