@@ -1,0 +1,1 @@
+- **Added:** The Records Archive's workroom has a spare terminal, switched off for the night with its keyboard and power cord gone. Find them, plug it in, and it's a second screen on the archive's records, so the whole crew isn't queueing at one desk.
