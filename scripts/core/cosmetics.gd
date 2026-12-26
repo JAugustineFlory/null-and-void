@@ -88,8 +88,7 @@ const ITEMS := [
 	# Nobody's by name, on purpose.
 	{"slot": "flashlight", "item": "somebodys", "name": "Somebody's flashlight", "unlock": "secret:dead_end"},
 	# Floor 22's confiscation cage (Lost Property): a torn visitor badge (W32, approved
-	# by Augustine 2026-12-24). The "badge" slot is Graphics' to draw; until it is in
-	# CharacterLooks.SLOTS the skin is owned but not shown.
+	# by Augustine 2026-12-24), drawn by Vis07Badge in place of any card on the chest.
 	{"slot": "badge", "item": "vis07_torn", "name": "VIS-07 (torn)", "unlock": "secret:lost_property"},
 	{"slot": "sticker", "item": "none", "name": "None", "unlock": "default"},
 	{"slot": "clip", "item": "none", "name": "None", "unlock": "default"},
