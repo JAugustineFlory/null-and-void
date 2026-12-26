@@ -1163,6 +1163,15 @@ func test_voice_script() -> void:
 		and VoiceLines.get_line("l4_custodian_reboot_tease")["text"] == "THE DAMAGE HAS BEEN BILLED TO YOUR EMPLOYER."
 		and docs.get(ScriptDocs.CHARACTERS_DIR.path_join("warden.md"), "").contains("BILLED TO YOUR EMPLOYER"),
 		"WARDEN's Custodian reboot lines are word for word as approved, and in its script")
+	# Mercer's tape on the stairs above floor 10 (Augustine 2026-12-26 01:53Z, approvals/floor-10-stair-tape-draft.md).
+	var tape3: Array = VoiceLines.ids_in_scene("l4_stair_tape").map(func(id): return VoiceLines.get_line(id)["text"])
+	check(tape3 == ["Harold Mercer. If you climbed this far for a tape, you're either very curious or very lost.",
+		"I take the stairs now. It runs the lifts, and it listens in them.",
+		"Downstairs they're building it a pair of hands. They call it a custodian. Nobody's asked what it'll be told to tidy up.",
+		"If you hear someone on the stairs behind you, don't stop to see who it is.",
+		"Still here, for now. Keep moving."]
+		and docs.get(ScriptDocs.CHARACTERS_DIR.path_join("mercer.md"), "").contains("Still here, for now. Keep moving."),
+		"Mercer's stair tape is word for word as approved, and in his script")
 	check(VoiceLines.idle_lines("priya", "stepped_out")[0]["text"] == "Hello...!" and VoiceLines.idle_lines("mei", "stepped_out")[0]["text"] == "Creepy."
 		and VoiceLines.idle_lines("marcus", "stepped_out")[0]["text"] == "It looks like someone was just here.",
 		"Augustine's own three stepped-out lines are word for word, with Priya, Mei and Marcus")

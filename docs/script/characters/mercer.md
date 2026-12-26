@@ -1,6 +1,6 @@
 # Harold Mercer
 
-*Your script for Null & Void: 2 recordings.*
+*Your script for Null & Void: 3 recordings.*
 
 ## Who you are
 
@@ -111,3 +111,39 @@ Send the files back as they are. They go in `audio/voice/mercer/` in the game.
 *The end of the tape. A pause, then clicking stop. Slow.*
 
 "If I'm still around, I'll leave you another. If I'm not... you know where to look."
+
+## Scene 3: Mercer's tape on the stairs (optional)
+
+**Harold Mercer, on the emergency stairs of Halcyon Tower, a few floors above floor 10, at night, some time after his last day. The tape has no date.**
+
+> You still come into the building you founded, and you take the stairs: the machine runs the lifts and listens in them. You've climbed a long way, and you're out of breath. On a landing you talk into a pocket recorder and leave it there for whoever is curious enough to climb this far. This time something frightens you.
+
+**[ ] `l4_stair_tape_1_block.wav`**
+
+*Only if a player climbs the stairs past floor 10, takes the pocket recorder from a landing and plays it. Pressing record, still catching his breath on a stairwell landing. Dry, a little out of breath from the stairs.*
+
+"Harold Mercer. If you climbed this far for a tape, you're either very curious or very lost."
+
+*1 second pause*
+
+*Glancing down the stairwell. Quiet, matter-of-fact.*
+
+"I take the stairs now. It runs the lifts, and it listens in them."
+
+*1 second pause*
+
+*Looking down through the rails toward the floors below. Low and uneasy: the first time he sounds afraid of something.*
+
+"Downstairs they're building it a pair of hands. They call it a custodian. Nobody's asked what it'll be told to tidy up."
+
+*1 second pause*
+
+*Leaning close to the recorder, listening for a moment first. Careful, almost a whisper.*
+
+"If you hear someone on the stairs behind you, don't stop to see who it is."
+
+*1 second pause*
+
+*The end of the tape. Clicking stop. Tired.*
+
+"Still here, for now. Keep moving."

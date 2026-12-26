@@ -1,6 +1,6 @@
 # Recording list
 
-1188 recordings in all, 1381 lines.
+1189 recordings in all, 1386 lines.
 
 Generated from `scripts/audio/voice_lines.gd`. The full script with scene context is in [script.md](script.md).
 
@@ -274,7 +274,7 @@ Recordings marked **later** are written ahead for a level that isn't built yet. 
 | [ ] | `l8_huddle_layers_1_block` | "Things on a screen stack up, like papers on a desk. A number decides which one's on top." "So the thing in our way might just be lying on top." | Starting a chapter, picturing it. Wrapping up. An idea forming. | Level 8, later |
 | [ ] | `l8_huddle_forms_1_block` | "Forms. Boxes you type in, and a button that sends it. Every login screen tonight was one of these." "A form's just boxes and a button. Somebody built it, so we can rebuild it." | Starting the last chapter. Recognising it. Wrapping up. Quietly determined. | Level 8, later |
 
-## Harold Mercer (2 recordings, 11 lines)
+## Harold Mercer (3 recordings, 16 lines)
 
 > Gravelly, wry, unhurried. An old engineer talking into a cassette recorder at his desk on his last day. Amused more than angry.
 
@@ -282,6 +282,7 @@ Recordings marked **later** are written ahead for a level that isn't built yet. 
 |---|---|---|---|---|
 | [ ] | `l0_tape_1_block` | "Harold Mercer. March of '94. My last day, apparently." "If you're hearing this, you crawled through a vent to get in here. Good. You don't trust doors." "Tomorrow a machine runs the locks, the lights and the air. I told the board you don't hand the keys to something that can't be locked out." "I set up a few back-door protocols it can never shut off, like .tables to show the available tables and .schema to show all the columns." "So I've drawn up a room it can't get into. No wires in, no wires out. Whether I ever get to build it is another matter." "If it ever comes to that, look for my plans. The building's records remember more than people do." | Dry. Approving, a little smile. The one moment of anger, still controlled. A little pleased with himself; the one moment he gets to win. He says the commands like dictating, "dot tables" and "dot schema" ("skee-ma"). Quiet, almost proud, then wry on the last sentence. Slow. | Level 0 |
 | [ ] | `l1_tape_1_block` | "Harold Mercer. Again. I don't work here anymore. The robot doesn't know that." "Every night this building copies itself onto tape. Every door, every badge, every name. Nothing it does is ever really gone." "That's why my plans aren't on any of these. They're on paper, filed with the things nobody reads." "If you got this out of that robot, you're good with your hands. You'll need that more than a badge." "If I'm still around, I'll leave you another. If I'm not... you know where to look." | Dry, a little amused. Matter-of-fact, then lower. Confiding. Approving, the same warmth as "You don't trust doors" on his first tape. Slow. | Level 1 |
+| [ ] | `l4_stair_tape_1_block` | "Harold Mercer. If you climbed this far for a tape, you're either very curious or very lost." "I take the stairs now. It runs the lifts, and it listens in them." "Downstairs they're building it a pair of hands. They call it a custodian. Nobody's asked what it'll be told to tidy up." "If you hear someone on the stairs behind you, don't stop to see who it is." "Still here, for now. Keep moving." | Dry, a little out of breath from the stairs. Quiet, matter-of-fact. Low and uneasy: the first time he sounds afraid of something. Careful, almost a whisper. Tired. | Level 4, later |
 
 ## Ines Oyelaran (8 recordings, 8 lines)
 
