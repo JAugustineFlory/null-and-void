@@ -1228,6 +1228,20 @@ Each playable crew member's own short lines, played by Co-op. Their shared comme
 *(Over the speakers, as something heavy starts moving again)* "CUSTODIAN FAULT CLEARED. REBOOT COMPLETE. NORMAL DUTIES RESUMED." *Procedural, the same even pace as the Epsilon notices.* `[l4_custodian_reboot]`  
 *(Over the speakers, pleasantly)* "THE DAMAGE HAS BEEN BILLED TO YOUR EMPLOYER." *A separate beat, his own voice. Polite and petty: it knows they're contractors.* `[l4_custodian_reboot_tease]`
 
+### Mercer's tape on the stairs (optional)
+
+**Harold Mercer, on the emergency stairs of Halcyon Tower, a few floors above floor 10, at night, some time after his last day. The tape has no date.**
+
+*Floor 10: the crew climb STAIR 1 past 10 for a spare screwdriver, followed by unseen footsteps. Taking the pocket recorder on the landing sets off a staged scare (glowing eyes, an axe slam). The holder plays it from their hands; whoever takes it earns "Wrong Way Up". Line 3 is WARDEN's Custodian; line 5 hints at his fate without settling it.* *(Written ahead: not in the game yet.)*
+
+**MERCER** `l4_stair_tape_1_block.wav`  
+*Cue: Only if a player climbs the stairs past floor 10, takes the pocket recorder from a landing and plays it*  
+*(Pressing record, still catching his breath on a stairwell landing)* "Harold Mercer. If you climbed this far for a tape, you're either very curious or very lost." *Dry, a little out of breath from the stairs.* `[l4_stair_tape_1]`  
+*(Glancing down the stairwell)* "I take the stairs now. It runs the lifts, and it listens in them." *Quiet, matter-of-fact.* `[l4_stair_tape_2]`  
+*(Looking down through the rails toward the floors below)* "Downstairs they're building it a pair of hands. They call it a custodian. Nobody's asked what it'll be told to tidy up." *Low and uneasy: the first time he sounds afraid of something.* `[l4_stair_tape_3]`  
+*(Leaning close to the recorder, listening for a moment first)* "If you hear someone on the stairs behind you, don't stop to see who it is." *Careful, almost a whisper.* `[l4_stair_tape_4]`  
+*(The end of the tape. Clicking stop)* "Still here, for now. Keep moving." *Tired.* `[l4_stair_tape_5]`
+
 ### The lobby, locked in
 
 **Halcyon Tower, ground floor lobby. After midnight.**
