@@ -38,6 +38,7 @@ const GLYPHS := {
 const PIXEL := 0.0018
 const CLEAR := 0.008  # the card's back stands this far off the chest's highest point under it: room for breathing and the idle sway, which bend the chest under the card
 const CLIP_TOP := 0.017  # the clip reaches this far above the card
+const CLIP_GAP := 0.002  # and its back stops this far off the shirt
 ## It hangs this far in from where the plain card does, toward the middle of the
 ## chest: arms down, the shoulder's flesh bulges forward under the card's outer edge.
 const INWARD := 0.012
@@ -335,5 +336,5 @@ func _build() -> void:
 	_box(Vector3(0.0, h + 0.002, FRONT + 0.0016), Vector3(0.011, 0.016, 0.0008), STRAP)
 	_box(Vector3(0.0, h + 0.012, 0.0015), Vector3(0.014, 0.01, 0.008), METAL)
 	# The jaw's back reaches in to the shirt, however far the card stands out.
-	var bite := clampf(_seat - _lift + 0.0005, -0.03, -0.003) if _seat > -INF else -0.00625
+	var bite := clampf(_seat - _lift + CLIP_GAP, -0.03, -0.003) if _seat > -INF else -0.00625
 	_box(Vector3(0.0, h + 0.012, (bite - 0.0025) / 2.0), Vector3(0.012, 0.009, -0.0025 - bite), METAL)

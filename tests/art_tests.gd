@@ -1209,13 +1209,16 @@ func test_badge_skin() -> void:
 			var under_top := probe._clear([chest])
 			var to_card := Basis(probe._x, probe._y, probe._z).inverse()
 			var back := INF
+			var clip_back := INF
 			for p: Vector3 in (torn.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if torn else PackedVector3Array()):
 				var q := to_card * (p - probe._o)
 				if q.y < Vis07Badge.CARD_SIZE.y / 2.0:
 					back = minf(back, q.z)
-			if not torn or normals[0].z > -0.5 or back < under_top + Vis07Badge.CLEAR - 0.001:
+				else:
+					clip_back = minf(clip_back, q.z)  # the strap and the clip
+			if not torn or normals[0].z > -0.5 or back < under_top + Vis07Badge.CLEAR - 0.001 or clip_back < probe._seat + Vis07Badge.CLIP_GAP - 0.001:
 				skewed.append(crew)
-		check(skewed.is_empty(), "body %d: the torn card fits every crew member's build, clear of their chest (not: %s)" % [b, skewed])
+		check(skewed.is_empty(), "body %d: the torn card fits every crew member's build, it and its clip clear of their chest (not: %s)" % [b, skewed])
 		model.free()
 	# On a body, widened or not, it takes the card's place, and a badge photo doesn't print over it.
 	for loadout in [{"crew": "sam", "badge": {"item": "vis07_torn"}}, {"body": 2, "crew": "mei", "badge": {"item": "vis07_torn"},
