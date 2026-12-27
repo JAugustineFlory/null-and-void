@@ -1195,15 +1195,27 @@ func test_badge_skin() -> void:
 				"body %d, %s: VIS-07 is printed on the front, facing out, up under the band" % [b, part])
 		# Every crew member's build skews the card a little: it still fits, facing out.
 		var plain := model.find_child("Badge", true, false) as MeshInstance3D
+		var body_mi := model.find_child("Body", true, false) as MeshInstance3D
 		var skewed := []
 		for crew in CharacterLooks.CREW_BODIES:
 			var look := CharacterLooks.outfit({"crew": crew, "body": b})
 			var fitted: Array = SkinnedBody._shaped(b, look.build, look.get("shape", {}), "Badge", plain.mesh, plain.skin)
-			var torn := Vis07Badge.mesh(fitted[0])
+			var chest: Mesh = SkinnedBody._shaped(b, look.build, look.get("shape", {}), "Body", body_mi.mesh, body_mi.skin)[0]
+			var torn := Vis07Badge.mesh(fitted[0], [chest])
 			var normals: PackedVector3Array = torn.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] if torn else PackedVector3Array()
-			if not torn or normals[0].z > -0.5:
+			# Its back stands clear of the chest under it, a belly or a broad chest included.
+			var probe := Vis07Badge.new()
+			probe._fit(fitted[0].surface_get_arrays(0))
+			var under_top := probe._clear([chest])
+			var to_card := Basis(probe._x, probe._y, probe._z).inverse()
+			var back := INF
+			for p: Vector3 in (torn.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if torn else PackedVector3Array()):
+				var q := to_card * (p - probe._o)
+				if q.y < Vis07Badge.CARD_SIZE.y / 2.0:
+					back = minf(back, q.z)
+			if not torn or normals[0].z > -0.5 or back < under_top + Vis07Badge.CLEAR - 0.001:
 				skewed.append(crew)
-		check(skewed.is_empty(), "body %d: the torn card fits every crew member's build (not: %s)" % [b, skewed])
+		check(skewed.is_empty(), "body %d: the torn card fits every crew member's build, clear of their chest (not: %s)" % [b, skewed])
 		model.free()
 	# On a body, widened or not, it takes the card's place, and a badge photo doesn't print over it.
 	for loadout in [{"crew": "sam", "badge": {"item": "vis07_torn"}}, {"body": 2, "crew": "mei", "badge": {"item": "vis07_torn"},

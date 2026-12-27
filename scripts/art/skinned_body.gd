@@ -140,6 +140,8 @@ static func attach(rig: CharacterRig, look: Dictionary) -> SkinnedBody:
 	var build: float = look.build
 	var shape: Dictionary = look.get("shape", {})
 	sb._stoop = float(look.get("stoop", 0.0))
+	var torn_cards: Array[MeshInstance3D] = []  # the badge slot's card goes on once what it hangs over is fitted
+	var under := []
 	for mi: MeshInstance3D in sb.model.find_children("*", "MeshInstance3D", true, false):
 		var part := String(mi.name)
 		if not keep.has(part):
@@ -151,13 +153,20 @@ static func attach(rig: CharacterRig, look: Dictionary) -> SkinnedBody:
 			mi.mesh = m[0]
 			mi.skin = m[1]
 		var card := part.begins_with("Badge") or part.begins_with("Lanyard_badge")
-		var torn: Mesh = Vis07Badge.mesh(mi.mesh) if card and look.get("badge_skin", "") == "vis07_torn" else null
-		if torn:
-			mi.mesh = torn  # the badge slot's card, in the plain one's place
+		if part == "Body" or part.begins_with("Jacket_") and part != "Jacket_badge":
+			under.append(mi.mesh)
+		if card and look.get("badge_skin", "") == "vis07_torn":
+			torn_cards.append(mi)
 		elif card and look.get("badge_photo", false):
 			mi.mesh = _photo_badge(mi.mesh, look.hair, look.skin)
 		mi.material_override = _material(part, keep[part])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _casts_shadow(part) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mi in torn_cards:
+		var torn := Vis07Badge.mesh(mi.mesh, under)
+		if torn:
+			mi.mesh = torn  # the badge slot's card, in the plain one's place, clear of the chest under it
+		elif look.get("badge_photo", false):
+			mi.mesh = _photo_badge(mi.mesh, look.hair, look.skin)
 	sb._bind()
 	sb._add_clips()
 	sb.update(0.0)

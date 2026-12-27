@@ -36,12 +36,17 @@ const GLYPHS := {
 	"7": ["111", "001", "001", "010", "010"],
 }
 const PIXEL := 0.0018
+const CLEAR := 0.008  # the card's back stands this far off the chest's highest point under it: room for breathing and the idle sway, which bend the chest under the card
+const CLIP_TOP := 0.017  # the clip reaches this far above the card
+## It hangs this far in from where the plain card does, toward the middle of the
+## chest: arms down, the shoulder's flesh bulges forward under the card's outer edge.
+const INWARD := 0.012
 const TEXT_TOP := 0.0165
 const RULES := [-0.006, -0.014, -0.022, -0.03]
 const RULE_LEFT := -0.02
 const RULE_RIGHT := 0.016
 
-static var _made := {}  # source mesh id -> Mesh
+static var _made := {}  # source mesh id and what it hangs over -> Mesh
 
 var _o := Vector3.ZERO
 var _x := Vector3.RIGHT  # model space per metre of card, each way
@@ -50,6 +55,10 @@ var _z := Vector3.BACK
 ## The card's mesh winds its faces the other way round (body 2's is mirrored into
 ## place by its bind pose), so this one must too.
 var _flip := false
+## How far the card stands out so the chest under it can't come through it, and
+## how high that chest comes under the clip (in the card's frame, metres out).
+var _lift := 0.0
+var _seat := -INF
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -57,15 +66,18 @@ var _colors := PackedColorArray()
 
 ## The torn VIS-07 card where `card`'s card is (one of the model's Badge meshes:
 ## a white card box with print on it). It keeps the card's bones, so it moves
-## with the chest as the card did. null if `card` has no card in it.
-static func mesh(card: Mesh) -> Mesh:
-	var key := card.get_instance_id()
+## with the chest as the card did. `under` are the meshes it hangs over (the body,
+## a jacket): it stands out from them as far as their curve needs, so none of it
+## sinks in. null if `card` has no card in it.
+static func mesh(card: Mesh, under: Array = []) -> Mesh:
+	var key := str([card.get_instance_id()] + under.map(func(m): return m.get_instance_id()))
 	if _made.has(key):
 		return _made[key]
 	var arrays := card.surface_get_arrays(0)
 	var b: Vis07Badge = Vis07Badge.new()
 	if not b._fit(arrays):
 		return null
+	b._clear(under)
 	b._build()
 	var out := ArrayMesh.new()
 	var a := []
@@ -160,7 +172,61 @@ static func _winds_anticlockwise(arrays: Array) -> bool:
 
 
 func _at(p: Vector3) -> Vector3:
-	return _o + _x * p.x + _y * p.y + _z * p.z
+	return _o + _x * (p.x + INWARD) + _y * p.y + _z * (p.z + _lift)
+
+
+## Finds how far out the meshes under the card come, behind its outline and behind
+## its clip, and stands the card out past them by CLEAR. (The model's card sits on
+## the chest at its middle; a chest's curve, or a widened one, rises at its edges.)
+## Each triangle is cut to the card's outline, so a big one spanning it still counts.
+## Returns how high they come behind the card (-INF if nothing is behind it).
+func _clear(under: Array) -> float:
+	var to_card := Basis(_x, _y, _z).inverse()
+	var w := CARD_SIZE.x / 2.0 + 0.003
+	var h := CARD_SIZE.y / 2.0
+	var top := -INF
+	for m: Mesh in under:
+		for s in m.get_surface_count():
+			var arrays := m.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var q := PackedVector3Array()
+			q.resize(verts.size())
+			for v in verts.size():
+				q[v] = to_card * (verts[v] - _o)
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(verts.size()))
+			for i in range(0, idx.size() - 2, 3):
+				var tri := [q[idx[i]], q[idx[i + 1]], q[idx[i + 2]]]
+				if tri.all(func(p): return p.z > 0.05 or p.z < -0.06):
+					continue  # far in front (an arm) or the back of the body
+				top = maxf(top, _highest(tri, INWARD - w, INWARD + w, -h - 0.003, h + 0.003))
+				_seat = maxf(_seat, _highest(tri, INWARD - 0.01, INWARD + 0.01, h, h + CLIP_TOP))
+	_lift = maxf(0.0, top + CLEAR)
+	return top
+
+
+## The highest z of triangle `tri` (card frame) over the box x0..x1, y0..y1, or -INF
+## if it misses it: the triangle cut to the box, then its corners.
+static func _highest(tri: Array, x0: float, x1: float, y0: float, y1: float) -> float:
+	var poly: Array = tri
+	for edge in [[0, x0, 1.0], [0, x1, -1.0], [1, y0, 1.0], [1, y1, -1.0]]:
+		var axis: int = edge[0]
+		var out := []
+		for k in poly.size():
+			var a: Vector3 = poly[k]
+			var b: Vector3 = poly[(k + 1) % poly.size()]
+			var da: float = (a[axis] - edge[1]) * edge[2]
+			var db: float = (b[axis] - edge[1]) * edge[2]
+			if da >= 0.0:
+				out.append(a)
+			if (da >= 0.0) != (db >= 0.0):
+				out.append(a.lerp(b, da / (da - db)))
+		poly = out
+		if poly.is_empty():
+			return -INF
+	var best := -INF
+	for p: Vector3 in poly:
+		best = maxf(best, p.z)
+	return best
 
 
 ## One flat face, its corners in the card's frame, facing `out` there.
@@ -268,4 +334,6 @@ func _build() -> void:
 	# the jaw's back reaching in to where it bites the shirt.
 	_box(Vector3(0.0, h + 0.002, FRONT + 0.0016), Vector3(0.011, 0.016, 0.0008), STRAP)
 	_box(Vector3(0.0, h + 0.012, 0.0015), Vector3(0.014, 0.01, 0.008), METAL)
-	_box(Vector3(0.0, h + 0.012, -0.0045), Vector3(0.012, 0.009, 0.0035), METAL)
+	# The jaw's back reaches in to the shirt, however far the card stands out.
+	var bite := clampf(_seat - _lift + 0.0005, -0.03, -0.003) if _seat > -INF else -0.00625
+	_box(Vector3(0.0, h + 0.012, (bite - 0.0025) / 2.0), Vector3(0.012, 0.009, -0.0025 - bite), METAL)
