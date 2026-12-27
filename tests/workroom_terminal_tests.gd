@@ -136,6 +136,7 @@ func test_terminal() -> void:
 	var room: Rect2 = F.STAFF_ROOMS["workroom"][0]
 	check(room.has_point(Vector2(at.x, at.z)) and room.has_point(Vector2(stand.x, stand.z)) and face.dot(Vector3.RIGHT) > 0.99,
 		"the spare terminal is in the records workroom, its screen toward the folding chairs (%s, faces %s)" % [at, face])
+	check(work.terminal_name == "WORKROOM", "its title bar reads WORKROOM, the room's own sign (W1)")
 	# The largest of the crew stands up to the table in front of it, within reach.
 	var p: Player = level.player
 	p.body = CrewBody.largest()
