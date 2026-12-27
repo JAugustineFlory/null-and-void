@@ -75,8 +75,10 @@ func test_world_trips() -> void:
 	l3._on_key_taken(world.players.id_of(p))
 	var l4 = world.wings.get("level_4")
 	_check.call(l4 != null and world.stairs.is_linked(Stairwell.of(l3.stair_out)), "the key opens 18's stairs down, to 10")
-	r = await _trip(world, p, l3.stair_out, l4.stair_in, true)
-	_check.call(r.ok and r.fade == 0.0 and world.current == l4 and l4.active, "18 to 10: down the stairs and out on 10, no fade %s" % [r])
+	# 10's door stays locked from the stairs: the crew come in by the way in (way_in_tests).
+	r = await _trip(world, p, l3.stair_out, l4.stair_in, true, false)
+	await _until(func(): return world.current == l4, 300)
+	_check.call(r.landed and r.fade == 0.0 and world.current == l4 and l4.active and l4.stair_in.locked, "18 to 10: down the stairs to 10's landing, no fade, and its door locked from the stairs %s" % [r])
 	_check.call(r.passed == ["17", "16", "15", "14", "13", "12", "11"], "past every floor from 17 to 11 (%s)" % [r.passed])
 	_check.call(r.extras == ["Tape12A on 13"], "on 13, the plate's number is taped over, with 12A in marker, and on no other landing (%s)" % [r.extras])
 	times.append(["18", "10", 8, r.secs])

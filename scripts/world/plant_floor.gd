@@ -33,6 +33,9 @@ const ROOMS := [
 	["hall", [[-32, -2, -14, 18, 6.0], [-24, -14, -14, -2, 6.0]]],
 	## The hallway from the lift lobby to the switchgear hall, north of STAIR 1's shaft.
 	["hallway", [[-14, 6, -8, 8, 3.6]]],
+	## The way in: a passage-sized stub from the panel in STAIR 1's landing wall, west
+	## behind the stairwell to the hall (passages v3). Not part of the web.
+	["stub", [[-14, 9, -8, 11, 2.8]]],
 	["print", [[-32, -8, -24, -2, 3.2]]],
 	## Design, in the middle: its tongue west to the switchgear hall's door (and the
 	## short vestibule through the old seam), and the corridor to the materials store.
@@ -176,6 +179,7 @@ static func zones(name: String) -> Array:
 #   db      a leaf in the building's doors table (add_door), "id" its row
 #   stair   STAIR 1's door (Stairwell.build hangs it)
 #   hatch   the gantry's access panel, high in the wall ("bottom" its sill)
+#   panel   the way in's panel (WayInPanel, in STAIR 1's landing wall: Level 4 hangs it)
 
 ## A stair door's gap (Stairwell.DOOR_W x DOOR_H; written out so the tests can load
 ## this file without the level's scripts).
@@ -186,6 +190,11 @@ const STAIR_IN_AT := Vector3(-8, 0, 13)
 const STAIR_IN_YAW := 90.0
 const STAIR_OUT_AT := Vector3(8, 0, 13)
 const STAIR_OUT_YAW := -90.0
+## The way in: the gap in STAIR 1's landing wall (its +x wall, north here), from
+## z_from back to z_to in the stairwell's space, and its height; the panel in it.
+const WAY_IN_GAP := Vector2(-0.2, -1.9)
+const WAY_IN_H := 2.4
+const WAY_IN_PANEL := Vector3(1.66, 2.38, 0.08)
 ## Door and lift control's door (the booth's, in the demonstration room) and the
 ## charging bay's roll-up door into the demonstration room (their middles).
 const CTRL_DOOR_AT := Vector3(24, 1.2, 8)
@@ -213,6 +222,9 @@ const DOORWAYS := [
 	## The hallway: the lobby to the switchgear hall, the crew's start.
 	{"name": "lobby_hallway", "rooms": ["lobby", "hallway"], "axis": "z", "at": 7.0, "line": [-8.0], "width": 1.6, "height": 2.4, "kind": "open"},
 	{"name": "hallway_hall", "rooms": ["hallway", "hall"], "axis": "z", "at": 7.0, "line": [-14.0], "width": 1.6, "height": 2.4, "kind": "open"},
+	## The way in: the stub's mouth in the hall, and its end at the landing's panel.
+	{"name": "stub_hall", "rooms": ["stub", "hall"], "axis": "z", "at": 10.0, "line": [-14.0], "width": 1.8, "height": 2.6, "kind": "open"},
+	{"name": "stub_landing", "rooms": ["stub"], "axis": "x", "at": -9.0, "line": [11.0], "width": 1.8, "height": 2.4, "kind": "panel"},
 	{"name": "stair_in", "rooms": ["lobby"], "axis": "z", "at": STAIR_IN_AT.z, "line": [STAIR_IN_AT.x], "width": STAIR_DOOR.x, "height": STAIR_DOOR.y, "kind": "stair"},
 	{"name": "stair_out", "rooms": ["lobby"], "axis": "z", "at": STAIR_OUT_AT.z, "line": [STAIR_OUT_AT.x], "width": STAIR_DOOR.x, "height": STAIR_DOOR.y, "kind": "stair"},
 	## The bosses' own way into the demonstration room: shut at night (its row's

@@ -1,0 +1,1 @@
+- **Changed:** floor 10's door from the stairs is locked for the night, so the crew have to find another way onto the floor.
