@@ -279,7 +279,7 @@ static func guard_puzzle(d: Dictionary) -> StatePuzzle:
 ## Step 3 (U128 to U130): the platform under the high door, then raised.
 static func platform_puzzle(d: Dictionary) -> StatePuzzle:
 	var wp: String = d.platform
-	var p := StatePuzzle.new("lab_platform", "UPDATE work_platforms SET bay = %d WHERE id = '%s'" % [d.door_bay, wp],
+	var p := StatePuzzle.new("lab_platform", "UPDATE work_platforms SET bay = %d, raised = 1 WHERE id = '%s'" % [d.door_bay, wp],
 		"SELECT bay, raised FROM work_platforms WHERE id = '%s'" % wp, "SELECT %d AS bay, 1 AS raised" % d.door_bay, ["bay", "raised"], [
 		"the shape, with the bay left blank:\n" +
 		"    [color=#ffffff]UPDATE work_platforms SET bay = enter_bay_number WHERE id = '%s';[/color]\n" % wp +

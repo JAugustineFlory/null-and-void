@@ -28,6 +28,19 @@ func _game() -> Node:
 	return t.root.get_node("Game")
 
 
+## A path on the navigation map, once the map has caught up with the bake (floor 10's
+## navmesh is big and its map is built in the background): asks again each physics
+## frame for up to 5 s while the answer is empty or stops short.
+func _nav_path(map: RID, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	for i in 300:
+		path = NavigationServer3D.map_get_path(map, from, to, true)
+		if not path.is_empty() and path[path.size() - 1].distance_to(to) < 0.8:
+			return path
+		await t.physics_frame
+	return path
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await t.physics_frame
@@ -194,7 +207,7 @@ func test_way_out() -> void:
 	var map: RID = level.get_world_3d().navigation_map
 	var from: Vector3 = g * (level.G_STAIR_AT + Vector3(0, 0, -1.5))
 	var to: Vector3 = g * Vector3(G.MANAGER_DOOR.x - 0.8, 0, G.MANAGER_DOOR.y)
-	var path := NavigationServer3D.map_get_path(map, from, to, true)
+	var path := await _nav_path(map, from, to)
 	check(not path.is_empty() and path[path.size() - 1].distance_to(to) < 0.8, "from STAIR 1 the way through Facilities to his office door is open")
 	var big := Player.new()
 	big.local_control = false

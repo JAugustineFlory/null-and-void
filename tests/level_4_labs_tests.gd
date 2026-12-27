@@ -147,6 +147,11 @@ func test_every_seed() -> void:
 		_write(db, qs[1])
 		if not platform.state_ok(db) or Level4Labs.platform_refusal(db, d, at) != "":
 			bad["platform"] = s
+		# Its solution in one write, from where it parks, lowered: moved and raised together.
+		_write(db, "UPDATE work_platforms SET bay = %d, raised = 0 WHERE id = '%s'" % [d.park, d.platform])
+		_write(db, platform.solution_sql)
+		if not platform.state_ok(db) or Level4Labs.platform_refusal(db, d, {"bay": d.park, "raised": 0}) != "":
+			bad["platform in one write"] = s
 		_write(db, "UPDATE work_platforms SET bay = 9 WHERE id = '%s'" % d.platform)
 		if Level4Labs.platform_refusal(db, d, {"bay": d.door_bay, "raised": 1}) != Level4Labs.PLATFORM_NO_BAY % [d.platform, 4]:
 			bad["no such bay"] = s
