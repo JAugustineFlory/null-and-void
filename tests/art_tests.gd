@@ -28,6 +28,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_feet()
 	test_unlockable_items()
 	test_hard_way_outfit()
+	await test_badge_skin()
 	await test_props()
 	await test_machine_room_props()
 	await test_pedestal_desk()
@@ -1155,6 +1156,83 @@ func test_hard_way_outfit() -> void:
 		check(share > 0.01 and share < 0.25 and shoulders_bare == 0,
 			"body %d: torn clothes are ripped through in places (%.1f%% of the shirt), the sleeves still on at the shoulders" % [b, share * 100.0])
 		model.free()
+
+
+func test_badge_skin() -> void:
+	# The badge slot's torn VIS-07 card (floor 22's Lost Property), in place of the drawn card.
+	var worn := CharacterLooks.outfit({"badge": {"item": "vis07_torn"}})
+	check(worn.badge and worn.badge_skin == "vis07_torn" and SkinnedBody.wears(worn).has("Badge"),
+		"the badge slot clips a card on, where a badge goes")
+	var bare := CharacterLooks.outfit({"badge": {"item": "nonsense"}})
+	check(not bare.badge and bare.badge_skin == "" and not CharacterLooks.outfit({}).badge, "with no badge picked, none is worn")
+	check("badge" in Cosmetics.WORN_SLOTS and Cosmetics.SLOT_NAMES.has("badge") and Cosmetics.default_loadout(0).badge.item == "none"
+		and Cosmetics.fixed_color("badge", "vis07_torn"), "the picker has a Badge row, empty to start, and the card has no color to pick")
+	var shape := Vis07Badge.outline()
+	check(not Geometry2D.is_point_in_polygon(Vector2(0.022, -0.032), shape) and Geometry2D.is_point_in_polygon(Vector2(-0.022, -0.032), shape)
+		and Geometry2D.is_point_in_polygon(Vector2(0.022, 0.032), shape), "it's torn across its lower corner, the rest whole")
+	for b in CharacterLooks.BODY_TYPES:
+		var model: Node3D = ArtModels.scene(SkinnedBody.MODELS[b]).instantiate()
+		for part in ["Badge", "Badge_jacket", "Lanyard_badge", "Lanyard_badge_jacket"]:
+			var src: Mesh = (model.find_child(part, true, false) as MeshInstance3D).mesh
+			var card := Vis07Badge.mesh(src)
+			var arrays: Array = card.surface_get_arrays(0) if card else []
+			var src_arrays := src.surface_get_arrays(0)
+			var near: AABB = src.get_aabb().grow(0.02)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] if card else PackedVector3Array()
+			var ink := Vector3.ZERO
+			var ink_n := 0
+			var ink_out := true
+			for v in verts.size():
+				var c: Color = arrays[Mesh.ARRAY_COLOR][v]
+				if Vector3(c.r, c.g, c.b).distance_to(Vector3(Vis07Badge.INK.r, Vis07Badge.INK.g, Vis07Badge.INK.b)) < 0.02:
+					ink += verts[v]
+					ink_n += 1
+					ink_out = ink_out and (arrays[Mesh.ARRAY_NORMAL][v] as Vector3).z < -0.5
+			check(card != null and verts.size() > 200 and Array(verts).all(func(p): return near.has_point(p))
+				and arrays[Mesh.ARRAY_BONES].slice(0, 4) == src_arrays[Mesh.ARRAY_BONES].slice(0, 4),
+				"body %d, %s: the torn card is where the plain one was, on the same bone" % [b, part])
+			check(ink_n > 0 and ink_out and ink.y / ink_n > src.get_aabb().get_center().y,
+				"body %d, %s: VIS-07 is printed on the front, facing out, up under the band" % [b, part])
+		# Every crew member's build skews the card a little: it still fits, facing out.
+		var plain := model.find_child("Badge", true, false) as MeshInstance3D
+		var body_mi := model.find_child("Body", true, false) as MeshInstance3D
+		var skewed := []
+		for crew in CharacterLooks.CREW_BODIES:
+			var look := CharacterLooks.outfit({"crew": crew, "body": b})
+			var fitted: Array = SkinnedBody._shaped(b, look.build, look.get("shape", {}), "Badge", plain.mesh, plain.skin)
+			var chest: Mesh = SkinnedBody._shaped(b, look.build, look.get("shape", {}), "Body", body_mi.mesh, body_mi.skin)[0]
+			var torn := Vis07Badge.mesh(fitted[0], [chest])
+			var normals: PackedVector3Array = torn.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] if torn else PackedVector3Array()
+			# Its back stands clear of the chest under it, a belly or a broad chest included.
+			var probe := Vis07Badge.new()
+			probe._fit(fitted[0].surface_get_arrays(0))
+			var under_top := probe._clear([chest])
+			var to_card := Basis(probe._x, probe._y, probe._z).inverse()
+			var back := INF
+			var clip_back := INF
+			for p: Vector3 in (torn.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if torn else PackedVector3Array()):
+				var q := to_card * (p - probe._o)
+				if q.y < Vis07Badge.CARD_SIZE.y / 2.0:
+					back = minf(back, q.z)
+				else:
+					clip_back = minf(clip_back, q.z)  # the strap and the clip
+			if not torn or normals[0].z > -0.5 or back < under_top + Vis07Badge.CLEAR - 0.001 or clip_back < probe._seat + Vis07Badge.CLIP_GAP - 0.001:
+				skewed.append(crew)
+		check(skewed.is_empty(), "body %d: the torn card fits every crew member's build, it and its clip clear of their chest (not: %s)" % [b, skewed])
+		model.free()
+	# On a body, widened or not, it takes the card's place, and a badge photo doesn't print over it.
+	for loadout in [{"crew": "sam", "badge": {"item": "vis07_torn"}}, {"body": 2, "crew": "mei", "badge": {"item": "vis07_torn"},
+			"jacket": {"item": "jacket"}}]:
+		var look := CharacterLooks.outfit(loadout)
+		look.badge_photo = true
+		var holder := Node3D.new()
+		t.root.add_child(holder)
+		var rig := CharacterRig.build(holder, look)
+		await t.process_frame
+		var cards: Array = rig.find_children("Badge*", "MeshInstance3D", true, false)
+		check(cards.size() == 1 and (cards[0] as MeshInstance3D).mesh.surface_get_array_len(0) > 200,
+			"%s wears the torn card in place of the badge they were given" % loadout.crew)
+		holder.free()
 
 
 func test_unlockable_items() -> void:

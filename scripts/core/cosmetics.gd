@@ -23,13 +23,13 @@ extends RefCounted
 ## and FIXED_COLORS items (amber terminal, gold walkie, Easy SQL cover) are a
 ## finish with no color to pick.
 
-const WORN_SLOTS := ["hair", "head", "top", "jacket", "legs", "feet", "face", "ears", "belt"]
+const WORN_SLOTS := ["hair", "head", "top", "jacket", "legs", "feet", "face", "ears", "belt", "badge"]
 const TOOL_SLOTS := ["flashlight", "walkie", "notebook", "sticker", "clip", "terminal", "screen"]
 ## Add-ons on the notebook's cover, shown with any cover; "none" is the default.
 const NOTEBOOK_ADDONS := ["sticker", "clip"]
 const SLOT_NAMES := {
 	"hair": "Hair", "head": "Hat", "top": "Top", "jacket": "Jacket", "legs": "Legs",
-	"feet": "Shoes", "face": "Face", "ears": "Ears", "belt": "Belt",
+	"feet": "Shoes", "face": "Face", "ears": "Ears", "belt": "Belt", "badge": "Badge",
 	"flashlight": "Flashlight", "walkie": "Walkie", "notebook": "Notebook",
 	"sticker": "Sticker", "clip": "Clip", "terminal": "Text", "screen": "Screen",  # (Text, Screen: DRAFT)
 }
@@ -66,6 +66,7 @@ const ITEMS := [
 	{"slot": "ears", "item": "studs", "name": "Stud earrings", "unlock": "default"},
 	{"slot": "belt", "item": "radio", "name": "Belt radio", "unlock": "default"},
 	{"slot": "belt", "item": "none", "name": "None", "unlock": "default"},
+	{"slot": "badge", "item": "none", "name": "None", "unlock": "default"},
 	{"slot": "flashlight", "item": "standard", "name": "Standard", "unlock": "default"},
 	{"slot": "walkie", "item": "standard", "name": "Standard", "unlock": "default"},
 	{"slot": "notebook", "item": "spiral", "name": "Spiral", "unlock": "default"},
@@ -87,8 +88,7 @@ const ITEMS := [
 	# Nobody's by name, on purpose.
 	{"slot": "flashlight", "item": "somebodys", "name": "Somebody's flashlight", "unlock": "secret:dead_end"},
 	# Floor 22's confiscation cage (Lost Property): a torn visitor badge (W32, approved
-	# by Augustine 2026-12-24). The "badge" slot is Graphics' to draw; until it is in
-	# CharacterLooks.SLOTS the skin is owned but not shown.
+	# by Augustine 2026-12-24), drawn by Vis07Badge in place of any card on the chest.
 	{"slot": "badge", "item": "vis07_torn", "name": "VIS-07 (torn)", "unlock": "secret:lost_property"},
 	{"slot": "sticker", "item": "none", "name": "None", "unlock": "default"},
 	{"slot": "clip", "item": "none", "name": "None", "unlock": "default"},
@@ -217,6 +217,7 @@ static func default_loadout(index: int) -> Dictionary:
 		"face": {"item": "glasses" if i == 2 or i == 5 else "none", "color": CharacterLooks.SLOT_COLORS.face},
 		"ears": {"item": "none", "color": CharacterLooks.SLOT_COLORS.ears},
 		"belt": {"item": "radio", "color": CharacterLooks.SLOT_COLORS.belt},
+		"badge": {"item": "none", "color": CharacterLooks.SLOT_COLORS.badge},
 	}
 	for slot in TOOL_SLOTS:
 		out[slot] = {"item": items_in(slot)[0].item, "color": TOOL_COLORS[slot]}

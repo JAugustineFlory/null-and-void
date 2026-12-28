@@ -1,0 +1,1 @@
+- **Added:** a Badge row in the look picker, for a card clipped to your chest.

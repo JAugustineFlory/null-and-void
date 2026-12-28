@@ -22,6 +22,7 @@ static func base() -> Dictionary:
 		"jacket": null,  # a Color adds an open jacket over the shirt
 		"coat": false,  # with a jacket: make it knee-length (lab coat)
 		"badge": false,  # clip-on ID badge
+		"badge_skin": "",  # the badge slot's card in place of the plain one: "vis07_torn" (Vis07Badge)
 		"lanyard": null,  # a Color adds a lanyard
 		"glasses": false,
 		"mustache": null,  # a Color adds one
@@ -131,6 +132,7 @@ const SLOTS := {
 	"face": ["none", "glasses", "mustache", "reading_glasses"],
 	"ears": ["none", "studs"],
 	"belt": ["radio", "none"],
+	"badge": ["none", "vis07_torn"],  # a card clipped where a badge goes, worn all the way up
 }
 ## Skins for things the player holds rather than wears (applied by HeldItems
 ## and the terminal, not the rig).
@@ -168,6 +170,7 @@ const FIXED_COLORS := {
 	"screen/paper": Color(0.9, 0.89, 0.84),
 	"screen/night_shift": Color(0.06, 0.04, 0.13),
 	"flashlight/night_shift": Color(0.45, 0.55, 0.7),  # their staff shirts' blue
+	"badge/vis07_torn": Vis07Badge.CREAM,  # a printed card: its own colors
 	"flashlight/somebodys": Color(0.07, 0.07, 0.08),  # plain black rubber, left in floor G's capped duct
 	"walkie/night_shift": Color(0.25, 0.26, 0.31),  # their slate slacks, a cream band (HeldItems)
 	"notebook/ledger": Color(0.13, 0.29, 0.21),  # Tomas's bottle-green payroll ledger
@@ -191,6 +194,7 @@ const SLOT_COLORS := {
 	"hair": Color(0.2, 0.15, 0.1), "head": Color(0.2, 0.25, 0.45), "top": Color(0.6, 0.6, 0.6),
 	"jacket": Color(0.17, 0.21, 0.31), "legs": Color(0.2, 0.2, 0.22), "feet": Color(0.08, 0.07, 0.07),
 	"face": Color(0.12, 0.1, 0.1), "ears": Color(0.85, 0.75, 0.4), "belt": ArtPalette.DARK_PLASTIC,
+	"badge": Vis07Badge.CREAM,
 }
 
 
@@ -287,6 +291,10 @@ static func outfit(slots: Dictionary) -> Dictionary:
 	if ears[0] == "studs":
 		look.earrings = ears[1]
 	look.belt_radio = pick.call("belt")[0] == "radio"
+	var badge: Array = pick.call("badge")
+	if badge[0] != "none":
+		look.badge = true  # it takes the place of any card they were given
+		look.badge_skin = badge[0]
 	return look
 
 

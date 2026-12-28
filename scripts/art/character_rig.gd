@@ -649,7 +649,10 @@ func _make(character: Dictionary) -> void:
 	if look.badge:
 		var badge_y := 0.24 if look.lanyard is Color else 0.33
 		var badge_x := 0.0 if look.lanyard is Color else 0.1 * sw
-		_part(spine, "box", Vector3(0.06, 0.085, 0.01), Vector3(badge_x, badge_y, -0.125), ArtPalette.flat(Color(0.95, 0.95, 0.92), 0.4))
+		var torn: bool = look.get("badge_skin", "") == "vis07_torn"
+		_part(spine, "box", Vector3(0.06, 0.085, 0.01), Vector3(badge_x, badge_y, -0.125), ArtPalette.flat(Vis07Badge.CREAM if torn else Color(0.95, 0.95, 0.92), 0.4))
+		if torn:  # the visitor band across the top
+			_part(spine, "box", Vector3(0.06, 0.016, 0.004), Vector3(badge_x, badge_y + 0.034, -0.1315), ArtPalette.flat(Vis07Badge.BAND, 0.4))
 	var neck := _joint("neck", spine, Vector3(0, 0.49, 0))
 	_part(neck, "cyl", Vector3(0.05, 0.08, 0), Vector3(0, 0.03, 0), skin)
 	var head := _joint("head", neck, Vector3(0, 0.07, 0))
