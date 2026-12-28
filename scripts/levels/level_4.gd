@@ -1099,6 +1099,9 @@ func _build_way_in() -> void:
 	var out := (global_basis.inverse() * (holder.global_basis * Vector3.LEFT)).normalized()  # onto the landing, in the level's space
 	way_in = WayInPanel.make(self, self, mid, PlantFloor.WAY_IN_PANEL, out, 1)
 	way_in.area_space = holder
+	# Built into the stairwell's wall on purpose (the stairwell sweep lets them be).
+	way_in.set_meta("stairwell_wall", true)
+	way_in.leaf.set_meta("stairwell_wall", true)
 	way_in.area = AABB(Vector3(-Stairwell.INNER, -0.6, Stairwell.LANDING_Z - 0.5), Vector3(2 * Stairwell.INNER, 2.6, -Stairwell.LANDING_Z + 0.3))
 	# The stairwell's wall stands 0.1 m off the stub's: close the crack round the gap
 	# (a sill, a head and two jambs). The leaf turns on the east jamb's edge.

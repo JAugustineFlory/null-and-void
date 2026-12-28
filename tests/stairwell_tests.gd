@@ -225,7 +225,8 @@ func _hits(level: Node3D, at: Transform3D, shape: Shape3D, own: Node, skip: Node
 	var out := []
 	for h in level.get_world_3d().direct_space_state.intersect_shape(q, 32):
 		var c: Node = h.collider
-		if c is CharacterBody3D or c == skip or (own != null and own.is_ancestor_of(c)):
+		# (A piece built into a stairwell's wall on purpose, floor 10's way in, says so.)
+		if c is CharacterBody3D or c == skip or (own != null and own.is_ancestor_of(c)) or c.has_meta("stairwell_wall"):
 			continue
 		out.append(String(level.get_path_to(c)))
 	return out
