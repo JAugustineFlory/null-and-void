@@ -235,6 +235,9 @@ const DOORWAYS := {
 const SIDE_DOOR := Vector3(0.08, 2.3, 1.0)  # thin along x: a door in a wall that runs along z
 const MERCER_DOOR_AT := 1.0  # how far south of the side room's middle
 const MERCER_DOOR := Vector2(1.0, 2.2)
+## Y3: Mercer's crank for the host room's shelving, on his side of the door wall,
+## south of the door: u (just off the wall's panelling), v, and its height.
+const INNER_CRANK := Vector3(-4.83, 2.1, 1.32)
 
 
 ## A room's openings as Greybox.room gaps (each one's "at" from the room's middle).

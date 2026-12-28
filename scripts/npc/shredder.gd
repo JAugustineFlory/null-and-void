@@ -27,6 +27,8 @@ signal heard(at: Vector3)
 signal caught(player: Node)
 ## It threw them (host).
 signal threw(player: Node)
+## A pin (counter "pinned") ran out: it shoves free of whatever held it (host).
+signal shoved_free
 
 const SPEED := 3.4  # faster than a walk, slower than a sprint
 const ROAM_SPEED := 2.2
@@ -55,6 +57,9 @@ const SPRINT_LOUDNESS := 0.5
 const TELEPORT_SPEED := 10.0
 ## Counterplay: how long a fire extinguisher's blast stuns it.
 const BLAST_STUN := 2.0
+## Pinned to a wall by rolling shelving (floor 18's Y3): held this long, then it
+## shoves free. Combat's to tune.
+const PIN_HOLD := 4.0
 ## Counterplay: a hiding spot's door shutting is as loud as footsteps: it hears it this close.
 const HIDE_HEARD := 3.0
 
@@ -86,6 +91,8 @@ var _rng := RandomNumberGenerator.new()
 var _search: Node3D
 ## It heard something while stunned: it turns to it once it shakes the stun off.
 var _heard_stunned := false
+## Held by a pin, not only stunned: shoved_free goes out when it ends.
+var _pinned := false
 
 
 func _ready() -> void:
@@ -194,22 +201,31 @@ func hear(at: Vector3, loudness: float) -> bool:
 	return true
 
 
-## Counterplay (host): `how` is "extinguisher", "strobe" or "thrown". Only the
-## blast stuns it; it lets go of whoever it holds. (The hiss and a thrown thing's
-## landing reach it as sounds, through hear().)
-func counter(how: String, _from: Vector3) -> void:
-	if not active or how != "extinguisher":
+## Counterplay (host): `how` is "extinguisher", "strobe", "thrown" or "pinned".
+## The blast stuns it, and shelving rolled shut on it pins it (PIN_HOLD, then
+## shoved_free, and it comes out toward `from`, where it was cranked); either way it
+## lets go of whoever it holds. Stunned already, it stays down the longer of the two,
+## so a blast never cuts a pin short. (The hiss and a thrown thing's landing reach it
+## as sounds, through hear().)
+func counter(how: String, from: Vector3) -> void:
+	if not active or not how in ["extinguisher", "pinned"]:
 		return
 	if held:
 		var p := held
 		held = null
 		if is_instance_valid(p) and crew:
 			crew.release(p)
+	var t := Counterplay.stun_time(self, PIN_HOLD if how == "pinned" else BLAST_STUN)
+	_timer = maxf(_timer, t) if state == "stunned" else t
 	state = "stunned"
-	_timer = Counterplay.stun_time(self, BLAST_STUN)
-	_heard_stunned = false
 	_stand()
 	_pose_arms(0.3, 1.1)
+	if how == "pinned":
+		_pinned = true
+		target_point = from
+		_heard_stunned = true
+	elif not _pinned:
+		_heard_stunned = false
 
 
 ## Counterplay (host): did it hear `body` get into hiding just now?
@@ -270,6 +286,9 @@ func _physics_process(delta: float) -> void:
 			_stand()
 			_timer -= delta
 			if _timer <= 0.0:
+				if _pinned:
+					_pinned = false
+					shoved_free.emit()
 				if _heard_stunned or is_instance_valid(_search):
 					state = "turning"
 					_timer = LISTEN_TIME

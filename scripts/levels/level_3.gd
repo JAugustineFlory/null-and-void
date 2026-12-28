@@ -275,6 +275,11 @@ const CRANK_TRAVEL := 1.0
 const WALKWAY := 1.1
 ## A crank is heard across the floor (Shredder.HEAR_RANGE units).
 const CRANK_LOUDNESS := 2.0
+## Y3: how far units that can't shut start before they roll back, how far ahead of
+## the rear unit the aisle's watched, and how wide the Shredder is for it.
+const SHELF_BALK := 0.15
+const SHELF_MARGIN := 0.12
+const SHREDDER_RADIUS := 0.45
 const SIDE_DOOR := ArchiveFloor.SIDE_DOOR  # thin along x: a door in a wall that runs along z
 ## Where the stairs meet the lobby's walls.
 const STAIR_IN_AT := ArchiveFloor.STAIR_IN_AT
@@ -303,6 +308,15 @@ var room_doors := {}  # reader room -> Door
 var cranks := {}  # reader room -> Interactable
 var shelving := {}  # reader room -> Array[AnimatableBody3D]
 var cranked := {}  # reader room -> bool
+## Y3, the shelving trap: a crank turns both ways, so the units roll back shut over
+## the aisle on whatever's in it. They stop short of any player (and of Mercer's
+## door standing open) and roll back; the Shredder they pin to the back wall
+## (Shredder.counter "pinned") until it shoves them open again.
+var shelf_home := {}  # reader room -> each unit's shut position
+var shelf_moving := {}  # reader room -> "open", "shut", "back" or "" (at rest)
+var shelf_pinned := ""  # the room whose shelving holds the Shredder (host's watch)
+var inner_crank: Interactable  # Mercer's side of the host room's shelving
+var unit_tweens := {}  # reader room -> the tweens rolling its units
 var safe_door: Door
 var plant_door: Door  # Mercer's power room's, standing open
 ## The air (E10, ArchiveVents): the crawlable ducts' grilles, the supply fan and its
@@ -623,6 +637,7 @@ func build() -> void:
 	shredder.position = SHREDDER_HOME  # before add_child: a body at the origin for a step can set off triggers
 	add_child(shredder)
 	noise.connect(func(at, loudness): if sync.is_host(): shredder.hear(at, loudness))
+	shredder.shoved_free.connect(func(): if sync.is_host(): _on_shoved_free())
 	DressLevel3.apply(self)
 	archivist_key = ArchiveKey.fit(self)  # its drawer is the dressing's
 	cage = ArchiveCage.fit(self)
@@ -1082,11 +1097,13 @@ func _build_side_room(room: String, colors: Dictionary) -> void:
 		var x: float = c.x + back.x * (SIDE_ROOM_SIZE.x / 2 - 0.1 - 0.15 - UNIT_SIZE.x / 2 - i * UNIT_PITCH)
 		units.append(_rolling_unit(Vector3(x, UNIT_SIZE.y / 2, unit_z), "%s unit %d" % [room, i + 1]))
 	shelving[room] = units
+	shelf_home[room] = units.map(func(u): return u.position)
+	shelf_moving[room] = ""
 	cranked[room] = false
 	# The crank on the front unit's north end, in the walkway: it rides along with the unit.
 	var crank := Interactable.create(units[UNITS - 1], Vector3(0, 1.1 - UNIT_SIZE.y / 2, -(UNIT_SIZE.z / 2 + 0.12)), Vector3(0.3, 0.3, 0.2), "Turn the crank", Color(0.25, 0.25, 0.28))
 	crank.name = "Crank_" + room.replace(" ", "")
-	crank.used.connect(func(_p): sync.event("_crank", [room]))
+	crank.used.connect(func(_p): _crank_used(room))
 	cranks[room] = crank
 
 
@@ -1291,6 +1308,15 @@ func _build_safe_room() -> void:
 	found.name = "SafeRoomFound"
 	found.entered.connect(func(_b): sync.event("_enter_safe_room"), CONNECT_ONE_SHOT)
 	_build_mercer_stair(host)
+	# His side of the shelving (Y3): a crank by the door, built with the room, so
+	# nobody rolling the units shut out there can shut anyone in here.
+	inner_crank = Interactable.create(self, F.safe_at(host, F.INNER_CRANK.x, F.INNER_CRANK.y, F.INNER_CRANK.z), Vector3(0.12, 0.3, 0.3), "Turn the crank", Color(0.3, 0.3, 0.3), false)
+	inner_crank.name = "Crank_Mercer"
+	inner_crank.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)
+	inner_crank.collision_mask = 0
+	inner_crank.used.connect(func(_p): if not cranked.get(host, false): _crank_used(host))
+	_inner_crank_model(inner_crank, SIDE_ROOMS[host].back)
+	_sync_inner_crank()
 	# His power room along the north wall, built with the room: its walls, the
 	# standby set and the battery rack in it, his shelf.
 	for wall in F.MERCER_PLANT_WALLS + F.MERCER_PLANT_FIXTURES:
@@ -2097,18 +2123,182 @@ func _crank(room: String) -> void:
 	if cranked.get(room, true):
 		return
 	cranked[room] = true
-	cranks[room].enabled = false
 	_wake()
 	# The door behind the right room's shelving answers the room's step (R37).
 	if room == data.host and room_slot == "room" and Game.case_info("room").get("open", false):
 		Game.fill_blank("room")
 		_on_room_found("crank")
 	_order_hints()
-	var back: Vector3 = SIDE_ROOMS[room].back
-	for unit in shelving[room]:
-		var tw := create_tween()
-		tw.tween_property(unit, "position", unit.position - back * CRANK_TRAVEL, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_roll(room, "open", 2.4)
 	noise.emit(cranks[room].global_position, CRANK_LOUDNESS)
+
+
+## Host: someone turned `room`'s crank. Shut, it opens the aisle; open, it rolls the
+## units back shut, unless someone's in the aisle or Mercer's door stands open into
+## it: then they only start, and roll back.
+func _crank_used(room: String) -> void:
+	if shelf_moving.get(room, "") != "":
+		return
+	if not cranked.get(room, false):
+		sync.event("_crank", [room])
+	elif _aisle_has_crew(room) or (room == data.host and safe_door and safe_door.is_open):
+		sync.event("_shelf_balk", [room])
+	else:
+		sync.event("_crank_shut", [room])
+
+
+## Every machine: `room`'s units roll back shut over the aisle (the host watches it,
+## _watch_shelving). As loud as opening them.
+func _crank_shut(room: String) -> void:
+	if not cranked.get(room, false) or shelf_moving.get(room, "") != "":
+		return
+	_roll(room, "shut", 2.4)
+	noise.emit(cranks[room].global_position, CRANK_LOUDNESS)
+
+
+## Every machine: the units start to roll and stop: someone's in the way.
+func _shelf_balk(room: String) -> void:
+	if shelf_moving.get(room, "") != "":
+		return
+	shelf_moving[room] = "back"
+	_sync_inner_crank()
+	var back: Vector3 = SIDE_ROOMS[room].back
+	var done := 0
+	for i in shelving[room].size():
+		var unit: AnimatableBody3D = shelving[room][i]
+		var open: Vector3 = shelf_home[room][i] - back * CRANK_TRAVEL
+		var tw := create_tween()
+		tw.tween_property(unit, "position", open + back * SHELF_BALK, 0.35).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(unit, "position", open, 0.45).set_trans(Tween.TRANS_SINE)
+		if i == 0:
+			tw.finished.connect(func(): _rolled(room, "open"))
+	noise.emit(cranks[room].global_position, CRANK_LOUDNESS * 0.5)
+
+
+## Every machine: the units stop where they are, on the Shredder in the aisle; the
+## host has it pinned (Shredder.counter) and lets it shove them open when it's free.
+func _shelf_pin(room: String) -> void:
+	if shelf_moving.get(room, "") != "shut":
+		return
+	_stop_rolling(room)
+	shelf_moving[room] = "pinned"
+	if sync.is_host():
+		shelf_pinned = room
+		shredder.counter("pinned", cranks[room].global_position)
+
+
+## Every machine: the units roll back open: off a player in the aisle, or shoved
+## free by the Shredder (`shoved`, loud).
+func _shelf_back(room: String, shoved: bool) -> void:
+	if not shelf_moving.get(room, "") in ["shut", "pinned"]:
+		return
+	_stop_rolling(room)
+	if shelf_pinned == room:
+		shelf_pinned = ""
+	_roll(room, "back", 0.6 if shoved else 1.2)
+	if shoved:
+		noise.emit(cranks[room].global_position, CRANK_LOUDNESS)
+
+
+## Every machine: roll `room`'s units to open ("open", "back") or shut ("shut") over
+## `seconds`, from wherever they stand.
+func _roll(room: String, how: String, seconds: float) -> void:
+	shelf_moving[room] = how
+	_sync_inner_crank()
+	var back: Vector3 = SIDE_ROOMS[room].back
+	var tweens := []
+	for i in shelving[room].size():
+		var unit: AnimatableBody3D = shelving[room][i]
+		var to: Vector3 = shelf_home[room][i] if how == "shut" else shelf_home[room][i] - back * CRANK_TRAVEL
+		var tw := create_tween()
+		tw.tween_property(unit, "position", to, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tweens.append(tw)
+	tweens[0].finished.connect(func(): _rolled(room, "shut" if how == "shut" else "open"))
+	unit_tweens[room] = tweens
+
+
+func _stop_rolling(room: String) -> void:
+	for tw in unit_tweens.get(room, []):
+		if tw.is_valid():
+			tw.kill()
+	unit_tweens[room] = []
+
+
+## Every machine: `room`'s units came to rest, open or shut.
+func _rolled(room: String, at: String) -> void:
+	shelf_moving[room] = ""
+	unit_tweens[room] = []
+	cranked[room] = at == "open"
+	_sync_inner_crank()
+
+
+## His crank: a brass handle on a walnut plate let into the panelling, turned
+## toward the room (`back` points from the side room into his).
+func _inner_crank_model(root: Node3D, back: Vector3) -> void:
+	var m := ArtMesh.new()
+	var walnut := Color(0.36, 0.22, 0.13)
+	var brass := Color(0.78, 0.66, 0.34)
+	m.box(Vector3(-back.x * 0.02, 0, 0), Vector3(0.02, 0.3, 0.22), walnut.darkened(0.2))  # the plate
+	m.box(Vector3(back.x * 0.01, 0, 0), Vector3(0.025, 0.05, 0.05), brass)  # the boss
+	m.box(Vector3(back.x * 0.03, -0.05, 0), Vector3(0.015, 0.12, 0.02), brass)  # the arm
+	m.box(Vector3(back.x * 0.06, -0.1, 0), Vector3(0.05, 0.025, 0.025), brass)  # the handle
+	m.commit(root, "CrankModel", false, 0.4, 0.5)
+
+
+## Mercer's side of the host room's crank answers only while the aisle is shut.
+func _sync_inner_crank() -> void:
+	if inner_crank:
+		var host: String = data.host
+		inner_crank.enabled = not cranked.get(host, false) and shelf_moving.get(host, "") == ""
+
+
+## Where along the room's back axis the aisle runs now: [the rear unit's back face,
+## the back wall's face] (level space, along `back`).
+func _aisle_span(room: String) -> Vector2:
+	var spec: Dictionary = SIDE_ROOMS[room]
+	var back: Vector3 = spec.back
+	var unit: AnimatableBody3D = shelving[room][0]
+	return Vector2(unit.position.dot(back) + UNIT_SIZE.x / 2.0, spec.center.dot(back) + SIDE_ROOM_SIZE.x / 2.0 - 0.1)
+
+
+## Is the body at `at` (level space, `radius` round) in `room`'s aisle?
+func _in_aisle(room: String, at: Vector3, radius: float) -> bool:
+	var span := _aisle_span(room)
+	var s: float = at.dot(SIDE_ROOMS[room].back)
+	var unit_z: float = shelving[room][0].position.z
+	return (s + radius > span.x - SHELF_MARGIN and s - radius < span.y and absf(at.z - unit_z) < UNIT_SIZE.z / 2.0 + radius
+		and at.y < UNIT_SIZE.y)
+
+
+## Host: is any of the crew in `room`'s aisle?
+func _aisle_has_crew(room: String) -> bool:
+	for b in get_tree().get_nodes_in_group("player"):
+		if b is Player and is_ancestor_of(b) and _in_aisle(room, to_local(b.global_position), b.body.radius if b.body else Player.RADIUS):
+			return true
+	return false
+
+
+func _physics_process(_delta: float) -> void:
+	if sync and sync.is_host():
+		_watch_shelving()
+
+
+## Host, each physics step: shelving rolling shut stops for the crew and pins the
+## Shredder (it shoves the units open on its own signal, _on_shoved_free).
+func _watch_shelving() -> void:
+	for room in shelf_moving:
+		if shelf_moving[room] != "shut":
+			continue
+		if _aisle_has_crew(room):
+			sync.event("_shelf_back", [room, false])
+		elif shredder and shredder.active and _in_aisle(room, to_local(shredder.global_position), SHREDDER_RADIUS):
+			sync.event("_shelf_pin", [room])
+
+
+## Host: the pinned Shredder's hold ran out; it shoves the units open, loudly.
+func _on_shoved_free() -> void:
+	if shelf_pinned != "":
+		sync.event("_shelf_back", [shelf_pinned, true])
 
 
 ## Every machine: the pressure peak. The first crank wakes it (M1): the floor's
