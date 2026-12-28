@@ -34,6 +34,7 @@ func run(tree: SceneTree, check: Callable) -> void:
 	await test_pedestal_desk()
 	test_lab_props()
 	await test_watcher_look()
+	await test_stair_scare()
 	test_kits()
 	await test_held_items()
 	await test_gallery()
@@ -1709,6 +1710,30 @@ func test_watcher_look() -> void:
 		and stage.get_node_or_null("WatcherGhost") == null and w.find_children("*", "MeshInstance3D", true, false).size() == meshes_before,
 		"then it stands as it was, and the copy is gone")
 	stage.free()
+
+
+func test_stair_scare() -> void:
+	# Floor 10's staged scare on landing 14 (plan/floor-10/passages-v2.md): eyes, then an axe.
+	var holder := Node3D.new()
+	t.root.add_child(holder)
+	var at := Vector3(-1.35, 0.0, -1.6)
+	var axe := StairScare.play(holder, at)
+	await t.process_frame
+	var eyes := holder.get_node_or_null("StairEyes") as Node3D
+	var solid := func(n: Node) -> bool: return not n.find_children("*", "CollisionObject3D", true, false).is_empty() or not n.find_children("*", "CollisionShape3D", true, false).is_empty()
+	check(eyes != null and eyes.global_position.y > at.y + 3.0 and not axe.visible and axe.get_parent() == holder,
+		"the eyes show first, up in the flight above, and the axe isn't there yet")
+	check(not solid.call(eyes) and not solid.call(axe), "nothing in the scare is solid")
+	var until := Time.get_ticks_msec() + int((StairScare.BITE_AT + StairScare.QUIVER + 0.3) * 1000.0)
+	while Time.get_ticks_msec() < until:  # tweens run on real time; headless frames run fast
+		await t.process_frame
+	var edge := axe.to_global(Vector3.ZERO)
+	var grip := axe.to_global(Vector3(0, 0.15, StairScare.HANDLE))
+	var toward := StairScare.default_eyes(at) - at
+	var lean := Vector2(grip.x - edge.x, grip.z - edge.z).normalized().dot(Vector2(toward.x, toward.z).normalized())
+	check(not is_instance_valid(eyes) and axe.visible and edge.distance_to(at) < 0.05 and edge.y < at.y - 0.02 and grip.y > at.y + 0.3 and lean > 0.95,
+		"then the eyes are gone and the axe stays stuck where the recorder lay, blade in, its handle back toward the dark (edge %s, grip %s)" % [edge, grip])
+	holder.free()
 
 
 func test_held_items() -> void:
