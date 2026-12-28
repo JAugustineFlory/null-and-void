@@ -183,6 +183,7 @@ static func fit(level: Node3D, geo: Node3D) -> ArchiveConveyor:
 				break
 	cv.switch = Interactable.create(cv, SWITCH_AT, Vector3(0.06, 0.14, 0.14), START, Color(0.2, 0.2, 0.22))
 	cv.switch.name = "ConveyorSwitch"
+	cv.switch.kind = "switch"  # its click, on every machine, when pressed (SfxTouch)
 	cv.switch.collision_layer = 1 << (VentGrille.AIM_LAYER - 1)  # something to press, not to bump
 	cv.switch.collision_mask = 0
 	cv.switch.used.connect(func(_p): cv._switched())
@@ -231,7 +232,8 @@ func run(on: bool, trip: bool) -> void:
 	_pulse = 0.0
 	for b in floors:
 		b.constant_linear_velocity = _flow[b] * SPEED if on else Vector3.ZERO
-	Sfx.play(self, "switch", SWITCH_AT)
+	if trip:
+		Sfx.play(self, "switch", SWITCH_AT)  # the cutout clicks it off (a press clicks by itself)
 	if on:
 		_motor = Sfx.loop(self, "conveyor_motor", BED[0])  # the motor, under the bed's riser end
 	elif is_instance_valid(_motor):
