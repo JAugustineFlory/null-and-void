@@ -26,13 +26,17 @@ const ROOMS := [
 	["assembly", [[-12, -44, 18, -26, 9.0], [-4, -26, 10, -20, 9.0]]],
 	["paint", [[10, -26, 16, -20, 3.2]]],
 	["cut", [[-32, -44, -12, -30, 6.0], [-32, -30, -20, -14, 6.0]]],
-	["materials", [[-20, -30, -14, -22, 3.2]]],
-	["scrap", [[-20, -22, -14, -16, 3.2]]],
+	["scrap", [[-20, -30, -14, -22, 3.2]]],
+	["materials", [[-20, -22, -14, -16, 3.2]]],
 	["model", [[-10, -26, -4, -20, 3.2]]],
 	["crib", [[-32, -14, -24, -8, 3.2]]],
-	["design", [[-32, -2, -14, 18, 6.0], [-24, -14, -14, -2, 6.0]]],
+	["hall", [[-32, -2, -14, 18, 6.0], [-24, -14, -14, -2, 6.0]]],
+	## The hallway from the lift lobby to the switchgear hall, north of STAIR 1's shaft.
+	["hallway", [[-14, 6, -8, 8, 3.6]]],
 	["print", [[-32, -8, -24, -2, 3.2]]],
-	["hall", [[-10, -18, 4, 2, 6.0], [-12, -16, -10, -6, 6.0], [4, -10, 8, -2, 6.0]]],
+	## Design, in the middle: its tongue west to the switchgear hall's door (and the
+	## short vestibule through the old seam), and the corridor to the materials store.
+	["design", [[-10, -18, 4, 2, 6.0], [-12, -16, -10, -6, 6.0], [4, -10, 8, -2, 6.0], [-14, -12, -12, -10, 6.0], [-14, -18, -10, -16, 6.0]]],
 	["men", [[4, -18, 12, -15, 3.2]]],
 	["women", [[4, -15, 12, -12, 3.2]]],
 	["kitchen", [[8, -12, 12, -6, 3.2]]],
@@ -46,12 +50,12 @@ const ROOMS := [
 ## passages are built they're solid, so no room takes these cells.
 const TUNNELS := [
 	[16, -44, 18, -24], [16, -24, 24, -22],  # north spoke: assembly/test seam, into the bay
-	[-14, -20, 14, -18],  # west spoke: over the hall, under assembly
+	[-12, -20, 14, -18],  # west spoke: along Design's north wall, under assembly
 	[12, -20, 14, 4],  # the bay's west feeder
 	[-12, -44, -10, -20],  # north-west spoke: cut shop/assembly seam
 	[-32, -32, -12, -30],  # a thread across the cut shop
 	[-32, -30, -30, 18],  # the west skin thread
-	[-14, -20, -12, 4],  # Design/hall seam
+	[-14, -6, -12, 4],  # what's left of the Design/hall seam, where the thread over Design comes down
 	[-14, 2, 12, 4],  # the lobby spoke
 	[30, -2, 32, 20],  # south-east spoke, behind the demo room
 ]
@@ -59,7 +63,7 @@ const TUNNELS := [
 ## The main part of the rooms the old tests and the dressing name: the lift lobby,
 ## the switchgear hall, door and lift control (the booth) and the charging bay.
 const LOBBY := Rect2(-8, 6, 16, 12)
-const HALL := Rect2(-10, -18, 14, 20)
+const HALL := Rect2(-32, -2, 18, 20)
 const CTRL := Rect2(20, 0, 8, 8)
 const BAY := Rect2(16, -22, 10, 20)
 
@@ -201,21 +205,29 @@ const EXEC_DOOR_SIZE := Vector3(0.12, 2.4, 2.0)
 ## Each lab's door, and the stage the job must reach for it to open (Level4Labs.STAGES:
 ## 1 is the cut shop, 4 staging). Design's opens with the power; assembly's with the
 ## guard.
-const PROCESS_STAGE := {"design_cut": 1, "test_bay": 4, "bay_demo": 4}
+const PROCESS_STAGE := {"design_materials": 1, "hall_cut": 2, "test_bay": 4, "bay_demo": 4}
 
 const DOORWAYS := [
-	{"name": "lobby_hall", "rooms": ["lobby", "hall"], "axis": "x", "at": 0.0, "line": [2.0, 4.0], "width": 3.0, "height": 2.4, "kind": "open"},
+	## The lobby's nook door into Design: bolted until the power is back (passages v3).
+	{"name": "lobby_design", "rooms": ["lobby", "design"], "axis": "x", "at": 0.0, "line": [2.0, 4.0], "width": 3.0, "height": 2.4, "kind": "process", "leaf_line": 2.0},
+	## The hallway: the lobby to the switchgear hall, the crew's start.
+	{"name": "lobby_hallway", "rooms": ["lobby", "hallway"], "axis": "z", "at": 7.0, "line": [-8.0], "width": 1.6, "height": 2.4, "kind": "open"},
+	{"name": "hallway_hall", "rooms": ["hallway", "hall"], "axis": "z", "at": 7.0, "line": [-14.0], "width": 1.6, "height": 2.4, "kind": "open"},
 	{"name": "stair_in", "rooms": ["lobby"], "axis": "z", "at": STAIR_IN_AT.z, "line": [STAIR_IN_AT.x], "width": STAIR_DOOR.x, "height": STAIR_DOOR.y, "kind": "stair"},
 	{"name": "stair_out", "rooms": ["lobby"], "axis": "z", "at": STAIR_OUT_AT.z, "line": [STAIR_OUT_AT.x], "width": STAIR_DOOR.x, "height": STAIR_DOOR.y, "kind": "stair"},
 	## The bosses' own way into the demonstration room: shut at night (its row's
 	## actuator has a fault until the lockdown seals it; that comes with the cut-off).
 	{"name": "executive", "rooms": ["lobby", "demo"], "axis": "z", "at": 6.0, "line": [14.0], "width": 2.0, "height": 2.4, "kind": "db", "id": "EXEC-10"},
-	{"name": "hall_design", "rooms": ["hall", "design"], "axis": "z", "at": -11.0, "line": [-12.0, -14.0], "width": 2.0, "height": 2.4, "kind": "process", "leaf_line": -14.0},
-	{"name": "design_cut", "rooms": ["design", "cut"], "axis": "x", "at": -22.0, "line": [-14.0], "width": 2.0, "height": 2.4, "kind": "process"},
-	{"name": "design_print", "rooms": ["design", "print"], "axis": "z", "at": -5.0, "line": [-24.0], "width": 1.0, "height": 2.3, "kind": "door"},
+	## The order is forced (passages v3): the hall, Design, the materials store, the cut shop.
+	{"name": "hall_design", "rooms": ["hall", "design"], "axis": "z", "at": -11.0, "line": [-14.0], "width": 2.0, "height": 2.4, "kind": "process"},
+	{"name": "design_materials", "rooms": ["design", "materials"], "axis": "z", "at": -17.0, "line": [-14.0], "width": 1.6, "height": 2.4, "kind": "process"},
+	## The hall's own door to the cut shop opens late, with the guard closed: the way home.
+	{"name": "hall_cut", "rooms": ["hall", "cut"], "axis": "x", "at": -22.0, "line": [-14.0], "width": 2.0, "height": 2.4, "kind": "process"},
+	{"name": "hall_print", "rooms": ["hall", "print"], "axis": "z", "at": -5.0, "line": [-24.0], "width": 1.0, "height": 2.3, "kind": "door"},
 	{"name": "cut_crib", "rooms": ["cut", "crib"], "axis": "x", "at": -28.0, "line": [-14.0], "width": 1.2, "height": 2.3, "kind": "door"},
-	{"name": "cut_materials", "rooms": ["cut", "materials"], "axis": "z", "at": -26.0, "line": [-20.0], "width": 1.2, "height": 2.3, "kind": "door"},
-	{"name": "cut_scrap", "rooms": ["cut", "scrap"], "axis": "z", "at": -19.0, "line": [-20.0], "width": 1.2, "height": 2.3, "kind": "door"},
+	{"name": "cut_scrap", "rooms": ["cut", "scrap"], "axis": "z", "at": -26.0, "line": [-20.0], "width": 1.2, "height": 2.3, "kind": "door"},
+	## The materials store's door on to the cut shop: the crew's way on from Design.
+	{"name": "cut_materials", "rooms": ["cut", "materials"], "axis": "z", "at": -19.0, "line": [-20.0], "width": 1.2, "height": 2.3, "kind": "open"},
 	{"name": "cut_inner", "rooms": ["cut", "cut"], "axis": "x", "at": -25.0, "line": [-30.0, -32.0], "width": 2.6, "height": 2.4, "kind": "open"},
 	{"name": "cut_assembly", "rooms": ["cut", "assembly"], "axis": "z", "at": -37.0, "line": [-12.0, -10.0], "width": 2.4, "height": 2.4, "kind": "process", "leaf_line": -10.0},
 	{"name": "assembly_model", "rooms": ["assembly", "model"], "axis": "x", "at": -7.0, "line": [-26.0], "width": 1.2, "height": 2.3, "kind": "door"},
@@ -232,11 +244,11 @@ const DOORWAYS := [
 	{"name": "bay_rollup", "rooms": ["bay", "demo"], "axis": "x", "at": BAY_DOOR_AT.x, "line": [BAY_DOOR_AT.z], "width": BAY_DOOR_SIZE.x, "height": BAY_DOOR_SIZE.y, "kind": "db", "id": "PLANT-BAY"},
 	{"name": "booth", "rooms": ["booth", "demo"], "axis": "x", "at": CTRL_DOOR_AT.x, "line": [CTRL_DOOR_AT.z], "width": CTRL_DOOR_SIZE.x, "height": CTRL_DOOR_SIZE.y, "kind": "db", "id": "PLANT-CTRL"},
 	{"name": "hatch", "rooms": ["booth", "demo"], "axis": "x", "at": HATCH_AT.x, "line": [HATCH_AT.z], "width": HATCH_SIZE.x, "height": HATCH_AT.y + HATCH_SIZE.y / 2, "bottom": HATCH_AT.y - HATCH_SIZE.y / 2, "kind": "hatch"},
-	{"name": "men", "rooms": ["hall", "men"], "axis": "z", "at": -16.5, "line": [4.0], "width": 1.0, "height": 2.3, "kind": "door"},
-	{"name": "women", "rooms": ["hall", "women"], "axis": "z", "at": -13.5, "line": [4.0], "width": 1.0, "height": 2.3, "kind": "door"},
-	{"name": "kitchen", "rooms": ["hall", "kitchen"], "axis": "z", "at": -8.0, "line": [8.0], "width": 1.0, "height": 2.3, "kind": "door"},
-	{"name": "lockers", "rooms": ["hall", "lockers"], "axis": "z", "at": -4.0, "line": [8.0], "width": 1.0, "height": 2.3, "kind": "door"},
-	{"name": "office", "rooms": ["hall", "office"], "axis": "z", "at": 0.0, "line": [4.0], "width": 1.0, "height": 2.3, "kind": "door"},
+	{"name": "men", "rooms": ["design", "men"], "axis": "z", "at": -16.5, "line": [4.0], "width": 1.0, "height": 2.3, "kind": "door"},
+	{"name": "women", "rooms": ["design", "women"], "axis": "z", "at": -13.5, "line": [4.0], "width": 1.0, "height": 2.3, "kind": "door"},
+	{"name": "kitchen", "rooms": ["design", "kitchen"], "axis": "z", "at": -8.0, "line": [8.0], "width": 1.0, "height": 2.3, "kind": "door"},
+	{"name": "lockers", "rooms": ["design", "lockers"], "axis": "z", "at": -4.0, "line": [8.0], "width": 1.0, "height": 2.3, "kind": "door"},
+	{"name": "office", "rooms": ["design", "office"], "axis": "z", "at": 0.0, "line": [4.0], "width": 1.0, "height": 2.3, "kind": "door"},
 ]
 
 
@@ -265,15 +277,16 @@ static func gaps_on(room: String, axis: String, line: float) -> Array:
 # label's, degrees about +Y)], on the side the crew comes from.
 
 const SIGNS := [
-	["1  DESIGN STUDIO", Vector3(-11.88, 2.75, -11), 90.0],
+	["1  DESIGN STUDIO", Vector3(-14.12, 2.75, -11), -90.0],
 	["2  CUT SHOP", Vector3(-22, 2.75, -13.88), 0.0],
 	["3  ASSEMBLY", Vector3(-12.12, 2.75, -37), -90.0],
 	["4  TEST CELL", Vector3(15.88, HIGH_SILL + 2.75, -34), -90.0],  # over the high door
 	["CHARGING BAY", Vector3(29, 2.75, -16.12), 180.0],
 	["5  DEMONSTRATION ROOM", Vector3(27.5, 2.75, -2.12), 180.0],
 	["EXECUTIVE ENTRANCE", Vector3(13.88, 2.75, 6), -90.0],
-	["MATERIALS STORE", Vector3(-20.12, 2.5, -26), -90.0],
-	["SCRAP CAGE", Vector3(-20.12, 2.5, -19), -90.0],
+	["SCRAP CAGE", Vector3(-20.12, 2.5, -26), -90.0],
+	["MATERIALS STORE", Vector3(-20.12, 2.5, -19), -90.0],
+	["MATERIALS STORE", Vector3(-13.88, 2.5, -17), 90.0],  # from Design's corridor
 	["TOOL CRIB", Vector3(-28, 2.5, -14.12), 180.0],
 	["PRINT ROOM", Vector3(-23.88, 2.5, -5), 90.0],
 	["MODEL STORE", Vector3(-7, 2.5, -26.12), 180.0],
@@ -299,20 +312,22 @@ const PLACES := {
 	# The lift lobby.
 	"floor_sign": [Vector3(0, 2.75, 4.12), 0.0],
 	"stair_notice": [STAIR_OUT_AT + Vector3(-0.12, 1.75, 0.9), 90.0],
-	# The hall: its sign over the way in, the breaker panel and its lockout card.
-	"hall_sign": [Vector3(0, 3.6, 1.88), 180.0],
-	"panel_back": [Vector3(-9.7, 1.9, -2.45), 0.0],
-	"panel_title": [Vector3(-9.6, 3.45, -2.45), 90.0],
-	"lockout_card": [Vector3(-9.6, 1.6, 1.6), -90.0],
+	# The switchgear hall (bottom-left, the crew's start; passages v3): its sign in the
+	# lobby over the hallway, the breaker panel on its north part's west wall and the
+	# lockout card beside it.
+	"hall_sign": [Vector3(-7.88, 2.95, 7.0), 90.0],
+	"panel_back": [Vector3(-23.7, 1.9, -9.25), 0.0],
+	"panel_title": [Vector3(-23.6, 3.45, -9.25), 90.0],
+	"lockout_card": [Vector3(-23.6, 1.6, -13.3), -90.0],
 	# The plant maintenance desk, beside the panel's end, and what's on it.
-	"maint_desk": [Vector3(-6, 0.5, -0.4), 0.0],
-	"maint_terminal": [Vector3(-6.5, 1.0, -0.4), 0.0],
-	"policy_card": [Vector3(-7.0, 1.002, -0.25), 0.0],  # P5
-	"bezel_note": [Vector3(-6.78, 1.12, -0.38), 0.0],  # W4
-	"work_order": [Vector3(-5.3, 1.0, -0.4), 0.0],
-	# The transformer cage in the hall's north-west corner, and its warning.
-	"transformer": [Vector3(-7.5, 1.2, -15.9), 0.0],
-	"transformer_warning": [Vector3(-7.5, 2.0, -14.38), 0.0],
+	"maint_desk": [Vector3(-20, 0.5, -7.2), 0.0],
+	"maint_terminal": [Vector3(-20.5, 1.0, -7.2), 0.0],
+	"policy_card": [Vector3(-21.0, 1.002, -7.05), 0.0],  # P5
+	"bezel_note": [Vector3(-20.78, 1.12, -7.18), 0.0],  # W4
+	"work_order": [Vector3(-19.3, 1.0, -7.2), 0.0],
+	# The transformer cage in the hall's south-west corner, open to the north, and its warning.
+	"transformer": [Vector3(-27.5, 1.2, 16.0), 180.0],
+	"transformer_warning": [Vector3(-27.5, 2.0, 14.48), 180.0],
 	# The workshop bench in the cut shop's north-east corner: the pegboard and the
 	# engineer's sticky (U69).
 	"workshop": [Vector3(-12.45, 0, -42.5), 0.0],
@@ -351,13 +366,14 @@ const PLACES := {
 	"guards_warning": [Vector3(17.8, 0.31, -20.4), 0.0],
 	# The Custodian's cradle: where it rests, and where it drags people.
 	"custodian_home": [Vector3(21, 0, -19.8), 0.0],
-	# 1 Design: its desk and terminal by the door on to the cut shop, the job ticket
-	# beside the screen, the drawing pinned over the drafting board next to it.
-	"design_desk": [Vector3(-17.5, 0.5, -13.5), 0.0],
-	"design_terminal": [Vector3(-17.9, 1.0, -13.5), 0.0],
-	"job_ticket": [Vector3(-17.05, 1.005, -13.45), 0.0],
-	"drafting_board": [Vector3(-15.5, 0.45, -13.45), 0.0],
-	"drawing": [Vector3(-15.5, 1.65, -13.88), 180.0],
+	# 1 Design (the middle): its desk and terminal on the north wall by the corridor to
+	# the materials store, the job ticket beside the screen, the drawing pinned over
+	# the drafting board next to it.
+	"design_desk": [Vector3(-7.5, 0.5, -17.5), 0.0],
+	"design_terminal": [Vector3(-7.9, 1.0, -17.5), 0.0],
+	"job_ticket": [Vector3(-7.05, 1.005, -17.45), 0.0],
+	"drafting_board": [Vector3(-5.5, 0.45, -17.45), 0.0],
+	"drawing": [Vector3(-5.5, 1.65, -17.88), 180.0],
 	# 2 The cut shop: the interlock sheet by the door to assembly, the foreman's desk
 	# (its terminal and the override log) beside it, the saws along the north wall.
 	"interlock_sheet": [Vector3(-12.12, 1.6, -35.0), 90.0],
@@ -402,13 +418,13 @@ const BAY_BACK_SHIFT := Vector3(26, 0, -4)
 const LIFT_X := [-1.5, 1.5]
 const LIFT_Z := 17.88
 ## The breaker panel: boxes along the hall's west wall, two rows of six (level space).
-const PANEL_X := -9.85
-const PANEL_Z0 := -5.2
+const PANEL_X := -23.85
+const PANEL_Z0 := -12.0
 const PANEL_PITCH := 1.1
 ## The cable trays over the hall (their z), from west to east across it.
 const CABLE_TRAY_Z := [-12.0, -4.0]
-const CABLE_TRAY_X := -3.0
-const CABLE_TRAY_LEN := 13.0
+const CABLE_TRAY_X := -19.0
+const CABLE_TRAY_LEN := 9.0
 ## The lift controller cabinets along the booth's east wall (their z).
 const LIFT_CONTROLLER_X := 27.5
 const LIFT_CONTROLLER_Z := [1.5, 3.5, 5.5]

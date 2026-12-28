@@ -178,14 +178,15 @@ func _chain(run_seed: int) -> void:
 	var ui: TerminalUI = level.terminal_ui
 	var doors: Dictionary = level.room_doors
 	var where := "seed %d" % run_seed
-	check(doors.hall_design.locked and doors.design_cut.locked and doors.cut_assembly.locked and doors.test_bay.locked and doors.bay_demo.locked and not level.exec_door.is_open,
+	check(doors.hall_design.locked and doors.lobby_design.locked and doors.hall_cut.locked and doors.design_materials.locked and doors.cut_assembly.locked and doors.test_bay.locked and doors.bay_demo.locked and not level.exec_door.is_open,
 		"%s: every lab door is bolted and the executive entrance is shut before the power" % where)
 	ui.terminal = level.maint
 	ui.run("UPDATE breakers SET state = 'on' WHERE id = '%s'" % level.data.target)
 	ui.run("SELECT state FROM breakers WHERE id = '%s'" % level.data.target)
 	level.sync.event("_on_solved", ["check"])
 	await _frames(40)
-	check(not doors.hall_design.locked and doors.hall_design.is_open and doors.design_cut.locked, "%s: with the power back, Design's door opens; the cut shop's stays bolted" % where)
+	check(not doors.hall_design.locked and doors.hall_design.is_open and doors.design_materials.locked, "%s: with the power back, Design's door opens; the cut shop's stays bolted" % where)
+	check(not doors.lobby_design.locked and doors.lobby_design.is_open and doors.hall_cut.locked, "%s: the lobby's nook door into Design opens with the power too; the hall's own door to the cut shop doesn't" % where)
 	check(_game().case_info("labs").get("open", false) and _game().current_todo() == Level4Labs.TASKS.todo_labs[1], "%s: the labs' case is open, and the task is Design's" % where)
 	# The executive entrance's actuator is faulted: no write of the crew's opens it early.
 	for term in [level.controller, level.design_terminal]:
@@ -218,7 +219,7 @@ func _chain(run_seed: int) -> void:
 	ui.terminal = level.design_terminal
 	ui.run("UPDATE job_tickets SET stage = 'CUT' WHERE id = '%s';" % d.last_week)
 	await _frames(5)
-	check(doors.design_cut.locked and not level.release_puzzle.solved and _said(level.design_terminal, Level4Labs.TIPS.tip_last_week),
+	check(doors.design_materials.locked and not level.release_puzzle.solved and _said(level.design_terminal, Level4Labs.TIPS.tip_last_week),
 		"%s: the ticket's own example moves last week's job; the door waits, and SYSOP says why" % where)
 	# Deleting or renaming tonight's job, or adding one, would leave the door bolted
 	# for good: they're put back too, without the no-WHERE tip.
@@ -226,17 +227,18 @@ func _chain(run_seed: int) -> void:
 		ui.run(q)
 		await _frames(5)
 		var back: bool = d.tickets.all(func(r): return _stage(level.db, r[0]) == r[1]) and int(level.db.run_silent("SELECT COUNT(*) AS n FROM job_tickets")[0]["n"]) == d.tickets.size()
-		check(back and doors.design_cut.locked and not level.tips_sent.has("jobs_no_where"),
+		check(back and doors.design_materials.locked and not level.tips_sent.has("jobs_no_where"),
 			"%s: %s is put back, with no tip about WHERE" % [where, q.split(" ")[0]])
 	ui.run("UPDATE job_tickets SET stage = 'CUT';")
 	await _frames(5)
 	var as_dealt: bool = d.tickets.all(func(r): return _stage(level.db, r[0]) == r[1])
-	check(as_dealt and doors.design_cut.locked and not level.release_puzzle.solved and _said(level.design_terminal, Level4Labs.TIPS.tip_jobs_no_where),
+	check(as_dealt and doors.design_materials.locked and not level.release_puzzle.solved and _said(level.design_terminal, Level4Labs.TIPS.tip_jobs_no_where),
 		"%s: with no WHERE every job moves, so they're all put back, and the cut shop's door stays bolted" % where)
 	ui.run(_hint_queries(level.release_puzzle.hints[-1])[0])
 	await _frames(40)
-	check(level.release_puzzle.solved and not doors.design_cut.locked and doors.design_cut.is_open and _game().current_todo() == Level4Labs.TASKS.todo_guard[1],
-		"%s: tonight's job to CUT opens the cut shop's door; the task moves on" % where)
+	check(level.release_puzzle.solved and not doors.design_materials.locked and doors.design_materials.is_open and _game().current_todo() == Level4Labs.TASKS.todo_guard[1],
+		"%s: tonight's job to CUT opens the door on through the materials store; the task moves on" % where)
+	check(doors.hall_cut.locked, "%s: the hall's own door to the cut shop stays bolted: the way is through Design" % where)
 	# The cut shop: look, all at once (put back), the wrong one, the open one.
 	ui.terminal = level.cut_terminal
 	ui.run("SELECT id, guard FROM machine_guards WHERE guard = 'open';")
@@ -262,6 +264,7 @@ func _chain(run_seed: int) -> void:
 	await _frames(40)
 	check(level.guard_puzzle.solved and not doors.cut_assembly.locked and guard.position.y < 1.5 and _game().current_todo() == Level4Labs.TASKS.todo_platform[1],
 		"%s: the open guard closed, it drops and the door to assembly opens" % where)
+	check(not doors.hall_cut.locked and doors.hall_cut.is_open, "%s: with the guard closed, the hall's own door to the cut shop opens: the way home" % where)
 	# Assembly: raised at parking it won't travel; moved, then raised, it's up at the door.
 	ui.terminal = level.assembly_terminal
 	var wp: String = d.platform
@@ -306,7 +309,7 @@ func _chain(run_seed: int) -> void:
 	# A forgotten WHERE now puts every job back, but the doors stay open behind the crew.
 	ui.run("UPDATE job_tickets SET stage = 'DESIGN';")
 	await _frames(60)
-	check(_stage(level.db, d.job) == "STAGING" and doors.test_bay.is_open and doors.design_cut.is_open, "%s: put back after that, tonight's job stays at staging and every lab door stays open" % where)
+	check(_stage(level.db, d.job) == "STAGING" and doors.test_bay.is_open and doors.design_materials.is_open, "%s: put back after that, tonight's job stays at staging and every lab door stays open" % where)
 	level.player.global_position = level.to_global(Vector3(24, 0.1, -0.5))
 	check(await _until(func(): return level.reached_demo, 120) and _game().current_todo() == level.TEXT.todo_login, "%s: in the demonstration room, the task is the log-in" % where)
 	level.queue_free()
@@ -334,10 +337,10 @@ func test_coop() -> void:
 	cui.run("UPDATE job_tickets SET stage = 'CUT';")
 	await _frames(20)
 	var dump := "SELECT * FROM job_tickets ORDER BY id"
-	check(host.db.run_silent(dump) == client.db.run_silent(dump) and machines.all(func(l): return l.room_doors.design_cut.locked), "a client's forgotten WHERE is put back on every machine")
+	check(host.db.run_silent(dump) == client.db.run_silent(dump) and machines.all(func(l): return l.room_doors.design_materials.locked), "a client's forgotten WHERE is put back on every machine")
 	cui.run("UPDATE job_tickets SET stage = 'CUT' WHERE id = '%s';" % d.job)
 	await _frames(40)
-	check(machines.all(func(l): return l.release_puzzle.solved and l.room_doors.design_cut.is_open), "a client's release opens the cut shop's door on every machine")
+	check(machines.all(func(l): return l.release_puzzle.solved and l.room_doors.design_materials.is_open), "a client's release opens the cut shop's door on every machine")
 	cui.terminal = client.cut_terminal
 	cui.run("UPDATE machine_guards SET guard = 'closed' WHERE id = '%s';" % d.open_guard)
 	await _frames(40)

@@ -2244,7 +2244,7 @@ func walk_level_4(seed_value: int, seal: bool) -> void:
 	read_paper(level, "Drawing")
 	ui.open(level.design_terminal, p)
 	h = await solve(level, ui, level.release_puzzle, _hunted(level))
-	check(h <= rescue_tier(level.release_puzzle) and level.release_puzzle.solved and level.room_doors.design_cut.is_open, "%s: tonight's job goes on to the cut shop, from the ticket's shape and its top line, or the ladder (hints %d)" % [where, h])
+	check(h <= rescue_tier(level.release_puzzle) and level.release_puzzle.solved and level.room_doors.design_materials.is_open, "%s: tonight's job goes on, through the materials store to the cut shop, from the ticket's shape and its top line, or the ladder (hints %d)" % [where, h])
 	check(_said(level.design_terminal, Level4Labs.TIPS.tip_last_week), "%s: the ticket's own UPDATE, copied, gets SYSOP's why" % where)
 	ui.close()
 	# The cut shop: the interlock sheet names the table; look first, then close one.

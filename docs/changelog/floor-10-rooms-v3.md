@@ -1,0 +1,1 @@
+- **Changed:** floor 10 is laid out anew: the crew start in the switchgear hall, down a hallway from the lift lobby, with Design in the middle of the floor and the way on into the cut shop running through the materials store.
