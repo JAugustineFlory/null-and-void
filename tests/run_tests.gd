@@ -88,6 +88,7 @@ func _run_group(g: String) -> void:
 			await _run_file("res://tests/workroom_terminal_tests.gd")
 			await _run_file("res://tests/archive_cage_tests.gd")
 			await _run_file("res://tests/shelving_trap_tests.gd")
+			await _run_file("res://tests/conveyor_tests.gd")
 		"floor_10": await _group_floor_10()
 		"floor_9": await _group_floor_9()
 		"floor_b1": await _group_floor_b1()
@@ -8874,8 +8875,8 @@ func test_level_3_scene() -> void:
 	check(spots == ["archivist", "break_room", "conservation", "darkroom", "microfiche", "processing", "records_desk", "workroom"], "every place the night shift stepped out from has its idle-line spot (%s)" % [spots])
 	check(level.lights["L18-STACKS"].all(func(l): return not l.visible) and level.lights["L18-LOBBY"].all(func(l): return l.visible), "the stacks' sensor lights are off after hours; the lobby's are on")
 	check(_doc(level, "Stacks lighting notice") != null and _doc(level, "Facilities memo") != null and _doc(level, "Door sign") != null, "the dark stacks, the dead lifts and the fire door each have a sign saying why")
-	check(level.stack_units.size() == 10 and level.find_children("*", "MovementVolume", true, false).filter(func(v): return v.kind == MovementVolume.Kind.CLIMB).size() == 20,
-		"ten ranges in two runs either side of the cross aisle, each climbable from both ends")
+	check(level.stack_units.size() == 10 and level.find_children("*", "MovementVolume", true, false).filter(func(v): return v.kind == MovementVolume.Kind.CLIMB and not String(v.name).begins_with("ShaftRungs")).size() == 20,
+		"ten ranges in two runs either side of the cross aisle, each climbable from both ends")  # (the conveyor's shafts have rungs too: conveyor_tests)
 	# Standing on a shelf top: solid, with headroom.
 	p.global_transform = Transform3D(Basis(), level.to_global(Vector3(0, 3.75, af.STACK_UNIT_Z)))
 	for i in 20:

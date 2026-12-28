@@ -60,7 +60,8 @@ const GATE := Vector2(EAST_X, -40.0)
 ## 0.1 m deep, so it stands that far off the wall's face), and its circuit.
 const PANEL := Vector3(21.5, 1.45, -47.8)
 const FAN_CIRCUIT := "AIR HANDLER"
-const CIRCUITS := [FAN_CIRCUIT]
+## The second circuit is the box conveyor's (Y2, ArchiveConveyor): its fuse is out.
+const CIRCUITS := [FAN_CIRCUIT, ArchiveConveyor.CIRCUIT]
 ## The tools: the crowbar on the new boxes in processing, the screwdriver on the
 ## janitor's steel shelf (the approved layout's), lying along the front of its second
 ## deck, in front of the boxes.
@@ -153,11 +154,15 @@ static func fit(level: Node3D) -> ArchiveVents:
 				v.openings[id] = VentGrille.place(v, "f18_" + id, center, Vector3.UP, INNER, "", LIFT, PUSH, out)
 	v._add_fan()
 	v._add_gate()
-	v.fuse_box = FuseBox.make(v, "plant18", PANEL, 0.0, CIRCUITS)
+	v.fuse_box = FuseBox.make(v, "plant18", PANEL, 0.0, CIRCUITS, [], [CIRCUITS.find(ArchiveConveyor.CIRCUIT)])
 	v.fuse_box.circuit_changed.connect(v._on_circuit)
 	for label in v.fuse_box.find_children("*", "Label3D", false, false):
+		if label.text == ArchiveConveyor.CIRCUIT:
+			label.text = ArchiveConveyor.LABEL  # C1
 		label.text = label.text.replace(" ", "\n")  # two words: two lines, as on 14
 		label.line_spacing = -6.0
+	if ArchiveConveyor.LABEL == "":
+		v.fuse_box.slot(ArchiveConveyor.CIRCUIT).enabled = false
 	v.crowbar = GearPickup.make(v, VentGrille.CROWBAR, CROWBAR_AT, 20.0)
 	v.screwdriver = GearPickup.make(v, VentGrille.SCREWDRIVER, SCREWDRIVER_AT, 90.0)  # along the shelf
 	SfxFan.attach(v.fan, v.fuse_box, FAN_CIRCUIT)  # it hums while its circuit's live
