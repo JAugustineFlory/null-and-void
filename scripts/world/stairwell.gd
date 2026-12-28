@@ -48,6 +48,8 @@ const INNER := 1.7
 const CORE := 0.1
 ## Storeys of copied stairs above this floor's landing (the rest go below: `below`).
 const ABOVE := 1
+## How far under the shaft an extra waits while its landing isn't one of these.
+const PARKED := 100.0
 const CONCRETE := Color(0.5, 0.5, 0.48)
 const DOOR_COLOR := Color(0.35, 0.37, 0.4)
 
@@ -108,6 +110,33 @@ static func build(level: Node3D, geo: Node3D, at: Vector3, yaw_deg: float, floor
 		"AFTER 19:00 STAIR DOORS LOCK. RE-ENTRY BY STAFF BADGE ONLY.",
 	], false, "laminated", Vector2(0.3, 0.3))
 	return door
+
+
+## A gap in a side wall beside this floor's landing (floor 10's way in): `side` 1
+## for the +x wall (Wall_e), -1 for the -x one, from `z_from` back to `z_to` (both
+## negative, in the stairwell's space) and `height` up from the landing. The wall
+## is rebuilt round it in pieces. The caller builds what's behind it. Returns the
+## gap's middle on the wall's line, on the landing's floor.
+static func open_side(holder: Node3D, side: int, z_from: float, z_to: float, height: float) -> Vector3:
+	var wall_name := "Wall_e" if side > 0 else "Wall_w"
+	var wall: StaticBody3D = holder.get_node(wall_name)
+	var mid := wall.position
+	var mesh: MeshInstance3D = wall.get_child(0)
+	var size := (mesh.mesh as BoxMesh).size
+	holder.remove_child(wall)
+	wall.free()
+	var bottom := mid.y - size.y / 2.0
+	var top := mid.y + size.y / 2.0
+	var front := mid.z + size.z / 2.0
+	var back := mid.z - size.z / 2.0
+	var x := mid.x
+	var piece := func(y0: float, y1: float, z0: float, z1: float) -> void:
+		Greybox.box(holder, Vector3(x, (y0 + y1) / 2.0, (z0 + z1) / 2.0), Vector3(size.x, y1 - y0, z0 - z1), CONCRETE, wall_name)
+	piece.call(bottom, 0.0, front, back)  # under the landing, the whole way along
+	piece.call(height, top, front, back)  # over the gap, up to the roof
+	piece.call(0.0, height, front, z_from)
+	piece.call(0.0, height, z_to, back)
+	return Vector3(x, 0.0, (z_from + z_to) / 2.0)
 
 
 ## The stairwell behind a stair door (from build()).
@@ -178,8 +207,9 @@ static func _place_extras(holder: Node3D) -> void:
 		var here: bool = k != null
 		node.visible = here
 		node.process_mode = Node.PROCESS_MODE_INHERIT if here else Node.PROCESS_MODE_DISABLED  # (and out of physics)
-		if here:
-			node.position.y = node.get_meta("extra_y") + k * STOREY
+		# Away, it's parked far under the shaft: hidden and out of physics isn't out of
+		# the navigation bake, which would wall off whatever it stood in front of.
+		node.position.y = node.get_meta("extra_y") + (k * STOREY if here else -PARKED)
 
 
 ## Storeys from one floor to another, by their numbers (G is 0).

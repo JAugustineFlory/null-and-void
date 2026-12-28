@@ -365,6 +365,12 @@ var data: Dictionary
 var maint: Terminal
 var controller: Terminal
 var stair_in: Door
+## The way in (passages v3): STAIR 1's door onto 10 stays locked from the stairs, so
+## the crew come in through this panel in the landing's wall, down the stub to the
+## hall. `through` fires once the whole crew is in the hall (_through).
+var way_in: WayInPanel
+var through: Trigger
+var way_in_spare: GearPickup
 ## The leaves in the labs' and side rooms' doors (PlantFloor.DOORWAYS), by doorway.
 var room_doors := {}
 ## A layer no body collides with or looks along: what navigation alone bakes from.
@@ -530,10 +536,11 @@ func build() -> void:
 		# Its back runs just into the wall, so it never shares a face with the skirting.
 		Greybox.panel(geo, Vector3(x, 1.1, PlantFloor.LIFT_Z), Vector3(1.3, 2.2, 0.05), Color(0.5, 0.52, 0.55), 0.0)
 		Greybox.label(geo, Vector3(x, 2.5, PlantFloor.LIFT_Z - 0.03), "ELEVATOR  10", 32, Color(1.0, 0.45, 0.1), 180)
-	# Stairs in from 18, on the west wall: the crew comes down them and opens the door
-	# once they're all on the landing (start()).
+	# Stairs in from 18, on the west wall: the crew comes down them to a door that's
+	# locked from the stairs, and comes in by the way in's panel instead.
 	stair_in = Stairwell.build(self, geo, STAIR_IN_AT, PlantFloor.STAIR_IN_YAW, "10")
 	stair_in.name = "Door_STAIR-IN"
+	_build_way_in()
 	# Stairs down toward G, on the east wall: held shut for the night.
 	stair_out = Stairwell.build(self, geo, STAIR_OUT_AT, PlantFloor.STAIR_OUT_YAW, "10")
 	stair_out.name = "Door_STAIR-OUT"
@@ -790,6 +797,7 @@ func _build_shell(colors: Dictionary) -> void:
 	looks["hall"] = {"floor": colors.floor, "wall": colors.wall, "ceiling": Color(0.32, 0.33, 0.33)}
 	looks["booth"] = {"floor": Color(0.25, 0.26, 0.28), "wall": colors.wall}
 	looks["bay"] = {"floor": Color(0.22, 0.23, 0.25), "wall": colors.wall.darkened(0.2)}
+	looks["stub"] = {"floor": Color(0.2, 0.2, 0.2), "wall": Color(0.3, 0.3, 0.29), "ceiling": Color(0.24, 0.24, 0.24)}
 	GridShell.build(geo, PlantFloor.cells(), PlantFloor.heights(), PlantFloor.DOORWAYS, looks)
 	for s in PlantFloor.SIGNS:
 		Greybox.label(geo, s[1], s[0], 40 if s[1].y > 2.6 else 28, Color(0.85, 0.85, 0.8), s[2]).name = "DoorSign"
@@ -1057,8 +1065,9 @@ func apply_environment(env: Environment) -> void:
 	env.fog_density = 0.035
 
 
+## The crew are all on 10's landing (the stairs from 18 brought them). Its door
+## stays locked from the stairs: they come in by the way in (_through).
 func start() -> void:
-	stair_in.locked = false  # the crew's all here: out of the stairwell, onto 10
 	maint.ensure_booted()
 	controller.ensure_booted()
 	bay_terminal.ensure_booted()
@@ -1068,9 +1077,60 @@ func start() -> void:
 	_show_lamps()
 	if completed.get_connections().is_empty():
 		completed.connect(_on_completed)
+
+
+## Every machine: the whole crew is through the way in and in the hall. STAIR 1's
+## door opens from the lobby now (the way home at the end), and the night on 10 starts.
+func _through() -> void:
+	stair_in.locked = false
 	_todo("todo_arrive")
 	# The PA's tape, then WARDEN, who still waits politely for it to finish (2.4).
 	_warden(["l4_arrive_pa", "l4_arrive"], 0.5)
+
+
+## The way in (passages v3, approved 2026-12-26): a gap in the landing's north wall,
+## the panel in it (screwed, then jammed: WayInPanel), the frame between the
+## stairwell's wall and the stub's, a spare screwdriver on landing 12 for a crew
+## without one (it's 10's gear), and the trigger in the hall that starts the night.
+func _build_way_in() -> void:
+	var holder := Stairwell.of(stair_in)
+	var gap := Stairwell.open_side(holder, 1, PlantFloor.WAY_IN_GAP.x, PlantFloor.WAY_IN_GAP.y, PlantFloor.WAY_IN_H)
+	var mid := to_local(holder.global_transform * gap)
+	var out := (global_basis.inverse() * (holder.global_basis * Vector3.LEFT)).normalized()  # onto the landing, in the level's space
+	way_in = WayInPanel.make(self, self, mid, PlantFloor.WAY_IN_PANEL, out, 1)
+	way_in.area_space = holder
+	# Built into the stairwell's wall on purpose (the stairwell sweep lets them be).
+	way_in.set_meta("stairwell_wall", true)
+	way_in.leaf.set_meta("stairwell_wall", true)
+	way_in.area = AABB(Vector3(-Stairwell.INNER, -0.6, Stairwell.LANDING_Z - 0.5), Vector3(2 * Stairwell.INNER, 2.6, -Stairwell.LANDING_Z + 0.3))
+	# The stairwell's wall stands 0.1 m off the stub's: close the crack round the gap
+	# (a sill, a head and two jambs). The leaf turns on the east jamb's edge.
+	var d: Dictionary = PlantFloor.DOORWAYS.filter(func(x): return x.name == "stub_landing")[0]
+	var z0: float = d.line[0]
+	var z1 := (mid - out * 0.1).z  # the stairwell wall's face on the stub side
+	var zc := (z0 + z1) / 2.0
+	var deep := z1 - z0
+	var west: float = d.at - d.width / 2.0 - 0.2
+	var hinge_x := mid.x + PlantFloor.WAY_IN_PANEL.x / 2.0 + 0.04  # the open leaf's far face
+	var east := STAIR_IN_AT.x  # the lobby's wall line
+	var concrete := Color(0.5, 0.5, 0.48)
+	var h: float = d.height
+	Greybox.box(geo, Vector3((west + east) / 2.0, -0.1, zc), Vector3(east - west, 0.2, deep), concrete, "WayInFrame")
+	Greybox.box(geo, Vector3((west + east) / 2.0, (h + 2.8) / 2.0, zc), Vector3(east - west, 2.8 - h, deep), concrete, "WayInFrame")
+	Greybox.box(geo, Vector3(west + 0.1, h / 2.0, zc), Vector3(0.2, h, deep), concrete, "WayInFrame")
+	Greybox.box(geo, Vector3((hinge_x + east) / 2.0, h / 2.0, zc), Vector3(east - hinge_x, h, deep), concrete, "WayInFrame")
+	# The panel at the stub's other end is already off, lying on the hall's floor.
+	Greybox.panel(geo, Vector3(-15.3, 0.023, 12.7), Vector3(PlantFloor.WAY_IN_PANEL.x, 0.04, PlantFloor.WAY_IN_PANEL.y), WayInPanel.COLOR).name = "WayInOffPanel"
+	# The spare, by the wall on landing 12.
+	way_in_spare = GearPickup.make(holder, "screwdriver", Vector3(-1.35, 0.0, -1.25), 35.0)
+	way_in_spare.name = "Gear_way_in_spare"
+	Stairwell.add_extra(holder, "12", way_in_spare)
+	# The hall: once the whole crew is in it, they're through.
+	var hall := PlantFloor.HALL
+	through = Trigger.create(self, Vector3(hall.get_center().x, 1.5, hall.get_center().y), Vector3(hall.size.x, 3.0, hall.size.y))
+	through.name = "WayInThrough"
+	through.require_all = true
+	through.entered.connect(func(_b): sync.event("_through"), CONNECT_ONE_SHOT)
 
 
 ## WARDEN's floor 10 lines and the PA's tapes, in order, with a pause between them

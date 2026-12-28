@@ -262,7 +262,7 @@ func test_scene() -> void:
 	var p: Player = level.player
 	var data: Dictionary = level.data
 	check(LANDING_BOX.has_point(level.to_local(p.global_position)) and p.is_on_floor(), "players start on 10's stair landing (%s)" % level.to_local(p.global_position))
-	check(not level.stair_in.is_open and not level.stair_in.locked and level.stair_out.locked and not level.stair_out.is_open, "the door in from the stairs opens for the crew; the stairs down are held shut")
+	check(not level.stair_in.is_open and level.stair_in.locked and level.stair_out.locked and not level.stair_out.is_open, "the door in from the stairs is locked from the stairs (the crew come in by the way in); the stairs down are held shut")
 	check(_doc(level, "Stair notice") != null and _doc(level, "Stair notice").plain_text().contains("CLOSED BELOW 10"), "a notice by the stairs down says why they're shut")
 	check(not level.ctrl_door.is_open and level.lights["L10-CTRL"].all(func(l): return not l.visible), "the control room is dark and its door shut")
 	check(level.db.run_silent("SELECT locked, actuator_fault FROM doors WHERE id = 'PLANT-CTRL'")[0] == {"locked": 0, "actuator_fault": 1},
@@ -471,7 +471,7 @@ func _plant_floor_places(level: Node) -> void:
 	var at_start: Dictionary = from_hall.call([])
 	var powered: Dictionary = from_hall.call(["hall_design", "lobby_design"])
 	var released: Dictionary = from_hall.call(["hall_design", "lobby_design", "design_materials"])
-	check(at_start.keys().all(func(r): return r in ["hall", "hallway", "lobby"]) and powered.has("design") and not powered.has("cut") and not powered.has("materials")
+	check(at_start.keys().all(func(r): return r in ["hall", "hallway", "lobby", "stub"]) and powered.has("design") and not powered.has("cut") and not powered.has("materials")
 		and released.has("materials") and released.has("cut") and PlantFloor.doorway("hall_cut").kind == "process" and PlantFloor.doorway("design_materials").kind == "process",
 		"the way on is forced: the hall, then Design (the power), then the materials store and the cut shop (the release); the hall's own cut-shop door waits")
 	var off := []
